@@ -1,15 +1,40 @@
 add_library(rdnx-app STATIC
-  src/app.cpp
-  src/gameplay_ending.cpp
-  src/gameplay_hud.cpp
-  src/interface.cpp
-  src/song_order.cpp
-  src/stage_gameplay.cpp
-  src/stage_results.cpp
-  src/stage_settings.cpp
-  src/stage_songselect.cpp
+  src/audio/audio.cpp
+  src/audio/hit_sound.cpp
+  src/data/calibration.cpp
+  src/data/chart.cpp
+  src/data/chart_modifiers.cpp
+  src/data/game_options.cpp
+  src/data/json.cpp
+  src/data/judgment.cpp
+  src/data/layout.cpp
+  src/data/note_geometry.cpp
+  src/data/settings.cpp
+  src/game/app.cpp
+  src/game/gameplay_ending.cpp
+  src/game/gameplay_hud.cpp
+  src/game/interface.cpp
+  src/game/song_order.cpp
+  src/game/stage_gameplay.cpp
+  src/game/stage_results.cpp
+  src/game/stage_settings.cpp
+  src/game/stage_songselect.cpp
+  src/render/field_renderer.cpp
+  src/render/frame_pacer.cpp
+  src/render/hit_effects.cpp
+  src/render/note_renderer.cpp
+  src/render/particles.cpp
+  src/render/render.cpp
+  src/render/scene_presentation.cpp
+  src/render/side_cue.cpp
+  src/render/ui_widgets.cpp
 )
-
 target_include_directories(rdnx-app PUBLIC include)
-target_link_libraries(rdnx-app PUBLIC rdnx-audio rdnx-render)
+target_include_directories(rdnx-app PRIVATE "${CMAKE_SOURCE_DIR}/third_party/stb")
+target_link_libraries(rdnx-app PUBLIC
+  rdnx-platform
+  nlohmann_json::nlohmann_json
+  SDL3_mixer::SDL3_mixer
+  imgui
+)
 rdnx_target_defaults(rdnx-app)

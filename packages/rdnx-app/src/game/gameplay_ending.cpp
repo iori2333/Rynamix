@@ -1,15 +1,15 @@
 #include "dnx/gameplay_ending.h"
+#include "dnx/json.h"
 #include "dnx/resources.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 #include <nlohmann/json.hpp>
 
 namespace dnx {
 void GameplayEnding::load(Renderer &r) {
   const auto root = gameAssets / "endings";
-  auto source = nlohmann::json::parse(std::ifstream(root / "full_combo.json"));
+  auto source = readJson(root / "full_combo.json");
   comboDuration_ = source.at("duration");
   comboRate_ = source.at("rate");
   for (const auto &data : source.at("meshes")) {
@@ -55,7 +55,7 @@ void GameplayEnding::load(Renderer &r) {
     }
     comboFrames_.push_back(std::move(frame));
   }
-  source = nlohmann::json::parse(std::ifstream(root / "failed.json"));
+  source = readJson(root / "failed.json");
   failureDuration_ = source.at("duration");
   failureRate_ = source.at("rate");
   failureBannerScale_ = source.at("bannerScale");

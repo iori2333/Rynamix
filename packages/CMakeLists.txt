@@ -1,6 +1,4 @@
-add_subdirectory(rdnx-data)
-add_subdirectory(rdnx-audio)
-add_subdirectory(rdnx-render)
+add_subdirectory(rdnx-platform)
 add_subdirectory(rdnx-app)
 add_subdirectory(rdnx)
 

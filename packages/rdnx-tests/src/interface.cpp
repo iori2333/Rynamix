@@ -90,6 +90,10 @@ int main(int argc, char **argv) try {
       std::format("rynamix-interface-{}.json",
                   std::chrono::steady_clock::now().time_since_epoch().count());
   expect(app.init(DNX_SONGS_DIR, settingsFile), "app initialization");
+  if (argc > 1 && std::string_view(argv[1]) == "--lifecycle") {
+    runLifecycle(app, settingsFile);
+    return 0;
+  }
   if (argc > 1 && std::string_view(argv[1]) == "--preferences") {
     runPreferences(app, settingsFile);
     return 0;

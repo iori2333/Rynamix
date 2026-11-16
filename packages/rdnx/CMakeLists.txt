@@ -1,7 +1,7 @@
-add_executable(rdnx
-  src/main.cpp
-  src/platform.cpp
-)
-target_include_directories(rdnx PRIVATE include)
+if(ANDROID)
+  add_library(rdnx SHARED src/main.cpp)
+else()
+  add_executable(rdnx src/main.cpp)
+endif()
 target_link_libraries(rdnx PRIVATE rdnx-app)
 rdnx_target_defaults(rdnx)

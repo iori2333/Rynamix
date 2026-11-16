@@ -10,3 +10,5 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile);
 void runNavigation(dnx::App &app, const std::filesystem::path &settingsFile);
 void runSorting(dnx::App &app, const std::filesystem::path &settingsFile);
 void runPause(dnx::App &app, const std::filesystem::path &settingsFile);
+
+void runLifecycle(dnx::App &app, const std::filesystem::path &settingsFile);

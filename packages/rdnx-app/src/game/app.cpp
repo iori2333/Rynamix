@@ -1,6 +1,7 @@
 #include "dnx/app.h"
 #include "dnx/hit_sound.h"
 #include "dnx/pathutil.h"
+#include "dnx/platform.h"
 #include "dnx/resources.h"
 
 #include <SDL3/SDL.h>
@@ -38,28 +39,19 @@ App::~App() = default;
 
 bool App::init(const std::string &songsRoot,
                const std::filesystem::path &settingsFile) {
-  SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
     std::println(stderr, "SDL_Init: {}", SDL_GetError());
     return false;
   }
 
+  lifecycle_ = std::make_unique<platform::LifecycleMonitor>();
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
   state_.audio.init();
-  const std::unique_ptr<char, decltype(&SDL_free)> preferenceDirectory(
-      SDL_GetPrefPath("rynamix", "viewer"), SDL_free);
-  if (!preferenceDirectory) {
-    throw std::runtime_error(SDL_GetError());
-  }
   settingsPath_ =
-      settingsFile.empty()
-          ? pathFromUtf8(preferenceDirectory.get()) / "settings.json"
-          : settingsFile;
+      settingsFile.empty() ? platform::settingsFile() : settingsFile;
   state_.settings = ViewerSettings::load(settingsPath_);
 
-  SDL_Window *win =
-      SDL_CreateWindow("Rynamix", kWinW, kWinH,
-                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+  SDL_Window *win = platform::createWindow("Rynamix", kWinW, kWinH);
   if (!win) {
     std::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
     return false;
@@ -68,15 +60,13 @@ bool App::init(const std::string &songsRoot,
     std::println(stderr, "renderer init failed");
     return false;
   }
-  SDL_SetWindowMinimumSize(win, 640, 360);
-  SDL_SetWindowAspectRatio(win, 16.f / 9, 16.f / 9);
   framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
   std::println(stderr, "renderer ready");
 
   // One ~380 KB index read instead of walking the tree and parsing every chart.
-  auto lib = loadLibrary(songsRoot);
+  auto lib = loadLibrary(pathFromUtf8(songsRoot));
   state_.library = std::move(lib);
   state_.libraryLoaded = true;
   std::println(stderr, "library: {} songs, {} charts",
@@ -388,6 +378,9 @@ void App::handleKey(const SDL_KeyboardEvent &k) {
 }
 
 void App::step(double dt) {
+  if (suspended_) {
+    return;
+  }
   if (transition_.update(dt)) {
     commitStage();
   }
@@ -482,6 +475,27 @@ void App::processEvents() {
       }
     }
   }
+  for (const auto event : lifecycle_->takeEvents()) {
+    handleLifecycle(event);
+  }
+}
+void App::handleLifecycle(platform::LifecycleEvent event) {
+  if (event == platform::LifecycleEvent::Suspend && !suspended_) {
+    resumeAudio_ =
+        state_.audio.isPlaying() && (stage_ != 1 || gameplay_->finishing());
+    if (stage_ == 1 && !gameplay_->finishing()) {
+      state_.playing = false;
+    }
+    state_.audio.pause();
+    suspended_ = true;
+  } else if (event == platform::LifecycleEvent::Resume && suspended_) {
+    suspended_ = false;
+    resetClock_ = true;
+    if (resumeAudio_) {
+      state_.audio.play();
+    }
+    resumeAudio_ = false;
+  }
 }
 void App::runLoop(std::optional<double> seconds) {
   Uint64 previous = SDL_GetTicksNS();
@@ -496,7 +510,9 @@ void App::runLoop(std::optional<double> seconds) {
   while (!quit_) {
     processEvents();
     const Uint64 now = SDL_GetTicksNS();
-    const double dt = static_cast<double>(now - previous) / 1000000000.0;
+    const double dt =
+        resetClock_ ? 0 : static_cast<double>(now - previous) / 1000000000.0;
+    resetClock_ = false;
     previous = now;
     step(dt);
     render();
@@ -540,6 +556,7 @@ bool App::screenshot(const std::string &outPath,
 }
 
 void App::shutdown() {
+  lifecycle_.reset();
   interface_.shutdown();
   results_.reset();
   settings_.reset();

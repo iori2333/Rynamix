@@ -168,11 +168,12 @@ CMP_RegionMixer.notePerfect @ `0x1461368..0x146139c` 同样使用 `position × 1
 
 ## 模块与验证
 
-- `rdnx-data`：nlohmann/json、曲库与谱面读取、场景数据、轨道几何。
-- `rdnx-audio`：SDL3_mixer，管理设备、解码音轨、暂停、跳转与速度。
-- `rdnx-render`：SDL3 / Dear ImGui / stb，场地、音符、控件与光效绘制。
-- `rdnx-app`：选曲、设置、游玩与结算页面、输入和播放控制。
-- `rdnx`：命令行与跨平台程序入口。
+- `rdnx-app/src/data`：曲库、谱面、配置、判定和轨道几何。
+- `rdnx-app/src/audio`：SDL3_mixer 音乐、打击音与混音。
+- `rdnx-app/src/render`：SDL3 / Dear ImGui / stb 绘制场地、音符、控件和光效。
+- `rdnx-app/src/game`：选曲、设置、游玩与结算页面、输入和播放控制。
+- `rdnx-platform`：统一资源 IO、路径、窗口和生命周期接口，条件编译 Windows/Linux/Android 实现。
+- `rdnx`：命令行与 SDL 程序入口。
 - `rdnx-tests`：原生音频、渲染、交互与谱面定向验证。
 
 验证选用三张代表谱面：((unidentified new entry)) NORMAL、Absolute Zero NORMAL、

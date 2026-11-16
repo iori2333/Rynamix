@@ -1,13 +1,13 @@
 #include "dnx/render.h"
 
 #include "dnx/pathutil.h"
+#include "dnx/platform.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdlib>
 #include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <numbers>
 #include <print>
@@ -157,14 +157,18 @@ bool Renderer::saveScreenshot(const std::string &path) {
     return false;
   }
 
-  // stb writes top-down; SDL surfaces are top-down too, so the pitch is enough.
-  int ok = stbi_write_png(path.c_str(), rgba->w, rgba->h, 4, rgba->pixels,
-                          rgba->pitch);
+  int pngSize = 0;
+  const std::unique_ptr<unsigned char, decltype(&std::free)> png(
+      stbi_write_png_to_mem(static_cast<const unsigned char *>(rgba->pixels),
+                            rgba->pitch, rgba->w, rgba->h, 4, &pngSize),
+      std::free);
   SDL_DestroySurface(rgba);
-  if (!ok) {
-    std::println(stderr, "stbi_write_png failed: {}", path);
+  if (!png) {
+    return false;
   }
-  return ok != 0;
+  platform::writeFile(pathFromUtf8(path),
+                      {png.get(), static_cast<std::size_t>(pngSize)});
+  return true;
 }
 
 Texture Renderer::loadImage(const fs::path &file) {
@@ -182,21 +186,7 @@ Texture Renderer::loadImage(const fs::path &file) {
     return out;
   }
 
-  // stb_image only takes a narrow path and opens it with the ANSI CRT, which
-  // cannot reach names like "Anökumene". Read the bytes ourselves through
-  // std::ifstream, whose path overload is wide on Windows, and hand stb a
-  // memory buffer instead.
-  std::ifstream in(file, std::ios::binary);
-  if (!in) {
-    std::println(stderr, "loadImage: cannot open {}", pathToUtf8(file));
-    return {};
-  }
-  std::string bytes{std::istreambuf_iterator<char>(in),
-                    std::istreambuf_iterator<char>()};
-  if (bytes.empty()) {
-    std::println(stderr, "loadImage: empty file {}", pathToUtf8(file));
-    return {};
-  }
+  const auto bytes = platform::readFile(file);
 
   int w = 0, h = 0, channels = 0;
   unsigned char *pixels = stbi_load_from_memory(

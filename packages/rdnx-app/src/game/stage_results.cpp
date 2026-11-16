@@ -1,12 +1,12 @@
 #include "dnx/stage_results.h"
 #include "dnx/app_state.h"
+#include "dnx/json.h"
 #include "dnx/resources.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
 #include <format>
-#include <fstream>
 
 namespace dnx {
 namespace {
@@ -37,8 +37,7 @@ void ResultsStage::enter(AppState &st, const Score &score, bool failed) {
   grade_ = st.render.loadImage(gameAssets / "hud" /
                                std::format("grade_{}.png", score.grade()));
   light_ = st.render.loadImage(gameAssets / "hud" / "grade_light.png");
-  const auto profiles = nlohmann::json::parse(
-      std::ifstream(gameAssets / "hud" / "grade_effects.json"));
+  const auto profiles = readJson(gameAssets / "hud" / "grade_effects.json");
   glow_ = ParticleProfile::read(profiles.at(std::string(1, score.grade())));
   st.playing = false;
   if (failed_) {

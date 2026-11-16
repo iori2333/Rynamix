@@ -41,4 +41,3 @@ add_library(imgui STATIC
 )
 target_include_directories(imgui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/imgui ${CMAKE_CURRENT_SOURCE_DIR}/imgui/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3)
-

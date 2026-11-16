@@ -1,6 +1,6 @@
 #include "dnx/interface.h"
 #include "dnx/app.h"
-#include "dnx/pathutil.h"
+#include "dnx/platform.h"
 #include "dnx/resources.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
@@ -17,18 +17,22 @@ void Interface::init(Renderer &renderer) {
   auto &io = ImGui::GetIO();
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   io.IniFilename = nullptr;
-  io.FontDefault = io.Fonts->AddFontFromFileTTF(
-      pathToUtf8(gameAssets / "fonts" / "NotoSansCJKtc-Medium.ttf").c_str(),
-      20);
-  ui::titleFont = io.Fonts->AddFontFromFileTTF(
-      pathToUtf8(gameAssets / "fonts" / "DynamixFeatureStandard_Dynamic.ttf")
-          .c_str(),
-      20);
+  fontData_[0] =
+      platform::readFile(gameAssets / "fonts" / "NotoSansCJKtc-Medium.ttf");
+  fontData_[1] = platform::readFile(gameAssets / "fonts" /
+                                    "DynamixFeatureStandard_Dynamic.ttf");
+  ImFontConfig config;
+  config.FontDataOwnedByAtlas = false;
+  io.FontDefault = io.Fonts->AddFontFromMemoryTTF(
+      fontData_[0].data(), static_cast<int>(fontData_[0].size()), 20, &config);
+  ui::titleFont = io.Fonts->AddFontFromMemoryTTF(
+      fontData_[1].data(), static_cast<int>(fontData_[1].size()), 20, &config);
   ImFontConfig fallback;
   fallback.MergeMode = true;
-  io.Fonts->AddFontFromFileTTF(
-      pathToUtf8(gameAssets / "fonts" / "NotoSansCJKtc-Medium.ttf").c_str(), 20,
-      &fallback);
+  fallback.FontDataOwnedByAtlas = false;
+  io.Fonts->AddFontFromMemoryTTF(fontData_[0].data(),
+                                 static_cast<int>(fontData_[0].size()), 20,
+                                 &fallback);
   ImGui::StyleColorsDark();
   auto &style = ImGui::GetStyle();
   style.WindowRounding = 0;
@@ -77,6 +81,7 @@ void Interface::shutdown() {
   ImGui_ImplSDLRenderer3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext(context_);
+  fontData_ = {};
   context_ = nullptr;
 }
 void Interface::processEvent(const SDL_Event &event) {

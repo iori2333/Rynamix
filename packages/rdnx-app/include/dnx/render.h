@@ -59,7 +59,7 @@ public:
 
   // Load a PNG into a texture. Repeated calls for the same path share the
   // underlying GPU texture. Takes a filesystem path so non-ASCII song names
-  // resolve; the bytes are read through std::ifstream, not stb's fopen.
+  // resolve; image bytes come from the shared platform resource interface.
   Texture loadImage(const std::filesystem::path &file);
 
   // Reads the current backbuffer and writes it as a PNG.

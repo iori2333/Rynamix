@@ -160,14 +160,9 @@ Options parseArgs(int argc, char **argv) {
 } // namespace
 
 int main(int argc, char **argv) try {
-  dnx::prepareConsole();
+  dnx::platform::initialize();
 
   const Options opt = parseArgs(argc, argv);
-
-  std::error_code ec;
-  if (!std::filesystem::is_directory(opt.songsRoot, ec)) {
-    die(std::format("songs root not found: {}", opt.songsRoot));
-  }
 
   dnx::App app;
   if (!app.init(opt.songsRoot)) {
@@ -278,6 +273,6 @@ int main(int argc, char **argv) try {
 }
 
 catch (const std::exception &error) {
-  std::println(stderr, "viewer: {}", error.what());
+  std::println(stderr, "rdnx: {}", error.what());
   return 1;
 }

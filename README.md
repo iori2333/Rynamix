@@ -7,7 +7,7 @@
 ```
 CMakeLists.txt              根构建入口
 packages/.clang-format      LLVM 默认 C/C++ 格式
-packages/                   rdnx-* 模块，每个模块包含 CMakeLists.txt、src、include
+packages/                   rdnx 入口、rdnx-app 游戏实现、rdnx-platform 平台适配与测试
 third_party/CMakeLists.txt   第三方依赖汇总
 assets/                     统一运行资源：songs、bgm、fonts、hud、endings、audio 等
 assets/Dynamix_3.20.01/      原始 APK
@@ -487,7 +487,7 @@ ctest --test-dir build -L smoke --output-on-failure
 # 定向检查音乐对齐或流速时分别选择 viewer_timing / viewer_scroll
 ```
 
-格式化和格式检查仅处理 `packages/rdnx-*/src`、`packages/rdnx-*/include` 的 C/C++ 文件：
+格式化和格式检查仅处理 `packages` 内各项目 `src`、`include` 的 C/C++ 文件：
 
 ```powershell
 cmake --build build --target format

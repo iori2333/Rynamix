@@ -9,6 +9,7 @@
 #include "dnx/app_state.h"
 #include "dnx/frame_pacer.h"
 #include "dnx/interface.h"
+#include "dnx/platform.h"
 #include "dnx/scene_presentation.h"
 #include "dnx/scene_transition.h"
 
@@ -71,6 +72,7 @@ private:
   void render();
   void drawFrame();
   void processEvents();
+  void handleLifecycle(platform::LifecycleEvent event);
   void runLoop(std::optional<double> seconds);
 
   AppState state_;
@@ -87,6 +89,10 @@ private:
   std::filesystem::path settingsPath_;
   int stage_ = 0;
   bool quit_ = false;
+  bool suspended_ = false;
+  bool resumeAudio_ = false;
+  bool resetClock_ = false;
+  std::unique_ptr<platform::LifecycleMonitor> lifecycle_;
 };
 
 } // namespace dnx

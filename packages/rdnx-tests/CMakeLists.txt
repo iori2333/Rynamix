@@ -6,11 +6,11 @@ function(rdnx_add_native_test target source library test_name)
 endfunction()
 
 rdnx_add_native_test(rdnx-test-song-features src/song_features.cpp rdnx-app viewer_song_features)
-rdnx_add_native_test(rdnx-test-side-visuals src/side_visuals.cpp rdnx-render viewer_side_visuals)
-rdnx_add_native_test(rdnx-test-scene-transition src/scene_transition.cpp rdnx-render viewer_scene_transition)
-rdnx_add_native_test(rdnx-test-hit-sound src/hit_sound.cpp rdnx-audio viewer_hit_sound)
-rdnx_add_native_test(rdnx-test-audio-fade src/audio_fade.cpp rdnx-audio viewer_audio_fade)
-rdnx_add_native_test(rdnx-test-judgments src/judgment.cpp rdnx-data viewer_judgments)
+rdnx_add_native_test(rdnx-test-side-visuals src/side_visuals.cpp rdnx-app viewer_side_visuals)
+rdnx_add_native_test(rdnx-test-scene-transition src/scene_transition.cpp rdnx-app viewer_scene_transition)
+rdnx_add_native_test(rdnx-test-hit-sound src/hit_sound.cpp rdnx-app viewer_hit_sound)
+rdnx_add_native_test(rdnx-test-audio-fade src/audio_fade.cpp rdnx-app viewer_audio_fade)
+rdnx_add_native_test(rdnx-test-judgments src/judgment.cpp rdnx-app viewer_judgments)
 
 add_executable(rdnx-test-interface
   src/interface.cpp
@@ -19,17 +19,19 @@ add_executable(rdnx-test-interface
   src/interface/navigation.cpp
   src/interface/sorting.cpp
   src/interface/pause.cpp
+  src/interface/lifecycle.cpp
 )
 target_link_libraries(rdnx-test-interface PRIVATE rdnx-app)
 rdnx_target_defaults(rdnx-test-interface)
 add_test(NAME viewer_interface COMMAND rdnx-test-interface)
+add_test(NAME rdnx_lifecycle COMMAND rdnx-test-interface --lifecycle)
 add_test(NAME viewer_pause COMMAND rdnx-test-interface --pause)
 add_test(NAME viewer_sort_ui COMMAND rdnx-test-interface --sort)
 add_test(NAME viewer_game_preferences COMMAND rdnx-test-interface --preferences)
 add_test(NAME viewer_display_options COMMAND rdnx-test-interface --display)
 add_test(NAME viewer_navigation COMMAND rdnx-test-interface --navigation)
 
-rdnx_add_native_test(rdnx-test-regression src/regression.cpp rdnx-audio viewer_regression)
+rdnx_add_native_test(rdnx-test-regression src/regression.cpp rdnx-app viewer_regression)
 target_compile_definitions(rdnx-test-regression PRIVATE
   DNX_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
@@ -47,7 +49,7 @@ set_tests_properties(
 )
 set_tests_properties(
   viewer_interface viewer_pause viewer_sort_ui viewer_game_preferences
-  viewer_display_options viewer_navigation
+  viewer_display_options viewer_navigation rdnx_lifecycle
   PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
 )
 set_tests_properties(
@@ -56,3 +58,7 @@ set_tests_properties(
   PROPERTIES LABELS smoke
 )
 set_tests_properties(viewer_regression PROPERTIES LABELS exhaustive)
+
+rdnx_add_native_test(rdnx-test-platform src/platform.cpp rdnx-platform rdnx_platform)
+set_tests_properties(rdnx_platform PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy" LABELS smoke)
+set_tests_properties(rdnx_lifecycle PROPERTIES LABELS smoke)

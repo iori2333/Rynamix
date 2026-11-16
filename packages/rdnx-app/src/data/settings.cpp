@@ -1,6 +1,6 @@
 #include "dnx/settings.h"
 #include "dnx/json.h"
-#include <fstream>
+#include "dnx/platform.h"
 #include <stdexcept>
 #include <utility>
 
@@ -41,18 +41,18 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("gameOptions", GameOptions{})};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
-  std::ofstream stream(file);
-  stream.exceptions(std::ios::failbit | std::ios::badbit);
-  stream << nlohmann::json{{"frameMode", frameModeName(frameMode)},
-                           {"volume", volume},
-                           {"scrollSpeed", scrollSpeed},
-                           {"apFcIndicator", apFcIndicator},
-                           {"particleDetail", particleDetail},
-                           {"gameplayBackgroundTransparency",
-                            gameplayBackgroundTransparency},
-                           {"hitSoundVolume", hitSoundVolume},
-                           {"gameOptions", gameOptions}}
-                .dump(2)
-         << '\n';
+  const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
+                                   {"volume", volume},
+                                   {"scrollSpeed", scrollSpeed},
+                                   {"apFcIndicator", apFcIndicator},
+                                   {"particleDetail", particleDetail},
+                                   {"gameplayBackgroundTransparency",
+                                    gameplayBackgroundTransparency},
+                                   {"hitSoundVolume", hitSoundVolume},
+                                   {"gameOptions", gameOptions}}
+                        .dump(2) +
+                    '\n';
+  platform::writeFile(
+      file, {reinterpret_cast<const std::uint8_t *>(text.data()), text.size()});
 }
 } // namespace dnx
