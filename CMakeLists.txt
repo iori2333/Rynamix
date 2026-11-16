@@ -14,6 +14,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 set(RDNX_ASSET_DIR "${CMAKE_SOURCE_DIR}/assets/v1" CACHE PATH "Versioned runtime assets")
+set(RDNX_MUSIC_PACKAGES_DIR "${CMAKE_SOURCE_DIR}/bundles" CACHE STRING "Desktop external music package directory")
 if(ANDROID)
   set(RDNX_RESOURCE_SOURCE "resources.rpak" CACHE STRING "Default runtime resource source")
 else()

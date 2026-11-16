@@ -16,6 +16,7 @@ __pycache__/
 # assets/ holds the extracted game data (several GB) and the source APKs.
 # It is reproducible from the APK with tools/extract, so it stays out of git.
 /assets/
+/bundles/
 work/
 
 # ---- editor --------------------------------------------------------------

@@ -12,3 +12,9 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile);
 void runPause(dnx::App &app, const std::filesystem::path &settingsFile);
 
 void runLifecycle(dnx::App &app, const std::filesystem::path &settingsFile);
+
+void runMusicPackages(dnx::App &app, const std::filesystem::path &settingsFile);
+
+int sampleSong(dnx::App &app);
+
+void runChartMedia(dnx::App &app, const std::filesystem::path &settingsFile);

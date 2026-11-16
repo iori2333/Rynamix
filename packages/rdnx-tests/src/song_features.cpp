@@ -19,7 +19,8 @@ int main() try {
     SongEntry value;
     value.name = name;
     value.author = author;
-    value.duration = duration;
+    value.charts.resize(1);
+    value.charts.front().media.duration = duration;
     value.defaultOrder = original;
     library.songs.push_back(std::move(value));
   };
@@ -48,6 +49,24 @@ int main() try {
   sortSongs(unicode, library, SongOrder::Title);
   expect(unicode == std::vector{5, 4},
          "alphabetical sorting uses Unicode case folding");
+  Library optional;
+  optional.packages = {{"pack.a", "A", "", "1", {}, true},
+                       {"pack.b", "B", "", "1", {}, false}};
+  for (const auto id : {"b", "a", "c", "a"}) {
+    SongEntry entry;
+    entry.id = id;
+    optional.songs.push_back(entry);
+  }
+  optional.songs[1].defaultOrder = optional.songs[3].defaultOrder = 4;
+  optional.songs[3].packageIndex = 1;
+  std::vector<int> sparse{0, 1, 2, 3};
+  sortSongs(sparse, optional, SongOrder::Dynamix);
+  expect(
+      sparse == std::vector{1, 3, 0, 2},
+      "declared orders precede omitted orders, with song and package ID ties");
+  sortSongs(sparse, optional, SongOrder::Dynamix, false);
+  expect(sparse == std::vector{2, 0, 3, 1},
+         "descending order reverses order, song ID and package ID comparisons");
   Chart source;
   source.notes = {{0, NoteType::Hold, 1, 1, 2, 1},
                   {1, NoteType::Sub, 2, .4f, 1.6f, -1}};

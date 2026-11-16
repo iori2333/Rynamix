@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <memory>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -15,6 +16,10 @@ enum class LifecycleEvent { None, Suspend, Resume };
 
 void initialize();
 std::filesystem::path settingsFile();
+std::filesystem::path musicPackagesDirectory();
+std::string musicPackageId(const std::filesystem::path &source);
+std::vector<std::filesystem::path>
+discoverMusicPackages(const std::filesystem::path &directory);
 FileBytes readFile(const std::filesystem::path &file);
 void writeFile(const std::filesystem::path &file,
                std::span<const std::uint8_t> bytes);

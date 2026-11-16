@@ -15,7 +15,7 @@
 #include <string_view>
 
 void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
-  expect(app.loadChartAt(176, 0), "pause sample loads");
+  expect(app.loadChartAt(sampleSong(app), 0), "pause sample loads");
   app.setFrameMode(dnx::FrameMode::Fps60, false);
   app.setStage(1);
   app.state().playing = true;

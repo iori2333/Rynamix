@@ -19,7 +19,10 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(app.loadSelectedChart(), "default library selection loads");
   const int selected = app.state().currentSong,
             chart = app.state().currentChart;
-  expect(app.state().library.songs[selected].name == "Cosmic Pulse",
+  expect(app.state().library.songs[selected].defaultOrder ==
+             std::ranges::max_element(app.state().library.songs, {},
+                                      &dnx::SongEntry::defaultOrder)
+                 ->defaultOrder,
          "Dynamix default order comes from the original SongList Index");
   app.setStage(0);
   app.runFor(.06);

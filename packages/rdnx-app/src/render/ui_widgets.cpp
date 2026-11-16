@@ -39,7 +39,6 @@ std::array<float, 2> textPairY(std::string_view title, float titleSize,
   const float top = (height - first.height() - gap - second.height()) / 2;
   return {top - first.top, top + first.height() + gap - second.top};
 }
-namespace {
 void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    const char *label, float fontSize, ImU32 color,
                    std::optional<Icon> type) {
@@ -56,7 +55,6 @@ void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
        p.y + dimensions.y / 2 - unit((bounds.top + bounds.bottom) / 2)},
       color, label);
 }
-} // namespace
 bool actionButton(const char *id, const char *label, Icon type,
                   ImVec2 dimensions, bool primary, float fontSize) {
   const auto p = ImGui::GetCursorScreenPos();

@@ -19,6 +19,14 @@ void expect(bool condition, const char *message) {
     throw std::runtime_error(message);
   }
 }
+int sampleSong(dnx::App &app) {
+  const auto &songs = app.state().library.songs;
+  const auto sample =
+      std::ranges::find(songs, "_song_hemisphere", &dnx::SongEntry::id);
+  expect(sample != songs.end(),
+         "Hemisphere exists in the built-in music package");
+  return static_cast<int>(sample - songs.begin());
+}
 void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
   if (app.transitioning()) {
     app.runFor(dnx::SceneTransition::inDuration + .25);
@@ -89,8 +97,22 @@ int main(int argc, char **argv) try {
       std::filesystem::temp_directory_path() /
       std::format("rynamix-interface-{}.json",
                   std::chrono::steady_clock::now().time_since_epoch().count());
-  expect(app.init(dnx::ResourceId("songs"), settingsFile),
+  const bool packages = argc > 1 && std::string_view(argv[1]) == "--packages";
+  const auto externalDirectory =
+      packages ? std::optional(std::filesystem::path(DNX_MUSIC_FIXTURES) /
+                               "external")
+               : std::nullopt;
+  expect(app.init(dnx::ResourceId("packages/index.json"), settingsFile,
+                  externalDirectory),
          "app initialization");
+  if (argc > 1 && std::string_view(argv[1]) == "--media") {
+    runChartMedia(app, settingsFile);
+    return 0;
+  }
+  if (packages) {
+    runMusicPackages(app, settingsFile);
+    return 0;
+  }
   if (argc > 1 && std::string_view(argv[1]) == "--lifecycle") {
     runLifecycle(app, settingsFile);
     return 0;
@@ -290,7 +312,7 @@ int main(int argc, char **argv) try {
   expect(std::abs(dnx::ViewerSettings::load(settingsFile).scrollSpeed - 1.75f) <
              .001,
          "closing settings persists the global scroll speed");
-  for (int songIndex : {0, 176}) {
+  for (int songIndex : {0, sampleSong(app)}) {
     expect(app.loadChartAt(songIndex, 0), "global-speed sample chart loads");
     app.setStage(1);
     app.runFor(.05);
@@ -301,7 +323,7 @@ int main(int argc, char **argv) try {
   SDL_SetWindowSize(window, 1280, 720);
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Test;
   app.state().settings.gameOptions.autoplay.testWeights = {0, 1, 0};
-  expect(app.loadChartAt(176, 0), "results sample chart loads");
+  expect(app.loadChartAt(sampleSong(app), 0), "results sample chart loads");
   app.setStage(1);
   const double fullDuration = app.state().audio.duration();
   app.seekBars(app.state().chart.lastNoteTime() + app.state().windows.miss +
@@ -352,7 +374,7 @@ int main(int argc, char **argv) try {
          "result return button restores song preview");
   app.state().settings.gameOptions.bleed = true;
   app.state().settings.gameOptions.autoplay.testWeights = {0, 0, 1};
-  expect(app.loadChartAt(176, 0), "Bleed failure sample loads");
+  expect(app.loadChartAt(sampleSong(app), 0), "Bleed failure sample loads");
   app.setStage(1);
   app.seekBars(5);
   app.state().playing = true;
@@ -401,7 +423,7 @@ int main(int argc, char **argv) try {
          "retry starts a fresh run after failure");
   app.setStage(0);
   app.state().settings.gameOptions.bleed = false;
-  expect(app.loadChartAt(176, 0), "ordinary clear sample loads");
+  expect(app.loadChartAt(sampleSong(app), 0), "ordinary clear sample loads");
   app.setStage(1);
   app.seekBars(dnx::chartBars(fullDuration - .08, app.state().chart));
   app.state().playing = true;

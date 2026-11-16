@@ -1,6 +1,7 @@
 // Song select: pick a song, then a difficulty, using the library index.
 #pragma once
 
+#include "dnx/library_selection.h"
 #include "dnx/resources.h"
 #include <array>
 #include <string>
@@ -17,6 +18,7 @@ struct GameOptions;
 
 class SongSelectStage {
 public:
+  void restoreSelection(AppState &st);
   void enter(AppState &st);
   void update(AppState &st, double dt);
   bool draw(App &app);
@@ -44,9 +46,10 @@ private:
   void drawSearch(AppState &st);
   void drawSortMenu(AppState &st, ImVec2 position, float height);
   void drawSongList(AppState &st);
+  void drawPackageFilter(AppState &st);
   void drawSongRow(AppState &st, int index);
   void drawSongInformation(const SongEntry &song, float width, float height);
-  void drawDifficulties(const SongEntry &song, float width);
+  bool drawDifficulties(const SongEntry &song, float width);
   bool drawGameOptions(GameOptions &options, float width);
   bool drawPreview(App &app);
   void rebuildFilter(AppState &st);
@@ -58,8 +61,10 @@ private:
   float anim_ = 0;
 
   SongOrder order_ = SongOrder::Dynamix;
-  bool ascending_ = true;
+  bool ascending_ = false;
   std::string filter_;
+  std::string packageFilter_;
+  MusicFilter filterScope_ = MusicFilter::All;
   std::vector<int> visible_; // indices into AppState::library.songs
 
   std::array<char, 256> search_{};

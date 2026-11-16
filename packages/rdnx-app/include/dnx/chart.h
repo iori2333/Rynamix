@@ -2,6 +2,7 @@
 #pragma once
 
 #include "dnx/resources.h"
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -9,38 +10,55 @@
 
 namespace dnx {
 
+struct ChartMedia {
+  std::string cover;
+  std::string audio;
+  std::string preview;
+  float bpm = 0;
+  double duration = 0;
+};
+
 struct ChartRef {
-  std::string file; // relative to SongEntry::dir
+  std::string file; // relative to the song directory
   std::string mapId;
   std::string difficulty;
   int level = 0;
+  ChartMedia media;
 };
 
 struct SongEntry {
-  std::string dir; // folder name under the songs root
   std::string name;
   std::string genre;
   std::string author;
-  float bpm = 0;
-  double duration = 0;
-  int defaultOrder = 0;
-  std::string cover; // relative to dir, empty when absent
-  std::string preview;
-  std::string audio; // relative to dir, empty when absent
+  double defaultOrder = std::numeric_limits<double>::max();
 
   std::vector<ChartRef> charts;
+  std::string id;
+  std::size_t packageIndex = 0;
+};
+
+struct MusicPackage {
+  std::string id;
+  std::string name;
+  std::string author;
+  std::string version;
+  ResourceId songsRoot;
+  bool builtIn = true;
 };
 
 struct Library {
-  ResourceId root; // songs root
+  ResourceId root; // library resource root
   std::vector<SongEntry> songs;
+  std::vector<MusicPackage> packages;
 
   // Resolves a song-relative path into the resource namespace.
   ResourceId resolve(const SongEntry &s, const std::string &rel) const;
+  std::string songKey(const SongEntry &song) const;
 };
 
-// Reads library.json beside the songs root, or an explicit index ID.
-Library loadLibrary(const ResourceId &root, const ResourceId &indexFile = {});
+// Reads the catalog and each package's logical song root.
+Library
+loadLibrary(const ResourceId &indexFile = ResourceId("packages/index.json"));
 
 Chart loadChart(const ResourceId &jsonPath);
 

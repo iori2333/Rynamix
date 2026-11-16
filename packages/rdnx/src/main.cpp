@@ -17,8 +17,9 @@
 namespace {
 
 struct Options {
-  dnx::ResourceId songsRoot{"songs"};
+  dnx::ResourceId libraryIndex{"packages/index.json"};
   std::optional<std::string> assetSource;
+  std::optional<std::filesystem::path> musicPackages;
   std::string shot;
   int stage = -1;
   bool bleed = false;
@@ -41,10 +42,12 @@ struct Options {
 void usage() {
   std::println(
       stderr,
-      "usage: rdnx [songsRoot] [options]\n"
+      "usage: rdnx [libraryIndex] [options]\n"
       "\n"
-      "  songsRoot            logical songs path (default: songs)\n"
+      "  libraryIndex            logical library index (default: "
+      "library.json)\n"
       "  --assets SOURCE      resource directory or .rpak archive\n"
+      "  --packages DIR       external music package directory\n"
       "  --shot FILE          render one frame to PNG and exit\n"
       "  --stage N            0 = song select, 1 = gameplay, 2 = settings, 3 = "
       "results\n"
@@ -100,6 +103,8 @@ Options parseArgs(int argc, char **argv) {
 
     if (a == "--assets") {
       o.assetSource = next("--assets");
+    } else if (a == "--packages") {
+      o.musicPackages = dnx::pathFromUtf8(next("--packages"));
     } else if (a == "--shot") {
       o.shot = next("--shot");
     } else if (a == "--stage") {
@@ -154,8 +159,8 @@ Options parseArgs(int argc, char **argv) {
       usage();
       std::exit(0);
     } else if (!a.empty() && a.front() != '-') {
-      o.songsRoot = a.starts_with("res://") ? dnx::ResourceId::fromUri(a)
-                                            : dnx::ResourceId(a);
+      o.libraryIndex = a.starts_with("res://") ? dnx::ResourceId::fromUri(a)
+                                               : dnx::ResourceId(a);
     } else {
       usage();
       die(std::format("unknown option: {}", a));
@@ -175,7 +180,7 @@ int main(int argc, char **argv) try {
     dnx::resources().useSource(dnx::pathFromUtf8(*opt.assetSource));
   }
   dnx::App app;
-  if (!app.init(opt.songsRoot)) {
+  if (!app.init(opt.libraryIndex, {}, opt.musicPackages)) {
     app.shutdown();
     return 1;
   }

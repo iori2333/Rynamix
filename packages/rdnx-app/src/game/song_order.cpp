@@ -25,11 +25,23 @@ void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
     }
     const auto &a = library.songs[left];
     const auto &b = library.songs[right];
+    const auto byOrder = [&] {
+      if (a.defaultOrder != b.defaultOrder) {
+        return a.defaultOrder < b.defaultOrder;
+      }
+      if (a.id != b.id) {
+        return a.id < b.id;
+      }
+      return a.packageIndex != b.packageIndex &&
+             library.packages.at(a.packageIndex).id <
+                 library.packages.at(b.packageIndex).id;
+    };
     if (order == SongOrder::Dynamix) {
-      return a.defaultOrder < b.defaultOrder;
+      return byOrder();
     }
-    if (order == SongOrder::Duration && a.duration != b.duration) {
-      return a.duration < b.duration;
+    if (order == SongOrder::Duration &&
+        a.charts.front().media.duration != b.charts.front().media.duration) {
+      return a.charts.front().media.duration < b.charts.front().media.duration;
     }
     if (order == SongOrder::Author) {
       const int authors = SDL_strcasecmp(a.author.c_str(), b.author.c_str());
@@ -38,7 +50,7 @@ void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
       }
     }
     const int titles = SDL_strcasecmp(a.name.c_str(), b.name.c_str());
-    return titles != 0 ? titles < 0 : a.defaultOrder < b.defaultOrder;
+    return titles != 0 ? titles < 0 : byOrder();
   });
 }
 } // namespace dnx

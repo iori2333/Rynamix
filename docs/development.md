@@ -66,3 +66,7 @@ Windows 已完成本机构建与验证。Linux 和 Android 已提供条件编译
 `smoke` 标签覆盖排序/Narrow、侧轨动画、打击音混音、选曲交互、配置保存、导航，以及平台 IO 与生命周期。
 `viewer_timing` 和 `viewer_scroll` 用于定向验证音乐对齐与流速。
 验证使用少量代表谱面；全曲库测试单独标记为 `exhaustive`。
+
+启动曲库由 `packages/index.json` 指定内置包，外部包通过 `--packages DIR` 指定目录扫描加载。歌曲定义及排序规则见 [音乐包](music-packages.md)。
+
+桌面默认外部包目录为根 `bundles/`，可配置 `RDNX_MUSIC_PACKAGES_DIR`；运行时使用包 ID 作为命名空间，目录优先于同名 ZIP。选曲分组与当前曲目在退出时保存，按唯一键恢复。

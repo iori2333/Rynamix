@@ -1,5 +1,6 @@
 #include "dnx/stage_songselect.h"
 #include "dnx/app.h"
+#include "dnx/music_package.h"
 #include "dnx/scene_transition.h"
 #include "dnx/ui_widgets.h"
 #include <array>
@@ -12,14 +13,35 @@
 
 namespace dnx {
 
+void SongSelectStage::restoreSelection(AppState &st) {
+  const auto saved = st.settings.librarySelection;
+  filterScope_ = saved.filter;
+  packageFilter_ = saved.packageId;
+  const auto song =
+      std::ranges::find_if(st.library.songs, [&](const auto &entry) {
+        return st.library.songKey(entry) == saved.songKey &&
+               matchesMusicFilter(entry, st.library, filterScope_,
+                                  packageFilter_);
+      });
+  if (song != st.library.songs.end()) {
+    st.currentSong = static_cast<int>(song - st.library.songs.begin());
+    const auto chart =
+        std::ranges::find(song->charts, saved.chartId, &ChartRef::mapId);
+    st.currentChart = chart == song->charts.end()
+                          ? 0
+                          : static_cast<int>(chart - song->charts.begin());
+  }
+  enter(st);
+}
+
 void SongSelectStage::enter(AppState &st) {
   rebuildFilter(st);
   if (st.currentSong >= 0) {
     const auto current = std::ranges::find(visible_, st.currentSong);
     if (current != visible_.end()) {
       song_ = static_cast<int>(current - visible_.begin());
+      chart_ = st.currentChart;
     }
-    chart_ = st.currentChart;
   }
   scrollToSelection_ = true;
   previewPath_.clear();
@@ -35,6 +57,10 @@ void SongSelectStage::rebuildFilter(AppState &st) {
   });
 
   for (int i = 0; i < static_cast<int>(st.library.songs.size()); ++i) {
+    if (!matchesMusicFilter(st.library.songs[i], st.library, filterScope_,
+                            packageFilter_)) {
+      continue;
+    }
     if (needle.empty()) {
       visible_.push_back(i);
       continue;
@@ -66,15 +92,21 @@ void SongSelectStage::reorder(AppState &st) {
 }
 
 void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
+  auto &saved = st.settings.librarySelection;
+  saved.filter = filterScope_;
+  saved.packageId = packageFilter_;
   if (visible_.empty()) {
     previewPath_.clear();
     st.audio.unload();
     return;
   }
   const auto &song = st.library.songs[visible_[song_]];
-  const auto preview = song.preview.empty()
+  saved.songKey = st.library.songKey(song);
+  saved.chartId = song.charts[chart_].mapId;
+  const auto &media = song.charts[chart_].media;
+  const auto preview = media.preview.empty()
                            ? ResourceId{}
-                           : st.library.resolve(song, song.preview);
+                           : st.library.resolve(song, media.preview);
   if (preview != previewPath_) {
     if (preview.empty()) {
       st.audio.unload();
@@ -111,6 +143,7 @@ void SongSelectStage::moveChart(int delta, AppState &st) {
     return;
   }
   chart_ = std::clamp(chart_ + delta, 0, static_cast<int>(s.charts.size()) - 1);
+  loadSelection(st);
 }
 
 void SongSelectStage::update(AppState &st, double dt) {
@@ -215,7 +248,7 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
           ascending_ = !ascending_;
         } else {
           order_ = order;
-          ascending_ = true;
+          ascending_ = order != SongOrder::Dynamix;
         }
         reorder(st);
       }
@@ -243,9 +276,7 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
 }
 
 void SongSelectStage::drawSongList(AppState &st) {
-  ImGui::PushFont(nullptr, 12);
-  ImGui::TextColored({.65f, .73f, .79f, 1}, "%zu 首曲目", visible_.size());
-  ImGui::PopFont();
+  drawPackageFilter(st);
   ImGui::PushStyleColor(ImGuiCol_ChildBg, {0, 0, 0, 0});
   ImGui::BeginChild("##songs", {0, 0});
   auto &io = ImGui::GetIO();
@@ -274,6 +305,113 @@ void SongSelectStage::drawSongList(AppState &st) {
     touchListActive_ = touchScrolling_ = false;
   }
   ImGui::EndChild();
+  ImGui::PopStyleColor();
+}
+
+void SongSelectStage::drawPackageFilter(AppState &st) {
+  const auto package =
+      std::ranges::find(st.library.packages, packageFilter_, &MusicPackage::id);
+  std::string label;
+  switch (filterScope_) {
+  case MusicFilter::All:
+    label = "全部";
+    break;
+  case MusicFilter::BuiltIn:
+    label = "内建";
+    break;
+  case MusicFilter::External:
+    label = "外部";
+    break;
+  case MusicFilter::Package:
+    label =
+        package == st.library.packages.end() ? packageFilter_ : package->name;
+    break;
+  }
+  const auto p = ImGui::GetCursorScreenPos();
+  const ImVec2 dimensions{ImGui::GetContentRegionAvail().x, ui::unit(34)};
+  const bool pressed = ImGui::InvisibleButton("##packageFilter", dimensions);
+  auto &draw = *ImGui::GetWindowDrawList();
+  ui::selectionSurface(draw, p, {p.x + dimensions.x, p.y + dimensions.y},
+                       IM_COL32(146, 236, 235, 255),
+                       filterScope_ != MusicFilter::All,
+                       ImGui::IsItemHovered());
+  const auto count = std::format("{} 首", visible_.size());
+  const auto countBounds = ui::textBounds(count, 12);
+  const float countX =
+      p.x + dimensions.x - ui::unit(32) - ui::unit(countBounds.width());
+  draw.PushClipRect(p, {countX - ui::unit(10), p.y + dimensions.y}, true);
+  ui::buttonContent(draw, p, {countX - p.x - ui::unit(10), dimensions.y},
+                    label.c_str(), 16, IM_COL32(219, 242, 245, 255));
+  draw.PopClipRect();
+  ui::buttonContent(draw, {countX, p.y},
+                    {ui::unit(countBounds.width()), dimensions.y},
+                    count.c_str(), 12, IM_COL32(164, 192, 204, 255));
+  const auto center =
+      ImVec2{p.x + dimensions.x - ui::unit(16), p.y + dimensions.y / 2};
+  draw.AddLine({center.x - ui::unit(4), center.y - ui::unit(2)},
+               {center.x, center.y + ui::unit(2)}, IM_COL32(219, 242, 245, 255),
+               ui::unit(1.5f));
+  draw.AddLine({center.x, center.y + ui::unit(2)},
+               {center.x + ui::unit(4), center.y - ui::unit(2)},
+               IM_COL32(219, 242, 245, 255), ui::unit(1.5f));
+  if (pressed) {
+    ImGui::OpenPopup("##musicPackages");
+  }
+  ImGui::SetNextWindowPos({p.x, p.y + dimensions.y + ui::unit(6)},
+                          ImGuiCond_Appearing);
+  ImGui::SetNextWindowSizeConstraints({dimensions.x, 0},
+                                      {dimensions.x, ui::unit(400)});
+  ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(12, 10));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 6));
+  if (ImGui::BeginPopup("##musicPackages")) {
+    ImGui::PushFont(nullptr, 16);
+    auto entry = [&](MusicFilter scope, const std::string &id,
+                     const std::string &name) {
+      ImGui::PushID(static_cast<int>(scope));
+      ImGui::PushID(id.c_str());
+      const auto row = ImGui::GetCursorScreenPos();
+      const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::unit(38)};
+      const bool selected = filterScope_ == scope && packageFilter_ == id;
+      if (ImGui::Selectable("##package", selected, 0, size)) {
+        filterScope_ = scope;
+        packageFilter_ = id;
+        rebuildFilter(st);
+        scrollToSelection_ = true;
+        loadSelection(st);
+      }
+      ui::buttonContent(*ImGui::GetWindowDrawList(), row, size, name.c_str(),
+                        16,
+                        selected ? IM_COL32(146, 236, 235, 255)
+                                 : IM_COL32(219, 242, 245, 255));
+      if (selected) {
+        ImGui::SetItemDefaultFocus();
+      }
+      ImGui::PopID();
+      ImGui::PopID();
+    };
+    entry(MusicFilter::All, {}, "全部");
+    entry(MusicFilter::BuiltIn, {}, "内建");
+    entry(MusicFilter::External, {}, "外部");
+    ImGui::Dummy(ui::size(0, 8));
+    ImGui::SeparatorText("内建音乐包");
+    for (const auto &item : st.library.packages) {
+      if (item.builtIn) {
+        entry(MusicFilter::Package, item.id, item.name);
+      }
+    }
+    ImGui::Dummy(ui::size(0, 8));
+    ImGui::SeparatorText("外部音乐包");
+    for (const auto &item : st.library.packages) {
+      if (!item.builtIn) {
+        entry(MusicFilter::Package, item.id, item.name);
+      }
+    }
+    ui::touchScroll();
+    ImGui::PopFont();
+    ImGui::EndPopup();
+  }
+  ImGui::PopStyleVar(2);
   ImGui::PopStyleColor();
 }
 
@@ -307,7 +445,9 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
                            {edge.x - ui::unit(8), pos.y + ui::unit(15)},
                            IM_COL32(146, 236, 235, 255));
   }
-  const auto detail = std::format("{}  /  {:.0f} BPM", song.author, song.bpm);
+  const auto detail =
+      std::format("{}  /  {:.0f} BPM", song.author,
+                  song.charts[i == song_ ? chart_ : 0].media.bpm);
   const auto y = ui::textPairY(song.name, 20, detail, 14, 74, 8);
   draw.AddText(ImGui::GetFont(), ui::unit(20),
                {pos.x + ui::unit(16), pos.y + ui::unit(y[0])},
@@ -321,9 +461,10 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
 
 void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
                                           float height) {
-  const int seconds = static_cast<int>(song.duration);
+  const auto &media = song.charts[chart_].media;
+  const int seconds = static_cast<int>(media.duration);
   const auto timing = std::format("{:02}:{:02}  /  {:.0f} BPM", seconds / 60,
-                                  seconds % 60, song.bpm);
+                                  seconds % 60, media.bpm);
   auto textSize = [&](ImFont *font, float size, const std::string &text,
                       float wrapWidth = 0.f) {
     ImGui::PushFont(font, size);
@@ -364,7 +505,8 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
   ImGui::Dummy(ui::size(0, 6));
 }
 
-void SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
+bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
+  bool changed = false;
   const float difficultyY = ImGui::GetCursorPosY();
   constexpr std::array names{"BASIC", "NORMAL", "HARD", "MEGA", "GIGA"};
   const float cardWidth = (width - ui::unit(40)) / 5;
@@ -377,10 +519,12 @@ void SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
     const int level = chart != song.charts.end() ? chart->level : -1;
     if (ui::difficulty(names[i], names[i], level, index == chart_,
                        {cardWidth, ui::unit(86)})) {
+      changed = chart_ != index;
       chart_ = index;
     }
   }
   ImGui::SetCursorPos({ui::unit(32), difficultyY + ui::unit(104)});
+  return changed;
 }
 
 bool SongSelectStage::drawGameOptions(GameOptions &options, float width) {
@@ -436,7 +580,9 @@ bool SongSelectStage::drawPreview(App &app) {
   const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
   const float height = ImGui::GetContentRegionAvail().y;
   drawSongInformation(song, width, height);
-  drawDifficulties(song, width);
+  if (drawDifficulties(song, width)) {
+    loadSelection(st);
+  }
   if (drawGameOptions(st.settings.gameOptions, width)) {
     app.saveSettings();
   }

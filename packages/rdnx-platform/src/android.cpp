@@ -6,6 +6,9 @@
 #include <string>
 
 namespace dnx::platform {
+std::filesystem::path musicPackagesDirectory() {
+  return settingsFile().parent_path() / "music-packages";
+}
 bool initializeVfs() {
   auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());

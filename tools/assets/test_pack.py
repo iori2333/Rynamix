@@ -4,78 +4,103 @@ import tempfile
 import unittest
 import zipfile
 
-from pack import build
-from prepare import prepare
+from pack import build, build_music_package, read_library
+from prepare import prepare, prepare_library
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8")
 
 
 class PackTests(unittest.TestCase):
-    def test_prepare_copies_versioned_runtime_assets(self):
+    def test_original_descending_indices_reverse_across_packages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary)
+            songs = [
+                {"dir": "new", "defaultOrder": 0},
+                {"dir": "middle", "defaultOrder": 5},
+                {"dir": "old", "defaultOrder": 9},
+            ]
+            write_json(source / "library.json", {"songs": songs})
+            for song in songs:
+                write_json(source / "songs" / song["dir"] / "song.json",
+                           {"id": song["dir"], "package": "Package1" if song["dir"] != "old" else None})
+            library = prepare_library(source)
+            self.assertEqual({song["id"]: song["defaultOrder"] for song in library["songs"]},
+                             {"new": 9, "middle": 4, "old": 0})
+            self.assertEqual(prepare_library(source), library)
+
+    def test_prepare_copies_and_uses_id_directories(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "assets"
             payloads = {
                 "endings/failed.json": b'{"texture":"title.png"}',
-                "endings/title.png": b"image",
-                "bgm/result.ogg": b"result BGM",
-                "bgm/unused.ogg": b"unused BGM",
-                "audio/hit_muted.wav": b"hit",
-                "library.json": b'{"songs":[]}',
-                "songs/Test/song.json": b"song metadata",
+                "endings/title.png": b"image", "bgm/result.ogg": b"result",
+                "bgm/unused.ogg": b"unused", "audio/hit_muted.wav": b"hit",
+                "library.json": b'{"songs":[{"dir":"Test","name":"Test","defaultOrder":1}]}',
+                "songs/Test/song.json": b'{"id":"test","package":null}',
             }
-            for path, data in payloads.items():
-                file = source / path
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_bytes(data)
+            for name, data in payloads.items():
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
             manifest = Path(temporary) / "roots.json"
-            manifest.write_text(json.dumps({"resources": [
-                "res://data/endings/failed.json", "res://audio/result.ogg",
-                "res://audio/hit_muted.wav",
-            ]}), encoding="utf-8")
+            write_json(manifest, {"resources": ["res://data/endings/failed.json", "res://audio/result.ogg", "res://audio/hit_muted.wav"]})
             output = source / "v1"
-            prepare(source, output, manifest)
-            self.assertEqual({path: (source / path).read_bytes() for path in payloads}, payloads)
+            bundles = Path(temporary) / "bundles"
+            prepare(source, output, manifest, bundles)
+            self.assertEqual({name: (source / name).read_bytes() for name in payloads}, payloads)
             self.assertEqual((output / "images/endings/title.png").read_bytes(), b"image")
-            self.assertEqual(json.loads((output / "data/endings/failed.json").read_bytes()),
-                             {"texture": "res://images/endings/title.png"})
-            self.assertEqual({path.name for path in (output / "audio").iterdir()},
-                             {"result.ogg", "hit_muted.wav"})
-            self.assertEqual((output / "songs/Test/song.json").read_bytes(), b"song metadata")
+            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit_muted.wav"})
+            descriptor = json.loads((bundles / "unclassified/package.json").read_bytes())
+            self.assertEqual(set(descriptor), {"id", "name", "author", "version", "songs"})
+            self.assertEqual(descriptor["songs"], ["test"])
+            self.assertEqual(descriptor["author"], "Dynamix")
+            self.assertEqual(json.loads((bundles / "unclassified/songs/test/song.json").read_bytes())["id"], "test")
 
-    def test_selected_dependency_closure_and_reproducibility(self):
+    def test_selective_core_and_external_archives(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "source"
-            files = {
-                "data/endings/failed.json": json.dumps({"title": {"texture": "res://images/endings/title.png"}}).encode(),
-                "images/endings/title.png": b"referenced texture",
-                "images/endings/unused.png": b"unused texture",
-                "songs/Test [_song_Test]/cover.png": b"cover",
-                "songs/Test [_song_Test]/audio.ogg": b"audio",
-                "songs/Test [_song_Test]/preview.ogg": b"preview",
-                "songs/Test [_song_Test]/chart.json": b"{}",
-                "original-apk.apk": b"unused original data",
-            }
-            for path, data in files.items():
-                file = source / path
-                file.parent.mkdir(parents=True, exist_ok=True)
-                file.write_bytes(data)
-            song = {"name": "Test", "dir": "Test [_song_Test]", "cover": "cover.png",
-                    "audio": "audio.ogg", "preview": "preview.ogg", "charts": [{"file": "chart.json"}]}
-            (source / "library.json").write_text(json.dumps({"version": 1, "songs": [song, {**song, "name": "Other", "dir": "Other"}]}), encoding="utf-8")
+            package = {"id": "test", "name": "Test Pack", "author": "Dynamix", "version": "1", "songs": ["_song_Test", "_song_Other"]}
+            write_json(source / "packages/index.json", {"version": 3, "packages": ["res://packages/test/package.json"]})
+            write_json(source / "packages/test/package.json", package)
+            for id, name in (("_song_Test", "Test"), ("_song_Other", "Other")):
+                folder = source / "packages/test/songs" / id
+                write_json(folder / "song.json", {"id": id, "name": name, "defaultOrder": 2 if name == "Test" else 1,
+                    "cover": "cover.png", "audio": "audio.ogg", "preview": "preview.ogg", "charts": [{"file": "chart.json"}]})
+                write_json(folder / "chart.json", {})
+                for file in ("cover.png", "audio.ogg", "preview.ogg"):
+                    (folder / file).write_bytes(name.encode())
+            write_json(source / "data/endings/failed.json", {"title": {"texture": "res://images/endings/title.png"}})
+            image = source / "images/endings/title.png"
+            image.parent.mkdir(parents=True, exist_ok=True)
+            image.write_bytes(b"referenced")
+            (image.parent / "unused.png").write_bytes(b"unused")
             manifest = root / "roots.json"
-            manifest.write_text(json.dumps({"version": 1, "resources": ["res://data/endings/failed.json"]}), encoding="utf-8")
+            write_json(manifest, {"resources": ["res://data/endings/failed.json"]})
             first, second = root / "first.rpak", root / "second.rpak"
             build(source, manifest, first, ["_song_Test"])
             build(source, manifest, second, ["Test"])
             self.assertEqual(first.read_bytes(), second.read_bytes())
             with zipfile.ZipFile(first) as archive:
-                self.assertEqual(set(archive.namelist()), {
-                    "data/endings/failed.json", "images/endings/title.png", "library.json", "resource-index.json",
-                    "songs/Test [_song_Test]/cover.png", "songs/Test [_song_Test]/audio.ogg",
-                    "songs/Test [_song_Test]/preview.ogg", "songs/Test [_song_Test]/chart.json",
-                })
-                self.assertEqual(json.loads(archive.read("library.json"))["songs"], [song])
-                self.assertEqual(archive.getinfo("songs/Test [_song_Test]/audio.ogg").compress_type, zipfile.ZIP_STORED)
-                self.assertEqual(archive.getinfo("data/endings/failed.json").compress_type, zipfile.ZIP_DEFLATED)
+                names = set(archive.namelist())
+                self.assertIn("images/endings/title.png", names)
+                self.assertNotIn("images/endings/unused.png", names)
+                self.assertFalse(any("_song_Other" in name for name in names))
+                self.assertEqual(json.loads(archive.read("packages/test/package.json"))["songs"], ["_song_Test"])
+                self.assertEqual(archive.getinfo("packages/test/songs/_song_Test/audio.ogg").compress_type, zipfile.ZIP_STORED)
+            external = root / "external.rpak"
+            build_music_package(source, external, "external.demo", "Demo", "Tester", "1.0", ["_song_Test"])
+            with zipfile.ZipFile(external) as archive:
+                self.assertEqual(set(json.loads(archive.read("package.json"))), {"id", "name", "author", "version", "songs"})
+                self.assertEqual(json.loads(archive.read("package.json"))["songs"], ["_song_Test"])
+                self.assertIn("songs/_song_Test/song.json", archive.namelist())
+                self.assertFalse(any(name.startswith(("fonts/", "images/", "data/")) for name in archive.namelist()))
+            build(source, manifest, second, [], package_ids=["test"])
+            with zipfile.ZipFile(second) as archive:
+                self.assertEqual(json.loads(archive.read("packages/test/package.json"))["songs"], ["_song_Other", "_song_Test"])
             with self.assertRaisesRegex(ValueError, "Unknown song selectors"):
                 build(source, manifest, second, ["unknown"])
 

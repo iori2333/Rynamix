@@ -30,7 +30,9 @@ void SettingsStage::draw(App &app) {
   ImGui::EndChild();
   ImGui::SetCursorPos({right - ui::unit(160), footerY});
   if (ui::choice("恢复默认", false, ui::size(160, 48))) {
+    const auto selection = st.settings.librarySelection;
     st.settings = {};
+    st.settings.librarySelection = selection;
     app.applySettings(true);
   }
   ImGui::End();

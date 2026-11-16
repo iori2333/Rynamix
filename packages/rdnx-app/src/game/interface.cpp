@@ -88,7 +88,8 @@ void Interface::processEvent(const SDL_Event &event) {
   ImGui_ImplSDL3_ProcessEvent(&event);
 }
 bool Interface::capturesKeyboard() const {
-  return ImGui::GetIO().WantTextInput ||
+  return ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) ||
+         ImGui::GetIO().WantTextInput ||
          (ImGui::GetIO().WantCaptureKeyboard && ImGui::IsAnyItemActive());
 }
 void Interface::beginFrame() {

@@ -51,19 +51,19 @@ assets/v1/
   audio/            hit_muted.wav、result.ogg
   fonts/            当前使用的两套字体
   data/             布局、校准、光效和动画数据
-  songs/            歌曲目录副本
-  library.json      曲库索引
+  packages/         按包 ID 分类，songs/<歌曲ID>/ 下存放歌曲定义和素材
+    index.json      内置包索引
 ```
 
-原有素材文件保持原位。整理脚本复制歌曲目录，按运行时清单复制公共素材，并在生成的动画 JSON 中写入图像资源 URI。
+原有素材文件保持原位。整理脚本按音乐包和歌曲 ID 复制歌曲目录，按运行时清单复制公共素材，并在生成的动画 JSON 中写入图像资源 URI。
 `v1` 是挂载源的版本目录，游戏内的资源 URI 不包含版本号。
 
 ## 按需打包
 
 `packages/rdnx-app/resources.json` 声明公共运行时资源入口，包括字体、场地、音符、HUD、评级、音效和结束动画。
 打包工具递归读取 JSON 中的 `res://` 引用，收集依赖闭包；结束动画的贴图也通过资源 URI 引用。
-曲目按曲库中的曲名、目录名或 `_song_…` ID 选择，自动收集封面、试听、音乐和谱面。
-包内的 `library.json` 只保留所选曲目。
+曲目按曲名或 `_song_…` ID 选择，自动收集封面、试听、音乐和谱面。
+包内的 `packages/index.json` 只引用所选音乐包，各包的 `package.json` 只列歌曲 ID。歌曲完整定义存放在 `songs/<ID>/song.json`。
 
 ```sh
 python tools/assets/pack.py --song _song_hemisphere --song _song_LastFarewell --output build/bin/resources.rpak
@@ -84,7 +84,7 @@ cmake -S . -B build "-DRDNX_PACK_SONGS=_song_hemisphere;_song_LastFarewell"
 cmake --build build --target pack-assets
 ```
 
-`RDNX_PACK_SONGS` 为空时选择全部曲目。Python 仅用于开发工具与测试，运行游戏不需要 Python。
+`RDNX_PACK_SONGS` 为空时使用 `RDNX_BUILTIN_PACKAGES`，默认是 `dynamix;dynamix.wave-test;dynamix.extra`。Python 仅用于开发工具与测试，运行游戏不需要 Python。
 
 桌面发布时设置 `-DRDNX_RESOURCE_SOURCE=resources.rpak`，将包与可执行文件一起分发。
 Android 将同一个包放入 APK 的 `assets/resources.rpak`。
@@ -94,3 +94,5 @@ Android 将同一个包放入 APK 的 `assets/resources.rpak`。
 `rdnx_resources` 验证目录/压缩包读取一致性、中文资源名、独立资源流定位、SDL 归档桥接、挂载优先级及虚拟目录。
 `rdnx_asset_pack` 验证依赖收集、曲库裁剪、未引用资源排除和可重复打包。
 实际运行验证使用 Hemisphere 和 Last farewell 两首歌。
+
+音乐包结构、歌曲媒体字段及外部包用法见 [音乐包与歌曲定义](music-packages.md)。所有运行时及打包 JSON 使用 2 空格缩进。

@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <cctype>
 #include <print>
+#include <stdexcept>
 #include <string_view>
 
 #include "dnx/json.h"
+#include "dnx/music_package.h"
 
 namespace dnx {
 
@@ -60,34 +62,24 @@ std::vector<Note> readNotes(const nlohmann::json &data) {
 }
 } // namespace
 
-ResourceId Library::resolve(const SongEntry &song,
-                            const std::string &relative) const {
-  return root / song.dir / relative;
+std::string Library::songKey(const SongEntry &song) const {
+  return packages.at(song.packageIndex).id + "/" + song.id;
 }
 
-Library loadLibrary(const ResourceId &root, const ResourceId &indexFile) {
-  const auto index =
-      readJson(indexFile.empty() ? root.parent() / "library.json" : indexFile);
-  Library library{root, {}};
-  for (const auto &item : index.at("songs")) {
-    SongEntry song;
-    item.at("dir").get_to(song.dir);
-    item.at("name").get_to(song.name);
-    item.at("author").get_to(song.author);
-    item.at("genre").get_to(song.genre);
-    item.at("bpm").get_to(song.bpm);
-    item.at("cover").get_to(song.cover);
-    item.at("audio").get_to(song.audio);
-    item.at("preview").get_to(song.preview);
-    item.at("duration").get_to(song.duration);
-    item.at("defaultOrder").get_to(song.defaultOrder);
-    for (const auto &entry : item.at("charts")) {
-      song.charts.push_back({entry.at("file").get<std::string>(),
-                             entry.at("id").get<std::string>(),
-                             entry.at("difficulty").get<std::string>(),
-                             entry.at("level").get<int>()});
-    }
-    library.songs.push_back(std::move(song));
+ResourceId Library::resolve(const SongEntry &song,
+                            const std::string &relative) const {
+  return packages.at(song.packageIndex).songsRoot / song.id / relative;
+}
+
+Library loadLibrary(const ResourceId &indexFile) {
+  const auto index = readJson(indexFile);
+  if (index.at("version").get<int>() != 3) {
+    throw std::invalid_argument("Unsupported library format");
+  }
+  Library library{indexFile.parent(), {}, {}};
+  for (const auto &manifest : index.at("packages")) {
+    loadMusicPackage(library, ResourceId::fromUri(manifest.get<std::string>()),
+                     true);
   }
   std::ranges::sort(library.songs, {}, &SongEntry::name);
   return library;

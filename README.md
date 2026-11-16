@@ -10,7 +10,8 @@ packages/.clang-format      LLVM 默认 C/C++ 格式
 packages/                   rdnx 入口、rdnx-app 游戏实现、rdnx-platform 平台适配与测试
 third_party/CMakeLists.txt   第三方依赖汇总
 assets/                     原始与提取素材，保留原位
-assets/v1/                  复制整理后的运行资源：images、audio、fonts、data、songs
+assets/v1/                  内建运行资源：images、audio、fonts、data、packages
+bundles/                    外部音乐包 ZIP，启动时扫描，Git 忽略
 assets/Dynamix_3.20.01/      原始 APK
 build/bin/                  应用和测试可执行文件
 work/dnx320/                原始包解包内容
@@ -457,7 +458,7 @@ FAILED 淡出结束后立即结算并保持静音，不播放结算 BGM；未判
 动画素材通过 `uv pip install --python .venv/Scripts/python.exe numpy scipy` 安装提取依赖后，运行 `tools/extract/extract_endings.py` 导出。
 计分沿用三项权重和原版分项截断，评级按原版严格大于阈值计算；评级采用原 grade 字母、GradeLight 光束贴图及对应粒子参数。
 正常结算循环播放原 `bgm/result.ogg`，共用全局音量；鼠标或触摸可重试、返回选曲，R 重试，Enter / Esc 返回。
-`--song 176 --stage 3 --shot result.png --frames 50` 可生成该谱面的完整结算预览，并可叠加 TEST 参数。
+`--song 25 --stage 3 --shot result.png --frames 50` 可生成该谱面的完整结算预览，并可叠加 TEST 参数。
 
 设置页包含帧率、音量、全局音符流速和 AUTO 标识显示开关；隐藏标识不会关闭 Auto。
 中央、左右轨道共用同一流速设置，HUD 的 SPEED 显示该流速。
@@ -500,3 +501,5 @@ cmake --build build --target format-check
 
 资源统一使用 `res://` 标识符，通过 VFS 读取开发目录或按需生成的资源包。
 只打包运行时引用的公共素材及选定曲目，使用方式见 [资源系统](docs/resources.md)。
+
+内置音乐包由 `assets/v1/packages/index.json` 列出，目前为 Dynamix、Wave Test 和 Dynamix Extra。外部音乐包与每谱面音源配置见 [音乐包说明](docs/music-packages.md)。

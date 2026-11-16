@@ -25,9 +25,11 @@ public:
   App();
   ~App(); // out-of-line so the unique_ptr<Stage> members may stay incomplete
 
-  // songsRoot may be omitted; the library index sits next to it.
-  bool init(const ResourceId &songsRoot = ResourceId("songs"),
-            const std::filesystem::path &settingsFile = {});
+  // The default catalog is at the resource root.
+  bool init(
+      const ResourceId &libraryIndex = ResourceId("packages/index.json"),
+      const std::filesystem::path &settingsFile = {},
+      const std::optional<std::filesystem::path> &musicPackages = std::nullopt);
   void run();
   void shutdown();
 

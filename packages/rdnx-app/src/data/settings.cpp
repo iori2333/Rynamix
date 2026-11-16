@@ -38,7 +38,8 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("particleDetail", ParticleDetail::More),
           data.value("gameplayBackgroundTransparency", 169.f / 255),
           data.value("hitSoundVolume", .5f),
-          data.value("gameOptions", GameOptions{})};
+          data.value("gameOptions", GameOptions{}),
+          data.value("librarySelection", LibrarySelection{})};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
@@ -49,7 +50,8 @@ void ViewerSettings::save(const std::filesystem::path &file) const {
                                    {"gameplayBackgroundTransparency",
                                     gameplayBackgroundTransparency},
                                    {"hitSoundVolume", hitSoundVolume},
-                                   {"gameOptions", gameOptions}}
+                                   {"gameOptions", gameOptions},
+                                   {"librarySelection", librarySelection}}
                         .dump(2) +
                     '\n';
   platform::writeFile(

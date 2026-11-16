@@ -1,5 +1,6 @@
 #include "dnx/app.h"
 #include "dnx/hit_sound.h"
+#include "dnx/music_package.h"
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
 #include "dnx/resources.h"
@@ -37,8 +38,9 @@ std::size_t chartCount(const Library &lib) {
 App::App() = default;
 App::~App() = default;
 
-bool App::init(const ResourceId &songsRoot,
-               const std::filesystem::path &settingsFile) {
+bool App::init(const ResourceId &libraryIndex,
+               const std::filesystem::path &settingsFile,
+               const std::optional<std::filesystem::path> &musicPackages) {
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
     std::println(stderr, "SDL_Init: {}", SDL_GetError());
     return false;
@@ -65,8 +67,11 @@ bool App::init(const ResourceId &songsRoot,
   state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
   std::println(stderr, "renderer ready");
 
-  // One ~380 KB index read instead of walking the tree and parsing every chart.
-  auto lib = loadLibrary(songsRoot);
+  // Resolve package manifests and song metadata through their own resource
+  // roots.
+  auto lib = loadLibrary(libraryIndex);
+  loadMusicPackages(lib, platform::discoverMusicPackages(musicPackages.value_or(
+                             platform::musicPackagesDirectory())));
   state_.library = std::move(lib);
   state_.libraryLoaded = true;
   std::println(stderr, "library: {} songs, {} charts",
@@ -80,7 +85,7 @@ bool App::init(const ResourceId &songsRoot,
   results_ = std::make_unique<ResultsStage>();
   select_ = std::make_unique<SongSelectStage>();
   gameplay_ = std::make_unique<GameplayStage>();
-  select_->enter(state_);
+  select_->restoreSelection(state_);
   std::println(stderr, "song select ready");
 
   return true;
@@ -131,9 +136,7 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   state_.chart.songName = song.name;
   state_.chart.difficulty = ref.difficulty;
   state_.chart.level = ref.level;
-  if (state_.chart.bpm <= 0) {
-    state_.chart.bpm = song.bpm;
-  }
+  state_.chart.bpm = ref.media.bpm;
 
   // Judge windows follow the chart's own LevelName, exactly as
   // CMapPlayer.<load>d__105::MoveNext does.
@@ -153,8 +156,8 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   state_.currentSong = songIndex;
   state_.currentChart = chartIndex;
 
-  if (!song.audio.empty()) {
-    state_.audio.load(state_.library.resolve(song, song.audio));
+  if (!ref.media.audio.empty()) {
+    state_.audio.load(state_.library.resolve(song, ref.media.audio));
     state_.audio.setRate(state_.playbackRate);
   } else {
     state_.audio.unload();
@@ -404,8 +407,12 @@ void App::drawFrame() {
   ResourceId cover;
   if (songIndex >= 0) {
     const auto &song = state_.library.songs[songIndex];
-    if (!song.cover.empty()) {
-      cover = state_.library.resolve(song, song.cover);
+    const int chartIndex = (stage_ == 0 || stage_ == 2)
+                               ? select_->selectedChartIndex()
+                               : state_.currentChart;
+    const auto &media = song.charts[chartIndex].media;
+    if (!media.cover.empty()) {
+      cover = state_.library.resolve(song, media.cover);
     }
   }
   presentation_.background(
@@ -556,6 +563,11 @@ bool App::screenshot(const std::string &outPath,
 }
 
 void App::shutdown() {
+  if (select_) {
+    auto saved = ViewerSettings::load(settingsPath_);
+    saved.librarySelection = state_.settings.librarySelection;
+    saved.save(settingsPath_);
+  }
   lifecycle_.reset();
   interface_.shutdown();
   results_.reset();

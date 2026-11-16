@@ -1,6 +1,7 @@
 #pragma once
 #include "dnx/frame_mode.h"
 #include "dnx/game_options.h"
+#include "dnx/library_selection.h"
 #include <filesystem>
 
 namespace dnx {
@@ -14,6 +15,7 @@ struct ViewerSettings {
   float gameplayBackgroundTransparency = 169.f / 255;
   float hitSoundVolume = .5f;
   GameOptions gameOptions;
+  LibrarySelection librarySelection;
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;
 };

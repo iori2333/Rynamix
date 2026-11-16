@@ -20,6 +20,8 @@ add_executable(rdnx-test-interface
   src/interface/sorting.cpp
   src/interface/pause.cpp
   src/interface/lifecycle.cpp
+  src/interface/music_packages.cpp
+  src/interface/chart_media.cpp
 )
 target_link_libraries(rdnx-test-interface PRIVATE rdnx-app)
 rdnx_target_defaults(rdnx-test-interface)
@@ -78,3 +80,27 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME rdnx_asset_pack COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/assets/test_pack.py")
   set_tests_properties(rdnx_resources rdnx_asset_pack PROPERTIES LABELS smoke)
 endif()
+
+if(Python3_Interpreter_FOUND)
+  set(RDNX_MUSIC_FIXTURES "${CMAKE_CURRENT_BINARY_DIR}/music-zip-fixtures")
+  add_custom_command(
+    OUTPUT "${RDNX_MUSIC_FIXTURES}/external/external.one.zip"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/data/make_music_packages.py" "${RDNX_MUSIC_FIXTURES}"
+    DEPENDS data/make_music_packages.py
+    VERBATIM
+  )
+  add_custom_target(rdnx-music-fixtures DEPENDS "${RDNX_MUSIC_FIXTURES}/external/external.one.zip")
+  rdnx_add_native_test(rdnx-test-music-packages src/music_packages.cpp rdnx-app rdnx_music_packages)
+  target_compile_definitions(rdnx-test-music-packages PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
+  target_compile_definitions(rdnx-test-interface PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
+  add_dependencies(rdnx-test-music-packages rdnx-music-fixtures)
+  add_dependencies(rdnx-test-interface rdnx-music-fixtures)
+  add_test(NAME rdnx_music_packages_ui COMMAND rdnx-test-interface --packages)
+  set_tests_properties(rdnx_music_packages PROPERTIES LABELS smoke)
+  set_tests_properties(rdnx_music_packages_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+endif()
+
+rdnx_add_native_test(rdnx-test-chart-media src/chart_media.cpp rdnx-app rdnx_chart_media)
+add_test(NAME rdnx_chart_media_ui COMMAND rdnx-test-interface --media)
+set_tests_properties(rdnx_chart_media PROPERTIES LABELS smoke)
+set_tests_properties(rdnx_chart_media_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")

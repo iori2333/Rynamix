@@ -3,7 +3,9 @@
 #include "dnx/chart.h"
 #include "dnx/json.h"
 #include "dnx/layout.h"
+#include "dnx/music_package.h"
 #include "dnx/pathutil.h"
+#include "dnx/platform.h"
 #include "dnx/resources.h"
 #include <SDL3/SDL.h>
 #include <cmath>
@@ -165,7 +167,14 @@ void previewAudio() {
 }
 
 void timing() {
-  const auto library = dnx::loadLibrary(dnx::ResourceId("songs"));
+  auto library = dnx::loadLibrary(dnx::ResourceId("packages/index.json"));
+  const auto sources = dnx::platform::discoverMusicPackages(
+      dnx::platform::musicPackagesDirectory());
+  const auto sample = std::ranges::find_if(sources, [](const auto &source) {
+    return dnx::platform::musicPackageId(source) == "dynamix.event-bundle-002";
+  });
+  check(sample != sources.end(), "Timing sample music package exists");
+  dnx::loadMusicPackages(library, std::span(&*sample, 1));
   dnx::Calibration calibration;
   calibration.load(dnx::gameAssets / "data" / "calibration.json");
   for (const auto &[name, expected] :
@@ -201,7 +210,7 @@ void timing() {
 }
 
 void corpus() {
-  const auto library = dnx::loadLibrary(dnx::ResourceId("songs"));
+  const auto library = dnx::loadLibrary(dnx::ResourceId("packages/index.json"));
   int count = 0;
   for (const auto index : {0, 10, 100}) {
     const auto &song = library.songs[index];

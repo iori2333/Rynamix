@@ -4,6 +4,9 @@
 #include <physfs.h>
 
 namespace dnx::platform {
+std::filesystem::path musicPackagesDirectory() {
+  return desktopMusicPackagesDirectory();
+}
 bool initializeVfs() { return PHYSFS_init(nullptr) != 0; }
 void mountDefaultResources(Vfs &vfs) { vfs.mount(desktopResourceSource()); }
 

@@ -1,9 +1,10 @@
 """Build a resource archive from runtime roots and selected library entries."""
 
 import argparse
+from contextlib import ExitStack
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import zipfile
 
 
@@ -25,52 +26,96 @@ def referenced_resources(value):
             yield from referenced_resources(child)
 
 
-def dependency_closure(source, roots):
+def dependency_closure(source, roots, package_directories):
     pending = list(roots)
-    files = set()
+    files = {}
     while pending:
         path = pending.pop()
         if path in files:
             continue
-        files.add(path)
+        parts = PurePosixPath(path).parts
+        if len(parts) > 2 and parts[0] == "packages" and parts[1] in package_directories:
+            file = package_directories[parts[1]].joinpath(*parts[2:])
+        else:
+            file = source / path
+        files[path] = file
         if path.endswith(".json"):
-            pending.extend(referenced_resources(read_json(source / path)))
+            pending.extend(referenced_resources(read_json(file)))
     return files
 
 
-def collect(source, manifest, selectors, all_songs):
-    roots = read_json(manifest)["resources"]
+def read_library(source, stack, bundles=None):
+    candidates = [(path.parent.name, path.parent) for path in sorted((source / "packages").glob("*/package.json"))]
+    if bundles is not None:
+        entries = list(bundles.iterdir())
+        directories = {path.name: path for path in entries if path.is_dir()}
+        selected = {name: path for name, path in directories.items() if (path / "package.json").is_file()}
+        for path in sorted(entries):
+            if path.is_file() and path.suffix.lower() == ".zip" and path.stem not in directories:
+                selected.setdefault(path.stem, path)
+        for name, path in sorted(selected.items()):
+            directory = path if path.is_dir() else zipfile.Path(stack.enter_context(zipfile.ZipFile(path)))
+            candidates.append((name, directory))
+    packages = []
+    songs = []
+    seen = set()
+    for name, directory in candidates:
+        manifest = read_json(directory / "package.json")
+        id = manifest["id"]
+        if id != name:
+            raise ValueError(f"Package ID does not match source name: {name}")
+        if id in seen:
+            raise ValueError(f"Duplicate package ID: {id}")
+        seen.add(id)
+        root = f"packages/{id}/songs"
+        packages.append({**{key: manifest[key] for key in ("id", "name", "author", "version")},
+                         "root": root, "manifest": f"res://packages/{id}/package.json", "directory": directory})
+        for song_id in manifest["songs"]:
+            metadata = read_json(directory / "songs" / song_id / "song.json")
+            songs.append({**metadata, "package": id})
+    return {"version": 3, "packages": packages, "songs": songs}
+
+
+def collect(source, manifest, selectors, all_songs, stack, package_ids=(), include_core=True, bundles=None):
+    roots = read_json(manifest)["resources"] if include_core else []
     files = {uri.removeprefix("res://") for uri in roots}
 
-    library = read_json(source / "library.json")
-    # Directory names contain stable song IDs from the original library.
+    library = read_library(source, stack, bundles)
     selected = []
+    package_roots = {package["id"]: package["root"] for package in library["packages"]}
     unmatched = set(selectors)
+    unknown_packages = set(package_ids) - {package["id"] for package in library["packages"]}
+    if unknown_packages:
+        raise ValueError("Unknown package IDs: " + ", ".join(sorted(unknown_packages)))
     for song in library["songs"]:
-        keys = {song["name"], song["dir"]}
-        if "[_song_" in song["dir"]:
-            keys.add(song["dir"].rsplit("[", 1)[1].removesuffix("]"))
+        keys = {song["id"], song["name"]}
         matches = keys.intersection(selectors)
-        if all_songs or matches:
+        if all_songs or matches or song["package"] in package_ids:
             selected.append(song)
             unmatched.difference_update(matches)
-            base = "songs/" + song["dir"] + "/"
-            files.update(base + song[key] for key in ("cover", "audio", "preview") if song[key])
+            base = package_roots[song["package"]] + "/" + song["id"] + "/"
+            files.add(base + "song.json")
+            for key in ("cover", "audio", "preview"):
+                values = song[key] if isinstance(song[key], list) else [song[key]]
+                files.update(base + value for value in values if value)
             files.update(base + chart["file"] for chart in song["charts"])
     if unmatched:
         raise ValueError("Unknown song selectors: " + ", ".join(sorted(unmatched)))
     library["songs"] = selected
-    return dependency_closure(source, files), library
+    selected_packages = {song["package"] for song in selected}
+    library["packages"] = [package for package in library["packages"] if package["id"] in selected_packages]
+    return dependency_closure(source, files, {package["id"]: package["directory"] for package in library["packages"]}), library
 
 
-def build(source, manifest, output, selectors, all_songs=False):
-    files, library = collect(source, manifest, selectors, all_songs)
-    payloads = {path: source / path for path in sorted(files)}
+def write_archive(output, files, generated):
+    payloads = dict(sorted(files.items()))
     output.parent.mkdir(parents=True, exist_ok=True)
     records = []
     with zipfile.ZipFile(output, "w", allowZip64=True) as archive:
         def write(path, data):
             # Fixed timestamps/order make the archive reproducible.
+            if path.endswith(".json"):
+                data = (json.dumps(json.loads(data), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
             info = zipfile.ZipInfo(path, date_time=(1980, 1, 1, 0, 0, 0))
             info.create_system = 3
             info.compress_type = zipfile.ZIP_DEFLATED if path.endswith((".json", ".ttf")) else zipfile.ZIP_STORED
@@ -80,14 +125,46 @@ def build(source, manifest, output, selectors, all_songs=False):
 
         for path, file in payloads.items():
             write(path, file.read_bytes())
-        write("library.json", (json.dumps(library, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
+        for path, data in sorted(generated.items()):
+            write(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         index = {"version": 1, "resources": records}
         info = zipfile.ZipInfo("resource-index.json", date_time=(1980, 1, 1, 0, 0, 0))
         info.create_system = 3
         info.external_attr = 0o100644 << 16
         info.compress_type = zipfile.ZIP_DEFLATED
-        archive.writestr(info, json.dumps(index, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    return len(library["songs"]), len(records), sum(record["size"] for record in records)
+        archive.writestr(info, json.dumps(index, ensure_ascii=False, indent=2).encode("utf-8"))
+    return len(records), sum(record["size"] for record in records)
+
+
+def build(source, manifest, output, selectors, all_songs=False, package_ids=(), bundles=None):
+    with ExitStack() as stack:
+        files, library = collect(source, manifest, selectors, all_songs, stack, package_ids, bundles=bundles)
+        generated = {"packages/index.json": {"version": 3, "packages": [package["manifest"] for package in library["packages"]]}}
+        for package in library["packages"]:
+            songs = [song for song in library["songs"] if song["package"] == package["id"]]
+            generated[f"packages/{package['id']}/package.json"] = package_manifest(package, songs)
+        count, size = write_archive(output, files, generated)
+    return len(library["songs"]), count, size
+
+
+def package_manifest(metadata, songs):
+    return {**{key: metadata[key] for key in ("id", "name", "author", "version")}, "songs": [song["id"] for song in sorted(songs, key=lambda song: (song.get("defaultOrder", float("inf")), song["id"]))]}
+
+
+def build_music_package(source, output, package_id, name, author, version,
+                        selectors=(), package_ids=(), bundles=None):
+    with ExitStack() as stack:
+        files, library = collect(source, None, selectors, False, stack, package_ids, include_core=False, bundles=bundles)
+        songs = library["songs"]
+        manifest = package_manifest({"id": package_id, "name": name, "author": author, "version": version}, songs)
+        mappings = {}
+        for song in songs:
+            prefix = f"packages/{song['package']}/songs/{song['id']}/"
+            for path, file in files.items():
+                if path.startswith(prefix):
+                    mappings[f"songs/{song['id']}/" + path[len(prefix):]] = file
+        count, size = write_archive(output, mappings, {"package.json": manifest})
+    return len(songs), count, size
 
 
 def main():
@@ -95,11 +172,14 @@ def main():
     parser.add_argument("--source", type=Path, default=REPOSITORY / "assets/v1")
     parser.add_argument("--manifest", type=Path, default=REPOSITORY / "packages/rdnx-app/resources.json")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--bundles", type=Path)
     selection = parser.add_mutually_exclusive_group(required=True)
-    selection.add_argument("--song", action="append", help="Exact song name, directory, or _song_ID; repeatable")
+    selection.add_argument("--song", action="append", help="Exact song name or _song_ID; repeatable")
     selection.add_argument("--all-songs", action="store_true")
+    selection.add_argument("--package", action="append", help="Music package ID; repeatable")
+    selection.add_argument("--core-only", action="store_true", help="Only common runtime assets, without songs")
     args = parser.parse_args()
-    songs, count, size = build(args.source, args.manifest, args.output, args.song or [], args.all_songs)
+    songs, count, size = build(args.source, args.manifest, args.output, args.song or [], args.all_songs, args.package or [], args.bundles)
     print(f"{args.output}: {songs} songs, {count} resources, {size:,} source bytes -> {args.output.stat().st_size:,} archive bytes")
 
 

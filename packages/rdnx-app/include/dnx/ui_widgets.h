@@ -1,6 +1,7 @@
 #pragma once
 #include "dnx/ui.h"
 #include <array>
+#include <optional>
 #include <string_view>
 namespace dnx::ui {
 enum class Icon {
@@ -23,6 +24,9 @@ struct TextBounds {
 };
 TextBounds textBounds(std::string_view text, float size,
                       ImFont *font = nullptr);
+void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
+                   const char *label, float fontSize, ImU32 color,
+                   std::optional<Icon> type = std::nullopt);
 std::array<float, 2> textPairY(std::string_view title, float titleSize,
                                std::string_view detail, float detailSize,
                                float height, float gap);

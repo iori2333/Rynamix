@@ -8,6 +8,8 @@ add_library(rdnx-app STATIC
   src/data/json.cpp
   src/data/judgment.cpp
   src/data/layout.cpp
+  src/data/library_selection.cpp
+  src/data/music_package.cpp
   src/data/note_geometry.cpp
   src/data/settings.cpp
   src/game/app.cpp

@@ -154,7 +154,8 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(backgroundPixel(0) == backgroundPixel(1),
          "gameplay background setting leaves the selection background "
          "unchanged");
-  expect(app.loadChartAt(176, 0), "one representative background chart loads");
+  expect(app.loadChartAt(sampleSong(app), 0),
+         "one representative background chart loads");
   app.setStage(1);
   state.nowBars = -100;
   state.playing = false;

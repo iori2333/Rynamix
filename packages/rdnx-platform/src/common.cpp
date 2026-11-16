@@ -1,12 +1,48 @@
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
 #include "platform_internal.h"
+#include <algorithm>
+#include <map>
 #include <mutex>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 namespace dnx::platform {
+std::filesystem::path desktopMusicPackagesDirectory() {
+  const auto directory = pathFromUtf8(DNX_MUSIC_PACKAGES_DIR);
+  return directory.is_absolute() ? directory
+                                 : pathFromUtf8(SDL_GetBasePath()) / directory;
+}
+std::string musicPackageId(const std::filesystem::path &source) {
+  return pathToUtf8(std::filesystem::is_directory(source) ? source.filename()
+                                                          : source.stem());
+}
+std::vector<std::filesystem::path>
+discoverMusicPackages(const std::filesystem::path &directory) {
+  std::filesystem::create_directories(directory);
+  std::map<std::string, std::filesystem::path> selected;
+  for (const auto &entry : std::filesystem::directory_iterator(directory)) {
+    if (entry.is_directory()) {
+      if (std::filesystem::is_regular_file(entry.path() / "package.json")) {
+        selected.insert_or_assign(pathToUtf8(entry.path().filename()),
+                                  entry.path());
+      }
+    } else if (entry.is_regular_file() &&
+               SDL_strcasecmp(pathToUtf8(entry.path().extension()).c_str(),
+                              ".zip") == 0 &&
+               !std::filesystem::is_directory(directory /
+                                              entry.path().stem())) {
+      selected.try_emplace(pathToUtf8(entry.path().stem()), entry.path());
+    }
+  }
+  std::vector<std::filesystem::path> sources;
+  for (const auto &[id, source] : selected) {
+    sources.push_back(source);
+  }
+  return sources;
+}
+
 std::filesystem::path desktopResourceSource() {
   const auto source = pathFromUtf8(DNX_RESOURCE_SOURCE);
   return source.is_absolute() ? source
