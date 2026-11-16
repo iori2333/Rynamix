@@ -1,0 +1,25 @@
+# ---- build outputs -------------------------------------------------------
+build/
+viewer/build/
+out/
+*.exe
+*.dll
+*.pdb
+*.ilk
+*.obj
+
+# ---- Python --------------------------------------------------------------
+.venv/
+__pycache__/
+*.py[cod]
+
+# ---- extracted / downloaded data ----------------------------------------
+# assets/ holds the extracted game data (several GB) and the source APKs.
+# It is reproducible from the APK with tools/extract, so it stays out of git.
+assets/
+work/
+
+# ---- editor --------------------------------------------------------------
+.vscode/
+.idea/
+*.swp
