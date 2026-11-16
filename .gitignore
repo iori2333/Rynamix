@@ -1,6 +1,5 @@
 # ---- build outputs -------------------------------------------------------
 build/
-viewer/build/
 out/
 *.exe
 *.dll

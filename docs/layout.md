@@ -11,9 +11,9 @@
 .venv/Scripts/python.exe tools/extract/extract_calibration.py
 ```
 
-`viewer/assets/layout.json` 包含场景、预制体的世界变换，以及精灵名称、原始尺寸、
+`assets/layout.json` 包含场景、预制体的世界变换，以及精灵名称、原始尺寸、
 轴心、颜色和 CNoteMovement 字段。变换导出会应用父节点旋转。
-`viewer/assets/hud` 中的 PNG 恢复精灵透明边距；`effects.json` 记录粒子预制体参数。
+`assets/hud` 中的 PNG 恢复精灵透明边距；`effects.json` 记录粒子预制体参数。
 
 ## 坐标与区域
 
@@ -44,7 +44,7 @@ chartBars = audioSeconds * barPerMin / 60 + timeOffset
 
 CMapPlayer.setMapAsset @ `0x1453378..0x14533D4` 先读取谱面偏移，再用
 `CMapCalibrationList` 按歌曲 id、谱面 id 依次覆盖。二者为替换关系，不是相加。
-校准表来自同版本 CDN `_mapcal`，导出为 `viewer/assets/calibration.json`。
+校准表来自同版本 CDN `_mapcal`，导出为 `assets/calibration.json`。
 例如 Last farewell 的原始值为 0.933，而生效值为 0.05075；Hemisphere 生效值为
 0.611166656。启动、跳转和重播均使用覆盖后的值。
 
@@ -168,10 +168,12 @@ CMP_RegionMixer.notePerfect @ `0x1461368..0x146139c` 同样使用 `position × 1
 
 ## 模块与验证
 
-- `dnx_data`：nlohmann/json、曲库与谱面读取、场景数据、轨道几何。
-- `dnx_audio`：SDL3_mixer，管理设备、解码音轨、暂停、跳转与速度。
-- `dnx_render`：SDL3 / SDL3_ttf / stb，场地、音符与光效绘制。
-- `dnxviewer`：选曲、输入和播放控制。
+- `rdnx-data`：nlohmann/json、曲库与谱面读取、场景数据、轨道几何。
+- `rdnx-audio`：SDL3_mixer，管理设备、解码音轨、暂停、跳转与速度。
+- `rdnx-render`：SDL3 / Dear ImGui / stb，场地、音符、控件与光效绘制。
+- `rdnx-app`：选曲、设置、游玩与结算页面、输入和播放控制。
+- `rdnx`：命令行与跨平台程序入口。
+- `rdnx-tests`：原生音频、渲染、交互与谱面定向验证。
 
 验证选用三张代表谱面：((unidentified new entry)) NORMAL、Absolute Zero NORMAL、
 Distance NORMAL；音频检查使用 44100 Hz / 48000 Hz 短 WAV，覆盖暂停、续播、
@@ -230,7 +232,7 @@ FC / AP 到达展示终点后不再提交任何动画网格与遮罩，等待音
 `spawnLead = 1 / (2 * DROP_SPEED)`；实际生成音符也更新 lastSpawnTime，因此连续音符不会反复提示，Sub 尾端只更新生成计时。
 
 两个区域共用 `sharedassets3.assets` 的 AnimationClip 90，名为 `_anim_pad_line_flick`，时长 1 秒。
-`tools/extract/extract_side_cue.py` 提取逐阶跃曲线到 `viewer/assets/hud/side_cue.json`：
+`tools/extract/extract_side_cue.py` 提取逐阶跃曲线到 `assets/hud/side_cue.json`：
 0、7/60、14/60、21/60、28/60、35/60、42/60 秒交替设置判定线 RGB 为 1/0，同时反向切换外侧 Black 节点。
 Black 在预制体中默认关闭，动画结束保持关闭，判定线恢复白色。
 运行时由独立 `SideCue` 调度；定位谱面时与滑板位置一起重建当前提示阶段。

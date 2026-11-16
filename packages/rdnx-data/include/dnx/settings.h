@@ -1,0 +1,20 @@
+#pragma once
+#include "dnx/frame_mode.h"
+#include "dnx/game_options.h"
+#include <filesystem>
+
+namespace dnx {
+enum class ParticleDetail { Off = 0, More = 1, Less = 3 };
+struct ViewerSettings {
+  FrameMode frameMode = FrameMode::VSync;
+  float volume = 1.f;
+  float scrollSpeed = 1.f;
+  bool apFcIndicator = true;
+  ParticleDetail particleDetail = ParticleDetail::More;
+  float gameplayBackgroundTransparency = 169.f / 255;
+  float hitSoundVolume = .5f;
+  GameOptions gameOptions;
+  static ViewerSettings load(const std::filesystem::path &file);
+  void save(const std::filesystem::path &file) const;
+};
+} // namespace dnx

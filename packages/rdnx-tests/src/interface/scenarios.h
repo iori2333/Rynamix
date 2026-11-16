@@ -1,0 +1,12 @@
+#pragma once
+#include "dnx/app.h"
+#include <filesystem>
+
+void expect(bool condition, const char *message);
+void click(dnx::App &app, float x, float y, bool touch = false,
+           Uint8 button = SDL_BUTTON_LEFT);
+void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile);
+void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile);
+void runNavigation(dnx::App &app, const std::filesystem::path &settingsFile);
+void runSorting(dnx::App &app, const std::filesystem::path &settingsFile);
+void runPause(dnx::App &app, const std::filesystem::path &settingsFile);

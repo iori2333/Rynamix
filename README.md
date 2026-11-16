@@ -5,18 +5,22 @@
 ## 目录结构
 
 ```
-assets/Dynamix_3.20.01/      原始 APK（base + split_config.arm64_v8a + split_UnityDataAssetPack）
-assets/Dynamix_3.20.01_extracted/   提取产物（交付内容，见下）
-work/dnx320/arm64/           解包后的 arm64 split（保留 libil2cpp.so，供 arm64_dis.py 用）
-work/il2cpp/                 Il2CppDumper 输出（dump.cs / DummyDll / script.json）
-work/cdn/                    从 CDN 下载的 bundle 与 manifest 缓存（保留，避免重复下载）
-tools/extract/               提取与下载脚本
-tools/il2cppdumper/          Il2CppDumper
-tools/vgmstream/             vgmstream（FSB5 解码）
-docs/gameplay.md             玩法 / 判定 / 计分机制
+CMakeLists.txt              根构建入口
+packages/.clang-format      LLVM 默认 C/C++ 格式
+packages/                   rdnx-* 模块，每个模块包含 CMakeLists.txt、src、include
+third_party/CMakeLists.txt   第三方依赖汇总
+assets/                     统一运行资源：songs、bgm、fonts、hud、endings、audio 等
+assets/Dynamix_3.20.01/      原始 APK
+build/bin/                  应用和测试可执行文件
+work/dnx320/                原始包解包内容
+work/il2cpp/                Il2CppDumper 输出与反编译数据
+work/cdn/                   CDN bundle 与 manifest 缓存
+tools/extract/              素材和谱面提取脚本
+tools/audio/                原创打击音效生成脚本
+docs/                       玩法、布局与开发说明
 ```
 
-产物一览（全部在 `assets/Dynamix_3.20.01_extracted/` 下）：
+产物一览（全部在 `assets/` 下）：
 
 | 路径 | 内容 | 数量 |
 |---|---|---|
@@ -27,7 +31,8 @@ docs/gameplay.md             玩法 / 判定 / 计分机制
 | | 试听 | 537 |
 | | 动态背景（BGA） | 88 套（603 sprite / 313 texture / 126 clip） |
 | `images/` | 活动/角色美术、UI | 5395 sprite + 88 texture |
-| `bgm/` | BGM 与音效 | 26 |
+| `bgm/` | BGM 与原版音效 | 26 |
+| `fonts/`、`hud/`、`endings/`、`audio/` | 界面字体、光效、结束动画与原创打击音 | — |
 | `raw/` | APK 原始配置文本 | 4 |
 | `logs/` | 历次提取日志 | 3 |
 | `builtin_index.json` | APK 内建曲绘/试听索引 | — |
@@ -83,9 +88,9 @@ uv venv .venv && uv pip install --python .venv/Scripts/python.exe UnityPy Pillow
 - APK 内的音频只有 450 条：**424 个 `_preview_*` 试听** + 26 个 BGM/音效，
   **没有完整曲目**；完整曲目全部走 CDN，见第三节。
 - 这个原始转储**不必保留**：曲绘/音频/试听由第三节的 `organize_songs.py` 输出到
-  `assets/Dynamix_3.20.01_extracted/songs/`，美术与 UI 由第六节输出到
-  `assets/Dynamix_3.20.01_extracted/images/`，BGM 由第四节输出到
-  `assets/Dynamix_3.20.01_extracted/bgm/`。第一次跑完后删掉
+  `assets/songs/`，美术与 UI 由第六节输出到
+  `assets/images/`，BGM 由第四节输出到
+  `assets/bgm/`。第一次跑完后删掉
   `work/dump/datapack`、`work/dump/data` 可省 2 GB。
 
 ## 二、下载游戏内附加数据
@@ -157,7 +162,7 @@ bundle 命名：
 
 ```bash
 # 全部 562 首
-.venv/Scripts/python.exe -I tools/extract/organize_songs.py --out assets/Dynamix_3.20.01_extracted/songs --jobs 8
+.venv/Scripts/python.exe -I tools/extract/organize_songs.py --out assets/songs --jobs 8
 
 # 只处理匹配的曲目（匹配曲名或 song id）
 .venv/Scripts/python.exe -I tools/extract/organize_songs.py --song Cosmic --song Horloge
@@ -179,13 +184,13 @@ bundle 命名：
 APK 内建部分单独建索引：
 
 ```bash
-.venv/Scripts/python.exe -I tools/extract/builtin_index.py   # -> assets/Dynamix_3.20.01_extracted/builtin_index.json
+.venv/Scripts/python.exe -I tools/extract/builtin_index.py   # -> assets/builtin_index.json
 ```
 
 输出结构（无论来源都一致）：
 
 ```
-assets/Dynamix_3.20.01_extracted/songs/
+assets/songs/
 └── Cosmic Pulse [_song_CosmicPulse]/
     ├── song.json                     曲名 / 作者 / BPM / 曲风 / 难度表 / 来源
     ├── cover/_ocover_CosmicPulse.png 裁切好的曲绘（1024×576）
@@ -231,7 +236,7 @@ assets/Dynamix_3.20.01_extracted/songs/
 ```
 
 ```
-assets/Dynamix_3.20.01_extracted/bgm/
+assets/bgm/
 ├── index.json                清单（时长、文件名）
 ├── intro_Loop able.ogg       标题/开场循环  118s
 ├── Calibration157.ogg        校准          118s
@@ -243,7 +248,7 @@ assets/Dynamix_3.20.01_extracted/bgm/
 └── DNX_*.ogg                 按钮/选择/奖励等短音效
 ```
 
-这些不是曲目，所以不套 `assets/Dynamix_3.20.01_extracted/songs` 的目录结构，单独平铺存放。`--include-preview`
+这些不是曲目，所以不套 `assets/songs` 的目录结构，单独平铺存放。`--include-preview`
 可以把 424 个曲目试听也一并导出。
 
 另外确认过：CDN 上除歌曲包外没有其它音频，`common` 里的 `D_hits_the_wall`
@@ -296,7 +301,7 @@ BGA。已识别并移除：
 | 夜奏流 | 2 GO / 1 渲染器 / `_ocover__p4_NightRains` |
 
 ```bash
-.venv/Scripts/python.exe -I tools/extract/classify_bga.py          # 生成 assets/Dynamix_3.20.01_extracted/bga_report.json
+.venv/Scripts/python.exe -I tools/extract/classify_bga.py          # 生成 assets/bga_report.json
 .venv/Scripts/python.exe -I tools/extract/classify_bga.py --remove  # 删除占位场景
 ```
 
@@ -314,13 +319,13 @@ BGA。已识别并移除：
 ```bash
 .venv/Scripts/python.exe -I tools/extract/extract_images.py \
     --bundle work/dnx320/split_UnityDataAssetPack/assets/bin/Data/datapack.unity3d \
-    --out assets/Dynamix_3.20.01_extracted/images
+    --out assets/images
 ```
 
 输出：
 
 ```
-assets/Dynamix_3.20.01_extracted/images/
+assets/images/
 ├── sprites/      5395 张（活动/角色美术、UI 组件）
 ├── textures/     88 张散图（角色背景、法线、粒子贴图等）
 └── manifest.json 按体积排序的清单
@@ -330,9 +335,9 @@ assets/Dynamix_3.20.01_extracted/images/
 
 | 规则 | 数量 | 原因 |
 |---|---|---|
-| `_ocover_*` / `_cover_*` | 494 | 曲绘已在 `assets/Dynamix_3.20.01_extracted/songs/*/cover/`，且图上印着曲名与作者名 |
+| `_ocover_*` / `_cover_*` | 494 | 曲绘已在 `assets/songs/*/cover/`，且图上印着曲名与作者名 |
 | `_name_*` / `_aname_*` / `_sort_title_*` / `_shop_words_*` / `_title_*` | 552 | 曲名、作者名、商店文案等文字图，不是美术资源 |
-| `*_BackGround_*sheet*` / `_bg_*` / `bga_*` | 902 | BGA 分层素材已在 `assets/Dynamix_3.20.01_extracted/songs/*/bga/` |
+| `*_BackGround_*sheet*` / `_bg_*` / `bga_*` | 902 | BGA 分层素材已在 `assets/songs/*/bga/` |
 | `sactx-*` 图集页 | 1255 | 裁剪用中间产物 |
 | 小于 48px | 511 | 占位色块、1px 遮罩 |
 | `Font Texture` | 3 | 内嵌字体图集，无数据 |
@@ -348,9 +353,9 @@ assets/Dynamix_3.20.01_extracted/images/
 
 ## 七、辅助脚本
 
-- `tools/extract/summarize_songs.py --songs assets/Dynamix_3.20.01_extracted/songs` — 扫描所有 `song.json`，生成
+- `tools/extract/summarize_songs.py --songs assets/songs` — 扫描所有 `song.json`，生成
   `index.json`（曲目总表）和 `report.txt`（覆盖率报告：缺曲绘/音频/试听/谱面的曲目）。
-- `tools/extract/builtin_index.py` — 为 APK 内建曲绘与试听建索引（`assets/Dynamix_3.20.01_extracted/builtin_index.json`）。
+- `tools/extract/builtin_index.py` — 为 APK 内建曲绘与试听建索引（`assets/builtin_index.json`）。
 - `tools/extract/inventory.py <bundle>` — 统计对象类型、大小、名字，排查用。
 - `tools/extract/extract_bga.py` — 单独重跑动态背景提取（`--song`、`--dry-run`、`--limit`）。
 - `tools/extract/extract_bgm.py` — 单独重跑 BGM/音效提取（`--include-preview` 含曲目试听）。
@@ -403,9 +408,9 @@ tools/il2cppdumper/Il2CppDumper.exe \
 .venv/Scripts/python.exe tools/extract/extract_side_cue.py
 .venv/Scripts/python.exe tools/audio/create_hitsound.py
 .venv/Scripts/python.exe tools/extract/build_library.py
-cmake -S viewer -B viewer/build -DCMAKE_BUILD_TYPE=Release
-cmake --build viewer/build -j 8
-viewer/build/dnxviewer.exe
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j 8
+build/bin/rdnx.exe
 ```
 
 Enter 进入谱面，Space 暂停/续播，R 重播，↑/↓ 前后跳转 5 秒，
@@ -471,13 +476,22 @@ GUI 使用 [Dear ImGui 1.92.5](https://github.com/ocornut/imgui/releases/tag/v1.
 
 实现与反编译对应关系见 [docs/layout.md](docs/layout.md)。JSON 使用随仓库提供的
 [nlohmann/json 3.12.0](https://github.com/nlohmann/json/releases/tag/v3.12.0)，
-音频、字体与绘制分别使用 SDL3_mixer、SDL3_ttf、SDL3。
+音频使用 SDL3_mixer，文字与控件统一使用 Dear ImGui，绘制使用 SDL3。
 
 少量代表谱面与音频功能验证：
 
 ```powershell
-cmake -S viewer -B viewer/build -DBUILD_TESTING=ON
-cmake --build viewer/build -j 8
-ctest --test-dir viewer/build -R "^viewer_interface$" --output-on-failure
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build -j 8
+ctest --test-dir build -L smoke --output-on-failure
 # 定向检查音乐对齐或流速时分别选择 viewer_timing / viewer_scroll
 ```
+
+格式化和格式检查仅处理 `packages/rdnx-*/src`、`packages/rdnx-*/include` 的 C/C++ 文件：
+
+```powershell
+cmake --build build --target format
+cmake --build build --target format-check
+```
+
+模块与开发命令见 [docs/development.md](docs/development.md)。

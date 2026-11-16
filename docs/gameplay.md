@@ -18,7 +18,7 @@
 最后一个音符在第 98 小节，`98 / 38.75 × 60 = 151.74 s`，音频 153.21 s，
 差的 1.5 s 是尾奏。对得上。
 
-导出到 `assets/Dynamix_3.20.01_extracted/songs/*/maps/*.json` 的 `m_time` 保留原始小节号，没有换算成秒。
+导出到 `assets/songs/*/maps/*.json` 的 `m_time` 保留原始小节号，没有换算成秒。
 换算公式：
 
 ```

@@ -1,0 +1,554 @@
+#include "dnx/app.h"
+#include "dnx/hit_sound.h"
+#include "dnx/pathutil.h"
+#include "dnx/resources.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <print>
+#include <stdexcept>
+#include <string_view>
+
+#include "dnx/stage_gameplay.h"
+#include "dnx/stage_results.h"
+#include "dnx/stage_settings.h"
+#include "dnx/stage_songselect.h"
+
+namespace dnx {
+
+namespace {
+constexpr int kWinW = 1280;
+constexpr int kWinH = 720;
+float pageShade(int stage, const ViewerSettings &settings) {
+  return stage == 1 ? settings.gameplayBackgroundTransparency * 255 : 190.f;
+}
+
+std::size_t chartCount(const Library &lib) {
+  std::size_t n = 0;
+  for (const auto &s : lib.songs) {
+    n += s.charts.size();
+  }
+  return n;
+}
+} // namespace
+
+App::App() = default;
+App::~App() = default;
+
+bool App::init(const std::string &songsRoot,
+               const std::filesystem::path &settingsFile) {
+  SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
+    std::println(stderr, "SDL_Init: {}", SDL_GetError());
+    return false;
+  }
+
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
+  state_.audio.init();
+  const std::unique_ptr<char, decltype(&SDL_free)> preferenceDirectory(
+      SDL_GetPrefPath("rynamix", "viewer"), SDL_free);
+  if (!preferenceDirectory) {
+    throw std::runtime_error(SDL_GetError());
+  }
+  settingsPath_ =
+      settingsFile.empty()
+          ? pathFromUtf8(preferenceDirectory.get()) / "settings.json"
+          : settingsFile;
+  state_.settings = ViewerSettings::load(settingsPath_);
+
+  SDL_Window *win =
+      SDL_CreateWindow("Rynamix", kWinW, kWinH,
+                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+  if (!win) {
+    std::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
+    return false;
+  }
+  if (!state_.render.init(win, kWinW, kWinH)) {
+    std::println(stderr, "renderer init failed");
+    return false;
+  }
+  SDL_SetWindowMinimumSize(win, 640, 360);
+  SDL_SetWindowAspectRatio(win, 16.f / 9, 16.f / 9);
+  framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
+  state_.audio.setVolume(state_.settings.volume);
+  state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
+  std::println(stderr, "renderer ready");
+
+  // One ~380 KB index read instead of walking the tree and parsing every chart.
+  auto lib = loadLibrary(songsRoot);
+  state_.library = std::move(lib);
+  state_.libraryLoaded = true;
+  std::println(stderr, "library: {} songs, {} charts",
+               state_.library.songs.size(), chartCount(state_.library));
+
+  state_.layout.load(gameAssets / "layout.json");
+  state_.calibration.load(gameAssets / "calibration.json");
+
+  interface_.init(state_.render);
+  settings_ = std::make_unique<SettingsStage>();
+  results_ = std::make_unique<ResultsStage>();
+  select_ = std::make_unique<SongSelectStage>();
+  gameplay_ = std::make_unique<GameplayStage>();
+  select_->enter(state_);
+  std::println(stderr, "song select ready");
+
+  return true;
+}
+
+bool App::loadSelectedChart() {
+  // The song-select stage keeps its own cursor over the filtered list; push
+  // it into the shared state before loading, otherwise the app-level indices
+  // stay at -1 and nothing can be opened.
+  if (select_) {
+    state_.currentSong = select_->selectedLibraryIndex();
+    state_.currentChart = select_->selectedChartIndex();
+  }
+  return loadChartAt(state_.currentSong, state_.currentChart);
+}
+
+bool App::loadChartAt(int songIndex, int chartIndex) {
+  state_.developmentResult = false;
+  if (songIndex < 0 ||
+      songIndex >= static_cast<int>(state_.library.songs.size())) {
+    return false;
+  }
+  const SongEntry &song = state_.library.songs[songIndex];
+  if (song.charts.empty()) {
+    return false;
+  }
+
+  if (chartIndex < 0 || chartIndex >= static_cast<int>(song.charts.size())) {
+    chartIndex = 0;
+  }
+  const ChartRef &ref = song.charts[chartIndex];
+
+  auto chart = loadChart(state_.library.resolve(song, ref.file));
+  const float authoredOffset = chart.timeOffset;
+  chart.timeOffset =
+      state_.calibration.offsetFor(chart.songId, chart.mapId, authoredOffset);
+  std::println(stderr, "timing: {} offset {:.6f} -> {:.6f} bars", chart.mapId,
+               authoredOffset, chart.timeOffset);
+  if (state_.settings.gameOptions.mirror) {
+    for (auto &note : chart.notes) {
+      note.position = 5.f - note.position - note.width;
+    }
+    std::swap(chart.notesLeft, chart.notesRight);
+    std::swap(chart.leftRegion, chart.rightRegion);
+  }
+  applyNarrow(chart, state_.settings.gameOptions.narrow);
+  state_.chart = std::move(chart);
+  state_.chart.songName = song.name;
+  state_.chart.difficulty = ref.difficulty;
+  state_.chart.level = ref.level;
+  if (state_.chart.bpm <= 0) {
+    state_.chart.bpm = song.bpm;
+  }
+
+  // Judge windows follow the chart's own LevelName, exactly as
+  // CMapPlayer.<load>d__105::MoveNext does.
+  LevelName lv = LevelName::Hard;
+  if (ref.difficulty == "BASIC") {
+    lv = LevelName::Basic;
+  } else if (ref.difficulty == "NORMAL") {
+    lv = LevelName::Normal;
+  } else if (ref.difficulty == "MEGA") {
+    lv = LevelName::Mega;
+  } else if (ref.difficulty == "GIGA") {
+    lv = LevelName::Giga;
+  }
+  state_.windows = JudgeWindows::forLevel(lv);
+
+  state_.chartLoaded = true;
+  state_.currentSong = songIndex;
+  state_.currentChart = chartIndex;
+
+  if (!song.audio.empty()) {
+    state_.audio.load(state_.library.resolve(song, song.audio));
+    state_.audio.setRate(state_.playbackRate);
+  } else {
+    state_.audio.unload();
+  }
+  return true;
+}
+
+void App::seekBars(double bars) { gameplay_->seek(state_, bars); }
+
+void App::saveSettings() { state_.settings.save(settingsPath_); }
+void App::applySettings(bool persist) {
+  if (framePacer_.mode() != state_.settings.frameMode) {
+    framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
+  }
+  state_.audio.setVolume(state_.settings.volume);
+  state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
+  if (persist) {
+    saveSettings();
+  }
+}
+void App::setFrameMode(FrameMode mode, bool persist) {
+  state_.settings.frameMode = mode;
+  applySettings(persist);
+}
+void App::openSettings() {
+  if (stage_ == 0) {
+    stage_ = 2;
+  }
+}
+void App::closeSettings() {
+  saveSettings();
+  stage_ = 0;
+}
+void App::togglePlayback() {
+  state_.playing = !state_.playing;
+  if (state_.playing) {
+    state_.audio.play();
+  } else {
+    state_.audio.pause();
+  }
+}
+void App::restartPlayback() {
+  gameplay_->restart(state_);
+  state_.playing = true;
+  state_.audio.play();
+}
+void App::startSelected() { requestStage(1, Entry::Selection); }
+void App::retryResult() { requestStage(1, Entry::Retry); }
+void App::requestStage(int which, Entry entry) {
+  pendingStage_ = which;
+  pendingEntry_ = entry;
+  transition_.begin(pageShade(stage_, state_.settings),
+                    pageShade(which, state_.settings));
+  if (state_.audio.isPlaying()) {
+    state_.audio.fadeOut(SceneTransition::outDuration);
+  }
+}
+void App::commitStage() {
+  if (pendingEntry_ == Entry::Selection && !loadSelectedChart()) {
+    pendingStage_ = 0;
+  } else if (pendingEntry_ == Entry::Retry) {
+    loadChartAt(state_.currentSong, state_.currentChart);
+  }
+  applyStage(pendingStage_);
+  if (pendingStage_ == 1) {
+    state_.playing = true;
+    state_.audio.play(false, SceneTransition::inDuration);
+  }
+}
+void App::previewResult(DevelopmentResult result, bool skipAnimation) {
+  transition_.reset();
+  if (stage_ == 0 || stage_ == 2) {
+    if (!loadSelectedChart()) {
+      return;
+    }
+    setStage(1);
+  } else if (stage_ == 3) {
+    loadChartAt(state_.currentSong, state_.currentChart);
+    setStage(1);
+  }
+  state_.developmentResult = true;
+  gameplay_->preview(state_, result);
+  if (skipAnimation) {
+    setStage(3);
+  }
+}
+void App::setStage(int which) {
+  transition_.reset();
+  applyStage(which);
+}
+void App::applyStage(int which) {
+  if (which == 2) {
+    openSettings();
+    return;
+  }
+  stage_ = which;
+  if (stage_ == 0) {
+    state_.playing = false;
+    state_.audio.pause();
+    select_->enter(state_);
+  } else if (stage_ == 3) {
+    results_->enter(state_, gameplay_->judgments().score(),
+                    gameplay_->judgments().failed());
+  } else {
+    gameplay_->enter(state_);
+  }
+}
+
+void App::handleKey(const SDL_KeyboardEvent &k) {
+  if (!k.down) {
+    return;
+  }
+  if (k.key == SDLK_F11) {
+    if (!k.repeat) {
+      auto *window = SDL_GetRenderWindow(state_.render.handle());
+      SDL_SetWindowFullscreen(
+          window, (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) == 0);
+    }
+    return;
+  }
+  if (k.key >= SDLK_F5 && k.key <= SDLK_F8) {
+    if (!k.repeat) {
+      previewResult(static_cast<DevelopmentResult>(k.key - SDLK_F5),
+                    (k.mod & SDL_KMOD_SHIFT) != 0);
+    }
+    return;
+  }
+  if (transition_.active() || (stage_ == 1 && gameplay_->finishing())) {
+    return;
+  }
+  switch (k.key) {
+  case SDLK_F2:
+    if (!k.repeat) {
+      setFrameMode(
+          frameModes[(static_cast<std::size_t>(state_.settings.frameMode) + 1) %
+                     frameModes.size()]);
+    }
+    break;
+  case SDLK_F3:
+    if (!k.repeat) {
+      if (stage_ == 2) {
+        closeSettings();
+      } else {
+        openSettings();
+      }
+    }
+    break;
+  case SDLK_ESCAPE:
+    if (stage_ == 2) {
+      closeSettings();
+      break;
+    }
+    if (stage_ == 1 || stage_ == 3) {
+      requestStage(0);
+    } else {
+      quit_ = true;
+    }
+    break;
+  case SDLK_UP:
+    if (stage_ == 0) {
+      select_->moveSong(-1, state_);
+    } else if (stage_ == 1) {
+      gameplay_->seek(state_,
+                      state_.nowBars + 5 * state_.chart.barPerMin / 60.0);
+    }
+    break;
+  case SDLK_DOWN:
+    if (stage_ == 0) {
+      select_->moveSong(1, state_);
+    } else if (stage_ == 1) {
+      gameplay_->seek(
+          state_, std::max(static_cast<double>(state_.chart.timeOffset),
+                           state_.nowBars - 5 * state_.chart.barPerMin / 60.0));
+    }
+    break;
+  case SDLK_LEFT:
+    if (stage_ == 0) {
+      select_->moveChart(-1, state_);
+    }
+    break;
+  case SDLK_RIGHT:
+    if (stage_ == 0) {
+      select_->moveChart(1, state_);
+    }
+    break;
+  case SDLK_RETURN:
+    if (stage_ == 0) {
+      startSelected();
+    } else if (stage_ == 3) {
+      requestStage(0);
+    }
+    break;
+  case SDLK_SPACE:
+    if (stage_ == 1) {
+      togglePlayback();
+    }
+    break;
+  case SDLK_R:
+    if (stage_ == 1) {
+      restartPlayback();
+    } else if (stage_ == 3) {
+      retryResult();
+    }
+    break;
+  case SDLK_LEFTBRACKET:
+  case SDLK_RIGHTBRACKET:
+    if (stage_ == 1) {
+      state_.playbackRate = std::clamp(
+          state_.playbackRate + (k.key == SDLK_LEFTBRACKET ? -.25 : .25), .25,
+          2.0);
+      state_.audio.setRate(state_.playbackRate);
+    }
+    break;
+
+  case SDLK_F1:
+    state_.showDebug = !state_.showDebug;
+    break;
+  default:
+    break;
+  }
+}
+
+void App::step(double dt) {
+  if (transition_.update(dt)) {
+    commitStage();
+  }
+  if (stage_ == 0) {
+    select_->update(state_, dt);
+  } else if (stage_ == 1) {
+    if (gameplay_->update(state_, dt) && !transition_.active()) {
+      requestStage(3);
+    }
+  } else if (stage_ == 3) {
+    results_->update(dt);
+  }
+}
+
+void App::drawFrame() {
+  state_.render.beginFrame(Color::rgb(0, 0, 0));
+  interface_.beginFrame();
+  const int songIndex = (stage_ == 0 || stage_ == 2)
+                            ? select_->selectedLibraryIndex()
+                            : state_.currentSong;
+  std::filesystem::path cover;
+  if (songIndex >= 0) {
+    const auto &song = state_.library.songs[songIndex];
+    if (!song.cover.empty()) {
+      cover = state_.library.resolve(song, song.cover);
+    }
+  }
+  presentation_.background(
+      state_.render, cover,
+      transition_.shade(pageShade(stage_, state_.settings)));
+  const float opacity = transition_.opacity();
+  const bool layered = opacity < 1;
+  if (layered) {
+    presentation_.beginForeground(state_.render);
+  }
+  ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.f);
+  ImGui::BeginDisabled(transition_.active());
+  bool playSelected = false;
+  ResultAction result = ResultAction::None;
+  GameplayAction gameAction = GameplayAction::None;
+  if (stage_ == 0) {
+    playSelected = select_->draw(*this);
+  } else if (stage_ == 1) {
+    gameAction = gameplay_->draw(state_);
+  } else if (stage_ == 3) {
+    result = results_->draw(state_);
+  } else {
+    settings_->draw(*this);
+  }
+  interface_.drawNavigation(*this);
+  ImGui::EndDisabled();
+  ImGui::PopStyleVar();
+  interface_.endFrame(state_.render);
+  if (layered) {
+    presentation_.composeForeground(state_.render, opacity);
+  }
+  transition_.framePrepared();
+  if (gameAction == GameplayAction::TogglePlayback) {
+    togglePlayback();
+  } else if (gameAction == GameplayAction::Library) {
+    requestStage(0);
+  } else if (gameAction == GameplayAction::Restart) {
+    retryResult();
+  }
+  if (playSelected) {
+    startSelected();
+  }
+  if (result == ResultAction::Retry) {
+    retryResult();
+  } else if (result == ResultAction::Library) {
+    requestStage(0);
+  }
+}
+void App::render() {
+  drawFrame();
+  state_.render.endFrame();
+}
+void App::processEvents() {
+  SDL_Event event;
+  while (SDL_PollEvent(&event)) {
+    interface_.processEvent(event);
+    if (event.type == SDL_EVENT_QUIT) {
+      quit_ = true;
+    }
+    if (event.type == SDL_EVENT_KEY_DOWN) {
+      const bool global =
+          event.key.key == SDLK_F2 || event.key.key == SDLK_F3 ||
+          event.key.key == SDLK_F11 ||
+          (event.key.key >= SDLK_F5 && event.key.key <= SDLK_F8);
+      if (global || !interface_.capturesKeyboard()) {
+        handleKey(event.key);
+      }
+    }
+  }
+}
+void App::runLoop(std::optional<double> seconds) {
+  Uint64 previous = SDL_GetTicksNS();
+  const Uint64 start = previous;
+  double nextReport = .5;
+  std::uint64_t frames = 0;
+  if (seconds) {
+    std::println(stderr, "run: mode={} playing={} audioLoaded={}",
+                 frameModeName(state_.settings.frameMode), state_.playing,
+                 state_.audio.isLoaded());
+  }
+  while (!quit_) {
+    processEvents();
+    const Uint64 now = SDL_GetTicksNS();
+    const double dt = static_cast<double>(now - previous) / 1000000000.0;
+    previous = now;
+    step(dt);
+    render();
+    framePacer_.finishFrame();
+    ++frames;
+    const double elapsed =
+        static_cast<double>(SDL_GetTicksNS() - start) / 1000000000.0;
+    if (seconds && elapsed >= nextReport) {
+      const auto &score = gameplay_->judgments().score();
+      std::println(stderr,
+                   "run t={:.1f}s audioPos={:.3f}s playing={} bar={:.3f} "
+                   "fps={:.1f} P={} G={} M={}",
+                   elapsed, state_.audio.position(), state_.audio.isPlaying(),
+                   state_.nowBars, framePacer_.fps(), score.perfect, score.good,
+                   score.miss);
+      nextReport += .5;
+    }
+    if (seconds && elapsed >= *seconds) {
+      std::println(
+          stderr, "frames={} elapsed={:.3f}s averageFPS={:.2f} mode={}", frames,
+          elapsed, frames / elapsed, frameModeName(state_.settings.frameMode));
+      break;
+    }
+  }
+}
+void App::run() { runLoop(std::nullopt); }
+void App::runFor(double seconds) { runLoop(seconds); }
+
+bool App::screenshot(const std::string &outPath,
+                     int frames) { // Let the stage settle (covers decode, lists
+                                   // lay out) before grabbing.
+  for (int i = 0; i < frames; ++i) {
+    SDL_PumpEvents();
+    step(1.0 / 60.0);
+    drawFrame();
+    // No endFrame(): the backbuffer must still hold the frame for reading.
+  }
+  bool ok = state_.render.saveScreenshot(outPath);
+  state_.render.endFrame();
+  return ok;
+}
+
+void App::shutdown() {
+  interface_.shutdown();
+  results_.reset();
+  settings_.reset();
+  gameplay_.reset();
+  select_.reset();
+  presentation_.clear();
+  state_.audio.shutdown();
+  state_.render.shutdown();
+  SDL_Quit();
+}
+
+} // namespace dnx
