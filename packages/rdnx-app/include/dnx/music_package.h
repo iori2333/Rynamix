@@ -5,7 +5,8 @@
 #include <span>
 
 namespace dnx {
-SongEntry readSongEntry(const nlohmann::json &data, std::size_t packageIndex);
+SongEntry readSongEntry(const nlohmann::json &data,
+                        std::optional<std::size_t> packageIndex = std::nullopt);
 void loadMusicPackage(Library &library, const ResourceId &manifest,
                       bool builtIn);
 void loadMusicPackages(Library &library,

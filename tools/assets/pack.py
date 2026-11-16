@@ -60,6 +60,8 @@ def read_library(source, stack, bundles=None):
     songs = []
     seen = set()
     for name, directory in candidates:
+        if not (directory / "package.json").is_file() and (directory / "song.json").is_file():
+            continue
         manifest = read_json(directory / "package.json")
         id = manifest["id"]
         if id != name:

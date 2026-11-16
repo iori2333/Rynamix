@@ -24,7 +24,8 @@ discoverMusicPackages(const std::filesystem::path &directory) {
   std::map<std::string, std::filesystem::path> selected;
   for (const auto &entry : std::filesystem::directory_iterator(directory)) {
     if (entry.is_directory()) {
-      if (std::filesystem::is_regular_file(entry.path() / "package.json")) {
+      if (std::filesystem::is_regular_file(entry.path() / "package.json") ||
+          std::filesystem::is_regular_file(entry.path() / "song.json")) {
         selected.insert_or_assign(pathToUtf8(entry.path().filename()),
                                   entry.path());
       }

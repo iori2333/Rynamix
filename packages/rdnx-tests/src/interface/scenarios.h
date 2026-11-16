@@ -14,6 +14,8 @@ void runPause(dnx::App &app, const std::filesystem::path &settingsFile);
 void runLifecycle(dnx::App &app, const std::filesystem::path &settingsFile);
 
 void runMusicPackages(dnx::App &app, const std::filesystem::path &settingsFile);
+void runStandaloneSongs(dnx::App &app,
+                        const std::filesystem::path &settingsFile);
 
 int sampleSong(dnx::App &app);
 

@@ -3,7 +3,7 @@
 #include <string>
 
 namespace dnx {
-enum class MusicFilter { All, BuiltIn, External, Package };
+enum class MusicFilter { All, BuiltIn, External, Package, Singles };
 
 struct LibrarySelection {
   MusicFilter filter = MusicFilter::All;

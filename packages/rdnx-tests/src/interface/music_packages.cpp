@@ -40,7 +40,7 @@ void runMusicPackages(dnx::App &app,
   click(app, 200, 120);
   const auto builtin = std::ranges::count_if(app.state().library.packages,
                                              &MusicPackage::builtIn);
-  for (int step = 0; step < builtin + 1; ++step) {
+  for (int step = 0; step < builtin + 2; ++step) {
     key(app, SDLK_DOWN);
   }
   key(app, SDLK_RETURN);
@@ -81,4 +81,41 @@ void runMusicPackages(dnx::App &app,
   std::filesystem::remove(settingsFile);
   std::println("grouped package filter, combined search and selection "
                "persistence passed");
+}
+
+void runStandaloneSongs(dnx::App &app,
+                        const std::filesystem::path &settingsFile) {
+  using namespace dnx;
+  app.setFrameMode(FrameMode::Fps60, false);
+  app.runFor(.08);
+  click(app, 200, 120);
+  key(app, SDLK_DOWN);
+  key(app, SDLK_DOWN);
+  key(app, SDLK_DOWN);
+  key(app, SDLK_RETURN);
+  expect(app.state().settings.librarySelection.filter == MusicFilter::Singles,
+         "the first filter group includes the singles option");
+  expect(app.state().audio.isPlaying() && app.state().audio.isLooping(),
+         "standalone ZIP preview plays through the shared audio loader");
+  expect(app.loadSelectedChart(), "standalone chart and audio load");
+  const auto &song = app.state().library.songs[app.state().currentSong];
+  expect(!song.packageIndex && song.name == "Standalone Song" &&
+             app.state().library.songKey(song) == "same-song-id",
+         "standalone selection retains the unqualified song ID");
+  app.setStage(0);
+  app.screenshot("standalone-songs.png");
+  const auto selected = app.state().settings.librarySelection;
+  app.shutdown();
+  App reopened;
+  expect(reopened.init(ResourceId("packages/index.json"), settingsFile,
+                       std::filesystem::path(DNX_MUSIC_FIXTURES) / "singles"),
+         "standalone selection reopens");
+  expect(reopened.state().settings.librarySelection == selected &&
+             reopened.loadSelectedChart() &&
+             !reopened.state()
+                  .library.songs[reopened.state().currentSong]
+                  .packageIndex,
+         "singles filter and raw song key persist across restarts");
+  reopened.shutdown();
+  std::filesystem::remove(settingsFile);
 }

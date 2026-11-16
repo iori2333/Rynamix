@@ -98,10 +98,12 @@ int main(int argc, char **argv) try {
       std::format("rynamix-interface-{}.json",
                   std::chrono::steady_clock::now().time_since_epoch().count());
   const bool packages = argc > 1 && std::string_view(argv[1]) == "--packages";
+  const bool singles = argc > 1 && std::string_view(argv[1]) == "--singles";
   const auto externalDirectory =
-      packages ? std::optional(std::filesystem::path(DNX_MUSIC_FIXTURES) /
-                               "external")
-               : std::nullopt;
+      (packages || singles)
+          ? std::optional(std::filesystem::path(DNX_MUSIC_FIXTURES) /
+                          (singles ? "singles" : "external"))
+          : std::nullopt;
   expect(app.init(dnx::ResourceId("packages/index.json"), settingsFile,
                   externalDirectory),
          "app initialization");
@@ -111,6 +113,10 @@ int main(int argc, char **argv) try {
   }
   if (packages) {
     runMusicPackages(app, settingsFile);
+    return 0;
+  }
+  if (singles) {
+    runStandaloneSongs(app, settingsFile);
     return 0;
   }
   if (argc > 1 && std::string_view(argv[1]) == "--lifecycle") {

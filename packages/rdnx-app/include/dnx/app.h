@@ -19,6 +19,9 @@ class SongSelectStage;
 class GameplayStage;
 class SettingsStage;
 class ResultsStage;
+class StartupStage;
+struct StartupContent;
+enum class StartupMode { Direct, Interactive };
 
 class App {
 public:
@@ -26,10 +29,11 @@ public:
   ~App(); // out-of-line so the unique_ptr<Stage> members may stay incomplete
 
   // The default catalog is at the resource root.
-  bool init(
-      const ResourceId &libraryIndex = ResourceId("packages/index.json"),
-      const std::filesystem::path &settingsFile = {},
-      const std::optional<std::filesystem::path> &musicPackages = std::nullopt);
+  bool
+  init(const ResourceId &libraryIndex = ResourceId("packages/index.json"),
+       const std::filesystem::path &settingsFile = {},
+       const std::optional<std::filesystem::path> &musicPackages = std::nullopt,
+       StartupMode startup = StartupMode::Direct);
   void run();
   void shutdown();
 
@@ -61,14 +65,15 @@ public:
   void retryResult();
   void previewResult(DevelopmentResult result, bool skipAnimation = false);
   const ResultsStage &results() const { return *results_; }
-  void setStage(
-      int which); // 0 = song select, 1 = gameplay, 2 = settings, 3 = results
+  // 0 = song select, 1 = gameplay, 2 = settings, 3 = results.
+  void setStage(int which);
 
 private:
   enum class Entry { Current, Selection, Retry };
   void requestStage(int which, Entry entry = Entry::Current);
   void applyStage(int which);
   void commitStage();
+  void acceptContent(StartupContent content);
   void handleKey(const SDL_KeyboardEvent &k);
   void step(double dt);
   void render();
@@ -82,6 +87,8 @@ private:
   std::unique_ptr<GameplayStage> gameplay_;
   std::unique_ptr<SettingsStage> settings_;
   std::unique_ptr<ResultsStage> results_;
+  std::unique_ptr<StartupStage> startup_;
+  bool startupReveal_ = false;
   SceneTransition transition_;
   ScenePresentation presentation_;
   int pendingStage_ = 0;

@@ -1,3 +1,5 @@
+find_package(Threads REQUIRED)
+
 add_library(rdnx-app STATIC
   src/audio/audio.cpp
   src/audio/hit_sound.cpp
@@ -20,6 +22,7 @@ add_library(rdnx-app STATIC
   src/game/stage_gameplay.cpp
   src/game/stage_results.cpp
   src/game/stage_settings.cpp
+  src/game/stage_startup.cpp
   src/game/stage_songselect.cpp
   src/render/field_renderer.cpp
   src/render/frame_pacer.cpp
@@ -34,6 +37,7 @@ add_library(rdnx-app STATIC
 target_include_directories(rdnx-app PUBLIC include)
 target_include_directories(rdnx-app PRIVATE "${CMAKE_SOURCE_DIR}/third_party/stb")
 target_link_libraries(rdnx-app PUBLIC
+  Threads::Threads
   rdnx-platform
   nlohmann_json::nlohmann_json
   SDL3_mixer::SDL3_mixer

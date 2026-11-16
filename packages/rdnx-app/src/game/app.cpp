@@ -16,6 +16,7 @@
 #include "dnx/stage_results.h"
 #include "dnx/stage_settings.h"
 #include "dnx/stage_songselect.h"
+#include "dnx/stage_startup.h"
 
 namespace dnx {
 
@@ -40,7 +41,8 @@ App::~App() = default;
 
 bool App::init(const ResourceId &libraryIndex,
                const std::filesystem::path &settingsFile,
-               const std::optional<std::filesystem::path> &musicPackages) {
+               const std::optional<std::filesystem::path> &musicPackages,
+               StartupMode startup) {
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
     std::println(stderr, "SDL_Init: {}", SDL_GetError());
     return false;
@@ -67,28 +69,33 @@ bool App::init(const ResourceId &libraryIndex,
   state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
   std::println(stderr, "renderer ready");
 
-  // Resolve package manifests and song metadata through their own resource
-  // roots.
-  auto lib = loadLibrary(libraryIndex);
-  loadMusicPackages(lib, platform::discoverMusicPackages(musicPackages.value_or(
-                             platform::musicPackagesDirectory())));
-  state_.library = std::move(lib);
-  state_.libraryLoaded = true;
-  std::println(stderr, "library: {} songs, {} charts",
-               state_.library.songs.size(), chartCount(state_.library));
-
-  state_.layout.load(gameAssets / "data" / "layout.json");
-  state_.calibration.load(gameAssets / "data" / "calibration.json");
-
   interface_.init(state_.render);
   settings_ = std::make_unique<SettingsStage>();
   results_ = std::make_unique<ResultsStage>();
   select_ = std::make_unique<SongSelectStage>();
   gameplay_ = std::make_unique<GameplayStage>();
-  select_->restoreSelection(state_);
-  std::println(stderr, "song select ready");
-
+  const auto directory =
+      musicPackages.value_or(platform::musicPackagesDirectory());
+  if (startup == StartupMode::Interactive) {
+    stage_ = 4;
+    startup_ = std::make_unique<StartupStage>();
+    state_.audio.load(gameAssets / "audio" / "intro_loop.ogg");
+    state_.audio.play(true);
+    startup_->begin(state_.render, libraryIndex, directory);
+  } else {
+    acceptContent(loadStartupContent(libraryIndex, directory));
+    select_->restoreSelection(state_);
+  }
   return true;
+}
+
+void App::acceptContent(StartupContent content) {
+  state_.library = std::move(content.library);
+  state_.layout = std::move(content.layout);
+  state_.calibration = std::move(content.calibration);
+  state_.libraryLoaded = true;
+  std::println(stderr, "library: {} songs, {} charts",
+               state_.library.songs.size(), chartCount(state_.library));
 }
 
 bool App::loadSelectedChart() {
@@ -221,7 +228,14 @@ void App::commitStage() {
   } else if (pendingEntry_ == Entry::Retry) {
     loadChartAt(state_.currentSong, state_.currentChart);
   }
-  applyStage(pendingStage_);
+  if (stage_ == 4) {
+    stage_ = 0;
+    state_.audio.stop();
+    select_->restoreSelection(state_);
+    startup_.reset();
+  } else {
+    applyStage(pendingStage_);
+  }
   if (pendingStage_ == 1) {
     state_.playing = true;
     state_.audio.play(false, SceneTransition::inDuration);
@@ -275,6 +289,14 @@ void App::handleKey(const SDL_KeyboardEvent &k) {
       auto *window = SDL_GetRenderWindow(state_.render.handle());
       SDL_SetWindowFullscreen(
           window, (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) == 0);
+    }
+    return;
+  }
+  if (stage_ == 4) {
+    if (k.key == SDLK_RETURN || k.key == SDLK_SPACE) {
+      startup_->activate();
+    } else if (k.key == SDLK_ESCAPE) {
+      quit_ = true;
     }
     return;
   }
@@ -384,8 +406,22 @@ void App::step(double dt) {
   if (suspended_) {
     return;
   }
+  if (stage_ == 4) {
+    startup_->update(dt);
+    if (startup_->ready()) {
+      acceptContent(startup_->takeContent());
+    }
+    if (state_.libraryLoaded && startup_->activated() &&
+        !transition_.active()) {
+      startupReveal_ = true;
+      requestStage(0);
+    }
+  }
   if (transition_.update(dt)) {
     commitStage();
+  }
+  if (!transition_.active()) {
+    startupReveal_ = false;
   }
   if (stage_ == 0) {
     select_->update(state_, dt);
@@ -399,8 +435,13 @@ void App::step(double dt) {
 }
 
 void App::drawFrame() {
-  state_.render.beginFrame(Color::rgb(0, 0, 0));
+  state_.render.beginFrame(stage_ == 4 ? Color::white() : Color::rgb(0, 0, 0));
   interface_.beginFrame();
+  if (stage_ == 4) {
+    startup_->draw(state_.render, state_.libraryLoaded, transition_.opacity());
+    interface_.endFrame(state_.render);
+    return;
+  }
   const int songIndex = (stage_ == 0 || stage_ == 2)
                             ? select_->selectedLibraryIndex()
                             : state_.currentSong;
@@ -419,6 +460,11 @@ void App::drawFrame() {
       state_.render, cover,
       transition_.shade(pageShade(stage_, state_.settings)));
   const float opacity = transition_.opacity();
+  if (startupReveal_) {
+    state_.render.fillRect(
+        0, 0, 1280, 720,
+        {255, 255, 255, static_cast<Uint8>((1 - opacity) * 255)});
+  }
   const bool layered = opacity < 1;
   if (layered) {
     presentation_.beginForeground(state_.render);
@@ -471,6 +517,12 @@ void App::processEvents() {
     interface_.processEvent(event);
     if (event.type == SDL_EVENT_QUIT) {
       quit_ = true;
+    }
+    if (stage_ == 4 && !transition_.active() &&
+        ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+          event.button.button == SDL_BUTTON_LEFT) ||
+         event.type == SDL_EVENT_FINGER_DOWN)) {
+      startup_->activate();
     }
     if (event.type == SDL_EVENT_KEY_DOWN) {
       const bool global =
@@ -563,11 +615,12 @@ bool App::screenshot(const std::string &outPath,
 }
 
 void App::shutdown() {
-  if (select_) {
+  if (select_ && state_.libraryLoaded && stage_ != 4) {
     auto saved = ViewerSettings::load(settingsPath_);
     saved.librarySelection = state_.settings.librarySelection;
     saved.save(settingsPath_);
   }
+  startup_.reset();
   lifecycle_.reset();
   interface_.shutdown();
   results_.reset();

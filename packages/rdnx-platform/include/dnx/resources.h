@@ -42,6 +42,7 @@ public:
   // Supports archives inside Android APK assets without unpacking them.
   void mountArchive(std::string_view source, const ResourceId &point = {});
   ResourceStream open(const ResourceId &id);
+  bool exists(const ResourceId &id);
   ResourceBytes read(const ResourceId &id);
 
 private:

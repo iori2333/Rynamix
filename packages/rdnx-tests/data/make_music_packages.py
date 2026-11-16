@@ -68,3 +68,17 @@ for name, id in (("priority.zip", "priority"), ("literal.zip.zip", "literal.zip"
         for path, data in payloads.items():
             archive.writestr(path, json.dumps(data, ensure_ascii=False, indent=2))
         archive.writestr("songs/same-song-id/only-in-zip.bin", b"must not be visible")
+
+singles = root / "singles"
+singles.mkdir(exist_ok=True)
+single = song("Standalone Song")
+single.pop("defaultOrder")
+single["audio"] = single["preview"] = "audio/test.wav"
+with zipfile.ZipFile(singles / "standalone.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
+    archive.writestr("song.json", json.dumps(single, indent=2))
+    archive.writestr("maps/chart.json", json.dumps(chart(single["name"]), indent=2))
+    archive.write(Path(__file__).with_name("44100.wav"), "audio/test.wav")
+write_files(singles / "loose.single", {
+    "song.json": song("Loose Single", "loose-song-id"),
+    "maps/chart.json": chart("Loose Single"),
+})

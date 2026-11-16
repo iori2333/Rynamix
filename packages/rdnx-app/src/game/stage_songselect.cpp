@@ -322,6 +322,9 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
   case MusicFilter::External:
     label = "外部";
     break;
+  case MusicFilter::Singles:
+    label = "单曲";
+    break;
   case MusicFilter::Package:
     label =
         package == st.library.packages.end() ? packageFilter_ : package->name;
@@ -393,6 +396,7 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
     entry(MusicFilter::All, {}, "全部");
     entry(MusicFilter::BuiltIn, {}, "内建");
     entry(MusicFilter::External, {}, "外部");
+    entry(MusicFilter::Singles, {}, "单曲");
     ImGui::Dummy(ui::size(0, 8));
     ImGui::SeparatorText("内建音乐包");
     for (const auto &item : st.library.packages) {

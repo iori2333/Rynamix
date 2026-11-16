@@ -149,6 +149,10 @@ void Vfs::useSource(const std::filesystem::path &source) {
   }
   mount(source);
 }
+bool Vfs::exists(const ResourceId &id) {
+  ensureMounted();
+  return PHYSFS_exists(id.path().c_str()) != 0;
+}
 ResourceStream Vfs::open(const ResourceId &id) {
   ensureMounted();
   auto *file = PHYSFS_openRead(id.path().c_str());

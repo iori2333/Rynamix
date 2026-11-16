@@ -45,12 +45,12 @@ void usage() {
       "usage: rdnx [libraryIndex] [options]\n"
       "\n"
       "  libraryIndex            logical library index (default: "
-      "library.json)\n"
+      "packages/index.json)\n"
       "  --assets SOURCE      resource directory or .rpak archive\n"
       "  --packages DIR       external music package directory\n"
       "  --shot FILE          render one frame to PNG and exit\n"
       "  --stage N            0 = song select, 1 = gameplay, 2 = settings, 3 = "
-      "results\n"
+      "results, 4 = startup\n"
       "  --song N             song index in the library index\n"
       "  --chart N            chart index within that song\n"
       "  --bars T             seek gameplay to bar T before the screenshot\n"
@@ -180,7 +180,11 @@ int main(int argc, char **argv) try {
     dnx::resources().useSource(dnx::pathFromUtf8(*opt.assetSource));
   }
   dnx::App app;
-  if (!app.init(opt.libraryIndex, {}, opt.musicPackages)) {
+  const bool startup = opt.stage == 4 || (opt.stage < 0 && opt.song < 0 &&
+                                          opt.shot.empty() && !opt.result);
+  if (!app.init(opt.libraryIndex, {}, opt.musicPackages,
+                startup ? dnx::StartupMode::Interactive
+                        : dnx::StartupMode::Direct)) {
     app.shutdown();
     return 1;
   }
@@ -214,11 +218,16 @@ int main(int argc, char **argv) try {
 
   if (opt.runSeconds) {
     if (opt.song < 0) {
-      app.setStage(opt.stage >= 0 ? opt.stage : 0);
+      if (!startup) {
+        app.setStage(opt.stage >= 0 ? opt.stage : 0);
+      }
       if (opt.result) {
         app.previewResult(*opt.result, opt.directResult);
       }
       app.runFor(*opt.runSeconds);
+      if (!opt.shot.empty()) {
+        app.screenshot(opt.shot, opt.frames);
+      }
       app.shutdown();
       return 0;
     }
@@ -264,7 +273,9 @@ int main(int argc, char **argv) try {
       app.seekBars(app.state().chart.lastNoteTime() + app.state().windows.miss +
                    1);
     }
-    app.setStage(stage);
+    if (stage != 4) {
+      app.setStage(stage);
+    }
     if (opt.bars) {
       app.seekBars(*opt.bars);
     }

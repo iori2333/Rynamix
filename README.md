@@ -11,7 +11,7 @@ packages/                   rdnx 入口、rdnx-app 游戏实现、rdnx-platform 
 third_party/CMakeLists.txt   第三方依赖汇总
 assets/                     原始与提取素材，保留原位
 assets/v1/                  内建运行资源：images、audio、fonts、data、packages
-bundles/                    外部音乐包 ZIP，启动时扫描，Git 忽略
+bundles/                    外部音乐包与独立单曲 ZIP，启动时扫描，Git 忽略
 assets/Dynamix_3.20.01/      原始 APK
 build/bin/                  应用和测试可执行文件
 work/dnx320/                原始包解包内容

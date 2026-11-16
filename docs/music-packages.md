@@ -21,6 +21,7 @@ bundles/
   dynamix.package-013.zip
   dynamix.event-bundle-010.zip
   dynamix.event-unbundled.zip
+  my.single.zip
 ```
 
 `packages/index.json` 是启动入口，只引用三个内置包：`dynamix`（48 首）、`dynamix.wave-test`（11 首）、`dynamix.extra`（3 首）。
@@ -58,6 +59,31 @@ bundles/
 `defaultOrder` 可省略，省略时按极大值排序；相同值比较歌曲 ID，跨包同歌曲 ID 时再比较包 ID。已整理的原版曲目使用 `defaultOrder = 549 - 原版 SongList.Index`，在完整曲库范围统一反转。包内 ID 列表按此值升序保存，选曲页的“默认”排序首次使用降序，保持原先显示顺序。曲名、作者和时长首次使用升序；重复选择同一方式会反转。
 `sourcePackage` 不写入歌曲定义；离线分类依据保存在工具的 `package_catalog.json` 中。
 
+## 外部单曲
+
+`bundles/` 同时接受独立单曲目录和 ZIP。单曲根目录包含 `song.json`，谱面、封面、音频和试听路径相对于该根目录：
+
+```text
+my.single.zip
+  song.json
+  maps/chart.json
+  audio/song.ogg
+  cover/cover.png
+```
+
+单曲不需要 `package.json`，ZIP 文件名可独立于歌曲 ID。它使用原始歌曲 ID 作为选择与保存标识，不添加音乐包前缀，也不会出现在音乐包列表中。
+单曲只参与“全部”“外部”和第一组新增的“单曲”分类；“内建”及各音乐包分类不包含它。
+包内歌曲仍使用 `<package-id>/<song-id>`，因此可以与单曲使用相同的原始歌曲 ID；独立单曲之间的 ID 必须唯一。
+目录优先于同名 ZIP 的规则对单曲同样生效。加载时直接挂载 ZIP，只读取元数据，播放时再读取对应资源。
+
+从已有歌曲目录生成独立单曲 ZIP：
+
+```powershell
+python tools/assets/song_pack.py --source assets/v1/packages/dynamix.extra/songs/_song_playaday --output bundles/playaday.zip
+```
+
+工具只收集 `song.json` 引用的谱面及媒体，保留原始歌曲 ID。音乐包打包工具扫描混合目录时仅处理音乐包。
+
 Set Free 的 `CMapNoteAsset.m_audio` 引用对应：
 
 | 难度 | 音源 | 时长 |
@@ -76,7 +102,7 @@ Set Free 的 `CMapNoteAsset.m_audio` 引用对应：
 同名目录优先于 ZIP，只挂载选中的源，目录中缺失的文件不会从 ZIP 补读。`.zip` 结尾的目录保留完整名称作为 ID，例如 `example.zip/` 的 ID 是 `example.zip`，对应的归档是 `example.zip.zip`。
 外部包使用 `res://<package-id>/` 命名空间，歌曲唯一键为 `<package-id>/<song-id>`。
 
-选曲筛选分三组：综合选项“全部 / 内建 / 外部”、内建音乐包、外部音乐包。组间留出间隔，菜单可滚动。退出时保存筛选范围、包 ID、歌曲唯一键和难度 ID，启动时恢复。
+选曲筛选分三组：综合选项“全部 / 内建 / 外部 / 单曲”、内建音乐包、外部音乐包。组间留出间隔，菜单可滚动。退出时保存筛选范围、包 ID、歌曲唯一键和难度 ID，启动时恢复。
 
 ```sh
 python tools/assets/music_pack.py --package dynamix.package-013 --id dynamix.package-013 --name "Kplecraft Collection" --author Dynamix --output build/music-packages/dynamix.package-013.zip

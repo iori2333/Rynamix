@@ -3,9 +3,11 @@ from pathlib import Path
 import tempfile
 import unittest
 import zipfile
+from contextlib import ExitStack
 
 from pack import build, build_music_package, read_library
 from prepare import prepare, prepare_library
+from song_pack import build_song
 
 
 def write_json(path, value):
@@ -14,6 +16,28 @@ def write_json(path, value):
 
 
 class PackTests(unittest.TestCase):
+    def test_standalone_song_zip(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "song"
+            metadata = {"id": "solo", "cover": "cover.png", "audio": ["audio.ogg"],
+                        "preview": "audio.ogg", "charts": [{"file": "map.json"}]}
+            write_json(source / "song.json", metadata)
+            write_json(source / "map.json", {})
+            for name in ("cover.png", "audio.ogg", "unused.bin"):
+                (source / name).write_bytes(name.encode())
+            archive_path = root / "bundles/arbitrary-name.zip"
+            build_song(source, archive_path)
+            with zipfile.ZipFile(archive_path) as archive:
+                self.assertEqual(json.loads(archive.read("song.json")), metadata)
+                self.assertEqual(set(archive.namelist()),
+                                 {"song.json", "map.json", "cover.png", "audio.ogg", "resource-index.json"})
+                self.assertEqual(archive.getinfo("audio.ogg").compress_type, zipfile.ZIP_STORED)
+            with ExitStack() as stack:
+                catalog = read_library(root / "core", stack, root / "bundles")
+                self.assertEqual(catalog["packages"], [])
+                self.assertEqual(catalog["songs"], [])
+
     def test_original_descending_indices_reverse_across_packages(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary)

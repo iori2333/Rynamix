@@ -94,6 +94,39 @@ int main() try {
   }
   expect(absent,
          "missing directory resources never fall through to a suppressed ZIP");
+  const auto packageCount = library.packages.size();
+  loadMusicPackages(library,
+                    platform::discoverMusicPackages(fixtures / "singles"));
+  expect(library.packages.size() == packageCount,
+         "standalone songs never create synthetic packages");
+  const auto single =
+      std::ranges::find_if(library.songs, [&](const auto &song) {
+        return library.songKey(song) == "same-song-id";
+      });
+  expect(
+      single != library.songs.end() && !single->packageIndex &&
+          single->name == "Standalone Song",
+      "standalone identity uses its own ID even when package songs share it");
+  expect(loadChart(library.resolve(*single, single->charts.front().file))
+                     .songName == single->name &&
+             !resources()
+                  .read(library.resolve(*single,
+                                        single->charts.front().media.audio))
+                  .empty(),
+         "single ZIP chart and audio resolve relative to its own root");
+  expect(matchesMusicFilter(*single, library, MusicFilter::All) &&
+             matchesMusicFilter(*single, library, MusicFilter::External) &&
+             matchesMusicFilter(*single, library, MusicFilter::Singles) &&
+             !matchesMusicFilter(*single, library, MusicFilter::BuiltIn) &&
+             !matchesMusicFilter(*single, library, MusicFilter::Package,
+                                 "external.one"),
+         "standalone songs appear only in all, external and singles filters");
+  expect(std::ranges::count_if(library.songs,
+                               [&](const auto &song) {
+                                 return matchesMusicFilter(
+                                     song, library, MusicFilter::Singles);
+                               }) == 2,
+         "single directory and ZIP are both discovered");
   std::println(
       "music package discovery, merge, namespace isolation and filters passed");
 } catch (const std::exception &error) {

@@ -3,6 +3,7 @@
 
 #include "dnx/resources.h"
 #include <limits>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -34,7 +35,8 @@ struct SongEntry {
 
   std::vector<ChartRef> charts;
   std::string id;
-  std::size_t packageIndex = 0;
+  std::optional<std::size_t> packageIndex;
+  ResourceId resourceRoot;
 };
 
 struct MusicPackage {

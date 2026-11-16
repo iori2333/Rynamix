@@ -24,7 +24,8 @@ T mediaValue(const nlohmann::json &data, const char *field,
   return value.at(count == 1 ? 0 : chartIndex).get<T>();
 }
 } // namespace
-SongEntry readSongEntry(const nlohmann::json &data, std::size_t packageIndex) {
+SongEntry readSongEntry(const nlohmann::json &data,
+                        std::optional<std::size_t> packageIndex) {
   SongEntry song;
   data.at("id").get_to(song.id);
   data.at("name").get_to(song.name);
@@ -64,9 +65,10 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
   library.packages.push_back({id, data.at("name"), data.at("author"),
                               data.at("version"), songsRoot, builtIn});
   for (const auto &songId : data.at("songs")) {
-    library.songs.push_back(readSongEntry(
-        readJson(songsRoot / songId.get<std::string>() / "song.json"),
-        packageIndex));
+    const auto root = songsRoot / songId.get<std::string>();
+    auto song = readSongEntry(readJson(root / "song.json"), packageIndex);
+    song.resourceRoot = root;
+    library.songs.push_back(std::move(song));
   }
 }
 void loadMusicPackages(Library &library,
@@ -74,21 +76,35 @@ void loadMusicPackages(Library &library,
   for (const auto &source : sources) {
     const auto root = ResourceId(platform::musicPackageId(source));
     resources().mount(source, root);
-    loadMusicPackage(library, root / "package.json", false);
+    if (resources().exists(root / "package.json")) {
+      loadMusicPackage(library, root / "package.json", false);
+    } else {
+      auto song = readSongEntry(readJson(root / "song.json"));
+      if (std::ranges::any_of(library.songs, [&](const auto &entry) {
+            return !entry.packageIndex && entry.id == song.id;
+          })) {
+        throw std::invalid_argument("Duplicate standalone song ID: " + song.id);
+      }
+      song.resourceRoot = root;
+      library.songs.push_back(std::move(song));
+    }
   }
 }
 bool matchesMusicFilter(const SongEntry &song, const Library &library,
                         MusicFilter filter, std::string_view packageId) {
-  const auto &package = library.packages.at(song.packageIndex);
   switch (filter) {
   case MusicFilter::All:
     return true;
   case MusicFilter::BuiltIn:
-    return package.builtIn;
+    return song.packageIndex && library.packages.at(*song.packageIndex).builtIn;
   case MusicFilter::External:
-    return !package.builtIn;
+    return !song.packageIndex ||
+           !library.packages.at(*song.packageIndex).builtIn;
   case MusicFilter::Package:
-    return package.id == packageId;
+    return song.packageIndex &&
+           library.packages.at(*song.packageIndex).id == packageId;
+  case MusicFilter::Singles:
+    return !song.packageIndex;
   }
   std::unreachable();
 }

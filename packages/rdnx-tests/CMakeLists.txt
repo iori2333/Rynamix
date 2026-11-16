@@ -86,7 +86,7 @@ if(Python3_Interpreter_FOUND)
   add_custom_command(
     OUTPUT "${RDNX_MUSIC_FIXTURES}/external/external.one.zip"
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/data/make_music_packages.py" "${RDNX_MUSIC_FIXTURES}"
-    DEPENDS data/make_music_packages.py
+    DEPENDS data/make_music_packages.py data/44100.wav
     VERBATIM
   )
   add_custom_target(rdnx-music-fixtures DEPENDS "${RDNX_MUSIC_FIXTURES}/external/external.one.zip")
@@ -104,3 +104,11 @@ rdnx_add_native_test(rdnx-test-chart-media src/chart_media.cpp rdnx-app rdnx_cha
 add_test(NAME rdnx_chart_media_ui COMMAND rdnx-test-interface --media)
 set_tests_properties(rdnx_chart_media PROPERTIES LABELS smoke)
 set_tests_properties(rdnx_chart_media_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+
+rdnx_add_native_test(rdnx-test-startup src/startup.cpp rdnx-app rdnx_startup)
+target_compile_definitions(rdnx-test-startup PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
+add_dependencies(rdnx-test-startup rdnx-music-fixtures)
+set_tests_properties(rdnx_startup PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+
+add_test(NAME rdnx_standalone_songs_ui COMMAND rdnx-test-interface --singles)
+set_tests_properties(rdnx_standalone_songs_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")

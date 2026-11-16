@@ -5,6 +5,8 @@
     "res://data/calibration.json",
     "res://audio/hit_muted.wav",
     "res://audio/result.ogg",
+    "res://audio/intro_loop.ogg",
+    "res://images/startup/dynamix.png",
     "res://fonts/NotoSansCJKtc-Medium.ttf",
     "res://fonts/DynamixFeatureStandard_Dynamic.ttf",
     "res://data/endings/full_combo.json",

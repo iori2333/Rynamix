@@ -70,3 +70,9 @@ Windows 已完成本机构建与验证。Linux 和 Android 已提供条件编译
 启动曲库由 `packages/index.json` 指定内置包，外部包通过 `--packages DIR` 指定目录扫描加载。歌曲定义及排序规则见 [音乐包](music-packages.md)。
 
 桌面默认外部包目录为根 `bundles/`，可配置 `RDNX_MUSIC_PACKAGES_DIR`；运行时使用包 ID 作为命名空间，目录优先于同名 ZIP。选曲分组与当前曲目在退出时保存，按唯一键恢复。
+
+正常启动先显示白底 Dynamix 标志，循环播放 `audio/intro_loop.ogg`。
+`StartupStage` 使用 `std::async` 加载曲库、外部包元数据、布局和校准数据，主线程负责窗口、绘制和音频。
+鼠标点击、触摸或 Enter/Space 激活启动页；加载完成后，沿用场景淡入淡出时序进入选曲页，并将 intro 切换为曲目试听。
+`--stage 4` 可查看启动页；开发用的其他 `--stage`、谱面截图和测试入口直接加载对应场景。
+`rdnx_startup` 定向验证加载与点击的双重条件、鼠标/触摸输入和音乐切换。

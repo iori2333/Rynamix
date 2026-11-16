@@ -1,0 +1,29 @@
+"""Package one song directory as a standalone ZIP with song.json at its root."""
+
+import argparse
+from pathlib import Path
+
+from pack import read_json, write_archive
+
+
+def build_song(source, output):
+    metadata = read_json(source / "song.json")
+    paths = {"song.json"}
+    for field in ("cover", "audio", "preview"):
+        values = metadata[field]
+        paths.update(value for value in (values if isinstance(values, list) else [values]) if value)
+    paths.update(chart["file"] for chart in metadata["charts"])
+    return write_archive(output, {path: source / path for path in paths}, {})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path, required=True, help="Directory containing song.json")
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    count, size = build_song(args.source, args.output)
+    print(f"{args.output}: {count} resources, {size:,} source bytes")
+
+
+if __name__ == "__main__":
+    main()

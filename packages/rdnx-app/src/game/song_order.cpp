@@ -33,8 +33,7 @@ void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
         return a.id < b.id;
       }
       return a.packageIndex != b.packageIndex &&
-             library.packages.at(a.packageIndex).id <
-                 library.packages.at(b.packageIndex).id;
+             library.songKey(a) < library.songKey(b);
     };
     if (order == SongOrder::Dynamix) {
       return byOrder();

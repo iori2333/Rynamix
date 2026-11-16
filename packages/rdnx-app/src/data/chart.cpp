@@ -63,12 +63,13 @@ std::vector<Note> readNotes(const nlohmann::json &data) {
 } // namespace
 
 std::string Library::songKey(const SongEntry &song) const {
-  return packages.at(song.packageIndex).id + "/" + song.id;
+  return song.packageIndex ? packages.at(*song.packageIndex).id + "/" + song.id
+                           : song.id;
 }
 
 ResourceId Library::resolve(const SongEntry &song,
                             const std::string &relative) const {
-  return packages.at(song.packageIndex).songsRoot / song.id / relative;
+  return song.resourceRoot / relative;
 }
 
 Library loadLibrary(const ResourceId &indexFile) {
