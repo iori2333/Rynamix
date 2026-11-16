@@ -1,8 +1,8 @@
 // Song select: pick a song, then a difficulty, using the library index.
 #pragma once
 
+#include "dnx/resources.h"
 #include <array>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -65,7 +65,7 @@ private:
   std::array<char, 256> search_{};
   bool scrollToSelection_ = false;
   bool touchListActive_ = false, touchScrolling_ = false;
-  std::filesystem::path previewPath_;
+  ResourceId previewPath_;
 };
 
 } // namespace dnx

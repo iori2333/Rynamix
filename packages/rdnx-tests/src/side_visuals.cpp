@@ -14,7 +14,7 @@ void expect(bool condition, const char *message) {
 int main() try {
   using namespace dnx;
   SideCueAnimation animation;
-  animation.load(gameAssets / "hud" / "side_cue.json");
+  animation.load(gameAssets / "data/hud" / "side_cue.json");
   expect(animation.frame(.1).line == 1 && !animation.frame(.1).black,
          "warning starts with the line on and outer shade off");
   expect(animation.frame(.12).line == 0 && animation.frame(.12).black,
@@ -52,7 +52,7 @@ int main() try {
          "renderer initializes");
   {
     Layout layout;
-    layout.load(gameAssets / "layout.json");
+    layout.load(gameAssets / "data" / "layout.json");
     NoteRenderer draw;
     draw.load(renderer);
     ViewerSettings settings;

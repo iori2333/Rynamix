@@ -62,3 +62,19 @@ set_tests_properties(viewer_regression PROPERTIES LABELS exhaustive)
 rdnx_add_native_test(rdnx-test-platform src/platform.cpp rdnx-platform rdnx_platform)
 set_tests_properties(rdnx_platform PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy" LABELS smoke)
 set_tests_properties(rdnx_lifecycle PROPERTIES LABELS smoke)
+
+if(Python3_Interpreter_FOUND)
+  set(RDNX_VFS_FIXTURES "${CMAKE_CURRENT_BINARY_DIR}/resource-fixtures")
+  add_custom_command(
+    OUTPUT "${RDNX_VFS_FIXTURES}/resources.rpak"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/data/make_resources.py" "${RDNX_VFS_FIXTURES}"
+    DEPENDS data/make_resources.py
+    VERBATIM
+  )
+  add_custom_target(rdnx-resource-fixtures DEPENDS "${RDNX_VFS_FIXTURES}/resources.rpak")
+  rdnx_add_native_test(rdnx-test-resources src/resources.cpp rdnx-platform rdnx_resources)
+  target_compile_definitions(rdnx-test-resources PRIVATE DNX_VFS_FIXTURES="${RDNX_VFS_FIXTURES}")
+  add_dependencies(rdnx-test-resources rdnx-resource-fixtures)
+  add_test(NAME rdnx_asset_pack COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/assets/test_pack.py")
+  set_tests_properties(rdnx_resources rdnx_asset_pack PROPERTIES LABELS smoke)
+endif()

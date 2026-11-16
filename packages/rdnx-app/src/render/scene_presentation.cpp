@@ -3,8 +3,7 @@
 #include <stdexcept>
 
 namespace dnx {
-void ScenePresentation::background(Renderer &r,
-                                   const std::filesystem::path &cover,
+void ScenePresentation::background(Renderer &r, const ResourceId &cover,
                                    float shade) {
   if (cover != coverPath_) {
     cover_ = cover.empty() ? Texture{} : r.loadImage(cover);

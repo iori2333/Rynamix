@@ -54,9 +54,10 @@ TextBounds textBounds(const std::string &text, float size) {
 
 } // namespace
 void GameplayHud::load(Renderer &renderer) {
-  pause_ = renderer.loadImage(gameAssets / "hud" / "_mp_pause_pause.png");
+  pause_ =
+      renderer.loadImage(gameAssets / "images/hud" / "_mp_pause_pause.png");
   for (std::size_t i = 0; i < digits_.size(); ++i) {
-    digits_[i] = renderer.loadImage(gameAssets / "hud" /
+    digits_[i] = renderer.loadImage(gameAssets / "images/hud" /
                                     std::format("numbers_{}.png", i));
   }
 }

@@ -73,7 +73,7 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
   }
   const auto &song = st.library.songs[visible_[song_]];
   const auto preview = song.preview.empty()
-                           ? std::filesystem::path{}
+                           ? ResourceId{}
                            : st.library.resolve(song, song.preview);
   if (preview != previewPath_) {
     if (preview.empty()) {

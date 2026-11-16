@@ -7,7 +7,6 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
-#include <filesystem>
 #include <memory>
 #include <numbers>
 #include <print>
@@ -21,8 +20,6 @@
 #include "stb_image_write.h"
 
 namespace dnx {
-
-namespace fs = std::filesystem;
 
 Texture::~Texture() {
   if (tex && owns) {
@@ -171,10 +168,9 @@ bool Renderer::saveScreenshot(const std::string &path) {
   return true;
 }
 
-Texture Renderer::loadImage(const fs::path &file) {
-  // Key on the native path so a UTF-8 string and a wide path to the same file
-  // share one cache entry.
-  const std::string key = pathToUtf8(file);
+Texture Renderer::loadImage(const ResourceId &file) {
+  // Cache identity is the resource URI, independent of its mounted source.
+  const std::string key = file.uri();
   auto it = cache_.find(key);
   if (it != cache_.end()) {
     // Non-owning alias into the cache; the renderer destroys it at shutdown.
@@ -186,14 +182,14 @@ Texture Renderer::loadImage(const fs::path &file) {
     return out;
   }
 
-  const auto bytes = platform::readFile(file);
+  const auto bytes = resources().read(file);
 
   int w = 0, h = 0, channels = 0;
   unsigned char *pixels = stbi_load_from_memory(
       reinterpret_cast<const stbi_uc *>(bytes.data()),
       static_cast<int>(bytes.size()), &w, &h, &channels, 4);
   if (!pixels) {
-    std::println(stderr, "loadImage: {}: {}", pathToUtf8(file),
+    std::println(stderr, "loadImage: {}: {}", file.uri(),
                  stbi_failure_reason());
     return {};
   }

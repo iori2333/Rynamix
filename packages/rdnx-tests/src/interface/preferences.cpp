@@ -36,7 +36,7 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
          "saving global settings preserves game options");
   app.shutdown();
   App reopened;
-  expect(reopened.init(DNX_SONGS_DIR, settingsFile),
+  expect(reopened.init(dnx::ResourceId("songs"), settingsFile),
          "application reopens with the saved preferences");
   const auto &options = reopened.state().settings.gameOptions;
   expect(options.bleed && options.mirror &&

@@ -1,5 +1,5 @@
 #pragma once
-#include <filesystem>
+#include "dnx/resources.h"
 #include <memory>
 
 struct MIX_Mixer;
@@ -7,7 +7,7 @@ struct MIX_Mixer;
 namespace dnx {
 class HitSound {
 public:
-  HitSound(MIX_Mixer *mixer, const std::filesystem::path &file);
+  HitSound(MIX_Mixer *mixer, const ResourceId &file);
   ~HitSound();
   void play();
   void stop();

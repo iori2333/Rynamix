@@ -4,12 +4,12 @@
 
 namespace dnx {
 void FieldRenderer::load(Renderer &renderer) {
-  cueAnimation_.load(gameAssets / "hud" / "side_cue.json");
+  cueAnimation_.load(gameAssets / "data/hud" / "side_cue.json");
   for (const auto name :
        {"down", "side", "white1px_0", "_mp_background_1", "_mp_ui_1"}) {
     textures_.insert_or_assign(
-        name,
-        renderer.loadImage(gameAssets / "hud" / (std::string(name) + ".png")));
+        name, renderer.loadImage(gameAssets / "images/hud" /
+                                 (std::string(name) + ".png")));
   }
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,

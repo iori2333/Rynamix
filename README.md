@@ -9,7 +9,8 @@ CMakeLists.txt              根构建入口
 packages/.clang-format      LLVM 默认 C/C++ 格式
 packages/                   rdnx 入口、rdnx-app 游戏实现、rdnx-platform 平台适配与测试
 third_party/CMakeLists.txt   第三方依赖汇总
-assets/                     统一运行资源：songs、bgm、fonts、hud、endings、audio 等
+assets/                     原始与提取素材，保留原位
+assets/v1/                  复制整理后的运行资源：images、audio、fonts、data、songs
 assets/Dynamix_3.20.01/      原始 APK
 build/bin/                  应用和测试可执行文件
 work/dnx320/                原始包解包内容
@@ -408,7 +409,8 @@ tools/il2cppdumper/Il2CppDumper.exe \
 .venv/Scripts/python.exe tools/extract/extract_side_cue.py
 .venv/Scripts/python.exe tools/audio/create_hitsound.py
 .venv/Scripts/python.exe tools/extract/build_library.py
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+.venv/Scripts/python.exe tools/assets/prepare.py
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$PWD/.venv/Scripts/python.exe"
 cmake --build build -j 8
 build/bin/rdnx.exe
 ```
@@ -495,3 +497,6 @@ cmake --build build --target format-check
 ```
 
 模块与开发命令见 [docs/development.md](docs/development.md)。
+
+资源统一使用 `res://` 标识符，通过 VFS 读取开发目录或按需生成的资源包。
+只打包运行时引用的公共素材及选定曲目，使用方式见 [资源系统](docs/resources.md)。

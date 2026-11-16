@@ -1,7 +1,13 @@
 #pragma once
 #include "dnx/platform.h"
 
+namespace dnx {
+class Vfs;
+}
 namespace dnx::platform {
+std::filesystem::path desktopResourceSource();
+bool initializeVfs();
+void mountDefaultResources(Vfs &vfs);
 SDL_Window *createDesktopWindow(std::string_view title, int width, int height);
 LifecycleEvent classifyLifecycleEvent(const SDL_Event &event);
 } // namespace dnx::platform

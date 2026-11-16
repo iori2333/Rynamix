@@ -1,5 +1,4 @@
 #include "dnx/hit_sound.h"
-#include "dnx/pathutil.h"
 #include <SDL3_mixer/SDL_mixer.h>
 #include <stdexcept>
 #include <vector>
@@ -23,9 +22,10 @@ struct HitSound::Impl {
   std::size_t nextVoice = 0;
   explicit Impl(MIX_Mixer *value) : mixer(value) {}
 };
-HitSound::HitSound(MIX_Mixer *mixer, const std::filesystem::path &file)
+HitSound::HitSound(MIX_Mixer *mixer, const ResourceId &file)
     : impl_(std::make_unique<Impl>(mixer)) {
-  impl_->sound.reset(MIX_LoadAudio(mixer, pathToUtf8(file).c_str(), true));
+  impl_->sound.reset(
+      MIX_LoadAudio_IO(mixer, resources().open(file).release(), true, true));
   require(impl_->sound != nullptr);
   for (int i = 0; i < 2; ++i) {
     Impl::Voice voice{MIX_CreateTrack(mixer), MIX_DestroyTrack};

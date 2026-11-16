@@ -1,7 +1,5 @@
 #include "dnx/chart.h"
 
-#include "dnx/pathutil.h"
-
 #include <algorithm>
 #include <cctype>
 #include <print>
@@ -10,8 +8,6 @@
 #include "dnx/json.h"
 
 namespace dnx {
-
-namespace fs = std::filesystem;
 
 const char *levelNameStr(LevelName l) {
   switch (l) {
@@ -64,14 +60,14 @@ std::vector<Note> readNotes(const nlohmann::json &data) {
 }
 } // namespace
 
-fs::path Library::resolve(const SongEntry &song,
-                          const std::string &relative) const {
-  return root / pathFromUtf8(song.dir) / pathFromUtf8(relative);
+ResourceId Library::resolve(const SongEntry &song,
+                            const std::string &relative) const {
+  return root / song.dir / relative;
 }
 
-Library loadLibrary(const fs::path &root, const fs::path &indexFile) {
-  const auto index = readJson(
-      indexFile.empty() ? root.parent_path() / "library.json" : indexFile);
+Library loadLibrary(const ResourceId &root, const ResourceId &indexFile) {
+  const auto index =
+      readJson(indexFile.empty() ? root.parent() / "library.json" : indexFile);
   Library library{root, {}};
   for (const auto &item : index.at("songs")) {
     SongEntry song;
@@ -97,7 +93,7 @@ Library loadLibrary(const fs::path &root, const fs::path &indexFile) {
   return library;
 }
 
-Chart loadChart(const fs::path &file) {
+Chart loadChart(const ResourceId &file) {
   const auto data = readJson(file);
   Chart chart;
   data.at("song").get_to(chart.songName);

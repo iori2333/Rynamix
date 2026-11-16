@@ -34,16 +34,17 @@ void ResultsStage::enter(AppState &st, const Score &score, bool failed) {
   failed_ = failed;
   score_ = score;
   elapsed_ = 0;
-  grade_ = st.render.loadImage(gameAssets / "hud" /
+  grade_ = st.render.loadImage(gameAssets / "images/hud" /
                                std::format("grade_{}.png", score.grade()));
-  light_ = st.render.loadImage(gameAssets / "hud" / "grade_light.png");
-  const auto profiles = readJson(gameAssets / "hud" / "grade_effects.json");
+  light_ = st.render.loadImage(gameAssets / "images/hud" / "grade_light.png");
+  const auto profiles =
+      readJson(gameAssets / "data/hud" / "grade_effects.json");
   glow_ = ParticleProfile::read(profiles.at(std::string(1, score.grade())));
   st.playing = false;
   if (failed_) {
     st.audio.unload();
   } else {
-    st.audio.load(st.library.root.parent_path() / "bgm" / "result.ogg");
+    st.audio.load(gameAssets / "audio" / "result.ogg");
     st.audio.setRate(1);
     st.audio.play(true, .65);
   }

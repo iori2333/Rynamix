@@ -9,13 +9,16 @@
 #include <string_view>
 
 #include "dnx/app.h"
+#include "dnx/pathutil.h"
 #include "dnx/platform.h"
+#include "dnx/resources.h"
 #include <SDL3/SDL_main.h>
 
 namespace {
 
 struct Options {
-  std::string songsRoot = DNX_SONGS_DIR;
+  dnx::ResourceId songsRoot{"songs"};
+  std::optional<std::string> assetSource;
   std::string shot;
   int stage = -1;
   bool bleed = false;
@@ -40,7 +43,8 @@ void usage() {
       stderr,
       "usage: rdnx [songsRoot] [options]\n"
       "\n"
-      "  songsRoot            default: assets/songs\n"
+      "  songsRoot            logical songs path (default: songs)\n"
+      "  --assets SOURCE      resource directory or .rpak archive\n"
       "  --shot FILE          render one frame to PNG and exit\n"
       "  --stage N            0 = song select, 1 = gameplay, 2 = settings, 3 = "
       "results\n"
@@ -94,7 +98,9 @@ Options parseArgs(int argc, char **argv) {
       return argv[++i];
     };
 
-    if (a == "--shot") {
+    if (a == "--assets") {
+      o.assetSource = next("--assets");
+    } else if (a == "--shot") {
       o.shot = next("--shot");
     } else if (a == "--stage") {
       o.stage = toInt(next("--stage"), "--stage");
@@ -148,7 +154,8 @@ Options parseArgs(int argc, char **argv) {
       usage();
       std::exit(0);
     } else if (!a.empty() && a.front() != '-') {
-      o.songsRoot = a;
+      o.songsRoot = a.starts_with("res://") ? dnx::ResourceId::fromUri(a)
+                                            : dnx::ResourceId(a);
     } else {
       usage();
       die(std::format("unknown option: {}", a));
@@ -164,6 +171,9 @@ int main(int argc, char **argv) try {
 
   const Options opt = parseArgs(argc, argv);
 
+  if (opt.assetSource) {
+    dnx::resources().useSource(dnx::pathFromUtf8(*opt.assetSource));
+  }
   dnx::App app;
   if (!app.init(opt.songsRoot)) {
     app.shutdown();

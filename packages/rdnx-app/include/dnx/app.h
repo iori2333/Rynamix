@@ -26,7 +26,7 @@ public:
   ~App(); // out-of-line so the unique_ptr<Stage> members may stay incomplete
 
   // songsRoot may be omitted; the library index sits next to it.
-  bool init(const std::string &songsRoot,
+  bool init(const ResourceId &songsRoot = ResourceId("songs"),
             const std::filesystem::path &settingsFile = {});
   void run();
   void shutdown();

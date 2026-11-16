@@ -1,14 +1,7 @@
-// Chart loading.
-//
-// The viewer never walks the song tree itself. `tools/extract/build_library.py`
-// writes `assets/library.json` once, listing every
-// song, its media and its charts. That keeps startup to a single 380 KB read
-// instead of 537 directory listings plus 1806 chart parses, and sidesteps the
-// fact that narrow-character std::filesystem paths cannot address non-ANSI
-// names like "Anökumene" on Windows.
+// Library and chart loading through logical resource IDs.
 #pragma once
 
-#include <filesystem>
+#include "dnx/resources.h"
 #include <string>
 #include <vector>
 
@@ -39,18 +32,16 @@ struct SongEntry {
 };
 
 struct Library {
-  std::filesystem::path root; // songs root
+  ResourceId root; // songs root
   std::vector<SongEntry> songs;
 
-  // Resolves a song-relative path to an absolute one.
-  std::filesystem::path resolve(const SongEntry &s,
-                                const std::string &rel) const;
+  // Resolves a song-relative path into the resource namespace.
+  ResourceId resolve(const SongEntry &s, const std::string &rel) const;
 };
 
-// Reads <root>/../library.json (or an explicit indexFile).
-Library loadLibrary(const std::filesystem::path &root,
-                    const std::filesystem::path &indexFile = {});
+// Reads library.json beside the songs root, or an explicit index ID.
+Library loadLibrary(const ResourceId &root, const ResourceId &indexFile = {});
 
-Chart loadChart(const std::filesystem::path &jsonPath);
+Chart loadChart(const ResourceId &jsonPath);
 
 } // namespace dnx

@@ -7,6 +7,12 @@
 #include <utility>
 
 namespace dnx::platform {
+std::filesystem::path desktopResourceSource() {
+  const auto source = pathFromUtf8(DNX_RESOURCE_SOURCE);
+  return source.is_absolute() ? source
+                              : pathFromUtf8(SDL_GetBasePath()) / source;
+}
+
 std::filesystem::path settingsFile() {
   const std::unique_ptr<char, decltype(&SDL_free)> directory(
       SDL_GetPrefPath("rynamix", "viewer"), SDL_free);

@@ -2,7 +2,7 @@
 #include "dnx/json.h"
 
 namespace dnx {
-void Layout::load(const std::filesystem::path &file) {
+void Layout::load(const ResourceId &file) {
   const auto data = readJson(file);
   nodes_.clear();
   movements_.clear();

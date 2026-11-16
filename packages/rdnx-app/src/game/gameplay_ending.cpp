@@ -8,13 +8,14 @@
 
 namespace dnx {
 void GameplayEnding::load(Renderer &r) {
-  const auto root = gameAssets / "endings";
+  const auto root = gameAssets / "data/endings";
   auto source = readJson(root / "full_combo.json");
   comboDuration_ = source.at("duration");
   comboRate_ = source.at("rate");
   for (const auto &data : source.at("meshes")) {
     Mesh mesh;
-    mesh.texture = r.loadImage(root / data.at("texture").get<std::string>());
+    mesh.texture =
+        r.loadImage(ResourceId::fromUri(data.at("texture").get<std::string>()));
     SDL_SetTextureBlendMode(mesh.texture.tex, SDL_BLENDMODE_ADD);
     mesh.indices = data.at("indices").get<std::vector<int>>();
     const auto &color = data.at("color");
@@ -25,8 +26,8 @@ void GameplayEnding::load(Renderer &r) {
     const auto name = data.at("name").get<std::string>();
     mesh.lettering = name == "FC.000" || name == "FC.002";
     if (mesh.lettering) {
-      mesh.perfectTexture =
-          r.loadImage(root / data.at("apTexture").get<std::string>());
+      mesh.perfectTexture = r.loadImage(
+          ResourceId::fromUri(data.at("apTexture").get<std::string>()));
       SDL_SetTextureBlendMode(mesh.perfectTexture.tex, SDL_BLENDMODE_ADD);
       mesh.perfectIndices = data.at("apIndices").get<std::vector<int>>();
       for (const auto &uv : data.at("apUV")) {
@@ -60,16 +61,17 @@ void GameplayEnding::load(Renderer &r) {
   failureRate_ = source.at("rate");
   failureBannerScale_ = source.at("bannerScale");
   const auto &title = source.at("title");
-  failureTitle_ = r.loadImage(root / title.at("texture").get<std::string>());
+  failureTitle_ =
+      r.loadImage(ResourceId::fromUri(title.at("texture").get<std::string>()));
   failureTitleSize_ = {title.at("width"), title.at("height")};
   for (const auto &data : source.at("sprites")) {
     const auto &size = data.at("size");
     const auto &pivot = data.at("pivot");
-    sprites_.push_back(
-        {r.loadImage(root / data.at("texture").get<std::string>()),
-         {size[0], size[1]},
-         {pivot[0], pivot[1]},
-         data.at("banner")});
+    sprites_.push_back({r.loadImage(ResourceId::fromUri(
+                            data.at("texture").get<std::string>())),
+                        {size[0], size[1]},
+                        {pivot[0], pivot[1]},
+                        data.at("banner")});
   }
   for (const auto &data : source.at("frames")) {
     std::vector<SpriteFrame> frame;

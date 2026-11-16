@@ -18,9 +18,9 @@ void Interface::init(Renderer &renderer) {
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   io.IniFilename = nullptr;
   fontData_[0] =
-      platform::readFile(gameAssets / "fonts" / "NotoSansCJKtc-Medium.ttf");
-  fontData_[1] = platform::readFile(gameAssets / "fonts" /
-                                    "DynamixFeatureStandard_Dynamic.ttf");
+      resources().read(gameAssets / "fonts" / "NotoSansCJKtc-Medium.ttf");
+  fontData_[1] = resources().read(gameAssets / "fonts" /
+                                  "DynamixFeatureStandard_Dynamic.ttf");
   ImFontConfig config;
   config.FontDataOwnedByAtlas = false;
   io.FontDefault = io.Fonts->AddFontFromMemoryTTF(

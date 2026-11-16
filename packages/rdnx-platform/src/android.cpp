@@ -1,10 +1,22 @@
 #include "dnx/platform.h"
+#include "dnx/resources.h"
 #include "platform_internal.h"
+#include <jni.h>
+#include <physfs.h>
 #include <string>
 
 namespace dnx::platform {
+bool initializeVfs() {
+  auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
+  auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
+  const PHYSFS_AndroidInit init{env, activity};
+  const bool result = PHYSFS_init(reinterpret_cast<const char *>(&init)) != 0;
+  env->DeleteLocalRef(activity);
+  return result;
+}
+void mountDefaultResources(Vfs &vfs) { vfs.mountArchive(DNX_RESOURCE_SOURCE); }
+
 void initialize() {}
-std::filesystem::path assetsDirectory() { return {}; }
 SDL_Window *createWindow(std::string_view title, int width, int height) {
   SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
   const std::string name(title);

@@ -3,7 +3,7 @@
 #include <algorithm>
 
 namespace dnx {
-void SideCueAnimation::load(const std::filesystem::path &file) {
+void SideCueAnimation::load(const ResourceId &file) {
   keys_.clear();
   const auto data = readJson(file);
   for (const auto &key : data.at("keys")) {

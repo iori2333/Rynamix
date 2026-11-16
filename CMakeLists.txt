@@ -13,7 +13,13 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build configuration")
 endif()
 
-set(RDNX_ASSET_DIR "${CMAKE_SOURCE_DIR}/assets" CACHE PATH "Shared game assets")
+set(RDNX_ASSET_DIR "${CMAKE_SOURCE_DIR}/assets/v1" CACHE PATH "Versioned runtime assets")
+if(ANDROID)
+  set(RDNX_RESOURCE_SOURCE "resources.rpak" CACHE STRING "Default runtime resource source")
+else()
+  set(RDNX_RESOURCE_SOURCE "${RDNX_ASSET_DIR}" CACHE STRING "Default runtime resource source")
+endif()
+
 
 function(rdnx_target_defaults target)
   target_compile_features(${target} PUBLIC cxx_std_23)
@@ -26,5 +32,6 @@ endfunction()
 
 include(CTest)
 add_subdirectory(third_party)
+include(cmake/Assets.cmake)
 add_subdirectory(packages)
 include(cmake/Formatting.cmake)

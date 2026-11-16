@@ -89,7 +89,8 @@ int main(int argc, char **argv) try {
       std::filesystem::temp_directory_path() /
       std::format("rynamix-interface-{}.json",
                   std::chrono::steady_clock::now().time_since_epoch().count());
-  expect(app.init(DNX_SONGS_DIR, settingsFile), "app initialization");
+  expect(app.init(dnx::ResourceId("songs"), settingsFile),
+         "app initialization");
   if (argc > 1 && std::string_view(argv[1]) == "--lifecycle") {
     runLifecycle(app, settingsFile);
     return 0;

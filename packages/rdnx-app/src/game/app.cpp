@@ -37,7 +37,7 @@ std::size_t chartCount(const Library &lib) {
 App::App() = default;
 App::~App() = default;
 
-bool App::init(const std::string &songsRoot,
+bool App::init(const ResourceId &songsRoot,
                const std::filesystem::path &settingsFile) {
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
     std::println(stderr, "SDL_Init: {}", SDL_GetError());
@@ -66,14 +66,14 @@ bool App::init(const std::string &songsRoot,
   std::println(stderr, "renderer ready");
 
   // One ~380 KB index read instead of walking the tree and parsing every chart.
-  auto lib = loadLibrary(pathFromUtf8(songsRoot));
+  auto lib = loadLibrary(songsRoot);
   state_.library = std::move(lib);
   state_.libraryLoaded = true;
   std::println(stderr, "library: {} songs, {} charts",
                state_.library.songs.size(), chartCount(state_.library));
 
-  state_.layout.load(gameAssets / "layout.json");
-  state_.calibration.load(gameAssets / "calibration.json");
+  state_.layout.load(gameAssets / "data" / "layout.json");
+  state_.calibration.load(gameAssets / "data" / "calibration.json");
 
   interface_.init(state_.render);
   settings_ = std::make_unique<SettingsStage>();
@@ -401,7 +401,7 @@ void App::drawFrame() {
   const int songIndex = (stage_ == 0 || stage_ == 2)
                             ? select_->selectedLibraryIndex()
                             : state_.currentSong;
-  std::filesystem::path cover;
+  ResourceId cover;
   if (songIndex >= 0) {
     const auto &song = state_.library.songs[songIndex];
     if (!song.cover.empty()) {

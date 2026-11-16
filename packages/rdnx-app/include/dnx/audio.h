@@ -4,7 +4,7 @@
 // rather than dragging in a second audio stack.
 #pragma once
 
-#include <filesystem>
+#include "dnx/resources.h"
 #include <memory>
 
 namespace dnx {
@@ -24,7 +24,7 @@ public:
 
   // Takes a filesystem path: song names contain non-ASCII characters and
   // SDL accepts the UTF-8 path directly.
-  void load(const std::filesystem::path &file);
+  void load(const ResourceId &file);
   void play(bool loop = false, double fadeInSeconds = 0);
   void fadeOut(double seconds);
   bool isFading() const;

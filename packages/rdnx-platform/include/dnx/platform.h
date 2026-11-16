@@ -14,7 +14,6 @@ using FileBytes = std::vector<std::uint8_t>;
 enum class LifecycleEvent { None, Suspend, Resume };
 
 void initialize();
-std::filesystem::path assetsDirectory();
 std::filesystem::path settingsFile();
 FileBytes readFile(const std::filesystem::path &file);
 void writeFile(const std::filesystem::path &file,

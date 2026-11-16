@@ -1,5 +1,5 @@
 #pragma once
-#include <filesystem>
+#include "dnx/resources.h"
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -7,7 +7,7 @@
 namespace dnx {
 class Calibration {
 public:
-  void load(const std::filesystem::path &file);
+  void load(const ResourceId &file);
   float offsetFor(std::string_view songId, std::string_view mapId,
                   float authoredOffset) const;
 

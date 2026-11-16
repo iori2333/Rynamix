@@ -3,7 +3,7 @@
 #include <limits>
 
 namespace dnx {
-void Calibration::load(const std::filesystem::path &file) {
+void Calibration::load(const ResourceId &file) {
   const auto data = readJson(file);
   auto readOffsets = [](const auto &input, auto &output) {
     output.clear();

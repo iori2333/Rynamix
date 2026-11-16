@@ -26,7 +26,7 @@ void near(double actual, double expected, double tolerance,
 }
 void geometry() {
   dnx::Layout layout;
-  layout.load(dnx::gameAssets / "layout.json");
+  layout.load(dnx::gameAssets / "data" / "layout.json");
   const auto &piano = layout.movement("PianoNoteNormal");
   near(piano.at(8, 8, .0390625).y, -400, .001,
        "Piano must reach the bottom line at note time");
@@ -67,7 +67,7 @@ void geometry() {
 }
 void scrollSpeed() {
   dnx::Layout layout;
-  layout.load(dnx::gameAssets / "layout.json");
+  layout.load(dnx::gameAssets / "data" / "layout.json");
   for (const auto prefab :
        {"PianoNoteNormal", "PadNormalNote", "PadHoldNote/FrontNote"}) {
     std::array<dnx::Point, 2> points;
@@ -97,12 +97,13 @@ void scrollSpeed() {
 
 void audio() {
   check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
+  (void)dnx::resources().read(dnx::gameAssets / "data" / "layout.json");
+  dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
   {
     dnx::Audio audio;
     audio.init();
     for (int rate : {44100, 48000}) {
-      audio.load(std::filesystem::path(DNX_TEST_DIR) /
-                 (std::to_string(rate) + ".wav"));
+      audio.load(dnx::ResourceId("test") / (std::to_string(rate) + ".wav"));
       near(audio.duration(), 1, .001, "Duration must use source sample rate");
       audio.play();
       SDL_Delay(100);
@@ -139,17 +140,19 @@ void audio() {
 }
 void previewAudio() {
   check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
+  (void)dnx::resources().read(dnx::gameAssets / "data" / "layout.json");
+  dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
   {
     dnx::Audio audio;
     audio.init();
-    audio.load(std::filesystem::path(DNX_TEST_DIR) / "44100.wav");
+    audio.load(dnx::ResourceId("test") / "44100.wav");
     audio.seek(.88);
     audio.play(true);
     SDL_Delay(250);
     check(audio.isPlaying() && audio.isLooping(),
           "Preview keeps playing across the clip end");
     check(audio.position() < .5, "Preview wraps back to the beginning");
-    audio.load(std::filesystem::path(DNX_TEST_DIR) / "48000.wav");
+    audio.load(dnx::ResourceId("test") / "48000.wav");
     audio.play();
     check(!audio.isLooping(), "Loading gameplay audio clears preview looping");
     check(audio.position() < .2, "Gameplay audio starts at its beginning");
@@ -162,9 +165,9 @@ void previewAudio() {
 }
 
 void timing() {
-  const auto library = dnx::loadLibrary(DNX_SONGS_DIR);
+  const auto library = dnx::loadLibrary(dnx::ResourceId("songs"));
   dnx::Calibration calibration;
-  calibration.load(dnx::gameAssets / "calibration.json");
+  calibration.load(dnx::gameAssets / "data" / "calibration.json");
   for (const auto &[name, expected] :
        std::array{std::pair{"Hemisphere", .6111666560173035},
                   std::pair{"Last farewell", .0507499985396862}}) {
@@ -198,7 +201,7 @@ void timing() {
 }
 
 void corpus() {
-  const auto library = dnx::loadLibrary(DNX_SONGS_DIR);
+  const auto library = dnx::loadLibrary(dnx::ResourceId("songs"));
   int count = 0;
   for (const auto index : {0, 10, 100}) {
     const auto &song = library.songs[index];

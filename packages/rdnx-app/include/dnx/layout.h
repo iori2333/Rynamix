@@ -1,7 +1,7 @@
 #pragma once
 #include "dnx/note_geometry.h"
+#include "dnx/resources.h"
 #include <array>
-#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -19,7 +19,7 @@ struct LayoutNode {
 };
 class Layout {
 public:
-  void load(const std::filesystem::path &file);
+  void load(const ResourceId &file);
   const LayoutNode &node(std::string_view path) const;
   const NoteMovement &movement(std::string_view prefab) const;
   float pianoWidth() const { return pianoWidth_; }

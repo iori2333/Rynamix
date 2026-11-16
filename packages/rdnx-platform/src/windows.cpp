@@ -1,11 +1,14 @@
-#include "dnx/pathutil.h"
 #include "dnx/platform.h"
+#include "dnx/resources.h"
 #include "platform_internal.h"
+#include <physfs.h>
 #include <windows.h>
 
 namespace dnx::platform {
+bool initializeVfs() { return PHYSFS_init(nullptr) != 0; }
+void mountDefaultResources(Vfs &vfs) { vfs.mount(desktopResourceSource()); }
+
 void initialize() { SetConsoleOutputCP(CP_UTF8); }
-std::filesystem::path assetsDirectory() { return pathFromUtf8(DNX_ASSET_DIR); }
 SDL_Window *createWindow(std::string_view title, int width, int height) {
   return createDesktopWindow(title, width, height);
 }

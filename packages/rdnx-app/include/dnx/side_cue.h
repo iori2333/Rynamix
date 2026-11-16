@@ -1,6 +1,6 @@
 #pragma once
 #include "dnx/note_geometry.h"
-#include <filesystem>
+#include "dnx/resources.h"
 #include <optional>
 #include <vector>
 
@@ -11,7 +11,7 @@ struct SideCueFrame {
 };
 class SideCueAnimation {
 public:
-  void load(const std::filesystem::path &file);
+  void load(const ResourceId &file);
   SideCueFrame frame(double age) const;
 
 private:

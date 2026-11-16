@@ -10,14 +10,14 @@
 namespace dnx {
 void HitEffects::load(Renderer &renderer) {
   auto load = [&](const char *name) {
-    return renderer.loadImage(gameAssets / "hud" / name);
+    return renderer.loadImage(gameAssets / "images/hud" / name);
   };
   flashes_[0] = load("_mp_noteEffect_P.png");
   flashes_[1] = load("_mp_noteEffect_G.png");
   flashes_[2] = load("_mp_noteEffect_M.png");
   mixerFlash_ = load("_mp_noteEffect_Mixer.png");
   particle_ = load("_mp_note_effect_particle.png");
-  const auto profiles = readJson(gameAssets / "hud" / "effects.json");
+  const auto profiles = readJson(gameAssets / "data/hud" / "effects.json");
   std::size_t index = 0;
   for (const auto name : {"piano", "pad", "mixer", "pianoHold", "padHold",
                           "pianoGood", "padGood"}) {

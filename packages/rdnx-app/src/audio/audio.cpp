@@ -1,6 +1,5 @@
 #include "dnx/audio.h"
 #include "dnx/hit_sound.h"
-#include "dnx/pathutil.h"
 #include "dnx/resources.h"
 #include <SDL3_mixer/SDL_mixer.h>
 #include <algorithm>
@@ -52,10 +51,10 @@ void Audio::unload() {
   impl_->audio.reset();
   impl_->duration = 0;
 }
-void Audio::load(const std::filesystem::path &file) {
+void Audio::load(const ResourceId &file) {
   unload();
-  impl_->audio.reset(
-      MIX_LoadAudio(impl_->mixer.get(), pathToUtf8(file).c_str(), true));
+  impl_->audio.reset(MIX_LoadAudio_IO(
+      impl_->mixer.get(), resources().open(file).release(), true, true));
   require(impl_->audio != nullptr);
   SDL_AudioSpec source{};
   require(MIX_GetAudioFormat(impl_->audio.get(), &source));

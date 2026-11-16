@@ -24,7 +24,7 @@ ctest --test-dir build -L smoke --output-on-failure
 | --- | --- | --- |
 | `rdnx` | SDL 程序入口、命令行；桌面为可执行文件，Android 为共享库 | rdnx-app |
 | `rdnx-app` | 完整的平台无关游戏实现 | rdnx-platform、SDL3_mixer、Dear ImGui、nlohmann/json |
-| `rdnx-platform` | 资源与配置路径、文件读写、窗口、平台初始化和生命周期通知 | SDL3 |
+| `rdnx-platform` | 资源与配置路径、文件读写、窗口、平台初始化和生命周期通知 | SDL3、PhysicsFS |
 | `rdnx-tests` | 按场景拆分的原生验证程序 | 对应被测目标 |
 
 `rdnx-app/src` 按职责分为四个目录，不再单独生成 audio/data/render 目标：
@@ -40,9 +40,9 @@ ctest --test-dir build -L smoke --output-on-failure
 
 ## 平台边界
 
-游戏通过 `rdnx-platform/include/dnx/platform.h` 使用统一接口。
+游戏通过 `rdnx-platform/include/dnx/platform.h` 使用平台服务，通过 `resources.h` 使用 VFS。
 `common.cpp` 基于 SDL 提供 UTF-8 文件读写、配置目录和生命周期事件队列。
-JSON、图片与字体使用同一资源读取接口；音频由 SDL3_mixer 的 SDL IO 加载。
+JSON、图片、字体和音频统一以 `ResourceId` 访问；VFS 将目录或 ZIP 归档映射到同一命名空间，音频通过 `MIX_LoadAudio_IO` 加载资源流。
 
 CMake 按目标平台选择一个实现文件：
 
@@ -50,7 +50,7 @@ CMake 按目标平台选择一个实现文件：
 | --- | --- |
 | `windows.cpp` | UTF-8 控制台、桌面资源根目录、可缩放窗口、最小化/恢复通知 |
 | `linux.cpp` | 桌面资源根目录、可缩放窗口、最小化/恢复通知 |
-| `android.cpp` | APK 相对资源路径、横屏全屏窗口、进入后台/回到前台通知 |
+| `android.cpp` | APK 内资源包挂载、横屏全屏窗口、进入后台/回到前台通知 |
 
 生命周期通过 SDL event watch 接收，再交给游戏主线程处理。
 进入后台时冻结游戏时间并暂停音频；回到前台后恢复选曲试听和结算音乐，游玩保持暂停，等待玩家继续。
@@ -58,9 +58,10 @@ Windows 已完成本机构建与验证。Linux 和 Android 已提供条件编译
 
 ## 资源与验证
 
-运行资源全部存放于根 `assets/`；提取脚本默认写入该目录。
-桌面资源根目录由 CMake 的 `RDNX_ASSET_DIR` 指定，默认是仓库的 `assets/`。
-Android 使用 APK assets 下的同一目录结构。
+原始与提取素材保留在根 `assets/`，`tools/assets/prepare.py` 复制整理到 `assets/v1/`。发布时由 `pack-assets` 按运行时清单和选定曲目收集依赖，生成 `build/bin/resources.rpak`。
+`RDNX_ASSET_DIR` 指定打包输入，默认 `assets/v1/`，`RDNX_RESOURCE_SOURCE` 指定默认运行资源源；桌面相对路径以可执行文件目录为基准，Android 默认挂载 APK assets 内的 `resources.rpak`。
+资源标识符、打包和部署命令见 [资源系统](resources.md)。
+打包与测试使用 Python 3；可激活虚拟环境，或在配置时设置 `Python3_EXECUTABLE`。
 
 `smoke` 标签覆盖排序/Narrow、侧轨动画、打击音混音、选曲交互、配置保存、导航，以及平台 IO 与生命周期。
 `viewer_timing` 和 `viewer_scroll` 用于定向验证音乐对齐与流速。

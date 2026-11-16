@@ -41,3 +41,15 @@ add_library(imgui STATIC
 )
 target_include_directories(imgui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/imgui ${CMAKE_CURRENT_SOURCE_DIR}/imgui/backends)
 target_link_libraries(imgui PUBLIC SDL3::SDL3)
+
+# Resource archives and mount points.
+set(PHYSFS_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(PHYSFS_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(PHYSFS_BUILD_TEST OFF CACHE BOOL "" FORCE)
+set(PHYSFS_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+set(PHYSFS_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
+foreach(format 7Z GRP WAD HOG MVL QPAK SLB ISO9660 VDF)
+  set(PHYSFS_ARCHIVE_${format} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+add_subdirectory(physfs EXCLUDE_FROM_ALL)

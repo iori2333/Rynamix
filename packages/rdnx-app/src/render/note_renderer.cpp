@@ -34,7 +34,7 @@ void sprite(Renderer &renderer, const Texture &texture, Point origin,
 } // namespace
 void NoteRenderer::load(Renderer &renderer) {
   auto load = [&](std::string_view name) {
-    return renderer.loadImage((gameAssets / "hud") / name);
+    return renderer.loadImage((gameAssets / "images/hud") / name);
   };
   holdPattern_ = load("_mp_notes_hold_pattern.png");
   tap_[0] = load("_mp_noteN_l.png");
