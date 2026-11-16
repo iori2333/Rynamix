@@ -1,0 +1,95 @@
+#include "dnx/stage_settings.h"
+#include "dnx/app.h"
+#include "dnx/ui.h"
+#include <format>
+#include <array>
+
+namespace dnx {
+void SettingsStage::draw(App& app) {
+    auto& st=app.state();
+    const auto screen=ui::safeSize;
+    ImGui::SetNextWindowPos(ui::position(32,24));
+    ImGui::SetNextWindowSize({screen.x-ui::unit(78),screen.y-ui::unit(48)});
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ui::size(18,18));
+    ImGui::Begin("##settings",nullptr,ui::pageFlags|ImGuiWindowFlags_NoBringToFrontOnFocus|ImGuiWindowFlags_NoScrollbar|ImGuiWindowFlags_NoScrollWithMouse);
+    const float footerY=ImGui::GetCursorPosY()+ImGui::GetContentRegionAvail().y-ui::unit(48);
+    const float right=ImGui::GetCursorPosX()+ImGui::GetContentRegionAvail().x;
+    ImGui::PushFont(nullptr,32);
+    ImGui::TextUnformatted("设置");
+    ImGui::PopFont();
+    ImGui::Dummy(ui::size(0,10));
+    ImGui::BeginChild("##settingsOptions",{0,footerY-ImGui::GetCursorPosY()-ui::unit(24)});
+    ImGui::TextDisabled("显示");
+    ImGui::TextUnformatted("帧率");
+    const char* labels[]={"无限制","120 FPS","60 FPS","垂直同步"};
+    const float tileWidth=(ImGui::GetContentRegionAvail().x-ui::unit(48))/4;
+    for(std::size_t i=0;i<frameModes.size();++i) {
+        if(i)ImGui::SameLine();
+        if(ui::choice(labels[i],st.settings.frameMode==frameModes[i],{tileWidth,ui::unit(52)})) {
+            st.settings.frameMode=frameModes[i];
+            app.applySettings(true);
+        }
+    }
+    const auto performance=std::format("{:.0f} FPS",app.fps());
+    ImGui::TextDisabled("%s",performance.c_str());
+    ImGui::TextUnformatted("游戏内背景不透明度");
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    float backgroundPercent=st.settings.gameplayBackgroundTransparency*100;
+    if(ImGui::SliderFloat("##backgroundTransparency",&backgroundPercent,0,100,"%.0f%%"))
+        st.settings.gameplayBackgroundTransparency=backgroundPercent/100;
+    if(ImGui::IsItemDeactivatedAfterEdit())app.saveSettings();
+    ImGui::TextUnformatted("AP/FC 提示");
+    const float toggleWidth=(ImGui::GetContentRegionAvail().x-ui::unit(16))/2;
+    for(bool enabled:{true,false}) {
+        if(!enabled)ImGui::SameLine();
+        if(ui::choice(enabled ? "开启" : "关闭",st.settings.apFcIndicator==enabled,{toggleWidth,ui::unit(48)})) {
+            st.settings.apFcIndicator=enabled;
+            app.saveSettings();
+        }
+    }
+    ImGui::TextUnformatted("彩色特效");
+    const float effectWidth=(ImGui::GetContentRegionAvail().x-ui::unit(32))/3;
+    const std::array details{ParticleDetail::More,ParticleDetail::Less,ParticleDetail::Off};
+    const std::array effectLabels{"较多","较少","关闭"};
+    for(std::size_t i=0;i<details.size();++i) {
+        if(i)ImGui::SameLine();
+        ImGui::PushID("particleDetail");
+        if(ui::choice(effectLabels[i],st.settings.particleDetail==details[i],{effectWidth,ui::unit(48)})) {
+            st.settings.particleDetail=details[i];
+            app.saveSettings();
+        }
+        ImGui::PopID();
+    }
+    ImGui::Separator();
+    ImGui::TextDisabled("音频与谱面");
+    ImGui::TextUnformatted("主音量");
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    float percent=st.settings.volume*100;
+    if(ImGui::SliderFloat("##volume",&percent,0,100,"%.0f%%")) {
+        st.settings.volume=percent/100;
+        app.applySettings(false);
+    }
+    if(ImGui::IsItemDeactivatedAfterEdit())app.saveSettings();
+    ImGui::TextUnformatted("音效音量");
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    float effectPercent=st.settings.hitSoundVolume*100;
+    if(ImGui::SliderFloat("##hitSoundVolume",&effectPercent,0,100,"%.0f%%")) {
+        st.settings.hitSoundVolume=effectPercent/100;
+        app.applySettings(false);
+    }
+    if(ImGui::IsItemDeactivatedAfterEdit())app.saveSettings();
+    ImGui::TextUnformatted("音符流速");
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    if(ImGui::SliderFloat("##scrollSpeed",&st.settings.scrollSpeed,.2f,3.f,"%.2f"))app.applySettings(false);
+    if(ImGui::IsItemDeactivatedAfterEdit())app.saveSettings();
+    ui::touchScroll();
+    ImGui::EndChild();
+    ImGui::SetCursorPos({right-ui::unit(160),footerY});
+    if(ui::choice("恢复默认",false,ui::size(160,48))) {
+        st.settings={};
+        app.applySettings(true);
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+}
+}

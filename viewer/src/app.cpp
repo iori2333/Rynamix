@@ -1,3 +1,6 @@
+#include "dnx/pathutil.h"
+#include "dnx/resources.h"
+#include "dnx/hit_sound.h"
 #include "dnx/app.h"
 
 #include <SDL3/SDL.h>
@@ -5,15 +8,21 @@
 #include <algorithm>
 #include <print>
 #include <string_view>
+#include <stdexcept>
 
 #include "dnx/stage_gameplay.h"
 #include "dnx/stage_songselect.h"
+#include "dnx/stage_settings.h"
+#include "dnx/stage_results.h"
 
 namespace dnx {
 
 namespace {
 constexpr int kWinW = 1280;
 constexpr int kWinH = 720;
+float pageShade(int stage,const ViewerSettings& settings) {
+    return stage==1 ? settings.gameplayBackgroundTransparency*255 : 190.f;
+}
 
 std::size_t chartCount(const Library& lib) {
     std::size_t n = 0;
@@ -25,11 +34,19 @@ std::size_t chartCount(const Library& lib) {
 App::App() = default;
 App::~App() = default;
 
-bool App::init(const std::string& songsRoot) {
+bool App::init(const std::string& songsRoot,const std::filesystem::path& settingsFile) {
+    SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
         std::println(stderr, "SDL_Init: {}", SDL_GetError());
         return false;
     }
+
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"1");
+    state_.audio.init();
+    const std::unique_ptr<char,decltype(&SDL_free)> preferenceDirectory(SDL_GetPrefPath("rynamix","viewer"),SDL_free);
+    if(!preferenceDirectory)throw std::runtime_error(SDL_GetError());
+    settingsPath_=settingsFile.empty() ? pathFromUtf8(preferenceDirectory.get())/"settings.json" : settingsFile;
+    state_.settings=ViewerSettings::load(settingsPath_);
 
     SDL_Window* win = SDL_CreateWindow("Dynamix Viewer", kWinW, kWinH,
                                        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
@@ -41,39 +58,39 @@ bool App::init(const std::string& songsRoot) {
         std::println(stderr, "renderer init failed");
         return false;
     }
+    SDL_SetWindowMinimumSize(win,640,360);
+    SDL_SetWindowAspectRatio(win,16.f/9,16.f/9);
+    framePacer_.setMode(state_.render.handle(),state_.settings.frameMode);
+    state_.audio.setVolume(state_.settings.volume);
+    state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
     std::println(stderr, "renderer ready");
 
     if (!ttfInit()) {
         std::println(stderr, "SDL3_ttf init failed");
         return false;
     }
-    if (!state_.font.loadGameFonts(22.f)) {
+    if (!state_.font.loadGameFonts(22.f, pathToUtf8(gameAssets / "fonts"))) {
         std::println(stderr, "warning: no usable font; text will be blank");
     } else {
         std::println(stderr, "font loaded ({})",
                      state_.font.usingGameFont() ? "game" : "system");
     }
-    state_.fontSmall.loadGameFonts(16.f);
+    state_.fontSmall.loadGameFonts(16.f, pathToUtf8(gameAssets / "fonts"));
     std::println(stderr, "fonts ready");
 
     // One ~380 KB index read instead of walking the tree and parsing every chart.
     auto lib = loadLibrary(songsRoot);
-    if (!lib) {
-        std::println(stderr,
-                     "no library index; run: python tools/extract/build_library.py");
-        return false;
-    }
-    state_.library = std::move(*lib);
+    state_.library = std::move(lib);
     state_.libraryLoaded = true;
     std::println(stderr, "library: {} songs, {} charts",
                  state_.library.songs.size(), chartCount(state_.library));
 
-    // Scene anchors for the play field. Optional: without it the gameplay
-    // stage falls back to the values baked into docs/layout.md.
-    if (!state_.layout.load("viewer/assets/layout.json")) {
-        std::println(stderr, "warning: no layout.json; using compiled-in anchors");
-    }
+    state_.layout.load(gameAssets / "layout.json");
+    state_.calibration.load(gameAssets / "calibration.json");
 
+    interface_.init(state_.render);
+    settings_=std::make_unique<SettingsStage>();
+    results_=std::make_unique<ResultsStage>();
     select_ = std::make_unique<SongSelectStage>();
     gameplay_ = std::make_unique<GameplayStage>();
     select_->enter(state_);
@@ -94,6 +111,7 @@ bool App::loadSelectedChart() {
 }
 
 bool App::loadChartAt(int songIndex, int chartIndex) {
+    state_.developmentResult=false;
     if (songIndex < 0 || songIndex >= (int)state_.library.songs.size()) return false;
     const SongEntry& song = state_.library.songs[songIndex];
     if (song.charts.empty()) return false;
@@ -102,9 +120,16 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
     const ChartRef& ref = song.charts[chartIndex];
 
     auto chart = loadChart(state_.library.resolve(song, ref.file));
-    if (!chart) return false;
-
-    state_.chart = std::move(*chart);
+    const float authoredOffset = chart.timeOffset;
+    chart.timeOffset = state_.calibration.offsetFor(chart.songId,chart.mapId,authoredOffset);
+    std::println(stderr,"timing: {} offset {:.6f} -> {:.6f} bars",chart.mapId,authoredOffset,chart.timeOffset);
+    if(state_.settings.gameOptions.mirror) {
+        for(auto& note:chart.notes)note.position=5.f-note.position-note.width;
+        std::swap(chart.notesLeft,chart.notesRight);
+        std::swap(chart.leftRegion,chart.rightRegion);
+    }
+    applyNarrow(chart,state_.settings.gameOptions.narrow);
+    state_.chart = std::move(chart);
     state_.chart.songName = song.name;
     state_.chart.difficulty = ref.difficulty;
     state_.chart.level = ref.level;
@@ -125,16 +150,79 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
 
     if (!song.audio.empty()) {
         state_.audio.load(state_.library.resolve(song, song.audio));
+        state_.audio.setRate(state_.playbackRate);
     } else {
-        state_.audio.stop();
+        state_.audio.unload();
     }
     return true;
 }
 
-void App::setStage(int which) {
+void App::seekBars(double bars) { gameplay_->seek(state_, bars); }
+
+void App::saveSettings() { state_.settings.save(settingsPath_); }
+void App::applySettings(bool persist) {
+    if(framePacer_.mode()!=state_.settings.frameMode)
+        framePacer_.setMode(state_.render.handle(),state_.settings.frameMode);
+    state_.audio.setVolume(state_.settings.volume);
+    state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
+    if(persist)saveSettings();
+}
+void App::setFrameMode(FrameMode mode,bool persist) {
+    state_.settings.frameMode=mode;
+    applySettings(persist);
+}
+void App::openSettings() {
+    if(stage_==0)stage_=2;
+}
+void App::closeSettings() { saveSettings();stage_=0; }
+void App::togglePlayback() {
+    state_.playing=!state_.playing;
+    if(state_.playing)state_.audio.play();else state_.audio.pause();
+}
+void App::restartPlayback() {
+    gameplay_->restart(state_);
+    state_.playing=true;
+    state_.audio.play();
+}
+void App::startSelected() { requestStage(1,Entry::Selection); }
+void App::retryResult() { requestStage(1,Entry::Retry); }
+void App::requestStage(int which,Entry entry) {
+    pendingStage_=which;pendingEntry_=entry;
+    transition_.begin(pageShade(stage_,state_.settings),pageShade(which,state_.settings));
+    if(state_.audio.isPlaying())state_.audio.fadeOut(SceneTransition::outDuration);
+}
+void App::commitStage() {
+    if(pendingEntry_==Entry::Selection && !loadSelectedChart())pendingStage_=0;
+    else if(pendingEntry_==Entry::Retry)loadChartAt(state_.currentSong,state_.currentChart);
+    applyStage(pendingStage_);
+    if(pendingStage_==1) {
+        state_.playing=true;
+        state_.audio.play(false,SceneTransition::inDuration);
+    }
+}
+void App::previewResult(DevelopmentResult result,bool skipAnimation) {
+    transition_.reset();
+    if(stage_==0 || stage_==2) {
+        if(!loadSelectedChart())return;
+        setStage(1);
+    } else if(stage_==3) {
+        loadChartAt(state_.currentSong,state_.currentChart);
+        setStage(1);
+    }
+    state_.developmentResult=true;
+    gameplay_->preview(state_,result);
+    if(skipAnimation)setStage(3);
+}
+void App::setStage(int which) { transition_.reset();applyStage(which); }
+void App::applyStage(int which) {
+    if(which==2) { openSettings();return; }
     stage_ = which;
     if (stage_ == 0) {
+        state_.playing = false;
+        state_.audio.pause();
         select_->enter(state_);
+    } else if(stage_==3) {
+        results_->enter(state_,gameplay_->judgments().score(),gameplay_->judgments().failed());
     } else {
         gameplay_->enter(state_);
     }
@@ -142,16 +230,37 @@ void App::setStage(int which) {
 
 void App::handleKey(const SDL_KeyboardEvent& k) {
     if (!k.down) return;
+    if(k.key==SDLK_F11) {
+        if(!k.repeat) {
+            auto* window=SDL_GetRenderWindow(state_.render.handle());
+            SDL_SetWindowFullscreen(window,(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN)==0);
+        }
+        return;
+    }
+    if(k.key>=SDLK_F5 && k.key<=SDLK_F8) {
+        if(!k.repeat)previewResult(static_cast<DevelopmentResult>(k.key-SDLK_F5),(k.mod&SDL_KMOD_SHIFT)!=0);
+        return;
+    }
+    if(transition_.active() || (stage_==1 && gameplay_->finishing()))return;
     switch (k.key) {
+        case SDLK_F2:
+            if(!k.repeat)setFrameMode(frameModes[(static_cast<std::size_t>(state_.settings.frameMode)+1)%frameModes.size()]);
+            break;
+        case SDLK_F3:
+            if(!k.repeat) { if(stage_==2)closeSettings();else openSettings(); }
+            break;
         case SDLK_ESCAPE:
-            if (stage_ == 1) setStage(0);
+            if(stage_==2) { closeSettings();break; }
+            if (stage_ == 1 || stage_==3) requestStage(0);
             else quit_ = true;
             break;
         case SDLK_UP:
             if (stage_ == 0) select_->moveSong(-1, state_);
+            else if(stage_==1)gameplay_->seek(state_, state_.nowBars + 5 * state_.chart.barPerMin / 60.0);
             break;
         case SDLK_DOWN:
             if (stage_ == 0) select_->moveSong(1, state_);
+            else if(stage_==1)gameplay_->seek(state_, std::max(static_cast<double>(state_.chart.timeOffset), state_.nowBars - 5 * state_.chart.barPerMin / 60.0));
             break;
         case SDLK_LEFT:
             if (stage_ == 0) select_->moveChart(-1, state_);
@@ -160,36 +269,24 @@ void App::handleKey(const SDL_KeyboardEvent& k) {
             if (stage_ == 0) select_->moveChart(1, state_);
             break;
         case SDLK_RETURN:
-            if (stage_ == 0) {
-                if (loadSelectedChart()) {
-                    setStage(1);
-                    // Entering the chart starts the music; the play field clock
-                    // follows the track from here on.
-                    state_.playing = true;
-                    state_.audio.seek(0);
-                    state_.audio.play();
-                } else {
-                    std::println(stderr, "failed to load the selected chart");
-                }
-            }
+            if(stage_==0)startSelected();
+            else if(stage_==3)requestStage(0);
             break;
         case SDLK_SPACE:
-            if (stage_ == 1) {
-                state_.playing = !state_.playing;
-                if (state_.playing) state_.audio.play();
-                else                state_.audio.pause();
-            }
+            if(stage_==1)togglePlayback();
             break;
         case SDLK_R:
+            if(stage_==1)restartPlayback();
+            else if(stage_==3)retryResult();
+            break;
+        case SDLK_LEFTBRACKET:
+        case SDLK_RIGHTBRACKET:
             if (stage_ == 1) {
-                gameplay_->restart(state_);
-                state_.playing = true;
-                state_.audio.play();
+                state_.playbackRate = std::clamp(state_.playbackRate + (k.key == SDLK_LEFTBRACKET ? -.25 : .25), .25, 2.0);
+                state_.audio.setRate(state_.playbackRate);
             }
             break;
-        case SDLK_TAB:
-            if (stage_ == 1) gameplay_->toggleAutoplay();
-            break;
+
         case SDLK_F1:
             state_.showDebug = !state_.showDebug;
             break;
@@ -199,88 +296,95 @@ void App::handleKey(const SDL_KeyboardEvent& k) {
 }
 
 void App::step(double dt) {
+    if(transition_.update(dt))commitStage();
     if (stage_ == 0) select_->update(state_, dt);
-    else gameplay_->update(state_, dt);
+    else if(stage_==1) {
+        if(gameplay_->update(state_,dt) && !transition_.active())requestStage(3);
+    } else if(stage_==3)results_->update(dt);
 }
 
-void App::render() {
-    state_.render.beginFrame(Color::rgb(0, 0, 0));
-    if (stage_ == 0) select_->draw(state_);
-    else gameplay_->draw(state_);
-    state_.render.endFrame();
+void App::drawFrame() {
+    state_.render.beginFrame(Color::rgb(0,0,0));
+    interface_.beginFrame();
+    const int songIndex=(stage_==0 || stage_==2) ? select_->selectedLibraryIndex() : state_.currentSong;
+    std::filesystem::path cover;
+    if(songIndex>=0) {
+        const auto& song=state_.library.songs[songIndex];
+        if(!song.cover.empty())cover=state_.library.resolve(song,song.cover);
+    }
+    presentation_.background(state_.render,cover,transition_.shade(pageShade(stage_,state_.settings)));
+    const float opacity=transition_.opacity();
+    const bool layered=opacity<1;
+    if(layered)presentation_.beginForeground(state_.render);
+    ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha,1.f);
+    ImGui::BeginDisabled(transition_.active());
+    bool playSelected=false;
+    ResultAction result=ResultAction::None;
+    GameplayAction gameAction=GameplayAction::None;
+    if(stage_==0)playSelected=select_->draw(*this);
+    else if(stage_==1)gameAction=gameplay_->draw(state_);
+    else if(stage_==3)result=results_->draw(state_);
+    else settings_->draw(*this);
+    interface_.drawNavigation(*this);
+    ImGui::EndDisabled();
+    ImGui::PopStyleVar();
+    interface_.endFrame(state_.render);
+    if(layered)presentation_.composeForeground(state_.render,opacity);
+    transition_.framePrepared();
+    if(gameAction==GameplayAction::TogglePlayback)togglePlayback();
+    else if(gameAction==GameplayAction::Library)requestStage(0);
+    else if(gameAction==GameplayAction::Restart)retryResult();
+    if(playSelected)startSelected();
+    if(result==ResultAction::Retry)retryResult();
+    else if(result==ResultAction::Library)requestStage(0);
 }
-
-void App::run() {
-    Uint64 prev = SDL_GetPerformanceCounter();
-    const double freq = (double)SDL_GetPerformanceFrequency();
-
-    while (!quit_) {
-        SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            switch (ev.type) {
-                case SDL_EVENT_QUIT:
-                    quit_ = true;
-                    break;
-                case SDL_EVENT_KEY_DOWN:
-                    handleKey(ev.key);
-                    break;
-                default:
-                    break;
-            }
+void App::render() { drawFrame();state_.render.endFrame(); }
+void App::processEvents() {
+    SDL_Event event;
+    while(SDL_PollEvent(&event)) {
+        interface_.processEvent(event);
+        if(event.type==SDL_EVENT_QUIT)quit_=true;
+        if(event.type==SDL_EVENT_KEY_DOWN) {
+            const bool global=event.key.key==SDLK_F2 || event.key.key==SDLK_F3 || event.key.key==SDLK_F11 || (event.key.key>=SDLK_F5 && event.key.key<=SDLK_F8);
+            if(global || !interface_.capturesKeyboard())handleKey(event.key);
         }
-
-        Uint64 now = SDL_GetPerformanceCounter();
-        double dt = (double)(now - prev) / freq;
-        prev = now;
-        if (dt > 0.1) dt = 0.1;
-
-        step(dt);
-        render();
     }
 }
-
-void App::runFor(double seconds) {
-    Uint64 prev = SDL_GetPerformanceCounter();
-    const double freq = (double)SDL_GetPerformanceFrequency();
-    const Uint64 start = prev;
-    double nextReport = 0.5;
-
-    std::println(stderr, "run: playing={} audioLoaded={} pos={:.3f}s",
-                 state_.playing, state_.audio.isLoaded(), state_.audio.position());
-
-    while (true) {
-        SDL_Event ev;
-        while (SDL_PollEvent(&ev)) {
-            if (ev.type == SDL_EVENT_QUIT) return;
-        }
-
-        const Uint64 now = SDL_GetPerformanceCounter();
-        double dt = (double)(now - prev) / freq;
-        prev = now;
-        if (dt > 0.1) dt = 0.1;
-
+void App::runLoop(std::optional<double> seconds) {
+    Uint64 previous=SDL_GetTicksNS();
+    const Uint64 start=previous;
+    double nextReport=.5;
+    std::uint64_t frames=0;
+    if(seconds)std::println(stderr,"run: mode={} playing={} audioLoaded={}",frameModeName(state_.settings.frameMode),state_.playing,state_.audio.isLoaded());
+    while(!quit_) {
+        processEvents();
+        const Uint64 now=SDL_GetTicksNS();
+        const double dt=static_cast<double>(now-previous)/1000000000.0;
+        previous=now;
         step(dt);
         render();
-
-        const double elapsed = (double)(now - start) / freq;
-        if (elapsed >= nextReport) {
-            std::println(stderr,
-                         "run t={:.1f}s  audioPos={:.3f}s  playing={}  bar={:.3f}",
-                         elapsed, state_.audio.position(),
-                         state_.audio.isPlaying(), state_.nowBars);
-            nextReport += 0.5;
+        framePacer_.finishFrame();
+        ++frames;
+        const double elapsed=static_cast<double>(SDL_GetTicksNS()-start)/1000000000.0;
+        if(seconds && elapsed>=nextReport) {
+            const auto& score=gameplay_->judgments().score();
+            std::println(stderr,"run t={:.1f}s audioPos={:.3f}s playing={} bar={:.3f} fps={:.1f} P={} G={} M={}",elapsed,state_.audio.position(),state_.audio.isPlaying(),state_.nowBars,framePacer_.fps(),score.perfect,score.good,score.miss);
+            nextReport+=.5;
         }
-        if (elapsed >= seconds) break;
+        if(seconds && elapsed>=*seconds) {
+            std::println(stderr,"frames={} elapsed={:.3f}s averageFPS={:.2f} mode={}",frames,elapsed,frames/elapsed,frameModeName(state_.settings.frameMode));
+            break;
+        }
     }
 }
+void App::run() { runLoop(std::nullopt); }
+void App::runFor(double seconds) { runLoop(seconds); }
 
 bool App::screenshot(const std::string& outPath, int frames) {    // Let the stage settle (covers decode, lists lay out) before grabbing.
     for (int i = 0; i < frames; ++i) {
         SDL_PumpEvents();
         step(1.0 / 60.0);
-        state_.render.beginFrame(Color::rgb(0, 0, 0));
-        if (stage_ == 0) select_->draw(state_);
-        else gameplay_->draw(state_);
+        drawFrame();
         // No endFrame(): the backbuffer must still hold the frame for reading.
     }
     bool ok = state_.render.saveScreenshot(outPath);
@@ -289,8 +393,15 @@ bool App::screenshot(const std::string& outPath, int frames) {    // Let the sta
 }
 
 void App::shutdown() {
+    interface_.shutdown();
+    results_.reset();
+    settings_.reset();
     gameplay_.reset();
     select_.reset();
+    presentation_.clear();
+    state_.audio.shutdown();
+    state_.font.shutdown();
+    state_.fontSmall.shutdown();
     ttfQuit();
     state_.render.shutdown();
     SDL_Quit();

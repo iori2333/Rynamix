@@ -1,3 +1,7 @@
+#include "dnx/ui_widgets.h"
+#include "dnx/scene_transition.h"
+#include <array>
+#include <cstdint>
 #include "dnx/stage_songselect.h"
 
 #include <algorithm>
@@ -7,33 +11,20 @@
 
 namespace dnx {
 
-namespace {
-constexpr int   kRowH     = 46;
-constexpr float kListTop  = 92.f;
-constexpr Color kPanel    = {20, 24, 40, 235};
-constexpr Color kPanelSel = {46, 70, 120, 245};
-constexpr Color kText     = {226, 234, 255, 255};
-constexpr Color kTextDim  = {140, 152, 180, 255};
-
-Color difficultyColor(const std::string& d) {
-    if (d == "BASIC")  return {110, 220, 140, 255};
-    if (d == "NORMAL") return {235, 205, 100, 255};
-    if (d == "HARD")   return {240, 120, 120, 255};
-    if (d == "MEGA")   return {190, 130, 245, 255};
-    if (d == "GIGA")   return {200, 205, 225, 255};
-    return kTextDim;
-}
-}
-
 void SongSelectStage::enter(AppState& st) {
     rebuildFilter(st);
-    song_ = 0;
-    chart_ = 0;
-    scroll_ = 0;
-    if (!visible_.empty()) loadCover(st);
+    if(st.currentSong>=0) {
+        const auto current=std::ranges::find(visible_,st.currentSong);
+        if(current!=visible_.end())song_=static_cast<int>(current-visible_.begin());
+        chart_=st.currentChart;
+    }
+    scrollToSelection_=true;
+    previewPath_.clear();
+    loadSelection(st,SceneTransition::inDuration);
 }
 
 void SongSelectStage::rebuildFilter(AppState& st) {
+    const int selected=selectedLibraryIndex();
     visible_.clear();
     std::string needle = filter_;
     std::ranges::transform(needle, needle.begin(),
@@ -46,21 +37,36 @@ void SongSelectStage::rebuildFilter(AppState& st) {
                                [](unsigned char c) { return (char)std::tolower(c); });
         if (hay.find(needle) != std::string::npos) visible_.push_back(i);
     }
-    if (song_ >= (int)visible_.size()) song_ = std::max(0, (int)visible_.size() - 1);
-    chart_ = 0;
+    sortSongs(visible_,st.library,order_,ascending_);
+    const auto current=std::ranges::find(visible_,selected);
+    if(current!=visible_.end())song_=static_cast<int>(current-visible_.begin());
+    else { song_=0;chart_=0; }
+}
+void SongSelectStage::reorder(AppState& st) {
+    const int selected=selectedLibraryIndex();
+    sortSongs(visible_,st.library,order_,ascending_);
+    const auto current=std::ranges::find(visible_,selected);
+    song_=static_cast<int>(current-visible_.begin());
+    scrollToSelection_=true;
 }
 
-void SongSelectStage::loadCover(AppState& st) {
-    cover_ = Texture{};
-    coverPath_.clear();
-    if (visible_.empty()) return;
-    const SongEntry& s = st.library.songs[visible_[song_]];
-    if (s.cover.empty()) return;
-
-    auto path = st.library.resolve(s, s.cover);
-    if (path == coverPath_) return;
-    cover_ = st.render.loadImage(path);
-    coverPath_ = path;
+void SongSelectStage::loadSelection(AppState& st,double fadeIn) {
+    if(visible_.empty()) {
+        previewPath_.clear();
+        st.audio.unload();
+        return;
+    }
+    const auto& song=st.library.songs[visible_[song_]];
+    const auto preview=song.preview.empty() ? std::filesystem::path{} : st.library.resolve(song,song.preview);
+    if(preview!=previewPath_) {
+        if(preview.empty())st.audio.unload();
+        else {
+            st.audio.load(preview);
+            st.audio.setRate(1);
+            st.audio.play(true,fadeIn);
+        }
+        previewPath_=preview;
+    }
 }
 
 void SongSelectStage::moveSong(int delta, AppState& st) {
@@ -68,8 +74,9 @@ void SongSelectStage::moveSong(int delta, AppState& st) {
     int next = std::clamp(song_ + delta, 0, (int)visible_.size() - 1);
     if (next == song_) return;
     song_ = next;
+    scrollToSelection_=true;
     chart_ = 0;
-    loadCover(st);
+    loadSelection(st);
 }
 
 void SongSelectStage::moveChart(int delta, AppState& st) {
@@ -80,96 +87,217 @@ void SongSelectStage::moveChart(int delta, AppState& st) {
 }
 
 void SongSelectStage::update(AppState& st, double dt) {
-    anim_ += (float)dt;
-    int rows = (st.render.logicalH() - (int)kListTop - 80) / kRowH;
-    if (rows < 1) rows = 1;
-    if (song_ < scroll_) scroll_ = song_;
-    if (song_ >= scroll_ + rows) scroll_ = song_ - rows + 1;
+    anim_+=static_cast<float>(dt);
 }
 
-void SongSelectStage::draw(AppState& st) {
-    Renderer& r = st.render;
-    int W = r.logicalW(), H = r.logicalH();
-
-    r.fillVGradient(0, 0, (float)W, (float)H, {16, 18, 30, 255}, {6, 7, 12, 255});
-
-    // ---- cover preview, right column --------------------------------------
-    float cw = W * 0.30f;
-    float ch = cw * 9.f / 16.f;
-    float cx = W - cw - 32, cy = kListTop;
-    if (cover_.valid()) {
-        r.drawTexture(cover_, cx, cy, cw, ch);
-        r.fillRect(cx, cy + ch, cw, 3, Color::rgb(80, 150, 255));
-    } else {
-        r.fillRect(cx, cy, cw, ch, Color::rgb(30, 36, 56));
-        st.fontSmall.draw(r, "(no cover)", cx + 12, cy + 12, kTextDim);
-    }
-
-    if (!visible_.empty()) {
-        const SongEntry& s = st.library.songs[visible_[song_]];
-        float ty = cy + ch + 16;
-        st.font.draw(r, s.name, cx, ty, kText);
-        st.fontSmall.draw(r, s.author, cx, ty + 32, kTextDim);
-        if (s.bpm > 0) {
-            st.fontSmall.draw(r, std::format("BPM {:.1f}", s.bpm), cx, ty + 56, kTextDim);
+bool SongSelectStage::draw(App& app) {
+    auto& st=app.state();
+    bool optionsChanged=false;
+    const auto screen=ui::safeSize;
+    ImGui::SetNextWindowPos(ui::position(32,24));
+    ImGui::SetNextWindowSize({screen.x-ui::unit(64),screen.y-ui::unit(48)});
+    ImGui::Begin("##library",nullptr,ui::pageFlags|ImGuiWindowFlags_NoBringToFrontOnFocus);
+    bool play=false;
+    if(ImGui::BeginTable("##libraryColumns",2,ImGuiTableFlags_SizingStretchProp)) {
+        {
+            ImGui::TableSetupColumn("Songs",ImGuiTableColumnFlags_WidthStretch,.35f);
+            ImGui::TableSetupColumn("Preview",ImGuiTableColumnFlags_WidthStretch,.65f);
         }
-
-        // Difficulty chips.
-        float chipY = ty + 92;
-        float chipX = cx;
-        for (int i = 0; i < (int)s.charts.size(); ++i) {
-            const ChartRef& c = s.charts[i];
-            const std::string label = std::format("{} {}", c.difficulty, c.level);
-            float tw = st.fontSmall.measure(label) + 20;
-            bool sel = (i == chart_);
-            r.fillRect(chipX, chipY, tw, 30,
-                       sel ? difficultyColor(c.difficulty).withAlpha(220)
-                           : Color::rgb(28, 34, 52));
-            st.fontSmall.draw(r, label, chipX + 10, chipY + 7,
-                              sel ? Color::rgb(12, 14, 20) : kTextDim);
-            chipX += tw + 8;
-            if (chipX > cx + cw) break;
+        ImGui::TableNextColumn();
+        ImGui::PushStyleColor(ImGuiCol_ChildBg,{0,0,0,0});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ui::size(18,18));
+        ImGui::BeginChild("##collection",{0,ImGui::GetContentRegionAvail().y},ImGuiChildFlags_AlwaysUseWindowPadding);
+        const float searchHeight=ImGui::GetFrameHeight();
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x-searchHeight-ui::unit(8));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,ui::unit(4));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize,ui::unit(1));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg,{7/255.f,14/255.f,24/255.f,155/255.f});
+        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,{.08f,.18f,.21f,.75f});
+        ImGui::PushStyleColor(ImGuiCol_FrameBgActive,{.10f,.24f,.27f,.85f});
+        ImGui::PushStyleColor(ImGuiCol_Border,{.57f,.93f,.92f,.25f});
+        if(ImGui::InputTextWithHint("##search","搜索曲名或作者",search_.data(),search_.size(),ImGuiInputTextFlags_EscapeClearsAll)) {
+            filter_=search_.data();
+            rebuildFilter(st);
+            scrollToSelection_=true;
+            loadSelection(st);
         }
-    }
-
-    // ---- header ------------------------------------------------------------
-    st.font.draw(r, "DYNAMIX  CHART VIEWER", 32, 24, Color::rgb(180, 215, 255));
-    st.fontSmall.draw(r,
-        filter_.empty()
-            ? "up/down song   left/right difficulty   enter play   esc quit"
-            : "filter: " + filter_,
-        32, 58, filter_.empty() ? kTextDim : Color::rgb(255, 210, 120));
-
-    // ---- song list ---------------------------------------------------------
-    float listW = W * 0.56f;
-    float y = kListTop;
-    int rows = (H - (int)kListTop - 80) / kRowH;
-    for (int i = 0; i < rows; ++i) {
-        int idx = scroll_ + i;
-        if (idx >= (int)visible_.size()) break;
-        const SongEntry& s = st.library.songs[visible_[idx]];
-        bool sel = (idx == song_);
-        r.fillRect(24, y - 3, listW, kRowH - 3, sel ? kPanelSel : kPanel);
-        if (sel) r.fillRect(24, y - 3, 4, kRowH - 3, Color::rgb(110, 190, 255));
-
-        st.font.draw(r, s.name, 40, y + 1, kText, 0.72f);
-
-        // Difficulty summary on the right of the row.
-        std::string badges;
-        for (auto& c : s.charts) {
-            if (!badges.empty()) badges += "  ";
-            badges += c.difficulty.substr(0, 1);
-            badges += std::to_string(c.level);
+        ImGui::PopStyleColor(4);
+        ImGui::PopStyleVar(2);
+        ImGui::SameLine(0,ui::unit(8));
+        const auto sortPos=ImGui::GetCursorScreenPos();
+        const bool sortPressed=ImGui::InvisibleButton("##sort",{searchHeight,searchHeight});
+        auto& sortDraw=*ImGui::GetWindowDrawList();
+        ui::selectionSurface(sortDraw,sortPos,{sortPos.x+searchHeight,sortPos.y+searchHeight},IM_COL32(146,236,235,255),ImGui::IsPopupOpen("##songSort"),ImGui::IsItemHovered());
+        ui::icon(sortDraw,ui::Icon::Sort,{sortPos.x+searchHeight/2,sortPos.y+searchHeight/2},ui::unit(12),IM_COL32(219,242,245,255));
+        ImGui::SetItemTooltip("%s %s",songOrderName(order_),ascending_ ? "↑" : "↓");
+        if(sortPressed)ImGui::OpenPopup("##songSort");
+        ImGui::PushStyleColor(ImGuiCol_PopupBg,{.025f,.055f,.085f,.98f});
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,ui::size(14,10));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ui::size(8,8));
+        ImGui::SetNextWindowPos({sortPos.x,sortPos.y+searchHeight+ui::unit(6)},ImGuiCond_Appearing);
+        if(ImGui::BeginPopup("##songSort")) {
+            ImGui::PushFont(nullptr,16);
+            for(auto order:{SongOrder::Dynamix,SongOrder::Title,SongOrder::Author,SongOrder::Duration}) {
+                ImGui::PushID(static_cast<int>(order));
+                const auto row=ImGui::GetCursorScreenPos();
+                if(ImGui::Selectable("##entry",order_==order,0,ui::size(144,38))) {
+                    if(order_==order)ascending_=!ascending_;
+                    else { order_=order;ascending_=true; }
+                    reorder(st);
+                }
+                const auto bounds=ui::textBounds(songOrderName(order),16);
+                ImGui::GetWindowDrawList()->AddText(ImGui::GetFont(),ui::unit(16),{row.x,row.y+ui::unit(19-(bounds.top+bounds.bottom)/2)},IM_COL32(225,241,247,255),songOrderName(order));
+                if(order_==order) {
+                    const ImVec2 center{row.x+ui::unit(128),row.y+ui::unit(19)};
+                    const float sign=ascending_ ? 1.f : -1.f;
+                    ImGui::GetWindowDrawList()->AddTriangleFilled({center.x-ui::unit(4),center.y+ui::unit(3)*sign},{center.x+ui::unit(4),center.y+ui::unit(3)*sign},{center.x,center.y-ui::unit(4)*sign},IM_COL32(146,236,235,255));
+                }
+                ImGui::PopID();
+            }
+            ImGui::PopFont();
+            ImGui::EndPopup();
         }
-        float bw = st.fontSmall.measure(badges);
-        st.fontSmall.draw(r, badges, 24 + listW - bw - 14, y + 8,
-                          sel ? Color::rgb(190, 225, 255) : kTextDim);
-        y += kRowH;
+        ImGui::PopStyleVar(2);
+        ImGui::PopStyleColor();
+        ImGui::PushFont(nullptr,12);
+        ImGui::TextColored({.65f,.73f,.79f,1},"%zu 首曲目",visible_.size());
+        ImGui::PopFont();
+        ImGui::PushStyleColor(ImGuiCol_ChildBg,{0,0,0,0});
+        ImGui::BeginChild("##songs",{0,0});
+        auto& io=ImGui::GetIO();
+        if(io.MouseSource==ImGuiMouseSource_TouchScreen && ImGui::IsWindowHovered() && ImGui::IsMouseClicked(0))
+            touchListActive_=true;
+        if(touchListActive_ && io.MouseDown[0] && ImGui::IsMouseDragging(0,ui::unit(6))) {
+            touchScrolling_=true;
+            ImGui::SetScrollY(ImGui::GetScrollY()-io.MouseDelta.y);
+        }
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,ui::size(0,8));
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(visible_.size()),ui::unit(82));
+        if(scrollToSelection_ && !visible_.empty())clipper.IncludeItemByIndex(song_);
+        while(clipper.Step()) {
+            for(int i=clipper.DisplayStart;i<clipper.DisplayEnd;++i) {
+                const auto& song=st.library.songs[visible_[i]];
+                ImGui::PushID(i);
+                const auto pos=ImGui::GetCursorScreenPos();
+                const float width=ImGui::GetContentRegionAvail().x;
+                if(ImGui::InvisibleButton("##song",{width,ui::unit(74)}) && !touchScrolling_) {
+                    song_=i;chart_=0;
+                    loadSelection(st);
+                }
+                if(scrollToSelection_ && i==song_) {
+                    ImGui::SetScrollHereY(.5f);
+                    scrollToSelection_=false;
+                }
+                const bool hovered=ImGui::IsItemHovered();
+                auto& draw=*ImGui::GetWindowDrawList();
+                draw.PushClipRect(pos,{pos.x+width-ui::unit(6),pos.y+ui::unit(74)},true);
+                const ImVec2 edge{pos.x+width-ui::unit(6),pos.y+ui::unit(74)};
+                if(i==song_ || hovered)ui::selectionSurface(draw,pos,edge,IM_COL32(146,236,235,255),i==song_,hovered);
+                if(i==song_)draw.AddTriangleFilled({edge.x-ui::unit(15),pos.y+ui::unit(8)},{edge.x-ui::unit(8),pos.y+ui::unit(8)},{edge.x-ui::unit(8),pos.y+ui::unit(15)},IM_COL32(146,236,235,255));
+                const auto detail=std::format("{}  /  {:.0f} BPM",song.author,song.bpm);
+                const auto y=ui::textPairY(song.name,20,detail,14,74,8);
+                draw.AddText(ImGui::GetFont(),ui::unit(20),{pos.x+ui::unit(16),pos.y+ui::unit(y[0])},IM_COL32(238,244,249,255),song.name.c_str());
+                draw.AddText(ImGui::GetFont(),ui::unit(14),{pos.x+ui::unit(16),pos.y+ui::unit(y[1])},IM_COL32(162,180,195,255),detail.c_str());
+                draw.PopClipRect();
+                ImGui::PopID();
+            }
+        }
+        ImGui::PopStyleVar();
+        if(ImGui::IsMouseReleased(0))touchListActive_=touchScrolling_=false;
+        ImGui::EndChild();
+        ImGui::PopStyleColor();
+        ImGui::EndChild();
+        ImGui::PopStyleVar();
+        ImGui::PopStyleColor();
+        ImGui::TableNextColumn();
+        if(!visible_.empty()) {
+            const auto& song=st.library.songs[visible_[song_]];
+            ImGui::BeginChild("##preview",{0,ImGui::GetContentRegionAvail().y});
+            const float width=ImGui::GetContentRegionAvail().x-ui::unit(64);
+            const float height=ImGui::GetContentRegionAvail().y;
+            const int seconds=static_cast<int>(song.duration);
+            const auto timing=std::format("{:02}:{:02}  /  {:.0f} BPM",seconds/60,seconds%60,song.bpm);
+            auto textSize=[&](ImFont* font,float size,const std::string& text,float wrapWidth=0.f) {
+                ImGui::PushFont(font,size);
+                const auto measured=ImGui::CalcTextSize(text.c_str(),nullptr,false,wrapWidth);
+                ImGui::PopFont();
+                return measured;
+            };
+            const auto titleSize=textSize(ui::titleFont,42,song.name,width);
+            const auto authorSize=textSize(ui::titleFont,20,song.author,width);
+            const auto timingSize=textSize(nullptr,16,timing);
+            const auto genreSize=textSize(nullptr,16,song.genre,width-timingSize.x-ui::unit(24));
+            const float infoHeight=titleSize.y+authorSize.y+std::max(timingSize.y,genreSize.y)
+                +textSize(nullptr,14,"游戏选项").y+ImGui::GetStyle().ItemSpacing.y*5+ui::unit(164);
+            ImGui::SetCursorPos({ui::unit(32),(height-infoHeight)/2});
+            ImGui::PushTextWrapPos(ui::unit(32)+width);
+            ImGui::PushFont(ui::titleFont,42);
+            ImGui::TextUnformatted(song.name.c_str());
+            ImGui::PopFont();
+            ImGui::SetCursorPosX(ui::unit(32));
+            ImGui::PushFont(ui::titleFont,20);
+            ImGui::PushStyleColor(ImGuiCol_Text,{.83f,.88f,.92f,1});
+            ImGui::TextUnformatted(song.author.c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopFont();
+            ImGui::PopTextWrapPos();
+            ImGui::SetCursorPosX(ui::unit(32));
+            ImGui::PushFont(nullptr,16);
+            ImGui::TextColored({.82f,.89f,.93f,1},"%s",timing.c_str());
+            ImGui::SameLine(0,ui::unit(24));
+            ImGui::PushTextWrapPos(ui::unit(32)+width);
+            ImGui::TextColored({.79f,.85f,.90f,1},"%s",song.genre.c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::PopFont();
+            ImGui::Dummy(ui::size(0,6));
+            const float difficultyY=ImGui::GetCursorPosY();
+            constexpr std::array names{"BASIC","NORMAL","HARD","MEGA","GIGA"};
+            const float cardWidth=(width-ui::unit(40))/5;
+            for(std::size_t i=0;i<names.size();++i) {
+                ImGui::SetCursorPos({ui::unit(32)+i*(cardWidth+ui::unit(10)),difficultyY});
+                const auto chart=std::ranges::find(song.charts,names[i],&ChartRef::difficulty);
+                const int index=static_cast<int>(chart-song.charts.begin());
+                const int level=chart!=song.charts.end() ? chart->level : -1;
+                if(ui::difficulty(names[i],names[i],level,index==chart_,{cardWidth,ui::unit(86)}))chart_=index;
+            }
+            ImGui::SetCursorPos({ui::unit(32),difficultyY+ui::unit(104)});
+            ImGui::PushFont(nullptr,14);
+            ImGui::TextColored({.75f,.83f,.88f,1},"游戏选项");
+            ImGui::PopFont();
+            const float modeWidth=(width-ui::unit(30))/4;
+            const float modeY=ImGui::GetCursorPosY();
+            ImGui::SetCursorPos({ui::unit(32),modeY});
+            if(ui::mode("##bleed","BLEED",ui::Icon::Bleed,st.settings.gameOptions.bleed,false,{modeWidth,ui::unit(54)})) { st.settings.gameOptions.bleed=!st.settings.gameOptions.bleed;optionsChanged=true; }
+            ImGui::SetCursorPos({ui::unit(42)+modeWidth,modeY});
+            if(ui::mode("##mirror","MIRROR",ui::Icon::Mirror,st.settings.gameOptions.mirror,false,{modeWidth,ui::unit(54)})) { st.settings.gameOptions.mirror=!st.settings.gameOptions.mirror;optionsChanged=true; }
+            ImGui::SetCursorPos({ui::unit(52)+modeWidth*2,modeY});
+            if(ui::mode("##narrow","NARROW",ui::Icon::Narrow,st.settings.gameOptions.narrow!=NarrowMode::Off,false,{modeWidth,ui::unit(54)},narrowName(st.settings.gameOptions.narrow)))
+            {
+                st.settings.gameOptions.narrow=nextNarrow(st.settings.gameOptions.narrow);
+                optionsChanged=true;
+            }
+            ImGui::SetCursorPos({ui::unit(62)+modeWidth*3,modeY});
+            auto& autoMode=st.settings.gameOptions.autoplay.mode;
+            const auto& weights=st.settings.gameOptions.autoplay.testWeights;
+            const double totalWeight=weights[0]+weights[1]+weights[2];
+            const auto detail=autoMode==AutoMode::Test ? std::format("开发预览 · {:.0f}/{:.0f}/{:.0f}%",weights[0]*100/totalWeight,weights[1]*100/totalWeight,weights[2]*100/totalWeight) : std::string("ALL PERFECT");
+            if(ui::mode("##auto",autoModeName(autoMode),ui::Icon::Auto,true,false,{modeWidth,ui::unit(54)},detail.c_str()))
+            {
+                autoMode=autoMode==AutoMode::FullAuto ? AutoMode::Test : AutoMode::FullAuto;
+                optionsChanged=true;
+            }
+            const auto playSize=ui::size(240,60);
+            ImGui::SetCursorPos({ui::unit(32)+width-playSize.x,height-ui::unit(82)});
+            play=ui::playButton(playSize);
+            ImGui::EndChild();
+        } else ImGui::TextUnformatted("没有匹配的曲目");
+        ImGui::EndTable();
     }
-
-    if (visible_.empty()) {
-        st.font.draw(r, "no songs in the library index", 40, kListTop, kTextDim);
-    }
+    ui::touchScroll();
+    ImGui::End();
+    if(optionsChanged)app.saveSettings();
+    return play;
 }
 
-}  // namespace dnx
+} // namespace dnx

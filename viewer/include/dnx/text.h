@@ -24,6 +24,7 @@ class Font {
 public:
     Font() = default;
     ~Font();
+    void shutdown();
     Font(const Font&) = delete;
     Font& operator=(const Font&) = delete;
 

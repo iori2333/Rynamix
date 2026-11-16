@@ -395,3 +395,89 @@ tools/il2cppdumper/Il2CppDumper.exe \
 - 素材版权归 C4Cat 所有，仅用于个人研究/学习。
 - vgmstream 只输出 WAV，脚本额外调用 `ffmpeg` 转 OGG（需在 PATH 中）。
 - 存档类数据（成绩、解锁进度）不在 CDN 上，存于本地 `DNXSAVE_*` 和 `dynamix-server.c4-cat.com`。
+
+## 九、谱面预览器
+
+```powershell
+.venv/Scripts/python.exe tools/extract/extract_calibration.py
+.venv/Scripts/python.exe tools/extract/extract_side_cue.py
+.venv/Scripts/python.exe tools/audio/create_hitsound.py
+.venv/Scripts/python.exe tools/extract/build_library.py
+cmake -S viewer -B viewer/build -DCMAKE_BUILD_TYPE=Release
+cmake --build viewer/build -j 8
+viewer/build/dnxviewer.exe
+```
+
+Enter 进入谱面，Space 暂停/续播，R 重播，↑/↓ 前后跳转 5 秒，
+[/] 调整播放速度，选曲页可切换 FULL AUTO / TEST，F1 显示时间信息，Esc 返回选曲。
+在选曲页使用 ↑/↓ 选曲、←/→ 选择难度。F2 切换无限制、120 FPS、60 FPS、
+垂直同步，F11 在窗口与桌面全屏之间切换，在曲库中按 F3 打开独立设置页，也可点击曲库右上角的设置按钮。
+
+鼠标或触摸可选择曲目、难度和开始预览；触摸拖动曲目列表滚动。
+搜索框旁的排序菜单提供“默认 / 曲名 / 作者 / 时长”；默认采用原版 SongList 的 Index 顺序。首次选择一种排序按正序排列，再次选择同项切换反序，保留当前曲目、难度和试听进度。
+选曲页右侧在 BPM 前显示完整曲目的 mm:ss 时长；列表与游戏选项的两行文字按实际字形高度垂直居中。
+打击音使用原创 80ms 干声，Perfect / Good 的普通音符、Chain 和长条头触发，长条尾与 Miss 不触发。音效音量默认 50%，独立保存并受主音量控制；最多两路同时播放，密集触发替换最早一路。音频平均响度较初版提高约 12 dB，峰值 -0.8 dBFS，可用 `tools/audio/create_hitsound.py` 重新生成。
+曲库时长由 Mutagen 读取完整音频元数据后写入索引，重建索引使用 `uv pip install --python .venv/Scripts/python.exe mutagen` 安装提取依赖。
+主界面选中曲目后循环播放对应 preview 片段；切歌立即切换试听，切换难度不重启试听。
+开始游戏切换到完整音乐并从头播放，返回曲库恢复试听；试听共用全局音量。
+游玩画面上方直接叠加 HUD：左侧分数、中间暂停/继续按钮、右侧显示 COMBO 数量，不显示 PERFECT/GOOD/MISS 指示或计数。
+分数与 COMBO 使用原版 numbers_0..9 精灵、缩放及逐位间距，不补前导零；两组分别朝左右判定线对齐并保留 32 个设计像素间距，纵向中线维持顶部 HUD 的位置。
+顶部 HUD 始终绘制完整长度的黑色渐变底层（顶部不透明度 144/255），Bleed 模式在其上叠加同为 96 个设计像素高的红色血量层，以宽度表示血量，两端对称向中央收缩；顶部红色不透明度为 96/255，向下渐隐，高度为 96 个设计像素，结束位置略低于 HUD，与底部渐变光形成上下相向的结构；黑色底层和满血红色层仅向下渐隐；红色层收缩后，左右渐隐宽度随边缘内移逐渐增加，上限 64 个设计像素，低血量时随剩余宽度缩短。
+显示设置提供游戏内背景透明度滑块（0% 完整显示曲绘，100% 为黑色背景，默认保留现有效果），仅影响游玩背景并复用页面切换的亮度过渡。
+显示设置提供 AP/FC 提示开关，开启时底部渐变光作为累计判定指示：全 Perfect 保持原色闪烁，有 Good 且无 Miss 改为绿色闪烁，出现 Miss 后关闭该层；判定线与命中光效保持独立。关闭提示后底部保持原版颜色和闪烁节奏。
+彩色特效提供较多 / 较少 / 关闭：较多保持完整粒子数量，较少保留约三分之一，关闭停止三轨命中与长条持续彩色多边形粒子；两项设置全局保存，默认提示开启、特效较多。
+默认血量上限 10000，Perfect / Good / Miss 分别为 +20 / +10 / -1000；Auto 正常判定时维持满血。
+只有中间按钮响应鼠标/触摸暂停，其他信息区域不响应点击。暂停时画面渐暗，中央继续按钮左右在 0.22 秒内淡入返回选曲与重试图标；恢复后两侧图标淡出并停止接收输入。返回与重试复用连续曲绘的页面切换。游戏中不能进入设置，Esc 返回曲库。
+设置页使用单语分段和独立滚动的选项区；右上角叉号关闭页面，右下角固定显示恢复默认按钮。
+底部显示放大的曲名及专用字体的配色难度；右下角用相同专用字体纵向显示金色 AUTO（TEST 模式始终显示橙色 TEST）、同一行的 MIRROR / NARROW（开启时）与 SPEED，左右信息组按实际字形在底部垂直居中，不显示 BPM。
+BLEED、MIRROR、NARROW、FULL AUTO / TEST 与设置一起自动保存，重启后恢复；命令行只覆盖显式传入的选项。
+NARROW 在 OFF / 75% / 50% 间切换，按原版规则保持中心位置并缩小三轨音符和长条头尾；开启后在游玩 HUD 和结算页面与 MIRROR 一起显示。命令行使用 `--narrow off|75|50`。
+FULL AUTO 全 Perfect；TEST 仅用于开发预览，默认按 Perfect / Good / Miss = 80 / 18 / 2 随机判定普通音符、Chain、长条头尾。
+同一随机种子保持每个音符的结果稳定，暂停、重试和不同帧率不改变判定序列。
+可用 `--auto test --test-seed 123 --test-weights 80 18 2` 指定比例；`0 1 0` 和 `0 0 1` 分别验证全 Good 与全 Miss 光效。
+
+歌曲自然结束后进入结算，显示得分、最高连击、Perfect / Good / Miss 和 AP / FC 状态。
+最后一个有效音符判定完成即播放 ALL PERFECT / FULL COMBO 动画；动画完成后若原曲仍在播放则继续等待。普通 CLEARED 仅进行场景淡出。
+两种成功动画共用自绘字形网格、原版形变及光效，按实际可见字形居中；展示约 3.2 秒后停止绘制全部动画层，等待原曲期间不保留光效残影，分数、COMBO、曲名和模式等 HUD 持续显示；原曲结束后进入共用的页面过渡，再淡入结算 BGM。
+BLEED 血量降到 0 时冻结当前得分，播放约 1.8 秒 FAILED 动画后淡出前景；期间音符继续下落、当前音乐继续播放，所有游玩操作锁定。
+选曲进入游戏、游玩进入结算、结算重试或继续返回选曲，共用背景与前景分层过渡。
+曲绘背景持续绘制，仅前景元素以 0.35 秒淡出、0.45 秒淡入；新页面先准备完整首帧，加载及首次绘制耗时不占用淡入时间。
+ALL PERFECT / FULL COMBO 字形纵向缩小 20%，保持居中，增加横幅上下留白。
+FAILED 淡出结束后立即结算并保持静音，不播放结算 BGM；未判定音符不补算，重试恢复满血。
+开发快捷键 F5 / F6 / F7 / F8 分别预览 ALL PERFECT / FULL COMBO / CLEARED / FAILED；Shift + 对应快捷键跳过动画直接查看结算。
+快捷键可在选曲、游玩或结算时使用，测试成绩带 DEV PREVIEW 标记。
+命令行 `--result ap|fc|cleared|failed` 也可预览，搭配 `--direct-result` 直接打开结算。
+动画素材通过 `uv pip install --python .venv/Scripts/python.exe numpy scipy` 安装提取依赖后，运行 `tools/extract/extract_endings.py` 导出。
+计分沿用三项权重和原版分项截断，评级按原版严格大于阈值计算；评级采用原 grade 字母、GradeLight 光束贴图及对应粒子参数。
+正常结算循环播放原 `bgm/result.ogg`，共用全局音量；鼠标或触摸可重试、返回选曲，R 重试，Enter / Esc 返回。
+`--song 176 --stage 3 --shot result.png --frames 50` 可生成该谱面的完整结算预览，并可叠加 TEST 参数。
+
+设置页包含帧率、音量、全局音符流速和 AUTO 标识显示开关；隐藏标识不会关闭 Auto。
+中央、左右轨道共用同一流速设置，HUD 的 SPEED 显示该流速。
+音量、流速、帧率模式自动保存到 SDL_GetPrefPath 对应的 settings.json。
+
+GUI 使用 [Dear ImGui 1.92.5](https://github.com/ocornut/imgui/releases/tag/v1.92.5)
+及官方 SDL3 后端，采用深色背景、青色细线与原游戏字体。
+设备 DPI 与布局倍率独立：DPI 来自 SDL 的窗口显示倍率与像素密度，
+布局和游戏画面统一使用 1280×720 的 16:9 设计画布，在窗口安全区域内居中等比缩放，
+多余区域留黑边。字号、间距、控件及触摸位置一起缩放；改变窗口分辨率不会写入或累乘 DPI 倍率。
+字体图集按实际 framebuffer 密度生成。参考 SDL 的
+[显示倍率](https://wiki.libsdl.org/SDL3/SDL_GetWindowDisplayScale)与
+[像素密度](https://wiki.libsdl.org/SDL3/SDL_GetWindowPixelDensity)定义。
+
+应用仅支持横屏，桌面窗口固定 16:9，移动端允许左右横屏方向。
+可用 `--size 960x540` 设置窗口大小，`--fps 120` 临时指定帧率。
+当前可执行文件面向桌面；Android 打包与真机验证尚未实现。
+
+实现与反编译对应关系见 [docs/layout.md](docs/layout.md)。JSON 使用随仓库提供的
+[nlohmann/json 3.12.0](https://github.com/nlohmann/json/releases/tag/v3.12.0)，
+音频、字体与绘制分别使用 SDL3_mixer、SDL3_ttf、SDL3。
+
+少量代表谱面与音频功能验证：
+
+```powershell
+cmake -S viewer -B viewer/build -DBUILD_TESTING=ON
+cmake --build viewer/build -j 8
+ctest --test-dir viewer/build -R "^viewer_interface$" --output-on-failure
+# 定向检查音乐对齐或流速时分别选择 viewer_timing / viewer_scroll
+```

@@ -9,22 +9,32 @@
 
 namespace dnx {
 
+class HitSound;
 class Audio {
 public:
     Audio();
     ~Audio();
 
+    void init();
+    void shutdown();
+    void unload();
+    void setRate(double rate);
+    void setVolume(float volume);
+    HitSound& hitSound();
+
     // Takes a filesystem path: song names contain non-ASCII characters and
-    // MIX_LoadAudio only accepts a narrow (ANSI) path, so the bytes are read
-    // through std::ifstream and handed over as an SDL_IOStream.
-    bool load(const std::filesystem::path& file);
-    void play();
+    // SDL accepts the UTF-8 path directly.
+    void load(const std::filesystem::path& file);
+    void play(bool loop=false,double fadeInSeconds=0);
+    void fadeOut(double seconds);
+    bool isFading() const;
     void pause();
     void stop();
     void seek(double seconds);
 
     bool   isLoaded() const;
     bool   isPlaying() const;
+    bool   isLooping() const;
     double position() const;   // seconds into the track
     double duration() const;
 

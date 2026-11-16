@@ -9,7 +9,6 @@
 #pragma once
 
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,9 +26,13 @@ struct ChartRef {
 struct SongEntry {
     std::string dir;         // folder name under the songs root
     std::string name;
+    std::string genre;
     std::string author;
     float bpm = 0;
+    double duration = 0;
+    int defaultOrder = 0;
     std::string cover;       // relative to dir, empty when absent
+    std::string preview;
     std::string audio;       // relative to dir, empty when absent
 
     std::vector<ChartRef> charts;
@@ -44,9 +47,9 @@ struct Library {
 };
 
 // Reads <root>/../library.json (or an explicit indexFile).
-std::optional<Library> loadLibrary(const std::filesystem::path& root,
+Library loadLibrary(const std::filesystem::path& root,
                                    const std::filesystem::path& indexFile = {});
 
-std::optional<Chart> loadChart(const std::filesystem::path& jsonPath);
+Chart loadChart(const std::filesystem::path& jsonPath);
 
 }  // namespace dnx

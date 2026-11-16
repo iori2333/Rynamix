@@ -8,8 +8,11 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 
 namespace dnx {
+
+std::filesystem::path pathFromUtf8(std::string_view text);
 
 std::string pathToUtf8(const std::filesystem::path& p);
 

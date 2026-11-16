@@ -19,10 +19,14 @@ bool ttfInit() {
 
 void ttfQuit() { TTF_Quit(); }
 
-Font::~Font() {
+Font::~Font() { shutdown(); }
+
+void Font::shutdown() {
     clearCache();
     if (font_) TTF_CloseFont(font_);
     if (fallback_ && fallback_ != font_) TTF_CloseFont(fallback_);
+    font_ = nullptr;
+    fallback_ = nullptr;
 }
 
 void Font::clearCache() {

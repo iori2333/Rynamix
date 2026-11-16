@@ -9,7 +9,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "dnx/model.h"
+#include "dnx/note_geometry.h"
 
 namespace dnx {
 
@@ -36,14 +36,6 @@ struct Texture {
     bool valid() const { return tex != nullptr; }
 };
 
-// A left / middle / right sprite triple, the layout the game itself uses for
-// notes: the caps keep their aspect, the middle is a 1-px strip stretched to
-// fill. Any missing piece falls back to the others.
-struct NineSlice {
-    Texture l, m, r;
-    bool valid() const { return l.valid() || m.valid() || r.valid(); }
-};
-
 class Renderer {
 public:
     bool init(SDL_Window* win, int w, int h);
@@ -56,17 +48,17 @@ public:
     void drawTexture(const Texture& t, float x, float y, float w, float h,
                      Color tint = Color::white());
 
+    void drawWorldTexture(const Texture& texture, Point origin, Point size,
+                          Point pivot = {.5f, .5f}, float rotation = 0,
+                          SDL_FColor color = {1, 1, 1, 1},
+                          SDL_FRect uv = {0, 0, 1, 1});
+
     // Draw a sub-rect of a texture (src in texture pixels).
     void drawSub(const Texture& t, float sx, float sy, float sw, float sh,
                  float dx, float dy, float dw, float dh, Color tint = Color::white());
 
     // Axis-aligned solid rect.
     void fillRect(float x, float y, float w, float h, Color c);
-
-    // Horizontal left/middle/right stretch of a NineSlice. The caps are drawn
-    // at their natural aspect, clamped so a narrow note does not invert them.
-    void drawNineSliceH(const NineSlice& ns, float x, float y, float w, float h,
-                        Color tint = Color::white());
 
     // Vertical gradient rect (top -> bottom), built from strips.
     void fillVGradient(float x, float y, float w, float h, Color top, Color bottom);

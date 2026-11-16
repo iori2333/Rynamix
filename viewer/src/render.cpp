@@ -3,6 +3,9 @@
 #include "dnx/pathutil.h"
 
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <numbers>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -44,7 +47,6 @@ bool Renderer::init(SDL_Window* win, int w, int h) {
         std::println(stderr, "SDL_CreateRenderer: {}", SDL_GetError());
         return false;
     }
-    SDL_SetRenderVSync(ren_, 1);
     SDL_GetRenderOutputSize(ren_, &pw_, &ph_);
     SDL_SetRenderLogicalPresentation(ren_, lw_, lh_, SDL_LOGICAL_PRESENTATION_LETTERBOX);
     SDL_SetRenderDrawBlendMode(ren_, SDL_BLENDMODE_BLEND);
@@ -55,6 +57,7 @@ void Renderer::shutdown() {
     for (auto& kv : cache_) if (kv.second.tex) SDL_DestroyTexture(kv.second.tex);
     cache_.clear();
     if (ren_) { SDL_DestroyRenderer(ren_); ren_ = nullptr; }
+    if (win_) { SDL_DestroyWindow(win_); win_ = nullptr; }
 }
 
 void Renderer::beginFrame(Color c) {
@@ -71,6 +74,27 @@ void Renderer::drawTexture(const Texture& t, float x, float y, float w, float h,
     SDL_SetTextureColorMod(t.tex, tint.r, tint.g, tint.b);
     SDL_SetTextureAlphaMod(t.tex, tint.a);
     SDL_RenderTexture(ren_, t.tex, &src, &dst);
+}
+
+void Renderer::drawWorldTexture(const Texture& texture, Point origin, Point size,
+                                Point pivot, float rotation, SDL_FColor color, SDL_FRect uv) {
+    const float angle = rotation * std::numbers::pi_v<float> / 180.f;
+    const float cosine = std::cos(angle), sine = std::sin(angle);
+    const float scale = static_cast<float>(lh_) / 1080.f;
+    auto screen = [&](float x, float y) {
+        x = (x - pivot.x) * size.x;
+        y = (y - pivot.y) * size.y;
+        return SDL_FPoint{(origin.x + x * cosine - y * sine + 960.f) * scale,
+                          (540.f - origin.y - x * sine - y * cosine) * scale};
+    };
+    const std::array<SDL_Vertex, 4> vertices{{
+        {screen(0, 1), color, {uv.x, uv.y}},
+        {screen(1, 1), color, {uv.x + uv.w, uv.y}},
+        {screen(1, 0), color, {uv.x + uv.w, uv.y + uv.h}},
+        {screen(0, 0), color, {uv.x, uv.y + uv.h}}
+    }};
+    constexpr std::array indices{0, 1, 2, 0, 2, 3};
+    SDL_RenderGeometry(ren_, texture.tex, vertices.data(), vertices.size(), indices.data(), indices.size());
 }
 
 void Renderer::drawSub(const Texture& t, float sx, float sy, float sw, float sh,
@@ -102,33 +126,15 @@ void Renderer::fillVGradient(float x, float y, float w, float h, Color top, Colo
     }
 }
 
-void Renderer::drawNineSliceH(const NineSlice& ns, float x, float y, float w, float h,
-                              Color tint) {
-    if (!ns.valid() || w <= 0 || h <= 0) return;
-
-    // Cap width follows the cap sprite's aspect; a narrow note gets a
-    // proportional slice rather than two overlapping caps.
-    const float capFull = ns.l.valid() ? h * (float)ns.l.w / (float)ns.l.h : h * 0.35f;
-    const float half = w * 0.5f;
-    const float cw = std::min(capFull, half);
-
-    const float lw = ns.l.valid() ? cw : 0.f;
-    const float rw = ns.r.valid() ? cw : 0.f;
-    const float midW = std::max(0.f, w - lw - rw);
-
-    if (ns.l.valid()) drawTexture(ns.l, x, y, lw, h, tint);
-    if (ns.m.valid() && midW > 0) drawTexture(ns.m, x + lw, y, midW, h, tint);
-    else if (!ns.m.valid() && midW > 0) fillRect(x + lw, y, midW, h, tint.withAlpha(200));
-    if (ns.r.valid()) drawTexture(ns.r, x + w - rw, y, rw, h, tint);
-}
-
 bool Renderer::saveScreenshot(const std::string& path) {
     int w = 0, h = 0;
     if (!SDL_GetRenderOutputSize(ren_, &w, &h) || w <= 0 || h <= 0) return false;
 
     // The renderer's backbuffer is the real pixel grid, which may differ from the
     // logical 1280x720 when the window has been resized or letterboxed.
+    SDL_SetRenderLogicalPresentation(ren_,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);
     SDL_Surface* surf = SDL_RenderReadPixels(ren_, nullptr);
+    SDL_SetRenderLogicalPresentation(ren_,lw_,lh_,SDL_LOGICAL_PRESENTATION_LETTERBOX);
     if (!surf) {
         std::println(stderr, "SDL_RenderReadPixels: {}", SDL_GetError());
         return false;

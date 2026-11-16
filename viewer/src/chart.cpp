@@ -3,6 +3,7 @@
 #include "dnx/pathutil.h"
 
 #include <algorithm>
+#include <cctype>
 #include <string_view>
 #include <print>
 
@@ -14,135 +15,94 @@ namespace fs = std::filesystem;
 
 const char* levelNameStr(LevelName l) {
     switch (l) {
-        case LevelName::Basic: return "BASIC";
-        case LevelName::Normal: return "NORMAL";
-        case LevelName::Hard: return "HARD";
-        case LevelName::Mega: return "MEGA";
-        case LevelName::Giga: return "GIGA";
-        case LevelName::Tera: return "TERA";
-        case LevelName::WaveTest: return "WAVE_TEST";
+        case LevelName::Basic: return "Basic";
+        case LevelName::Normal: return "Normal";
+        case LevelName::Hard: return "Hard";
+        case LevelName::Mega: return "Mega";
+        case LevelName::Giga: return "Giga";
+        case LevelName::Tera: return "Tera";
+        case LevelName::WaveTest: return "Wave Test";
     }
     return "?";
 }
 
-namespace {
-
-RegionType parseRegion(int v) {
-    switch (v) {
-        case 1: return RegionType::Mixer;
-        case 2: return RegionType::Piano;
-        default: return RegionType::Pad;
-    }
-}
-
-void readNotes(const json::Value* arr, std::vector<Note>& out) {
-    if (!arr || !arr->isArr()) return;
-    out.reserve(arr->arr.size());
-    for (auto& p : arr->arr) {
-        if (!p || !p->isObj()) continue;
-        Note n;
-        n.id       = p->get("m_id")      ? p->get("m_id")->asInt()      : 0;
-        n.type     = (NoteType)(p->get("m_type") ? p->get("m_type")->asInt() : 0);
-        n.time     = (float)(p->get("m_time") ? p->get("m_time")->asNum() : 0.0);
-        n.position = (float)(p->get("m_position") ? p->get("m_position")->asNum() : 0.0);
-        n.width    = (float)(p->get("m_width") ? p->get("m_width")->asNum() : 0.0);
-        n.subId    = p->get("m_subId") ? p->get("m_subId")->asInt() : -1;
-        out.push_back(n);
-    }
-}
-
-}  // namespace
-
-fs::path Library::resolve(const SongEntry& s, const std::string& rel) const {
-    return root / s.dir / rel;
-}
-
-std::optional<Library> loadLibrary(const fs::path& root, const fs::path& indexFile) {
-    fs::path idx = indexFile;
-    if (idx.empty()) idx = root.parent_path() / "library.json";
-
-    std::string err;
-    auto doc = json::Value::parseFile(idx, &err);
-    if (!doc || !doc->isObj()) {
-        std::println(stderr,
-                     "library index not found or unreadable: {}\n"
-                     "  generate it with: python tools/extract/build_library.py",
-                     pathToUtf8(idx));
-        return std::nullopt;
-    }
-
-    Library lib;
-    lib.root = root;
-
-    const json::Value* songs = doc->get("songs");
-    if (!songs || !songs->isArr()) {
-        std::println(stderr, "library index has no 'songs' array: {}", pathToUtf8(idx));
-        return std::nullopt;
-    }
-
-    lib.songs.reserve(songs->arr.size());
-    for (auto& sp : songs->arr) {
-        if (!sp || !sp->isObj()) continue;
-        SongEntry s;
-        if (auto* v = sp->get("dir"))    s.dir = v->asStr();
-        if (auto* v = sp->get("name"))   s.name = v->asStr();
-        if (auto* v = sp->get("author")) s.author = v->asStr();
-        if (auto* v = sp->get("bpm"))    s.bpm = (float)v->asNum();
-        if (auto* v = sp->get("cover"))  s.cover = v->asStr();
-        if (auto* v = sp->get("audio"))  s.audio = v->asStr();
-
-        if (auto* charts = sp->get("charts"); charts && charts->isArr()) {
-            for (auto& cp : charts->arr) {
-                if (!cp || !cp->isObj()) continue;
-                ChartRef c;
-                if (auto* v = cp->get("file"))       c.file = v->asStr();
-                if (auto* v = cp->get("id"))         c.mapId = v->asStr();
-                if (auto* v = cp->get("difficulty")) c.difficulty = v->asStr();
-                if (auto* v = cp->get("level"))      c.level = v->asInt();
-                if (!c.file.empty()) s.charts.push_back(std::move(c));
-            }
+std::string difficultyDisplayName(std::string_view name) {
+    std::string label(name);
+    bool first=true;
+    for(auto& letter:label) {
+        if(letter=='_') { letter=' ';first=true; }
+        else {
+            const auto value=static_cast<unsigned char>(letter);
+            letter=static_cast<char>(first ? std::toupper(value) : std::tolower(value));
+            first=false;
         }
-        if (s.dir.empty() || s.charts.empty()) continue;
-        lib.songs.push_back(std::move(s));
     }
-
-    std::sort(lib.songs.begin(), lib.songs.end(),
-              [](const SongEntry& a, const SongEntry& b) { return a.name < b.name; });
-    return lib;
+    return label;
 }
 
-std::optional<Chart> loadChart(const fs::path& jsonPath) {
-    std::string err;
-    auto root = json::Value::parseFile(jsonPath, &err);
-    if (!root || !root->isObj()) {
-        std::println(stderr, "chart: {}: {}", pathToUtf8(jsonPath),
-                     err.empty() ? std::string_view{"parse failed"}
-                                 : std::string_view{err});
-        return std::nullopt;
+namespace {
+std::vector<Note> readNotes(const nlohmann::json& data) {
+    std::vector<Note> notes;
+    notes.reserve(data.size());
+    for (const auto& item : data) {
+        notes.push_back({item.at("m_id").get<int>(),
+                         item.at("m_type").get<NoteType>(),
+                         item.at("m_time").get<float>(),
+                         item.at("m_position").get<float>(),
+                         item.at("m_width").get<float>(),
+                         item.at("m_subId").get<int>()});
     }
-
-    Chart c;
-    if (auto* v = root->get("song"))       c.songName = v->asStr();
-    if (auto* v = root->get("songId"))     c.songId = v->asStr();
-    if (auto* v = root->get("mapId"))      c.mapId = v->asStr();
-    if (auto* v = root->get("difficulty")) c.difficulty = v->asStr();
-    if (auto* v = root->get("level"))      c.level = v->asInt();
-    if (auto* v = root->get("barPerMin"))  c.barPerMin = (float)v->asNum();
-    if (auto* v = root->get("timeOffset")) c.timeOffset = (float)v->asNum();
-    if (auto* v = root->get("leftRegion"))  c.leftRegion = parseRegion(v->asInt());
-    if (auto* v = root->get("rightRegion")) c.rightRegion = parseRegion(v->asInt());
-
-    c.bpm = c.barPerMin * 4.0f;  // m_barPerMin == BPM / 4
-
-    readNotes(root->get("notes"), c.notes);
-    readNotes(root->get("notesLeft"), c.notesLeft);
-    readNotes(root->get("notesRight"), c.notesRight);
-
-    if (c.barPerMin <= 0.f) {
-        std::println(stderr, "chart: {}: barPerMin is zero", pathToUtf8(jsonPath));
-        return std::nullopt;
-    }
-    return c;
+    return notes;
+}
 }
 
-}  // namespace dnx
+fs::path Library::resolve(const SongEntry& song, const std::string& relative) const {
+    return root / pathFromUtf8(song.dir) / pathFromUtf8(relative);
+}
+
+Library loadLibrary(const fs::path& root, const fs::path& indexFile) {
+    const auto index = readJson(indexFile.empty() ? root.parent_path() / "library.json" : indexFile);
+    Library library{root, {}};
+    for (const auto& item : index.at("songs")) {
+        SongEntry song;
+        item.at("dir").get_to(song.dir);
+        item.at("name").get_to(song.name);
+        item.at("author").get_to(song.author);
+        item.at("genre").get_to(song.genre);
+        item.at("bpm").get_to(song.bpm);
+        item.at("cover").get_to(song.cover);
+        item.at("audio").get_to(song.audio);
+        item.at("preview").get_to(song.preview);
+        item.at("duration").get_to(song.duration);
+        item.at("defaultOrder").get_to(song.defaultOrder);
+        for (const auto& entry : item.at("charts")) {
+            song.charts.push_back({entry.at("file").get<std::string>(),
+                                   entry.at("id").get<std::string>(),
+                                   entry.at("difficulty").get<std::string>(),
+                                   entry.at("level").get<int>()});
+        }
+        library.songs.push_back(std::move(song));
+    }
+    std::ranges::sort(library.songs, {}, &SongEntry::name);
+    return library;
+}
+
+Chart loadChart(const fs::path& file) {
+    const auto data = readJson(file);
+    Chart chart;
+    data.at("song").get_to(chart.songName);
+    data.at("songId").get_to(chart.songId);
+    data.at("mapId").get_to(chart.mapId);
+    data.at("difficulty").get_to(chart.difficulty);
+    data.at("level").get_to(chart.level);
+    data.at("barPerMin").get_to(chart.barPerMin);
+    data.at("timeOffset").get_to(chart.timeOffset);
+    data.at("leftRegion").get_to(chart.leftRegion);
+    data.at("rightRegion").get_to(chart.rightRegion);
+    chart.bpm = chart.barPerMin * 4.f;
+    chart.notes = readNotes(data.at("notes"));
+    chart.notesLeft = readNotes(data.at("notesLeft"));
+    chart.notesRight = readNotes(data.at("notesRight"));
+    return chart;
+}
+} // namespace dnx

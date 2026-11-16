@@ -1,4 +1,6 @@
 #include <cstdlib>
+#include <algorithm>
+#include <numeric>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -16,11 +18,21 @@
 namespace {
 
 struct Options {
-    std::string songsRoot = "assets/Dynamix_3.20.01_extracted/songs";
+    std::string songsRoot = DNX_SONGS_DIR;
     std::string shot;
     int stage = -1;
+    bool bleed=false;
+    bool mirror=false;
+    std::optional<dnx::NarrowMode> narrow;
+    std::optional<dnx::DevelopmentResult> result;
+    bool directResult=false;
+    std::optional<dnx::AutoMode> autoMode;
+    std::optional<std::uint32_t> testSeed;
+    std::optional<std::array<double,3>> testWeights;
+    std::optional<std::pair<int,int>> windowSize;
     int song = -1;
     int chart = 0;
+    std::optional<dnx::FrameMode> frameMode;
     std::optional<double> bars;
     int frames = 3;
     std::optional<double> runSeconds;   // headless: run the real loop for N s
@@ -32,11 +44,21 @@ void usage() {
         "\n"
         "  songsRoot            default: assets/Dynamix_3.20.01_extracted/songs\n"
         "  --shot FILE          render one frame to PNG and exit\n"
-        "  --stage N            0 = song select, 1 = gameplay\n"
+        "  --stage N            0 = song select, 1 = gameplay, 2 = settings, 3 = results\n"
         "  --song N             song index in the library index\n"
         "  --chart N            chart index within that song\n"
         "  --bars T             seek gameplay to bar T before the screenshot\n"
+        "  --result MODE        developer ending: ap, fc, cleared, failed\n"
+        "  --direct-result      skip the developer ending animation\n"
+        "  --auto MODE          full or test (development preview)\n"
+        "  --test-seed N        repeatable TEST random seed\n"
+        "  --test-weights P G M TEST judgment weights (default 80 18 2)\n"
+        "  --narrow MODE        off, 75 or 50 percent note width\n"
+        "  --mirror             enable Mirror mode\n"
+        "  --bleed              enable Bleed mode\n"
         "  --frames N           frames to settle before the shot (default 3)\n"
+        "  --size WIDTHxHEIGHT   window dimensions\n"
+        "  --fps MODE           unlimited, 120, 60, vsync\n"
         "  --run SECONDS        run the real loop for N seconds, printing the\n"
         "                       audio position and bar clock, then exit");
 }
@@ -77,6 +99,27 @@ Options parseArgs(int argc, char** argv) {
         else if (a == "--chart")  o.chart = toInt(next("--chart"), "--chart");
         else if (a == "--bars")   o.bars = toDouble(next("--bars"), "--bars");
         else if (a == "--frames") o.frames = toInt(next("--frames"), "--frames");
+        else if(a=="--size") {
+            const auto dimensions=next("--size");
+            const auto separator=dimensions.find('x');
+            if(separator==std::string_view::npos)die("--size expects WIDTHxHEIGHT");
+            o.windowSize={{toInt(dimensions.substr(0,separator),"width"),toInt(dimensions.substr(separator+1),"height")}};
+        }
+        else if(a=="--result")o.result=dnx::parseDevelopmentResult(next("--result"));
+        else if(a=="--direct-result")o.directResult=true;
+        else if(a=="--auto")o.autoMode=dnx::parseAutoMode(next("--auto"));
+        else if(a=="--test-seed")o.testSeed=static_cast<std::uint32_t>(toInt(next("--test-seed"),"seed"));
+        else if(a=="--test-weights") {
+            std::array<double,3> weights;
+            for(auto& weight:weights)weight=toDouble(next("--test-weights"),"weight");
+            if(std::ranges::any_of(weights,[](double weight) { return weight<0; }) ||
+               std::accumulate(weights.begin(),weights.end(),0.0)<=0)die("TEST weights must be nonnegative with a positive total");
+            o.testWeights=weights;
+        }
+        else if(a=="--narrow")o.narrow=dnx::parseNarrow(next("--narrow"));
+        else if(a=="--mirror")o.mirror=true;
+        else if(a=="--bleed")o.bleed=true;
+        else if (a == "--fps")    o.frameMode = dnx::parseFrameMode(next("--fps"));
         else if (a == "--run")    o.runSeconds = toDouble(next("--run"), "--run");
         else if (a == "-h" || a == "--help") { usage(); std::exit(0); }
         else if (!a.empty() && a.front() != '-') o.songsRoot = a;
@@ -87,7 +130,7 @@ Options parseArgs(int argc, char** argv) {
 
 }  // namespace
 
-int main(int argc, char** argv) {
+int main(int argc, char** argv) try {
 #ifdef _WIN32
     // Route CRT / driver failures to stderr instead of modal dialogs.
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX |
@@ -114,18 +157,36 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+    if(opt.windowSize)SDL_SetWindowSize(SDL_GetRenderWindow(app.state().render.handle()),opt.windowSize->first,opt.windowSize->second);
+    auto& gameOptions=app.state().settings.gameOptions;
+    if(opt.bleed)gameOptions.bleed=true;
+    if(opt.mirror)gameOptions.mirror=true;
+    if(opt.narrow)gameOptions.narrow=*opt.narrow;
+    if(opt.autoMode)gameOptions.autoplay.mode=*opt.autoMode;
+    if(opt.testSeed)gameOptions.autoplay.testSeed=*opt.testSeed;
+    if(opt.testWeights)gameOptions.autoplay.testWeights=*opt.testWeights;
+    if(opt.frameMode)app.setFrameMode(*opt.frameMode,false);
+
     if (opt.runSeconds) {
-        if (opt.song < 0) die("--run needs --song");
+        if(opt.song<0) {
+            app.setStage(opt.stage>=0 ? opt.stage : 0);
+            if(opt.result)app.previewResult(*opt.result,opt.directResult);
+            app.runFor(*opt.runSeconds);
+            app.shutdown();
+            return 0;
+        }
         app.state().currentSong = opt.song;
         app.state().currentChart = opt.chart;
-        if (!app.loadSelectedChart()) {
+        if (!app.loadChartAt(opt.song, opt.chart)) {
             die(std::format("failed to load song {} chart {}", opt.song, opt.chart));
         }
         app.setStage(1);
         app.state().playing = true;
-        app.state().audio.seek(0);
+        if(opt.bars)app.seekBars(*opt.bars);
         app.state().audio.play();
+        if(opt.result)app.previewResult(*opt.result,opt.directResult);
         app.runFor(*opt.runSeconds);
+        if(!opt.shot.empty())app.screenshot(opt.shot,opt.frames);
         app.shutdown();
         return 0;
     }
@@ -135,15 +196,21 @@ int main(int argc, char** argv) {
         if (opt.song >= 0) {
             app.state().currentSong = opt.song;
             app.state().currentChart = opt.chart;
-            if (!app.loadSelectedChart()) {
+            if (!app.loadChartAt(opt.song, opt.chart)) {
                 std::println(stderr, "failed to load song {} chart {}", opt.song, opt.chart);
                 app.shutdown();
                 return 1;
             }
         }
+        if(stage==2 && opt.song>=0)app.setStage(0);
+        if(stage==3) {
+            app.setStage(1);
+            app.seekBars(app.state().chart.lastNoteTime()+app.state().windows.miss+1);
+        }
         app.setStage(stage);
-        if (opt.bars) app.state().nowBars = *opt.bars;
+        if (opt.bars) app.seekBars(*opt.bars);
 
+        if(opt.result)app.previewResult(*opt.result,opt.directResult);
         const bool ok = app.screenshot(opt.shot, opt.frames);
         if (ok) std::println(stderr, "wrote {}", opt.shot);
         else    std::println(stderr, "screenshot failed: {}", opt.shot);
@@ -154,4 +221,9 @@ int main(int argc, char** argv) {
     app.run();
     app.shutdown();
     return 0;
+}
+
+catch (const std::exception& error) {
+    std::println(stderr, "viewer: {}", error.what());
+    return 1;
 }
