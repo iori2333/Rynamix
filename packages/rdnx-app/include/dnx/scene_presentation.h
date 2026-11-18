@@ -11,7 +11,8 @@ public:
                   const ResourceId &bga = {}, double bars = 0,
                   double seconds = 0, float bgaOpacity = 1,
                   double audioBars = 0,
-                  std::span<const JudgmentEvent> events = {});
+                  std::span<const JudgmentEvent> events = {},
+                  float coverOpacity = 1);
   void beginForeground(Renderer &renderer);
   void composeForeground(Renderer &renderer, float opacity);
   void clear();

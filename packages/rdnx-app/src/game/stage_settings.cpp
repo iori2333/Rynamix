@@ -1,8 +1,46 @@
 #include "dnx/stage_settings.h"
 #include "dnx/app.h"
+#include "dnx/render.h"
 #include "dnx/ui.h"
 #include <array>
 #include <format>
+#include <string>
+
+namespace {
+std::string rendererLabel(const std::string &driver) {
+  if (driver == "auto") {
+    return "自动";
+  }
+  if (driver == "direct3d") {
+    return "Direct3D";
+  }
+  if (driver == "direct3d11") {
+    return "Direct3D 11";
+  }
+  if (driver == "direct3d12") {
+    return "Direct3D 12";
+  }
+  if (driver == "gpu") {
+    return "SDL GPU";
+  }
+  if (driver == "metal") {
+    return "Metal";
+  }
+  if (driver == "opengl") {
+    return "OpenGL";
+  }
+  if (driver == "opengles2") {
+    return "OpenGL ES 2";
+  }
+  if (driver == "software") {
+    return "软件渲染";
+  }
+  if (driver == "vulkan") {
+    return "Vulkan";
+  }
+  return driver;
+}
+} // namespace
 
 namespace dnx {
 void SettingsStage::draw(App &app) {
@@ -103,6 +141,32 @@ void SettingsStage::drawDisplaySettings(App &app) {
     }
     ImGui::PopID();
   }
+  ImGui::TextUnformatted("渲染后端");
+  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+  const bool automaticBackend = st.settings.rendererBackend == "auto";
+  const auto preview =
+      automaticBackend
+          ? std::format("自动（当前 {}）",
+                        rendererLabel(st.render.driverName()))
+          : rendererLabel(st.settings.rendererBackend);
+  if (ImGui::BeginCombo("##rendererBackend", preview.c_str())) {
+    if (ImGui::Selectable("自动", automaticBackend)) {
+      st.settings.rendererBackend = "auto";
+      app.saveSettings();
+    }
+    for (const auto &driver : st.render.availableDrivers()) {
+      const auto label = rendererLabel(driver);
+      const bool selected = !automaticBackend &&
+                            st.settings.rendererBackend == driver;
+      if (ImGui::Selectable(label.c_str(), selected)) {
+        st.settings.rendererBackend = driver;
+        app.saveSettings();
+      }
+    }
+    ImGui::EndCombo();
+  }
+  const auto currentBackend = rendererLabel(st.render.driverName());
+  ImGui::TextDisabled("当前 %s，更改后重启应用生效", currentBackend.c_str());
 }
 
 void SettingsStage::drawAudioAndChartSettings(App &app) {

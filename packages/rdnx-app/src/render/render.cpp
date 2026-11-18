@@ -52,13 +52,16 @@ Texture &Texture::operator=(Texture &&o) noexcept {
   return *this;
 }
 
-bool Renderer::init(SDL_Window *win, int w, int h) {
+bool Renderer::init(SDL_Window *win, int w, int h,
+                    const std::string &requestedDriver) {
   win_ = win;
   lw_ = w;
   lh_ = h;
-  // Share the GPU device with 3D backgrounds. Explicit SDL driver overrides
-  // (including the software renderer used by headless tests) remain supported.
-  if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
+  if (requestedDriver != "auto") {
+    ren_ = SDL_CreateRenderer(win, requestedDriver.c_str());
+  } else if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
+    // Share the GPU device with 3D backgrounds when SDL has no driver
+    // override. The fallback below keeps the original auto-selection path.
     const auto props = SDL_CreateProperties();
     SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, "gpu");
     SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, win);
@@ -68,8 +71,13 @@ bool Renderer::init(SDL_Window *win, int w, int h) {
         props, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_SPIRV_BOOLEAN, true);
     ren_ = SDL_CreateRendererWithProperties(props);
     SDL_DestroyProperties(props);
+  } else {
+    ren_ = SDL_CreateRenderer(win, nullptr);
   }
   if (!ren_) {
+    if (SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
+      SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
+    }
     ren_ = SDL_CreateRenderer(win, nullptr);
   }
   if (!ren_) {
@@ -81,6 +89,23 @@ bool Renderer::init(SDL_Window *win, int w, int h) {
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
   SDL_SetRenderDrawBlendMode(ren_, SDL_BLENDMODE_BLEND);
   return true;
+}
+
+std::vector<std::string> Renderer::availableDrivers() {
+  std::vector<std::string> drivers;
+  const int count = SDL_GetNumRenderDrivers();
+  drivers.reserve(static_cast<std::size_t>(std::max(0, count)));
+  for (int i = 0; i < count; ++i) {
+    if (const char *driver = SDL_GetRenderDriver(i)) {
+      drivers.emplace_back(driver);
+    }
+  }
+  return drivers;
+}
+
+std::string Renderer::driverName() const {
+  const char *name = SDL_GetRendererName(ren_);
+  return name ? name : std::string{};
 }
 
 void Renderer::shutdown() {

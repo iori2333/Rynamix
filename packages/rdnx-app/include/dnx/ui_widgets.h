@@ -15,7 +15,8 @@ enum class Icon {
   Narrow,
   Mirror,
   Bleed,
-  Auto
+  Auto,
+  Background
 };
 struct TextBounds {
   float left, top, right, bottom;

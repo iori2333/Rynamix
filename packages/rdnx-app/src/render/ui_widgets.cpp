@@ -175,6 +175,17 @@ void icon(ImDrawList &draw, Icon type, ImVec2 c, float r, ImU32 color) {
     draw.AddPolyline(points.data(), static_cast<int>(points.size()), color,
                      ImDrawFlags_Closed, stroke);
     draw.AddLine(p(-.23f, .25f), p(-.13f, .6f), color, stroke);
+  } else if (type == Icon::Background) {
+    draw.AddRect(p(-.9f, -.7f), p(.9f, .75f), color, unit(3), 0, stroke);
+    draw.AddCircle(p(-.42f, .18f), r * .17f, color, 16, stroke);
+    draw.AddPolyline(std::array{p(-.75f, .42f), p(-.25f, -.05f),
+                                p(.05f, .25f)}
+                         .data(),
+                     3, color, 0, stroke);
+    draw.AddPolyline(std::array{p(-.4f, .58f), p(.14f, -.02f),
+                                p(.75f, .58f)}
+                         .data(),
+                     3, color, 0, stroke);
   } else {
     draw.AddCircle(c, r, color, 32, stroke);
     draw.AddPolyline(

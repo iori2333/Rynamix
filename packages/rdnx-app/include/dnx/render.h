@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 #include <SDL3/SDL.h>
 
@@ -39,7 +40,10 @@ struct Texture {
 
 class Renderer {
 public:
-  bool init(SDL_Window *win, int w, int h);
+  static std::vector<std::string> availableDrivers();
+
+  bool init(SDL_Window *win, int w, int h,
+            const std::string &requestedDriver = "auto");
   void shutdown();
 
   void beginFrame(Color clear);
@@ -76,6 +80,7 @@ public:
   int logicalH() const { return lh_; }
 
   SDL_Renderer *handle() const { return ren_; }
+  std::string driverName() const;
 
 private:
   struct CachedTex {

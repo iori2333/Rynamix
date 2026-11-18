@@ -532,7 +532,8 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
   return changed;
 }
 
-bool SongSelectStage::drawGameOptions(GameOptions &options, float width) {
+bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
+                                      bool hasBga) {
   bool optionsChanged = false;
   ImGui::PushFont(nullptr, 14);
   ImGui::TextColored({.75f, .83f, .88f, 1}, "游戏选项");
@@ -574,6 +575,34 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width) {
         autoMode == AutoMode::FullAuto ? AutoMode::Test : AutoMode::FullAuto;
     optionsChanged = true;
   }
+  const float backgroundWidth = modeWidth;
+  const float backgroundY = modeY + ui::unit(62);
+  const auto &background = options.backgroundDisplay;
+  std::vector<BackgroundDisplay> available;
+  available.reserve(3);
+  if (hasBga) {
+    available.push_back(BackgroundDisplay::Bga);
+  }
+  available.push_back(BackgroundDisplay::Image);
+  available.push_back(BackgroundDisplay::Off);
+  const auto current = background == BackgroundDisplay::Bga && !hasBga
+                           ? BackgroundDisplay::Image
+                           : background;
+  const char *backgroundDetail = current == BackgroundDisplay::Bga    ? "BGA"
+                                 : current == BackgroundDisplay::Image
+                                     ? "IMAGE"
+                                     : "OFF";
+  ImGui::SetCursorPos({ui::unit(32), backgroundY});
+  if (ui::mode("##backgroundDisplay", "BACKGROUND", ui::Icon::Background,
+               current != BackgroundDisplay::Off, false,
+               {backgroundWidth, ui::unit(54)}, backgroundDetail)) {
+    const auto next = std::ranges::find(available, current);
+    options.backgroundDisplay =
+        next == available.end() || next + 1 == available.end()
+            ? available.front()
+            : *(next + 1);
+    optionsChanged = true;
+  }
   return optionsChanged;
 }
 
@@ -588,7 +617,9 @@ bool SongSelectStage::drawPreview(App &app) {
   if (drawDifficulties(song, width)) {
     loadSelection(st);
   }
-  if (drawGameOptions(st.settings.gameOptions, width)) {
+  const auto &selectedChart = song.charts[chart_];
+  if (drawGameOptions(st.settings.gameOptions, width,
+                      !selectedChart.media.bga.empty())) {
     app.saveSettings();
   }
   const auto playSize = ui::size(240, 60);

@@ -17,7 +17,8 @@ void ScenePresentation::background(Renderer &r, const ResourceId &cover,
                                    float shade, const ResourceId &bga,
                                    double bars, double seconds,
                                    float bgaOpacity, double audioBars,
-                                   std::span<const JudgmentEvent> events) {
+                                   std::span<const JudgmentEvent> events,
+                                   float coverOpacity) {
   if (cover != coverPath_) {
     cover_ = cover.empty() ? Texture{} : r.loadImage(cover);
     coverPath_ = cover;
@@ -26,7 +27,9 @@ void ScenePresentation::background(Renderer &r, const ResourceId &cover,
     const float scale = std::max(1280.f / cover_.w, 720.f / cover_.h);
     r.drawTexture(cover_, (1280 - cover_.w * scale) / 2,
                   (720 - cover_.h * scale) / 2, cover_.w * scale,
-                  cover_.h * scale);
+                  cover_.h * scale,
+                  Color::white().withAlpha(
+                      static_cast<std::uint8_t>(255 * coverOpacity)));
   }
   prepareBga(r, bga);
   if (!bga.empty()) {

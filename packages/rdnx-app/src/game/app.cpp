@@ -54,20 +54,40 @@ bool App::init(const ResourceId &libraryIndex,
   settingsPath_ =
       settingsFile.empty() ? platform::settingsFile() : settingsFile;
   state_.settings = ViewerSettings::load(settingsPath_);
+  const std::string requestedRenderer = state_.settings.rendererBackend;
+  const auto availableRenderers = state_.render.availableDrivers();
+  if (state_.settings.rendererBackend != "auto" &&
+      std::ranges::find(availableRenderers, state_.settings.rendererBackend) ==
+          availableRenderers.end()) {
+    std::println(stderr, "renderer backend {} is unavailable; using auto",
+                 state_.settings.rendererBackend);
+    state_.settings.rendererBackend = "auto";
+  }
 
   SDL_Window *win = platform::createWindow("Rynamix", kWinW, kWinH);
   if (!win) {
     std::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
     return false;
   }
-  if (!state_.render.init(win, kWinW, kWinH)) {
+  if (!state_.render.init(win, kWinW, kWinH,
+                          state_.settings.rendererBackend)) {
     std::println(stderr, "renderer init failed");
     return false;
+  }
+  if (requestedRenderer != state_.settings.rendererBackend) {
+    saveSettings();
+  }
+  if (requestedRenderer != "auto" &&
+      requestedRenderer != state_.render.driverName()) {
+    std::println(stderr, "renderer backend {} failed; using auto ({})",
+                 requestedRenderer, state_.render.driverName());
+    state_.settings.rendererBackend = "auto";
+    saveSettings();
   }
   framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
-  std::println(stderr, "renderer ready");
+  std::println(stderr, "renderer ready: {}", state_.render.driverName());
 
   interface_.init(state_.render);
   settings_ = std::make_unique<SettingsStage>();
@@ -249,6 +269,22 @@ void App::retryResult() {
 void App::requestStage(int which, Entry entry) {
   pendingStage_ = which;
   pendingEntry_ = entry;
+  transitionSourceDisplay_ = BackgroundDisplay::Image;
+  returningBga_ = ResourceId{};
+  if (stage_ == 1 && which == 0 && state_.chartLoaded &&
+      state_.currentSong >= 0 &&
+      state_.currentSong < static_cast<int>(state_.library.songs.size())) {
+    const auto &media =
+        state_.library.songs[state_.currentSong]
+            .charts[state_.currentChart]
+            .media;
+    transitionSourceDisplay_ = state_.settings.gameOptions.backgroundDisplay;
+    if (transitionSourceDisplay_ == BackgroundDisplay::Bga &&
+        !media.bga.empty()) {
+      returningBga_ = state_.library.resolve(
+          state_.library.songs[state_.currentSong], media.bga);
+    }
+  }
   transition_.begin(pageShade(stage_, state_.settings),
                     pageShade(which, state_.settings));
   if (state_.audio.isPlaying()) {
@@ -324,10 +360,14 @@ void App::applyStage(int which) {
     gameplay_->enter(state_);
     if (state_.chartLoaded && !state_.tutorial) {
       const auto &song = state_.library.songs[state_.currentSong];
-      const auto &bga = song.charts[state_.currentChart].media.bga;
-      presentation_.prepareBga(state_.render,
-                               bga.empty() ? ResourceId{}
-                                           : state_.library.resolve(song, bga));
+      const auto &media = song.charts[state_.currentChart].media;
+      const bool useBga =
+          state_.settings.gameOptions.backgroundDisplay ==
+              BackgroundDisplay::Bga &&
+          !media.bga.empty();
+      presentation_.prepareBga(
+          state_.render,
+          useBga ? state_.library.resolve(song, media.bga) : ResourceId{});
     }
   }
 }
@@ -499,27 +539,68 @@ void App::drawFrame() {
                             : state_.currentSong;
   ResourceId cover;
   ResourceId bga;
+  float coverOpacity = 1;
+  bool enteringLibrary = false;
   if (songIndex >= 0 && !(stage_ == 1 && state_.tutorial)) {
     const auto &song = state_.library.songs[songIndex];
     const int chartIndex = (stage_ == 0 || stage_ == 2)
                                ? select_->selectedChartIndex()
                                : state_.currentChart;
     const auto &media = song.charts[chartIndex].media;
-    if (!media.cover.empty()) {
+    const bool gameplayBackground = stage_ == 1;
+    const bool useBga = gameplayBackground &&
+                        state_.settings.gameOptions.backgroundDisplay ==
+                            BackgroundDisplay::Bga &&
+                        !media.bga.empty();
+    const bool enteringGameplay = stage_ == 1 && pendingStage_ == 1 &&
+                                 transition_.active();
+    enteringLibrary = stage_ == 0 && pendingStage_ == 0 &&
+                      transition_.active();
+    if (!media.cover.empty() &&
+        (!gameplayBackground ||
+         ((state_.settings.gameOptions.backgroundDisplay !=
+               BackgroundDisplay::Off &&
+           !useBga) ||
+          (enteringGameplay &&
+           (useBga ||
+            state_.settings.gameOptions.backgroundDisplay ==
+                BackgroundDisplay::Off))))) {
       cover = state_.library.resolve(song, media.cover);
     }
-    if (stage_ == 1 && !media.bga.empty()) {
+    if (useBga) {
       bga = state_.library.resolve(song, media.bga);
     }
+    if (enteringLibrary && !returningBga_.empty()) {
+      bga = returningBga_;
+    }
+    if (enteringGameplay &&
+        (useBga ||
+         state_.settings.gameOptions.backgroundDisplay ==
+             BackgroundDisplay::Off)) {
+      coverOpacity =
+          transition_.fadingIn() ? 1 - transition_.opacity() : 1;
+    }
+    if (enteringLibrary &&
+        (transitionSourceDisplay_ == BackgroundDisplay::Off ||
+         !returningBga_.empty())) {
+      coverOpacity = transition_.opacity();
+    }
+  }
+  float bgaOpacity = transition_.opacity();
+  if (transition_.fadingOut()) {
+    bgaOpacity = 1;
+  } else if (enteringLibrary && !returningBga_.empty()) {
+    bgaOpacity = 1 - transition_.opacity();
   }
   presentation_.background(
       state_.render, cover,
       transition_.shade(pageShade(stage_, state_.settings)), bga,
       state_.nowBars,
       bga.empty() ? 0 : audioSeconds(state_.nowBars, state_.chart),
-      transition_.opacity(), state_.nowBars - state_.chart.timeOffset,
+      bgaOpacity, state_.nowBars - state_.chart.timeOffset,
       stage_ == 1 ? gameplay_->judgments().events()
-                  : std::span<const JudgmentEvent>{});
+                  : std::span<const JudgmentEvent>{},
+      coverOpacity);
   const float opacity = transition_.opacity();
   if (startupReveal_) {
     state_.render.fillRect(

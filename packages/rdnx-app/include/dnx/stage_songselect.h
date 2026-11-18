@@ -50,7 +50,7 @@ private:
   void drawSongRow(AppState &st, int index);
   void drawSongInformation(const SongEntry &song, float width, float height);
   bool drawDifficulties(const SongEntry &song, float width);
-  bool drawGameOptions(GameOptions &options, float width);
+  bool drawGameOptions(GameOptions &options, float width, bool hasBga);
   bool drawPreview(App &app);
   void rebuildFilter(AppState &st);
   void reorder(AppState &st);

@@ -135,6 +135,9 @@ set_tests_properties(rdnx_particles PROPERTIES LABELS smoke ENVIRONMENT "SDL_VID
 rdnx_add_native_test(rdnx-test-hit-effects src/hit_effects.cpp rdnx-app rdnx_hit_effects)
 set_tests_properties(rdnx_hit_effects PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 
+rdnx_add_native_test(rdnx-test-renderer src/renderer.cpp rdnx-app rdnx_renderer)
+set_tests_properties(rdnx_renderer PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+
 if(EXISTS "${CMAKE_SOURCE_DIR}/work/cdn/03200101_Android/_song_16383")
   add_test(NAME rdnx_bga_profiles COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/extract/test_bga_profiles.py")
   set_tests_properties(rdnx_bga_profiles PROPERTIES LABELS smoke)

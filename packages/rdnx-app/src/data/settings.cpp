@@ -32,6 +32,7 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
   }
   const auto data = readJson(file);
   return {parseFrameMode(data.at("frameMode").get<std::string>()),
+          data.value("rendererBackend", "auto"),
           data.at("volume"),
           data.at("scrollSpeed"),
           data.value("apFcIndicator", true),
@@ -43,6 +44,7 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
+                                   {"rendererBackend", rendererBackend},
                                    {"volume", volume},
                                    {"scrollSpeed", scrollSpeed},
                                    {"apFcIndicator", apFcIndicator},

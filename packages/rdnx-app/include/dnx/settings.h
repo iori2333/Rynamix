@@ -3,11 +3,13 @@
 #include "dnx/game_options.h"
 #include "dnx/library_selection.h"
 #include <filesystem>
+#include <string>
 
 namespace dnx {
 enum class ParticleDetail { Off = 0, More = 1, Less = 3 };
 struct ViewerSettings {
   FrameMode frameMode = FrameMode::VSync;
+  std::string rendererBackend = "auto";
   float volume = 1.f;
   float scrollSpeed = 1.f;
   bool apFcIndicator = true;

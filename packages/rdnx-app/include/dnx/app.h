@@ -96,6 +96,8 @@ private:
   ScenePresentation presentation_;
   int pendingStage_ = 0;
   Entry pendingEntry_ = Entry::Current;
+  BackgroundDisplay transitionSourceDisplay_ = BackgroundDisplay::Image;
+  ResourceId returningBga_;
   Interface interface_;
   FramePacer framePacer_;
   std::filesystem::path settingsPath_;

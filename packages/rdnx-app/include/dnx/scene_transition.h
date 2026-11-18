@@ -16,6 +16,8 @@ public:
   }
   void reset() { phase_ = Phase::Idle; }
   bool active() const { return phase_ != Phase::Idle; }
+  bool fadingOut() const { return phase_ == Phase::Out; }
+  bool fadingIn() const { return phase_ == Phase::In; }
   void framePrepared() {
     if (phase_ == Phase::Preparing) {
       prepared_ = true;
