@@ -3,6 +3,16 @@
 #include <cmath>
 
 namespace dnx {
+std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
+                                             int id) {
+  // Most native charts use the note ID as the array index. Imported or
+  // reordered charts retain the original ID search as a fallback.
+  if (id >= 0 && static_cast<std::size_t>(id) < notes.size() &&
+      notes[id].id == id) {
+    return notes.begin() + id;
+  }
+  return std::ranges::find(notes, id, &Note::id);
+}
 Point NoteMovement::at(double noteTime, double now,
                        double perfectWindow) const {
   // CNoteMovement.noteSetTime @ 0x146DE74: the branch is AFTER the note.

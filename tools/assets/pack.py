@@ -26,6 +26,16 @@ def referenced_resources(value):
             yield from referenced_resources(child)
 
 
+def relative_resources(data):
+    bga = data.get("bga", [])
+    yield from (path for path in (bga if isinstance(bga, list) else [bga]) if path)
+    if data.get("version") == 1:
+        for field in ("layers", "meshes"):
+            yield from (layer["image"] for layer in data.get(field, []))
+        if "white" in data:
+            yield data["white"]
+
+
 def dependency_closure(source, roots, package_directories):
     pending = list(roots)
     files = {}
@@ -40,7 +50,10 @@ def dependency_closure(source, roots, package_directories):
             file = source / path
         files[path] = file
         if path.endswith(".json"):
-            pending.extend(referenced_resources(read_json(file)))
+            data = read_json(file)
+            pending.extend(referenced_resources(data))
+            pending.extend(str(PurePosixPath(path).parent / relative)
+                           for relative in relative_resources(data))
     return files
 
 

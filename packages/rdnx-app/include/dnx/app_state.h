@@ -22,6 +22,7 @@ struct AppState {
   Chart chart;
   JudgeWindows windows;
   bool chartLoaded = false;
+  bool tutorial = false;
 
   // Playback clock in BARS (matches CNote.m_time units).
   double nowBars = 0;

@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from pack import read_json, write_archive
+from pack import read_json, write_archive, dependency_closure
 
 
 def build_song(source, output):
@@ -13,7 +13,7 @@ def build_song(source, output):
         values = metadata[field]
         paths.update(value for value in (values if isinstance(values, list) else [values]) if value)
     paths.update(chart["file"] for chart in metadata["charts"])
-    return write_archive(output, {path: source / path for path in paths}, {})
+    return write_archive(output, dependency_closure(source, paths, {}), {})
 
 
 def main():

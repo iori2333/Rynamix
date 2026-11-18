@@ -17,7 +17,8 @@ void SettingsStage::draw(App &app) {
                    ImGuiWindowFlags_NoScrollWithMouse);
   const float footerY =
       ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - ui::unit(48);
-  const float right = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+  const float left = ImGui::GetCursorPosX();
+  const float right = left + ImGui::GetContentRegionAvail().x;
   ImGui::PushFont(nullptr, 32);
   ImGui::TextUnformatted("设置");
   ImGui::PopFont();
@@ -28,6 +29,10 @@ void SettingsStage::draw(App &app) {
   drawAudioAndChartSettings(app);
   ui::touchScroll();
   ImGui::EndChild();
+  ImGui::SetCursorPos({left, footerY});
+  if (ui::choice("基础教程", false, ui::size(180, 48))) {
+    app.startTutorial();
+  }
   ImGui::SetCursorPos({right - ui::unit(160), footerY});
   if (ui::choice("恢复默认", false, ui::size(160, 48))) {
     const auto selection = st.settings.librarySelection;

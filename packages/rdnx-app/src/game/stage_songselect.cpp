@@ -95,18 +95,15 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
   auto &saved = st.settings.librarySelection;
   saved.filter = filterScope_;
   saved.packageId = packageFilter_;
-  if (visible_.empty()) {
-    previewPath_.clear();
-    st.audio.unload();
-    return;
+  ResourceId preview = gameAssets / "audio" / "no_event.ogg";
+  if (!visible_.empty()) {
+    const auto &song = st.library.songs[visible_[song_]];
+    saved.songKey = st.library.songKey(song);
+    saved.chartId = song.charts[chart_].mapId;
+    const auto &media = song.charts[chart_].media;
+    preview = media.preview.empty() ? ResourceId{}
+                                    : st.library.resolve(song, media.preview);
   }
-  const auto &song = st.library.songs[visible_[song_]];
-  saved.songKey = st.library.songKey(song);
-  saved.chartId = song.charts[chart_].mapId;
-  const auto &media = song.charts[chart_].media;
-  const auto preview = media.preview.empty()
-                           ? ResourceId{}
-                           : st.library.resolve(song, media.preview);
   if (preview != previewPath_) {
     if (preview.empty()) {
       st.audio.unload();
@@ -325,6 +322,9 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
   case MusicFilter::Singles:
     label = "单曲";
     break;
+  case MusicFilter::Bga:
+    label = "BGA";
+    break;
   case MusicFilter::Package:
     label =
         package == st.library.packages.end() ? packageFilter_ : package->name;
@@ -397,6 +397,7 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
     entry(MusicFilter::BuiltIn, {}, "内建");
     entry(MusicFilter::External, {}, "外部");
     entry(MusicFilter::Singles, {}, "单曲");
+    entry(MusicFilter::Bga, {}, "BGA");
     ImGui::Dummy(ui::size(0, 8));
     ImGui::SeparatorText("内建音乐包");
     for (const auto &item : st.library.packages) {

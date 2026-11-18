@@ -48,7 +48,7 @@ python tools/assets/prepare.py
 assets/v1/
   images/hud/       当前使用的 HUD、音符、光效和评级图像
   images/endings/   结束动画图像
-  audio/            hit_muted.wav、result.ogg
+  audio/            hit.ogg、dead.ogg、no_event.ogg、intro_loop.ogg、result.ogg
   fonts/            当前使用的两套字体
   data/             布局、校准、光效和动画数据
   packages/         按包 ID 分类，songs/<歌曲ID>/ 下存放歌曲定义和素材

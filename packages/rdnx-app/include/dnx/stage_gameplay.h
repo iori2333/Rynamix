@@ -21,6 +21,7 @@ public:
 
 private:
   void loadHud(AppState &state);
+  void beginEnding(AppState &state, EndingKind kind);
   NoteRenderer notes_;
   FieldRenderer field_;
   HitEffects effects_;

@@ -17,6 +17,7 @@ struct ChartMedia {
   std::string preview;
   float bpm = 0;
   double duration = 0;
+  std::string bga;
 };
 
 struct ChartRef {
@@ -37,6 +38,7 @@ struct SongEntry {
   std::string id;
   std::optional<std::size_t> packageIndex;
   ResourceId resourceRoot;
+  bool hasBga = false;
 };
 
 struct MusicPackage {

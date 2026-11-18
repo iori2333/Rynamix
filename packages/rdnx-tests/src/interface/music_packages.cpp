@@ -19,6 +19,44 @@ void key(dnx::App &app, SDL_Keycode code) {
   app.runFor(.04);
 }
 } // namespace
+void runBgaFilter(dnx::App &app, const std::filesystem::path &settingsFile) {
+  using namespace dnx;
+  app.setFrameMode(FrameMode::Fps60, false);
+  app.runFor(.08);
+  click(app, 200, 120);
+  for (int step = 0; step < 4; ++step) {
+    key(app, SDLK_DOWN);
+  }
+  key(app, SDLK_RETURN);
+  expect(app.state().settings.librarySelection.filter == MusicFilter::Bga,
+         "the first filter group includes BGA after singles");
+  click(app, 170, 66);
+  ImGui::GetIO().AddInputCharactersUTF8("Another World");
+  app.runFor(.08);
+  expect(app.loadSelectedChart(), "an unconverted BGA is selectable");
+  const auto &song = app.state().library.songs[app.state().currentSong];
+  expect(song.id == "_song_AnotherWorld" && song.hasBga &&
+             song.charts.front().media.bga.empty(),
+         "BGA classification does not require a playable animation");
+  app.setStage(0);
+  click(app, 170, 66);
+  ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, true);
+  ImGui::GetIO().AddKeyEvent(ImGuiKey_A, true);
+  app.runFor(.04);
+  ImGui::GetIO().AddKeyEvent(ImGuiKey_A, false);
+  ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, false);
+  ImGui::GetIO().AddInputCharactersUTF8("Hemisphere");
+  app.runFor(.08);
+  expect(!app.loadSelectedChart(),
+         "the externally filtered static background is absent from BGA");
+  app.shutdown();
+  expect(ViewerSettings::load(settingsFile).librarySelection.filter ==
+             MusicFilter::Bga,
+         "the BGA category is saved on exit");
+  std::filesystem::remove(settingsFile);
+  std::println("BGA category and metadata-only filtering passed");
+}
+
 void runMusicPackages(dnx::App &app,
                       const std::filesystem::path &settingsFile) {
   using namespace dnx;
@@ -40,7 +78,7 @@ void runMusicPackages(dnx::App &app,
   click(app, 200, 120);
   const auto builtin = std::ranges::count_if(app.state().library.packages,
                                              &MusicPackage::builtIn);
-  for (int step = 0; step < builtin + 2; ++step) {
+  for (int step = 0; step < builtin + 3; ++step) {
     key(app, SDLK_DOWN);
   }
   key(app, SDLK_RETURN);

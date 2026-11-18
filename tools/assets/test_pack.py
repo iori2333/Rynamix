@@ -21,9 +21,16 @@ class PackTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "song"
             metadata = {"id": "solo", "cover": "cover.png", "audio": ["audio.ogg"],
-                        "preview": "audio.ogg", "charts": [{"file": "map.json"}]}
+                        "preview": "audio.ogg", "charts": [{"file": "map.json"}],
+                        "bga": "bga/animation.json"}
             write_json(source / "song.json", metadata)
             write_json(source / "map.json", {})
+            write_json(source / "bga/animation.json", {"version": 1, "layers": [{"image": "images/star.png"}],
+                       "white": "images/white.png", "meshes": [{"image": "images/tunnel.png"}]})
+            (source / "bga/images").mkdir(parents=True)
+            (source / "bga/images/star.png").write_bytes(b"star")
+            (source / "bga/images/white.png").write_bytes(b"white")
+            (source / "bga/images/tunnel.png").write_bytes(b"tunnel")
             for name in ("cover.png", "audio.ogg", "unused.bin"):
                 (source / name).write_bytes(name.encode())
             archive_path = root / "bundles/arbitrary-name.zip"
@@ -31,7 +38,7 @@ class PackTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path) as archive:
                 self.assertEqual(json.loads(archive.read("song.json")), metadata)
                 self.assertEqual(set(archive.namelist()),
-                                 {"song.json", "map.json", "cover.png", "audio.ogg", "resource-index.json"})
+                                 {"song.json", "map.json", "cover.png", "audio.ogg", "resource-index.json", "bga/animation.json", "bga/images/star.png", "bga/images/white.png", "bga/images/tunnel.png"})
                 self.assertEqual(archive.getinfo("audio.ogg").compress_type, zipfile.ZIP_STORED)
             with ExitStack() as stack:
                 catalog = read_library(root / "core", stack, root / "bundles")
@@ -61,7 +68,8 @@ class PackTests(unittest.TestCase):
             payloads = {
                 "endings/failed.json": b'{"texture":"title.png"}',
                 "endings/title.png": b"image", "bgm/result.ogg": b"result",
-                "bgm/unused.ogg": b"unused", "audio/hit_muted.wav": b"hit",
+                "bgm/unused.ogg": b"unused", "audio/hit.ogg": b"hit",
+                "bgm/tutorial6.ogg": b"tutorial music", "tutorial.json": b'{"mapId":"_map_tutorial"}',
                 "library.json": b'{"songs":[{"dir":"Test","name":"Test","defaultOrder":1}]}',
                 "songs/Test/song.json": b'{"id":"test","package":null}',
             }
@@ -70,13 +78,15 @@ class PackTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             manifest = Path(temporary) / "roots.json"
-            write_json(manifest, {"resources": ["res://data/endings/failed.json", "res://audio/result.ogg", "res://audio/hit_muted.wav"]})
+            write_json(manifest, {"resources": ["res://data/endings/failed.json", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial6.ogg"]})
             output = source / "v1"
             bundles = Path(temporary) / "bundles"
             prepare(source, output, manifest, bundles)
             self.assertEqual({name: (source / name).read_bytes() for name in payloads}, payloads)
             self.assertEqual((output / "images/endings/title.png").read_bytes(), b"image")
-            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit_muted.wav"})
+            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg", "tutorial6.ogg"})
+            self.assertEqual((output / "audio/tutorial6.ogg").read_bytes(), b"tutorial music")
+            self.assertEqual(json.loads((output / "data/tutorial.json").read_bytes()), {"mapId": "_map_tutorial"})
             descriptor = json.loads((bundles / "unclassified/package.json").read_bytes())
             self.assertEqual(set(descriptor), {"id", "name", "author", "version", "songs"})
             self.assertEqual(descriptor["songs"], ["test"])

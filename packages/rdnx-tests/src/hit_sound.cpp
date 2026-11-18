@@ -23,7 +23,7 @@ int main() try {
     std::unique_ptr<MIX_Mixer, decltype(&MIX_DestroyMixer)> mixer(
         MIX_CreateMixer(&spec), MIX_DestroyMixer);
     expect(mixer != nullptr, "offline mixer starts");
-    HitSound sound(mixer.get(), gameAssets / "audio" / "hit_muted.wav");
+    HitSound sound(mixer.get(), gameAssets / "audio" / "hit.ogg");
     auto render = [&] {
       std::vector<float> pcm(4800);
       expect(MIX_Generate(mixer.get(), pcm.data(),

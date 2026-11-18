@@ -53,6 +53,10 @@ public:
                         Point pivot = {.5f, .5f}, float rotation = 0,
                         SDL_FColor color = {1, 1, 1, 1},
                         SDL_FRect uv = {0, 0, 1, 1});
+  void drawWorldGeometry(const Texture &texture,
+                         std::span<const Point> positions,
+                         std::span<const Point> uv,
+                         std::span<const int> indices, SDL_FColor color);
 
   // Axis-aligned solid rect.
   void fillRect(float x, float y, float w, float h, Color c);
@@ -61,6 +65,7 @@ public:
   // underlying GPU texture. Takes a filesystem path so non-ASCII song names
   // resolve; image bytes come from the shared platform resource interface.
   Texture loadImage(const ResourceId &file);
+  Texture createImage(const ResourceId &file);
 
   // Reads the current backbuffer and writes it as a PNG.
   // Must be called after drawing and before endFrame().

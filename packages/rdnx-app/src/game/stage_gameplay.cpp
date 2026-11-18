@@ -21,12 +21,16 @@ void GameplayStage::loadHud(AppState &st) {
 void GameplayStage::enter(AppState &st) {
   loadHud(st);
   field_.load(st.render);
-  judgments_.reset(st.chart, st.windows, st.settings.gameOptions.autoplay,
-                   st.settings.gameOptions.bleed);
+  judgments_.reset(st.chart, st.windows,
+                   st.tutorial ? AutoPlayOptions{}
+                               : st.settings.gameOptions.autoplay,
+                   !st.tutorial && st.settings.gameOptions.bleed);
   restart(st);
   const auto title =
-      std::format("Rynamix - {} [{} {}]", st.chart.songName,
-                  difficultyDisplayName(st.chart.difficulty), st.chart.level);
+      st.tutorial ? std::string("Rynamix - 基础教程")
+                  : std::format("Rynamix - {} [{} {}]", st.chart.songName,
+                                difficultyDisplayName(st.chart.difficulty),
+                                st.chart.level);
   SDL_SetWindowTitle(SDL_GetRenderWindow(st.render.handle()), title.c_str());
 }
 void GameplayStage::restart(AppState &st) {
@@ -43,6 +47,13 @@ void GameplayStage::seek(AppState &st, double bars) {
     st.audio.seek(audioSeconds(bars, st.chart));
   }
   judgments_.seek(bars);
+}
+void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
+  st.playing = false;
+  ending_.begin(kind);
+  if (kind == EndingKind::Failed) {
+    st.audio.playFailureSound();
+  }
 }
 void GameplayStage::preview(AppState &st, DevelopmentResult result) {
   ending_.reset();
@@ -67,8 +78,7 @@ void GameplayStage::preview(AppState &st, DevelopmentResult result) {
                                    : GameplayEnding::successDuration));
   st.audio.stop();
   st.audio.seek(target);
-  st.playing = false;
-  ending_.begin(kind);
+  beginEnding(st, kind);
   st.audio.play(false, .15);
 }
 bool GameplayStage::update(AppState &st, double dt) {
@@ -93,8 +103,7 @@ bool GameplayStage::update(AppState &st, double dt) {
     return done;
   }
   if (judgments_.failed()) {
-    st.playing = false;
-    ending_.begin(EndingKind::Failed);
+    beginEnding(st, EndingKind::Failed);
     return false;
   }
   if (!st.chartLoaded || !st.playing) {
@@ -125,22 +134,25 @@ bool GameplayStage::update(AppState &st, double dt) {
   if (!st.playing) {
     judgments_.advance(st.chart.lastNoteTime() + st.windows.miss + 1);
   }
+  if (st.tutorial) {
+    // Keep the music's outro after the final exercise, without an ending
+    // animation or result screen.
+    return !st.playing;
+  }
   const auto &score = judgments_.score();
   if (judgments_.failed()) {
-    st.playing = false;
-    ending_.begin(EndingKind::Failed);
+    beginEnding(st, EndingKind::Failed);
     return false;
   }
   if (score.total > 0 &&
       score.perfect + score.good + score.miss == score.total) {
-    st.playing = false;
-    ending_.begin(score.miss > 0   ? EndingKind::Cleared
-                  : score.good > 0 ? EndingKind::FullCombo
-                                   : EndingKind::AllPerfect);
+    beginEnding(st, score.miss > 0   ? EndingKind::Cleared
+                    : score.good > 0 ? EndingKind::FullCombo
+                                     : EndingKind::AllPerfect);
     return false;
   }
   if (!st.playing) {
-    ending_.begin(EndingKind::Cleared);
+    beginEnding(st, EndingKind::Cleared);
     return false;
   }
   return false;

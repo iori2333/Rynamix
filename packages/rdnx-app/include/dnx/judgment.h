@@ -41,6 +41,9 @@ public:
   const Score &score() const { return score_; }
   const Health &health() const { return health_; }
   int combo() const { return combo_; }
+  std::span<const JudgmentEvent> events() const {
+    return std::span<const JudgmentEvent>(events_).first(cursor_);
+  }
   bool failed() const { return bleed_ && health_.current == 0; }
 
 private:

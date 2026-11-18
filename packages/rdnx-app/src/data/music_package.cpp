@@ -34,17 +34,21 @@ SongEntry readSongEntry(const nlohmann::json &data,
   song.defaultOrder =
       data.value("defaultOrder", std::numeric_limits<double>::max());
   song.packageIndex = packageIndex;
+  song.hasBga = data.contains("bga");
   for (const auto &entry : data.at("charts")) {
     const auto index = song.charts.size();
-    song.charts.push_back({entry.at("file"),
-                           entry.at("id"),
-                           entry.at("difficulty"),
-                           entry.at("level"),
-                           {mediaValue<std::string>(data, "cover", index),
-                            mediaValue<std::string>(data, "audio", index),
-                            mediaValue<std::string>(data, "preview", index),
-                            mediaValue<float>(data, "bpm", index),
-                            mediaValue<double>(data, "duration", index)}});
+    song.charts.push_back(
+        {entry.at("file"),
+         entry.at("id"),
+         entry.at("difficulty"),
+         entry.at("level"),
+         {mediaValue<std::string>(data, "cover", index),
+          mediaValue<std::string>(data, "audio", index),
+          mediaValue<std::string>(data, "preview", index),
+          mediaValue<float>(data, "bpm", index),
+          mediaValue<double>(data, "duration", index),
+          data.contains("bga") ? mediaValue<std::string>(data, "bga", index)
+                               : std::string{}}});
   }
   return song;
 }
@@ -105,6 +109,8 @@ bool matchesMusicFilter(const SongEntry &song, const Library &library,
            library.packages.at(*song.packageIndex).id == packageId;
   case MusicFilter::Singles:
     return !song.packageIndex;
+  case MusicFilter::Bga:
+    return song.hasBga;
   }
   std::unreachable();
 }

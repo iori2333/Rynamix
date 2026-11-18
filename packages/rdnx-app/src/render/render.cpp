@@ -10,7 +10,9 @@
 #include <memory>
 #include <numbers>
 #include <print>
+#include <stdexcept>
 #include <string>
+#include <vector>
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -54,7 +56,22 @@ bool Renderer::init(SDL_Window *win, int w, int h) {
   win_ = win;
   lw_ = w;
   lh_ = h;
-  ren_ = SDL_CreateRenderer(win, nullptr);
+  // Share the GPU device with 3D backgrounds. Explicit SDL driver overrides
+  // (including the software renderer used by headless tests) remain supported.
+  if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
+    const auto props = SDL_CreateProperties();
+    SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING, "gpu");
+    SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER, win);
+    SDL_SetBooleanProperty(
+        props, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_DXIL_BOOLEAN, true);
+    SDL_SetBooleanProperty(
+        props, SDL_PROP_RENDERER_CREATE_GPU_SHADERS_SPIRV_BOOLEAN, true);
+    ren_ = SDL_CreateRendererWithProperties(props);
+    SDL_DestroyProperties(props);
+  }
+  if (!ren_) {
+    ren_ = SDL_CreateRenderer(win, nullptr);
+  }
   if (!ren_) {
     std::println(stderr, "SDL_CreateRenderer: {}", SDL_GetError());
     return false;
@@ -84,6 +101,17 @@ void Renderer::shutdown() {
 }
 
 void Renderer::beginFrame(Color c) {
+  int width, height;
+  if (SDL_GetRenderOutputSize(ren_, &width, &height) && width > 0 &&
+      height > 0 && (width != pw_ || height != ph_)) {
+    // SDL's GPU renderer recreates its backbuffer during present. Do that
+    // before recording a frame with the new viewport dimensions.
+    if (SDL_GetGPURendererDevice(ren_)) {
+      SDL_RenderPresent(ren_);
+    }
+    pw_ = width;
+    ph_ = height;
+  }
   SDL_SetRenderDrawColor(ren_, c.r, c.g, c.b, c.a);
   SDL_RenderClear(ren_);
 }
@@ -122,6 +150,25 @@ void Renderer::drawWorldTexture(const Texture &texture, Point origin,
   constexpr std::array indices{0, 1, 2, 0, 2, 3};
   SDL_RenderGeometry(ren_, texture.tex, vertices.data(), vertices.size(),
                      indices.data(), indices.size());
+}
+
+void Renderer::drawWorldGeometry(const Texture &texture,
+                                 std::span<const Point> positions,
+                                 std::span<const Point> uv,
+                                 std::span<const int> indices,
+                                 SDL_FColor color) {
+  const float scale = static_cast<float>(lh_) / 1080.f;
+  std::vector<SDL_Vertex> vertices;
+  vertices.reserve(positions.size());
+  for (std::size_t i = 0; i < positions.size(); ++i) {
+    vertices.push_back(
+        {{(positions[i].x + 960) * scale, (540 - positions[i].y) * scale},
+         color,
+         {uv[i].x, uv[i].y}});
+  }
+  SDL_RenderGeometry(ren_, texture.tex, vertices.data(),
+                     static_cast<int>(vertices.size()), indices.data(),
+                     static_cast<int>(indices.size()));
 }
 
 void Renderer::fillRect(float x, float y, float w, float h, Color c) {
@@ -182,36 +229,34 @@ Texture Renderer::loadImage(const ResourceId &file) {
     return out;
   }
 
+  auto texture = createImage(file);
+  cache_[key] = {texture.tex, texture.w, texture.h};
+  texture.owns = false;
+  return texture;
+}
+
+Texture Renderer::createImage(const ResourceId &file) {
   const auto bytes = resources().read(file);
-
-  int w = 0, h = 0, channels = 0;
-  unsigned char *pixels = stbi_load_from_memory(
-      reinterpret_cast<const stbi_uc *>(bytes.data()),
-      static_cast<int>(bytes.size()), &w, &h, &channels, 4);
+  Texture texture;
+  int channels = 0;
+  const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
+      stbi_load_from_memory(reinterpret_cast<const stbi_uc *>(bytes.data()),
+                            static_cast<int>(bytes.size()), &texture.w,
+                            &texture.h, &channels, 4),
+      stbi_image_free);
   if (!pixels) {
-    std::println(stderr, "loadImage: {}: {}", file.uri(),
-                 stbi_failure_reason());
-    return {};
+    throw std::runtime_error(file.uri() + ": " + stbi_failure_reason());
   }
-  SDL_Texture *t = SDL_CreateTexture(ren_, SDL_PIXELFORMAT_RGBA32,
-                                     SDL_TEXTUREACCESS_STATIC, w, h);
-  if (!t) {
-    stbi_image_free(pixels);
-    return {};
+  texture.tex =
+      SDL_CreateTexture(ren_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
+                        texture.w, texture.h);
+  if (!texture.tex) {
+    throw std::runtime_error(SDL_GetError());
   }
-  SDL_UpdateTexture(t, nullptr, pixels, w * 4);
-  stbi_image_free(pixels);
-  SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
-  SDL_SetTextureScaleMode(t, SDL_SCALEMODE_LINEAR);
-
-  cache_[key] = {t, w, h};
-
-  Texture out;
-  out.tex = t;
-  out.w = w;
-  out.h = h;
-  out.owns = false; // the cache owns it
-  return out;
+  SDL_UpdateTexture(texture.tex, nullptr, pixels.get(), texture.w * 4);
+  SDL_SetTextureBlendMode(texture.tex, SDL_BLENDMODE_BLEND);
+  SDL_SetTextureScaleMode(texture.tex, SDL_SCALEMODE_LINEAR);
+  return texture;
 }
 
 } // namespace dnx

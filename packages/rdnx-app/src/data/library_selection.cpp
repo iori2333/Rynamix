@@ -7,8 +7,8 @@
 
 namespace dnx {
 namespace {
-constexpr std::array<std::string_view, 5> filterNames{
-    "all", "built-in", "external", "package", "singles"};
+constexpr std::array<std::string_view, 6> filterNames{
+    "all", "built-in", "external", "package", "singles", "bga"};
 }
 void to_json(nlohmann::json &data, const LibrarySelection &selection) {
   data = {{"filter", filterNames.at(std::to_underlying(selection.filter))},

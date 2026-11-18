@@ -12,6 +12,8 @@ struct NoteMovement {
   float enterSpeed, exitSpeed;
   Point at(double noteTime, double now, double perfectWindow) const;
 };
+std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
+                                             int id);
 float normalizedDropSpeed(float scrollSpeed, float barPerMin);
 float noteStart(const Note &note, NoteSide side, float pianoWidth);
 float noteWidth(const Note &note, NoteSide side, float pianoWidth);

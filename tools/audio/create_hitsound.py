@@ -2,6 +2,7 @@
 from pathlib import Path
 
 import numpy as np
+import soundfile as sf
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
@@ -35,13 +36,13 @@ def write(path: Path, signal: np.ndarray) -> None:
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     hit = make_hit()
-    write(OUTPUT / "hit_muted.wav", hit)
+    sf.write(OUTPUT / "hit.ogg", hit, RATE, format="OGG", subtype="VORBIS")
     preview = np.zeros(round(RATE * 2.1))
     for onset in [0.15, 0.55, 0.95, 1.15, 1.35, 1.75]:
         start = round(onset * RATE)
         preview[start:start + len(hit)] += hit
     write(OUTPUT / "hit_muted_preview.wav", preview)
-    print(f"Hit: {len(hit) / RATE * 1000:.0f} ms, {RATE} Hz, mono PCM16, peak -0.8 dBFS")
+    print(f"Hit: {len(hit) / RATE * 1000:.0f} ms, {RATE} Hz, mono Ogg Vorbis, peak -0.8 dBFS before encoding")
 
 
 if __name__ == "__main__":

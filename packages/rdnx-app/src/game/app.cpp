@@ -125,6 +125,9 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   }
   const ChartRef &ref = song.charts[chartIndex];
 
+  if (state_.tutorial) {
+    leaveTutorial();
+  }
   auto chart = loadChart(state_.library.resolve(song, ref.file));
   const float authoredOffset = chart.timeOffset;
   chart.timeOffset =
@@ -212,7 +215,37 @@ void App::restartPlayback() {
   state_.audio.play();
 }
 void App::startSelected() { requestStage(1, Entry::Selection); }
-void App::retryResult() { requestStage(1, Entry::Retry); }
+void App::startTutorial() {
+  if (stage_ == 2 && !transition_.active()) {
+    saveSettings();
+    requestStage(1, Entry::Tutorial);
+  }
+}
+void App::loadTutorial() {
+  auto chart = loadChart(gameAssets / "data/tutorial.json");
+  state_.audio.load(gameAssets / "audio/tutorial6.ogg");
+  tutorialPlaybackRate_ = state_.playbackRate;
+  state_.playbackRate = 1;
+  state_.audio.setRate(1);
+  state_.chart = std::move(chart);
+  state_.chartLoaded = true;
+  state_.tutorial = true;
+  state_.developmentResult = false;
+  state_.windows = JudgeWindows::forLevel(LevelName::Basic);
+}
+void App::leaveTutorial() {
+  state_.tutorial = false;
+  state_.playing = false;
+  state_.chartLoaded = false;
+  state_.chart = {};
+  state_.playbackRate = tutorialPlaybackRate_;
+  state_.audio.stop();
+  select_->restoreSelection(state_);
+  SDL_SetWindowTitle(SDL_GetRenderWindow(state_.render.handle()), "Rynamix");
+}
+void App::retryResult() {
+  requestStage(1, state_.tutorial ? Entry::Current : Entry::Retry);
+}
 void App::requestStage(int which, Entry entry) {
   pendingStage_ = which;
   pendingEntry_ = entry;
@@ -227,6 +260,8 @@ void App::commitStage() {
     pendingStage_ = 0;
   } else if (pendingEntry_ == Entry::Retry) {
     loadChartAt(state_.currentSong, state_.currentChart);
+  } else if (pendingEntry_ == Entry::Tutorial) {
+    loadTutorial();
   }
   if (stage_ == 4) {
     stage_ = 0;
@@ -242,6 +277,9 @@ void App::commitStage() {
   }
 }
 void App::previewResult(DevelopmentResult result, bool skipAnimation) {
+  if (state_.tutorial) {
+    return;
+  }
   transition_.reset();
   if (stage_ == 0 || stage_ == 2) {
     if (!loadSelectedChart()) {
@@ -263,6 +301,13 @@ void App::setStage(int which) {
   applyStage(which);
 }
 void App::applyStage(int which) {
+  if (state_.tutorial && which != 1) {
+    if (which == 3) {
+      which = 2;
+    }
+    leaveTutorial();
+    stage_ = 0;
+  }
   if (which == 2) {
     openSettings();
     return;
@@ -277,6 +322,13 @@ void App::applyStage(int which) {
                     gameplay_->judgments().failed());
   } else {
     gameplay_->enter(state_);
+    if (state_.chartLoaded && !state_.tutorial) {
+      const auto &song = state_.library.songs[state_.currentSong];
+      const auto &bga = song.charts[state_.currentChart].media.bga;
+      presentation_.prepareBga(state_.render,
+                               bga.empty() ? ResourceId{}
+                                           : state_.library.resolve(song, bga));
+    }
   }
 }
 
@@ -333,7 +385,7 @@ void App::handleKey(const SDL_KeyboardEvent &k) {
       break;
     }
     if (stage_ == 1 || stage_ == 3) {
-      requestStage(0);
+      requestStage(state_.tutorial ? 2 : 0);
     } else {
       quit_ = true;
     }
@@ -427,7 +479,7 @@ void App::step(double dt) {
     select_->update(state_, dt);
   } else if (stage_ == 1) {
     if (gameplay_->update(state_, dt) && !transition_.active()) {
-      requestStage(3);
+      requestStage(state_.tutorial ? 2 : 3);
     }
   } else if (stage_ == 3) {
     results_->update(dt);
@@ -446,7 +498,8 @@ void App::drawFrame() {
                             ? select_->selectedLibraryIndex()
                             : state_.currentSong;
   ResourceId cover;
-  if (songIndex >= 0) {
+  ResourceId bga;
+  if (songIndex >= 0 && !(stage_ == 1 && state_.tutorial)) {
     const auto &song = state_.library.songs[songIndex];
     const int chartIndex = (stage_ == 0 || stage_ == 2)
                                ? select_->selectedChartIndex()
@@ -455,10 +508,18 @@ void App::drawFrame() {
     if (!media.cover.empty()) {
       cover = state_.library.resolve(song, media.cover);
     }
+    if (stage_ == 1 && !media.bga.empty()) {
+      bga = state_.library.resolve(song, media.bga);
+    }
   }
   presentation_.background(
       state_.render, cover,
-      transition_.shade(pageShade(stage_, state_.settings)));
+      transition_.shade(pageShade(stage_, state_.settings)), bga,
+      state_.nowBars,
+      bga.empty() ? 0 : audioSeconds(state_.nowBars, state_.chart),
+      transition_.opacity(), state_.nowBars - state_.chart.timeOffset,
+      stage_ == 1 ? gameplay_->judgments().events()
+                  : std::span<const JudgmentEvent>{});
   const float opacity = transition_.opacity();
   if (startupReveal_) {
     state_.render.fillRect(
@@ -494,7 +555,7 @@ void App::drawFrame() {
   if (gameAction == GameplayAction::TogglePlayback) {
     togglePlayback();
   } else if (gameAction == GameplayAction::Library) {
-    requestStage(0);
+    requestStage(state_.tutorial ? 2 : 0);
   } else if (gameAction == GameplayAction::Restart) {
     retryResult();
   }
@@ -541,7 +602,8 @@ void App::processEvents() {
 void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
     resumeAudio_ =
-        state_.audio.isPlaying() && (stage_ != 1 || gameplay_->finishing());
+        (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
+        (stage_ != 1 || gameplay_->finishing());
     if (stage_ == 1 && !gameplay_->finishing()) {
       state_.playing = false;
     }

@@ -54,33 +54,35 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
                         float barPerMin,
                         std::span<const NoteJudgment> judgments,
                         NoteLayer layer, double playbackRate) const {
+  if (notes.empty()) {
+    return;
+  }
   const float dropSpeed = normalizedDropSpeed(settings.scrollSpeed, barPerMin);
+  const bool center = side == NoteSide::Center;
+  const bool hold = layer == NoteLayer::Hold;
+  const auto prefab =
+      center ? (hold ? "PianoNoteHold/FrontNote" : "PianoNoteNormal")
+             : (hold ? "PadHoldNote/FrontNote" : "PadNormalNote");
+  auto movement = layout.movement(prefab);
+  // CMP_RegionPad.setNoteList replaces the serialized speeds at runtime.
+  movement.enterSpeed = movement.exitSpeed = 2.f * dropSpeed;
   for (const auto &note : notes) {
     if (note.type == NoteType::Sub || note.type == NoteType::Bar) {
       continue;
     }
     const auto result = judgments[&note - notes.data()].result;
     const bool hit = result && *result != Judgment::Miss;
-    const bool hold = note.type == NoteType::Hold;
-    if (hold != (layer == NoteLayer::Hold)) {
-      continue;
-    }
-    const bool center = side == NoteSide::Center;
-    const auto prefab =
-        center ? (hold ? "PianoNoteHold/FrontNote" : "PianoNoteNormal")
-               : (hold ? "PadHoldNote/FrontNote" : "PadNormalNote");
-    auto movement = layout.movement(prefab);
-    // CMP_RegionPad.setNoteList replaces the serialized speeds at runtime.
-    movement.enterSpeed = movement.exitSpeed = 2.f * dropSpeed;
-    const auto start = noteStart(note, side, layout.pianoWidth());
-    const auto width = noteWidth(note, side, layout.pianoWidth());
-    const auto tail =
-        hold ? std::ranges::find(notes, note.subId, &Note::id) : notes.end();
-    const double endTime = hold ? tail->time : note.time;
-    if (endTime < now - .5 * perfectWindow - 1.0 / movement.exitSpeed) {
+    if ((note.type == NoteType::Hold) != hold) {
       continue;
     }
     if (note.time > now + 1.0 / movement.enterSpeed) {
+      continue;
+    }
+    const auto start = noteStart(note, side, layout.pianoWidth());
+    const auto width = noteWidth(note, side, layout.pianoWidth());
+    const auto tail = hold ? findNoteById(notes, note.subId) : notes.end();
+    const double endTime = hold ? tail->time : note.time;
+    if (endTime < now - .5 * perfectWindow - 1.0 / movement.exitSpeed) {
       continue;
     }
     const NoteJudgment *holdMiss = nullptr;

@@ -62,6 +62,7 @@ public:
   void togglePlayback();
   void restartPlayback();
   void startSelected();
+  void startTutorial();
   void retryResult();
   void previewResult(DevelopmentResult result, bool skipAnimation = false);
   const ResultsStage &results() const { return *results_; }
@@ -69,7 +70,9 @@ public:
   void setStage(int which);
 
 private:
-  enum class Entry { Current, Selection, Retry };
+  enum class Entry { Current, Selection, Retry, Tutorial };
+  void loadTutorial();
+  void leaveTutorial();
   void requestStage(int which, Entry entry = Entry::Current);
   void applyStage(int which);
   void commitStage();
@@ -101,6 +104,7 @@ private:
   bool suspended_ = false;
   bool resumeAudio_ = false;
   bool resetClock_ = false;
+  double tutorialPlaybackRate_ = 1;
   std::unique_ptr<platform::LifecycleMonitor> lifecycle_;
 };
 

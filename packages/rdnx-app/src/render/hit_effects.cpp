@@ -44,7 +44,11 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
   const int particleStep = static_cast<int>(detail);
   const bool center = side == NoteSide::Center;
   const bool mixer = !center && region == RegionType::Mixer;
-  std::vector<std::size_t> active;
+  // Only the most recent 10/6 events can contribute. Keep that small ordered
+  // set on the stack; equal times retain the original note-list order.
+  const std::size_t capacity = center ? 10 : 6;
+  std::array<std::size_t, 10> active;
+  std::size_t activeCount = 0;
   for (std::size_t index = 0; index < notes.size(); ++index) {
     const auto &state = judgments[index];
     if (!state.result) {
@@ -53,15 +57,24 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const double lifetime = mixer && *state.result != Judgment::Miss ? .5 : .4;
     const double age = (now - state.time) * barTime / rate;
     if (age >= 0 && age < lifetime) {
-      active.push_back(index);
+      auto end = active.begin() + activeCount;
+      auto position = std::upper_bound(
+          active.begin(), end, state.time,
+          [&](double time, std::size_t i) { return time < judgments[i].time; });
+      if (activeCount == capacity) {
+        if (position == active.begin()) {
+          continue;
+        }
+        std::move(active.begin() + 1, position, active.begin());
+        --position;
+      } else {
+        std::move_backward(position, end, end + 1);
+        ++activeCount;
+      }
+      *position = index;
     }
   }
-  std::ranges::stable_sort(
-      active, {}, [&](std::size_t index) { return judgments[index].time; });
-  const std::size_t capacity = center ? 10 : 6;
-  const std::size_t first =
-      active.size() > capacity ? active.size() - capacity : 0;
-  for (std::size_t event = first; event < active.size(); ++event) {
+  for (std::size_t event = 0; event < activeCount; ++event) {
     const auto index = active[event];
     const auto &note = notes[index];
     const auto result = *judgments[index].result;
@@ -143,7 +156,7 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
         *state.result == Judgment::Miss) {
       continue;
     }
-    const auto tail = std::ranges::find(notes, note.subId, &Note::id);
+    const auto tail = findNoteById(notes, note.subId);
     const float age = static_cast<float>((now - state.time) * barTime / rate);
     const float duration =
         static_cast<float>((tail->time - state.time) * barTime / rate);

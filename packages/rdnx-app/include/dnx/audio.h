@@ -21,6 +21,8 @@ public:
   void setRate(double rate);
   void setVolume(float volume);
   HitSound &hitSound();
+  void playFailureSound();
+  bool isFailureSoundPlaying() const;
 
   // Takes a filesystem path: song names contain non-ASCII characters and
   // SDL accepts the UTF-8 path directly.

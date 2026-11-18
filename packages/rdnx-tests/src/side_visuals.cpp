@@ -13,6 +13,17 @@ void expect(bool condition, const char *message) {
 }
 int main() try {
   using namespace dnx;
+  const std::array indexed{Note{0}, Note{1}, Note{2}};
+  const std::span<const Note> indexedSpan(indexed);
+  expect(findNoteById(indexedSpan, 2) == indexedSpan.begin() + 2,
+         "native note IDs resolve directly to their indices");
+  const std::array reordered{Note{20}, Note{2}, Note{7}};
+  const std::span<const Note> reorderedSpan(reordered);
+  expect(findNoteById(reorderedSpan, 2) == reorderedSpan.begin() + 1 &&
+             findNoteById(reorderedSpan, 20) == reorderedSpan.begin() &&
+             findNoteById(reorderedSpan, -1) == reorderedSpan.end() &&
+             findNoteById(reorderedSpan, 99) == reorderedSpan.end(),
+         "imported and reordered IDs retain lookup and missing-ID behavior");
   SideCueAnimation animation;
   animation.load(gameAssets / "data/hud" / "side_cue.json");
   expect(animation.frame(.1).line == 1 && !animation.frame(.1).black,

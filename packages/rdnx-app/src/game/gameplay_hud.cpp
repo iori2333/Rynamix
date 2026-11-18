@@ -51,6 +51,30 @@ using ui::TextBounds;
 TextBounds textBounds(const std::string &text, float size) {
   return ui::textBounds(text, size, ui::titleFont);
 }
+const char *tutorialHint(double bars) {
+  if (bars < 4) {
+    return "跟随演示，认识三面轨道";
+  }
+  if (bars < 9) {
+    return "单点音符：到达判定线时点击";
+  }
+  if (bars < 13) {
+    return "长按音符：持续按住，直到尾端";
+  }
+  if (bars < 18) {
+    return "滑动音符：跟随音符连续滑动";
+  }
+  if (bars < 21) {
+    return "接下来，观察右侧轨道";
+  }
+  if (bars < 25) {
+    return "右侧轨道：在侧边判定线上点击或长按";
+  }
+  if (bars < 29.5) {
+    return "左侧滑轨：跟随音符上下移动滑块";
+  }
+  return "教程完成，音乐结束后返回设置";
+}
 
 } // namespace
 void GameplayHud::load(Renderer &renderer) {
@@ -103,7 +127,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   constexpr auto white = IM_COL32(239, 247, 251, 255);
   constexpr auto muted = IM_COL32(163, 188, 201, 255);
   hudGradient(draw, 0, 1280, {0, 0, 0, 144 / 255.f});
-  if (st.settings.gameOptions.bleed) {
+  if (!st.tutorial && st.settings.gameOptions.bleed) {
     const float halfWidth = 640 * health.fraction();
     hudGradient(draw, 640 - halfWidth, 640 + halfWidth,
                 {210 / 255.f, 24 / 255.f, 38 / 255.f, 96 / 255.f},
@@ -137,8 +161,11 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
        st.layout.node("MapPlayer/Center/Region_Piano/_mp_region_line").worldY) *
       720 / 1080;
   const float footerCenter = (footerTop + 720) / 2;
-  const auto difficulty = std::format(
-      "{} {}", difficultyDisplayName(st.chart.difficulty), st.chart.level);
+  const auto difficulty =
+      st.tutorial
+          ? std::string(tutorialHint(st.nowBars))
+          : std::format("{} {}", difficultyDisplayName(st.chart.difficulty),
+                        st.chart.level);
   const auto titleBounds = textBounds(st.chart.songName, titleSize);
   const auto difficultyBounds = textBounds(difficulty, 18);
   const float infoTop =
@@ -147,8 +174,8 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   label(draw, 24, infoTop - titleBounds.top, titleSize, white,
         st.chart.songName, ui::titleFont);
   label(draw, 24, infoTop + titleBounds.height() + 10 - difficultyBounds.top,
-        18, ui::difficultyColor(st.chart.difficulty), difficulty,
-        ui::titleFont);
+        18, st.tutorial ? muted : ui::difficultyColor(st.chart.difficulty),
+        difficulty, ui::titleFont);
 
   struct StatusLine {
     std::string text;
@@ -162,16 +189,18 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
     statusHeight += bounds.height();
     statuses.push_back({std::move(text), color, bounds});
   };
-  if (st.settings.gameOptions.autoplay.mode == AutoMode::Test) {
+  if (st.tutorial) {
+    appendStatus("TUTORIAL", muted);
+  } else if (st.settings.gameOptions.autoplay.mode == AutoMode::Test) {
     appendStatus("TEST", IM_COL32(255, 166, 96, 255));
   } else {
     appendStatus("AUTO", IM_COL32(255, 211, 112, 255));
   }
   std::string modifiers;
-  if (st.settings.gameOptions.mirror) {
+  if (!st.tutorial && st.settings.gameOptions.mirror) {
     modifiers = "MIRROR";
   }
-  if (st.settings.gameOptions.narrow != NarrowMode::Off) {
+  if (!st.tutorial && st.settings.gameOptions.narrow != NarrowMode::Off) {
     if (!modifiers.empty()) {
       modifiers += "   /   ";
     }

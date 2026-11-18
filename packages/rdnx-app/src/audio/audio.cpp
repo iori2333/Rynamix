@@ -25,6 +25,10 @@ struct Audio::Impl {
       nullptr, MIX_DestroyAudio};
   std::unique_ptr<MIX_Track, decltype(&MIX_DestroyTrack)> track{
       nullptr, MIX_DestroyTrack};
+  std::unique_ptr<MIX_Audio, decltype(&MIX_DestroyAudio)> failureSound{
+      nullptr, MIX_DestroyAudio};
+  std::unique_ptr<MIX_Track, decltype(&MIX_DestroyTrack)> failureTrack{
+      nullptr, MIX_DestroyTrack};
   std::unique_ptr<HitSound> hitSound;
   int sourceRate = 0;
   double duration = 0;
@@ -42,16 +46,28 @@ void Audio::init() {
   impl_->track.reset(MIX_CreateTrack(impl_->mixer.get()));
   require(impl_->track != nullptr);
   impl_->hitSound = std::make_unique<HitSound>(
-      impl_->mixer.get(), gameAssets / "audio" / "hit_muted.wav");
+      impl_->mixer.get(), gameAssets / "audio" / "hit.ogg");
+  impl_->failureSound.reset(MIX_LoadAudio_IO(
+      impl_->mixer.get(),
+      resources().open(gameAssets / "audio" / "dead.ogg").release(), true,
+      true));
+  require(impl_->failureSound != nullptr);
+  impl_->failureTrack.reset(MIX_CreateTrack(impl_->mixer.get()));
+  require(impl_->failureTrack != nullptr);
+  require(
+      MIX_SetTrackAudio(impl_->failureTrack.get(), impl_->failureSound.get()));
 }
 void Audio::shutdown() { impl_.reset(); }
 void Audio::unload() {
-  stop();
+  impl_->hitSound->stop();
+  require(MIX_StopTrack(impl_->track.get(), 0));
+  impl_->startFrame = 0;
   require(MIX_SetTrackAudio(impl_->track.get(), nullptr));
   impl_->audio.reset();
   impl_->duration = 0;
 }
 void Audio::load(const ResourceId &file) {
+  require(MIX_StopTrack(impl_->failureTrack.get(), 0));
   unload();
   impl_->audio.reset(MIX_LoadAudio_IO(
       impl_->mixer.get(), resources().open(file).release(), true, true));
@@ -65,6 +81,9 @@ void Audio::load(const ResourceId &file) {
   require(MIX_SetTrackAudio(impl_->track.get(), impl_->audio.get()));
 }
 void Audio::play(bool loop, double fadeInSeconds) {
+  if (MIX_TrackPaused(impl_->failureTrack.get())) {
+    require(MIX_ResumeTrack(impl_->failureTrack.get()));
+  }
   if (!isLoaded() || isPlaying()) {
     return;
   }
@@ -94,11 +113,20 @@ bool Audio::isFading() const {
 }
 void Audio::pause() {
   impl_->hitSound->stop();
+  require(MIX_PauseTrack(impl_->failureTrack.get()));
   require(MIX_PauseTrack(impl_->track.get()));
 }
 HitSound &Audio::hitSound() { return *impl_->hitSound; }
+void Audio::playFailureSound() {
+  impl_->hitSound->stop();
+  require(MIX_PlayTrack(impl_->failureTrack.get(), 0));
+}
+bool Audio::isFailureSoundPlaying() const {
+  return MIX_TrackPlaying(impl_->failureTrack.get());
+}
 void Audio::stop() {
   impl_->hitSound->stop();
+  require(MIX_StopTrack(impl_->failureTrack.get(), 0));
   require(MIX_StopTrack(impl_->track.get(), 0));
   impl_->startFrame = 0;
 }

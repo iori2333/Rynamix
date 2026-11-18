@@ -35,6 +35,13 @@ int main() try {
                          {"difficulty", "HARD"},
                          {"level", 3}}}}};
   auto song = readSongEntry(data, 0);
+  expect(!song.hasBga, "a song without a BGA declaration is excluded");
+  data["bga"] = "";
+  song = readSongEntry(data, 0);
+  expect(song.hasBga && song.charts[0].media.bga.empty() &&
+             matchesMusicFilter(song, {}, MusicFilter::Bga, {}),
+         "an unconverted BGA is classified using metadata alone");
+  data.erase("bga");
   data.erase("defaultOrder");
   expect(readSongEntry(data, 0).defaultOrder ==
              std::numeric_limits<double>::max(),
@@ -57,9 +64,19 @@ int main() try {
              normal.duration == 90,
          "all five media fields select values by chart index");
   data["cover"] = {"shared.png"};
+  data["bga"] = {"bga/basic.json", "", "bga/hard.json"};
   song = readSongEntry(data, 0);
   expect(song.charts[2].media.cover == "shared.png",
          "a single array entry also represents one shared value");
+  expect(song.charts[0].media.bga == "bga/basic.json" &&
+             song.charts[1].media.bga.empty() &&
+             song.charts[2].media.bga == "bga/hard.json",
+         "each difficulty may select a BGA or retain its static cover");
+  expect(song.hasBga, "playable BGA declarations also enter the BGA filter");
+  LibrarySelection selection;
+  selection.filter = MusicFilter::Bga;
+  expect(nlohmann::json(selection).get<LibrarySelection>() == selection,
+         "the BGA category persists with the library selection");
   data["audio"] = {"too.ogg", "short.ogg"};
   bool rejected = false;
   try {

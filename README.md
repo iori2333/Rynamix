@@ -464,7 +464,7 @@ FAILED 淡出结束后立即结算并保持静音，不播放结算 BGM；未判
 中央、左右轨道共用同一流速设置，HUD 的 SPEED 显示该流速。
 音量、流速、帧率模式自动保存到 SDL_GetPrefPath 对应的 settings.json。
 
-GUI 使用 [Dear ImGui 1.92.5](https://github.com/ocornut/imgui/releases/tag/v1.92.5)
+GUI 使用由 submodule 管理的 [Dear ImGui](https://github.com/ocornut/imgui)
 及官方 SDL3 后端，采用深色背景、青色细线与原游戏字体。
 设备 DPI 与布局倍率独立：DPI 来自 SDL 的窗口显示倍率与像素密度，
 布局和游戏画面统一使用 1280×720 的 16:9 设计画布，在窗口安全区域内居中等比缩放，
@@ -477,8 +477,8 @@ GUI 使用 [Dear ImGui 1.92.5](https://github.com/ocornut/imgui/releases/tag/v1.
 可用 `--size 960x540` 设置窗口大小，`--fps 120` 临时指定帧率。
 当前可执行文件面向桌面；Android 打包与真机验证尚未实现。
 
-实现与反编译对应关系见 [docs/layout.md](docs/layout.md)。JSON 使用随仓库提供的
-[nlohmann/json 3.12.0](https://github.com/nlohmann/json/releases/tag/v3.12.0)，
+实现与反编译对应关系见 [docs/layout.md](docs/layout.md)。JSON 使用由 submodule 管理的
+[nlohmann/json](https://github.com/nlohmann/json)，
 音频使用 SDL3_mixer，文字与控件统一使用 Dear ImGui，绘制使用 SDL3。
 
 少量代表谱面与音频功能验证：
@@ -503,3 +503,5 @@ cmake --build build --target format-check
 只打包运行时引用的公共素材及选定曲目，使用方式见 [资源系统](docs/resources.md)。
 
 内置音乐包由 `assets/v1/packages/index.json` 列出，目前为 Dynamix、Wave Test 和 Dynamix Extra。外部音乐包与每谱面音源配置见 [音乐包说明](docs/music-packages.md)。
+
+已接入 86 首歌曲的动态背景，涵盖层级时间轴、独立时钟的 Animator 循环、23 套粒子场景、判定驱动动画、透明和加法材质、Stardust 粒子、80 频谱和 Wave Test 的 11 首透视隧道，使用独立 JSON 动画数据。剩余 13 套的能力缺口、格式及静态背景过滤规则见 [BGA 数据](docs/bga.md)。

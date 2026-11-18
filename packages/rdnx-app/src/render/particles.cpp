@@ -118,33 +118,51 @@ ParticleProfile ParticleProfile::read(const nlohmann::json &data) {
   p.emission = data.at("EmissionModule").at("rateOverTime").at("scalar");
   return p;
 }
+const std::array<float, 9> &ParticleProfile::randomValues(unsigned seed) const {
+  // Direct mapping bounds memory even on a long chart or arbitrary seeking.
+  // Only seed-derived values are cached; profile curves and emitter transforms
+  // remain live and do not require invalidation.
+  constexpr std::size_t capacity = 1024;
+  if (randomSamples_.empty()) {
+    randomSamples_.resize(capacity);
+  }
+  auto &sample = randomSamples_[seed % capacity];
+  if (!sample.valid || sample.seed != seed) {
+    std::mt19937 random(seed);
+    std::uniform_real_distribution<float> unit(0, 1);
+    for (auto &value : sample.values) {
+      value = unit(random);
+    }
+    sample.seed = seed;
+    sample.valid = true;
+  }
+  return sample.values;
+}
 void ParticleProfile::draw(Renderer &renderer, const Texture &texture,
                            float age, unsigned seed, Point root,
                            Point rootScale, float sizeScale) const {
-  std::mt19937 random(seed);
-  std::uniform_real_distribution<float> unit(0, 1);
-  const float lifetime = life.sample(0, unit(random));
+  const auto &random = randomValues(seed);
+  const float lifetime = life.sample(0, random[0]);
   if (age >= lifetime) {
     return;
   }
   const float progress = age / lifetime;
-  const float r = unit(random);
-  const float z = unit(random) * 2 - 1,
-              angle = unit(random) * 2 * std::numbers::pi_v<float>;
+  const float r = random[1];
+  const float z = random[2] * 2 - 1,
+              angle = random[3] * 2 * std::numbers::pi_v<float>;
   const float radius = std::sqrt(1 - z * z);
   auto v = rotate({radius * std::cos(angle), radius * std::sin(angle), z},
                   quaternion);
-  const float startSpeed = speed.sample(0, unit(random));
+  const float startSpeed = speed.sample(0, random[4]);
   for (auto &value : v) {
     value *= startSpeed;
   }
   if (rootScale.x < 0) {
     v[0] = -v[0];
   }
-  auto p =
-      rotate({(unit(random) - .5f) * shape[0], (unit(random) - .5f) * shape[1],
-              (unit(random) - .5f) * shape[2]},
-             quaternion);
+  auto p = rotate({(random[5] - .5f) * shape[0], (random[6] - .5f) * shape[1],
+                   (random[7] - .5f) * shape[2]},
+                  quaternion);
   // Shape scaling mode (2) scales emission positions; velocity and billboard
   // size remain unscaled.
   p[0] = root.x + (p[0] + position[0]) * rootScale.x;
@@ -219,7 +237,7 @@ void ParticleProfile::draw(Renderer &renderer, const Texture &texture,
   }
   auto tint = startColor;
   if (randomStartColor) {
-    const float blend = unit(random);
+    const float blend = random[8];
     tint = {std::lerp(startColorMinimum.r, startColor.r, blend),
             std::lerp(startColorMinimum.g, startColor.g, blend),
             std::lerp(startColorMinimum.b, startColor.b, blend),

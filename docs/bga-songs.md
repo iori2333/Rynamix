@@ -1,0 +1,92 @@
+# 已转换 BGA 曲目
+
+当前共 86 首。分类目录及剩余 13 套的具体缺口见 [BGA 数据](bga.md)。
+
+| 曲目 | 作者 |
+| --- | --- |
+| .reversive (Dynamix Ver.) | SECTION |
+| 16383 | Kplecraft |
+| 8-Bit Goa #4 | Kplecraft |
+| 80 | DCWH |
+| Actinium | mimi |
+| Aegis | mmry |
+| After The Ending | mmry |
+| anamnésis | Xenoe |
+| Ashes | Zekk |
+| Axis | mmry and DCWH |
+| Bewitched | Cashew |
+| Black Horse Famine | MIssionary |
+| Caelus | Woof |
+| Crocus | RiraN |
+| CROSSING DELTA | FLUCTON |
+| CruX | SUWAKI |
+| Deadly Poppy Field | Mimi |
+| Decomposition | Sihanatsuka |
+| Desert Rose | MInzu |
+| Dyspnea (DNX Edit) | TQ |
+| Eclipses | TQ☆ |
+| Energy | Tada |
+| Evils Was Coming | dwi kashiwagi |
+| Fierce Heart | OptiU |
+| Forget Me Not | Mimi |
+| Forsaken | jioyi |
+| Gallium Arsenide | Circle 2 |
+| Gallium Nitride | Circle 2 |
+| Gallium Phosphide | Circle 2 |
+| Gleam Stone | adaptor |
+| Goldelius | Ayatsugu_Otowa |
+| Grape Jelly | Mimineko n TangJuan |
+| Grey Horse Underworld | MIssionary |
+| Impromptu D899#3-Y | Yukino |
+| KeepOut | TangJuan |
+| Le ciel heureux | P4koo |
+| Leave Me | mmry |
+| Leviticus | Epiglottic |
+| Libra | MIssionary vs Mimineko |
+| Little Boy | mmry |
+| Lotus | TinyGun |
+| Lunar Arrow | mmry |
+| Midnight Party | BEN |
+| Moonlight of Sand Castle | 旅人E |
+| Nanohemu | Kplecraft |
+| Okesuchi | Kplecraft |
+| Oracle | TQ2501 |
+| Ornament | SLT |
+| PARALLEL_ADDRESS | mmry |
+| Paved Garden | FLUCTON |
+| Persephone | Ebico |
+| Perspicuus_Aestus | Ryusse |
+| Phoebe | Hero C |
+| POP SEQUENCE | FLUCTON |
+| Prime | Pokku'n |
+| PUPA | モリモリあつし |
+| Rave-olution | Edwin.K |
+| RE:IGNITE-Republic of Gamers | WeiFan Chang |
+| Red Horse Massacre | MIssionary |
+| Rising Soul | SUWAKI |
+| Rom Corruption | DCWH |
+| Slapstick Parfait | FLUCTON |
+| Stardust | mmry |
+| Surrealism | Mimi feat. ZAT |
+| Utopia | typeMARS |
+| Variance | mmry |
+| Vengeance | ChouYawa |
+| Voyagers | mmry |
+| White Horse Disease | MIssionary |
+| Win n Bow | TangJuan |
+| Wonderful Days | DJ Mashiro |
+| Worldwide RAVE-Attack!! | Ryazan |
+| Yotta | TangJuan vs BeatsAway |
+| つゆだま | TQ☆ |
+| パントマイム feat. IA | Utae |
+| 名無しの宣教師 | MIssionary |
+| 星の王子様と「僕」 | mimi |
+| 春菊 | SUWAKI |
+| 月下桜天国 | Zuxin with Utsuro |
+| 流れ星に願うよいま... | Ebico ノゾム |
+| 萤火虫の怨 | 埋葬 |
+| 雲の国の王子 | mimi |
+| 青坊 | Trillion |
+| 风屿 | 埋葬 |
+| 香港ノ奇術師 | MInzu |
+| 龍舞 | MInzu |

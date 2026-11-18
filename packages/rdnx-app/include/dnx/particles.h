@@ -41,5 +41,14 @@ struct ParticleProfile {
   void draw(Renderer &renderer, const Texture &texture, float age,
             unsigned seed, Point root, Point rootScale,
             float sizeScale = 1) const;
+
+private:
+  struct RandomSample {
+    unsigned seed = 0;
+    bool valid = false;
+    std::array<float, 9> values;
+  };
+  const std::array<float, 9> &randomValues(unsigned seed) const;
+  mutable std::vector<RandomSample> randomSamples_;
 };
 } // namespace dnx

@@ -107,6 +107,18 @@ int main(int argc, char **argv) try {
   expect(app.init(dnx::ResourceId("packages/index.json"), settingsFile,
                   externalDirectory),
          "app initialization");
+  if (argc > 1 && std::string_view(argv[1]) == "--system-audio") {
+    runSystemAudio(app, settingsFile);
+    return 0;
+  }
+  if (argc > 1 && std::string_view(argv[1]) == "--tutorial") {
+    runTutorial(app, settingsFile);
+    return 0;
+  }
+  if (argc > 1 && std::string_view(argv[1]) == "--bga-filter") {
+    runBgaFilter(app, settingsFile);
+    return 0;
+  }
   if (argc > 1 && std::string_view(argv[1]) == "--media") {
     runChartMedia(app, settingsFile);
     return 0;
