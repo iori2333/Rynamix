@@ -23,19 +23,8 @@ void runChartMedia(dnx::App &app, const std::filesystem::path &settingsFile) {
            "displayed duration matches the selected audio clip");
   }
   expect(app.loadChartAt(index, 0), "shared-preview sample loads");
-  app.setStage(0);
-  app.runFor(.08);
-  const auto before = app.state().audio.position();
-  SDL_Event event{};
-  event.type = SDL_EVENT_KEY_DOWN;
-  event.key.key = SDLK_RIGHT;
-  event.key.down = true;
-  SDL_PushEvent(&event);
-  app.runFor(.12);
-  expect(app.state().audio.isLooping() && app.state().audio.position() > before,
-         "switching difficulty preserves an unchanged shared preview");
-  expect(app.loadSelectedChart() && app.state().currentChart == 1,
-         "keyboard difficulty selection uses the corresponding chart media");
+  expect(app.loadChartAt(index, 1) && app.state().currentChart == 1,
+         "the shared-preview difficulty uses its own chart media");
   app.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("Set Free B/N/H audio and shared preview checks passed");

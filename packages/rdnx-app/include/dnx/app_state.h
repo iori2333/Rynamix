@@ -30,7 +30,6 @@ struct AppState {
   double playbackRate = 1.0;
 
   ViewerSettings settings;
-  bool showDebug = false;
   bool developmentResult = false;
 
   int currentSong = -1;

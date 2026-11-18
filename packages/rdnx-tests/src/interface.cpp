@@ -288,14 +288,6 @@ int main(int argc, char **argv) try {
          "HUD resume keeps audio position");
   app.openSettings();
   expect(app.stage() == 1, "settings cannot open during gameplay");
-  SDL_Event key{};
-  key.type = SDL_EVENT_KEY_DOWN;
-  key.key.key = SDLK_F3;
-  key.key.down = true;
-  SDL_PushEvent(&key);
-  app.runFor(.05);
-  expect(app.stage() == 1 && app.state().playing,
-         "F3 cannot open settings during gameplay");
   click(app, 640, 400, false, SDL_BUTTON_RIGHT);
   expect(app.stage() == 1 && app.state().playing,
          "right click cannot open settings during gameplay");
@@ -402,26 +394,12 @@ int main(int argc, char **argv) try {
          "lethal Bleed judgment starts the FAILED animation");
   const double failureBar = app.state().nowBars;
   const double failureAudio = app.state().audio.position();
-  const auto frameMode = app.state().settings.frameMode;
-  for (auto button : {SDLK_SPACE, SDLK_R, SDLK_ESCAPE, SDLK_UP, SDLK_DOWN,
-                      SDLK_F2, SDLK_F3, SDLK_LEFTBRACKET, SDLK_RIGHTBRACKET}) {
-    SDL_Event event{};
-    event.type = SDL_EVENT_KEY_DOWN;
-    event.key.key = button;
-    event.key.down = true;
-    SDL_PushEvent(&event);
-  }
-  app.runFor(.12);
   expect(app.stage() == 1 && !app.state().playing &&
              app.state().audio.isPlaying(),
-         "failure animation locks pause, restart, seek, settings and return "
-         "input");
+         "failure animation pauses gameplay while keeping the song playing");
   expect(app.state().nowBars > failureBar &&
              app.state().audio.position() > failureAudio,
          "notes and song audio continue during failure animation");
-  expect(app.state().settings.frameMode == frameMode &&
-             std::abs(app.state().audio.duration() - fullDuration) < .001,
-         "input cannot change pacing or replace the song during the animation");
   click(app, 640, 48, true);
   expect(app.stage() == 1 && app.state().audio.isPlaying(),
          "HUD touch cannot pause the failure animation");
@@ -452,29 +430,28 @@ int main(int argc, char **argv) try {
       app.stage() == 3 && !app.results().failed() &&
           app.results().score().miss == 678,
       "ordinary completion uses only a scene fade, without a status animation");
-  for (auto shortcut : {SDLK_F5, SDLK_F6, SDLK_F7, SDLK_F8}) {
-    SDL_Event key{};
-    key.type = SDL_EVENT_KEY_DOWN;
-    key.key.key = shortcut;
-    key.key.down = true;
-    key.key.mod = SDL_KMOD_SHIFT;
-    SDL_PushEvent(&key);
-    app.runFor(.05);
+  for (const auto result : {dnx::DevelopmentResult::AllPerfect,
+                            dnx::DevelopmentResult::FullCombo,
+                            dnx::DevelopmentResult::Cleared,
+                            dnx::DevelopmentResult::Failed}) {
+    app.previewResult(result, true);
     expect(app.stage() == 3 && app.state().developmentResult,
-           "Shift developer shortcut opens a marked result immediately");
+           "development preview opens a marked result immediately");
     const auto &score = app.results().score();
-    if (shortcut == SDLK_F5) {
-      expect(score.perfect == score.total, "F5 previews All Perfect");
+    if (result == dnx::DevelopmentResult::AllPerfect) {
+      expect(score.perfect == score.total, "All Perfect preview is generated");
     }
-    if (shortcut == SDLK_F6) {
-      expect(score.good == 1 && score.miss == 0, "F6 previews Full Combo");
+    if (result == dnx::DevelopmentResult::FullCombo) {
+      expect(score.good == 1 && score.miss == 0,
+             "Full Combo preview is generated");
     }
-    if (shortcut == SDLK_F7) {
-      expect(score.miss == 1 && !app.results().failed(), "F7 previews Cleared");
+    if (result == dnx::DevelopmentResult::Cleared) {
+      expect(score.miss == 1 && !app.results().failed(),
+             "Cleared preview is generated");
     }
-    if (shortcut == SDLK_F8) {
+    if (result == dnx::DevelopmentResult::Failed) {
       expect(app.results().failed() && score.perfect == 5 && score.miss == 10,
-             "F8 previews Failed with partial points");
+             "Failed preview keeps partial points");
     }
   }
   app.shutdown();

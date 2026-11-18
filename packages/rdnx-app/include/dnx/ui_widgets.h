@@ -30,7 +30,8 @@ void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    std::optional<Icon> type = std::nullopt);
 std::array<float, 2> textPairY(std::string_view title, float titleSize,
                                std::string_view detail, float detailSize,
-                               float height, float gap);
+                               float height, float gap,
+                               ImFont *font = nullptr);
 bool actionButton(const char *id, const char *label, Icon icon,
                   ImVec2 dimensions, bool primary = false, float fontSize = 24);
 ImU32 difficultyColor(std::string_view name);

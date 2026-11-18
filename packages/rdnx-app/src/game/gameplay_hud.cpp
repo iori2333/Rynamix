@@ -48,8 +48,9 @@ void hudGradient(ImDrawList &draw, float left, float right, ImVec4 tint,
   }
 }
 using ui::TextBounds;
-TextBounds textBounds(const std::string &text, float size) {
-  return ui::textBounds(text, size, ui::titleFont);
+TextBounds textBounds(const std::string &text, float size,
+                      ImFont *font = ImGui::GetFont()) {
+  return ui::textBounds(text, size, font);
 }
 const char *tutorialHint(double bars) {
   if (bars < 4) {
@@ -152,10 +153,10 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                      IM_COL32(140, 218, 230, 220));
 
   const float titleWidth =
-      ui::titleFont
-          ->CalcTextSizeA(ui::unit(32), FLT_MAX, 0, st.chart.songName.c_str())
+      ImGui::GetFont()
+          ->CalcTextSizeA(ui::unit(28), FLT_MAX, 0, st.chart.songName.c_str())
           .x;
-  const float titleSize = 32 * std::min(1.f, ui::unit(950) / titleWidth);
+  const float titleSize = 28 * std::min(1.f, ui::unit(950) / titleWidth);
   const float footerTop =
       (540 -
        st.layout.node("MapPlayer/Center/Region_Piano/_mp_region_line").worldY) *
@@ -166,13 +167,13 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
           ? std::string(tutorialHint(st.nowBars))
           : std::format("{} {}", difficultyDisplayName(st.chart.difficulty),
                         st.chart.level);
-  const auto titleBounds = textBounds(st.chart.songName, titleSize);
-  const auto difficultyBounds = textBounds(difficulty, 18);
+  const auto titleBounds = textBounds(st.chart.songName, titleSize, nullptr);
+  const auto difficultyBounds = textBounds(difficulty, 18, ui::titleFont);
   const float infoTop =
       footerCenter -
       (titleBounds.height() + 10 + difficultyBounds.height()) / 2;
   label(draw, 24, infoTop - titleBounds.top, titleSize, white,
-        st.chart.songName, ui::titleFont);
+        st.chart.songName, nullptr);
   label(draw, 24, infoTop + titleBounds.height() + 10 - difficultyBounds.top,
         18, st.tutorial ? muted : ui::difficultyColor(st.chart.difficulty),
         difficulty, ui::titleFont);
@@ -185,7 +186,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   std::vector<StatusLine> statuses;
   float statusHeight = 0;
   auto appendStatus = [&](std::string text, ImU32 color) {
-    const auto bounds = textBounds(text, 20);
+    const auto bounds = textBounds(text, 20, ui::titleFont);
     statusHeight += bounds.height();
     statuses.push_back({std::move(text), color, bounds});
   };
@@ -223,12 +224,6 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
           status.text, ui::titleFont);
     statusY += status.bounds.height() + 7;
   }
-  if (st.showDebug) {
-    label(draw, 420, 699, 12, muted,
-          std::format("bar {:.3f}  /  audio {:.3f}s", st.nowBars,
-                      st.audio.position()));
-  }
-
   if (!interactive) {
     draw.AddImage(texture(pause_), ui::position(627, 26),
                   ui::position(653, 70));

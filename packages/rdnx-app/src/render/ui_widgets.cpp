@@ -33,9 +33,9 @@ TextBounds textBounds(std::string_view text, float size, ImFont *selectedFont) {
 }
 std::array<float, 2> textPairY(std::string_view title, float titleSize,
                                std::string_view detail, float detailSize,
-                               float height, float gap) {
-  const auto first = textBounds(title, titleSize);
-  const auto second = textBounds(detail, detailSize);
+                               float height, float gap, ImFont *font) {
+  const auto first = textBounds(title, titleSize, font);
+  const auto second = textBounds(detail, detailSize, font);
   const float top = (height - first.height() - gap - second.height()) / 2;
   return {top - first.top, top + first.height() + gap - second.top};
 }
@@ -98,8 +98,8 @@ ImU32 difficultyColor(std::string_view name) {
 }
 namespace {
 void text(ImDrawList &draw, ImVec2 pos, float fontSize, ImU32 color,
-          const char *value) {
-  draw.AddText(ImGui::GetFont(), unit(fontSize), pos, color, value);
+          const char *value, ImFont *font = ImGui::GetFont()) {
+  draw.AddText(font, unit(fontSize), pos, color, value);
 }
 } // namespace
 void selectionSurface(ImDrawList &draw, ImVec2 p, ImVec2 edge, ImU32 color,
@@ -226,7 +226,7 @@ bool difficulty(const char *id, std::string_view name, int level, bool selected,
   const auto number = available ? std::format("{:02}", level) : "—";
   text(draw, {p.x + unit(12), p.y + unit(40)}, 30,
        available ? IM_COL32(245, 247, 251, 255) : IM_COL32(117, 128, 142, 100),
-       number.c_str());
+       number.c_str(), titleFont);
   if (selected) {
     draw.AddTriangleFilled({edge.x - unit(15), p.y + unit(8)},
                            {edge.x - unit(8), p.y + unit(8)},

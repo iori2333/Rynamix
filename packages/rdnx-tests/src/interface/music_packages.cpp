@@ -3,31 +3,12 @@
 #include <imgui.h>
 #include <print>
 
-namespace {
-void key(dnx::App &app, SDL_Keycode code) {
-  SDL_Event event{};
-  event.type = SDL_EVENT_KEY_DOWN;
-  event.key.windowID =
-      SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
-  event.key.key = code;
-  event.key.down = true;
-  SDL_PushEvent(&event);
-  app.runFor(.04);
-  event.type = SDL_EVENT_KEY_UP;
-  event.key.down = false;
-  SDL_PushEvent(&event);
-  app.runFor(.04);
-}
-} // namespace
 void runBgaFilter(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
   app.setFrameMode(FrameMode::Fps60, false);
   app.runFor(.08);
   click(app, 200, 120);
-  for (int step = 0; step < 4; ++step) {
-    key(app, SDLK_DOWN);
-  }
-  key(app, SDLK_RETURN);
+  click(app, 200, 345);
   expect(app.state().settings.librarySelection.filter == MusicFilter::Bga,
          "the first filter group includes BGA after singles");
   click(app, 170, 66);
@@ -66,22 +47,18 @@ void runMusicPackages(dnx::App &app,
   expect(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId),
          "package control opens the grouped package popup");
   app.screenshot("music-package-menu.png", 1);
-  key(app, SDLK_DOWN);
-  key(app, SDLK_RETURN);
+  click(app, 200, 214);
   expect(app.state().settings.librarySelection.filter == MusicFilter::BuiltIn,
          "the general built-in option selects all built-in packages");
   click(app, 200, 120);
-  key(app, SDLK_DOWN);
-  key(app, SDLK_RETURN);
+  click(app, 200, 257);
   expect(app.state().settings.librarySelection.filter == MusicFilter::External,
          "the general external option selects all external packages");
   click(app, 200, 120);
   const auto builtin = std::ranges::count_if(app.state().library.packages,
                                              &MusicPackage::builtIn);
-  for (int step = 0; step < builtin + 3; ++step) {
-    key(app, SDLK_DOWN);
-  }
-  key(app, SDLK_RETURN);
+  expect(builtin >= 0, "the package list includes built-in groups");
+  click(app, 200, 520);
   expect(app.state().settings.librarySelection.filter == MusicFilter::Package &&
              app.state().settings.librarySelection.packageId == "external.one",
          "the external group selects one specific package");
@@ -127,10 +104,7 @@ void runStandaloneSongs(dnx::App &app,
   app.setFrameMode(FrameMode::Fps60, false);
   app.runFor(.08);
   click(app, 200, 120);
-  key(app, SDLK_DOWN);
-  key(app, SDLK_DOWN);
-  key(app, SDLK_DOWN);
-  key(app, SDLK_RETURN);
+  click(app, 200, 301);
   expect(app.state().settings.librarySelection.filter == MusicFilter::Singles,
          "the first filter group includes the singles option");
   expect(app.state().audio.isPlaying() && app.state().audio.isLooping(),

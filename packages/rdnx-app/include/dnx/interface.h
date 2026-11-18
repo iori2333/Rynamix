@@ -14,7 +14,6 @@ public:
   void init(Renderer &renderer);
   void shutdown();
   void processEvent(const SDL_Event &event);
-  bool capturesKeyboard() const;
   void beginFrame();
   void drawNavigation(App &app);
   void endFrame(Renderer &renderer);

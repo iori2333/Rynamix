@@ -24,6 +24,11 @@ void label(ImDrawList &draw, float x, float y, float size, ImU32 color,
   draw.AddText(font ? font : ImGui::GetFont(), ui::unit(size),
                ui::position(x, y), color, value.c_str());
 }
+float centeredTop(const std::string &value, float size, float center,
+                  ImFont *font = nullptr) {
+  const auto bounds = ui::textBounds(value, size, font);
+  return center - (bounds.top + bounds.bottom) / 2;
+}
 bool action(const char *id, const char *title, ui::Icon icon, float x,
             float width, bool primary) {
   ImGui::SetCursorPos(ui::size(x, 622));
@@ -72,18 +77,29 @@ ResultAction ResultsStage::draw(AppState &st) const {
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
   auto &draw = *ImGui::GetWindowDrawList();
-  label(draw, 72, 40, 14, cyan, "R E S U L T");
-  label(draw, 72, 68, 25, white, "演奏结算");
-  draw.AddLine(ui::position(72, 116), ui::position(1208, 116),
+  const bool test = st.settings.gameOptions.autoplay.mode == AutoMode::Test;
+  const auto autoStatus =
+      std::string(st.developmentResult ? "DEV PREVIEW"
+                  : test               ? "TEST · 开发预览"
+                                       : "FULL AUTO");
+  constexpr float headerCenter = 56;
+  label(draw, 72, centeredTop("演奏结算", 24, headerCenter), 24, white,
+        "演奏结算");
+  rightLabel(draw, 1208, centeredTop(autoStatus, 16, headerCenter),
+             16,
+             test ? IM_COL32(255, 175, 111, 255) : IM_COL32(255, 220, 145, 255),
+             autoStatus);
+  draw.AddLine(ui::position(72, 88), ui::position(1208, 88),
                IM_COL32(204, 235, 247, 45));
   const auto &song = st.library.songs[st.currentSong];
   const float titleWidth =
-      ui::titleFont->CalcTextSizeA(ui::unit(36), FLT_MAX, 0, song.name.c_str())
+      ImGui::GetFont()
+          ->CalcTextSizeA(ui::unit(36), FLT_MAX, 0, song.name.c_str())
           .x;
-  label(draw, 72, 140, 36 * std::min(1.f, ui::unit(860) / titleWidth), white,
-        song.name, ui::titleFont);
-  label(draw, 74, 188, 18, muted, song.author, ui::titleFont);
-  rightLabel(draw, 1208, 155, 22, ui::difficultyColor(st.chart.difficulty),
+  label(draw, 72, 116, 36 * std::min(1.f, ui::unit(860) / titleWidth), white,
+        song.name, nullptr);
+  label(draw, 74, 164, 18, muted, song.author, nullptr);
+  rightLabel(draw, 1208, 131, 22, ui::difficultyColor(st.chart.difficulty),
              std::format("{} {}", difficultyDisplayName(st.chart.difficulty),
                          st.chart.level),
              ui::titleFont);
@@ -133,12 +149,6 @@ ResultAction ResultsStage::draw(AppState &st) const {
   label(draw, 800 + comboBounds.right + 12, 522, 14, muted,
         std::format("/ {}", score_.total), ui::titleFont);
 
-  const bool test = st.settings.gameOptions.autoplay.mode == AutoMode::Test;
-  rightLabel(draw, 1208, 62, 16,
-             test ? IM_COL32(255, 175, 111, 255) : IM_COL32(255, 220, 145, 255),
-             st.developmentResult ? "DEV PREVIEW"
-             : test               ? "TEST · 开发预览"
-                                  : "FULL AUTO");
   std::string options;
   auto appendMode = [&](std::string_view name) {
     if (!options.empty()) {

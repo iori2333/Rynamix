@@ -202,7 +202,7 @@ GameOver（87）时长 1 秒；FAILED 扩展复用其背景 SpriteRenderer 运�
 `extract_endings.py` 用 UnityPy 解码网格，NumPy / SciPy 采样变换与投影；运行时由 SDL_RenderGeometry 绘制并按帧间插值。
 ALL PERFECT / FULL COMBO 共用自绘字形网格，用实际栅格化墨迹边界建立 UV 和中心锚点，共用原形变、环形光效、光束与遮罩。
 `C4_ConvertScaleZToShaderFloat.Update` @ `0x1378DE8` 将各物体 Z 缩放钳制到 0..1 并写入 shader `_Alpha`；`CScreenResCorrection` 在启动时按 1920×1080 重置相机视口。材质 shader 不使用其残留的 `_Color` 字段。
-过渡期间不再推进判定，FAILED 继续推进场地时间和整曲音频；键盘及 HUD 输入锁定，成功动画在末音判定完成时触发，并独立等待原曲结束；之后淡出场景，用 SDL_mixer 原生淡入启动结果 BGM。FAILED 不等待原曲结束，在自身动画淡出后进入静音结算，不加载或播放结果 BGM。
+过渡期间不再推进判定，FAILED 继续推进场地时间和整曲音频；HUD 输入锁定，成功动画在末音判定完成时触发，并独立等待原曲结束；之后淡出场景，用 SDL_mixer 原生淡入启动结果 BGM。FAILED 不等待原曲结束，在自身动画淡出后进入静音结算，不加载或播放结果 BGM。
 
 ## 连续背景与页面过渡
 

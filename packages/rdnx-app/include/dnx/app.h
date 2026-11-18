@@ -9,6 +9,7 @@
 #include "dnx/app_state.h"
 #include "dnx/frame_pacer.h"
 #include "dnx/interface.h"
+#include "dnx/judgment.h"
 #include "dnx/platform.h"
 #include "dnx/scene_presentation.h"
 #include "dnx/scene_transition.h"
@@ -77,7 +78,6 @@ private:
   void applyStage(int which);
   void commitStage();
   void acceptContent(StartupContent content);
-  void handleKey(const SDL_KeyboardEvent &k);
   void step(double dt);
   void render();
   void drawFrame();

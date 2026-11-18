@@ -116,20 +116,11 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.startTutorial();
   app.runFor(1.1);
   settle();
-  SDL_Event escape{};
-  escape.type = SDL_EVENT_KEY_DOWN;
-  escape.key.windowID =
-      SDL_GetWindowID(SDL_GetRenderWindow(state.render.handle()));
-  escape.key.key = SDLK_ESCAPE;
-  escape.key.down = true;
-  SDL_PushEvent(&escape);
-  app.runFor(.05);
-  escape.type = SDL_EVENT_KEY_UP;
-  escape.key.down = false;
-  SDL_PushEvent(&escape);
+  click(app, 640, 48);
+  click(app, 548, 48, true);
   settle();
   expect(app.stage() == 2 && !state.tutorial && !state.playing,
-         "Escape exits the tutorial to settings");
+         "the tutorial pause back button exits to settings");
   expect(nlohmann::json(options) == savedOptions &&
              nlohmann::json(state.settings.librarySelection) == savedSelection,
          "repeated tutorial sessions preserve the user's settings");

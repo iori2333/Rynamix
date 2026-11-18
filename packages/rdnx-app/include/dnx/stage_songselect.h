@@ -23,9 +23,6 @@ public:
   void update(AppState &st, double dt);
   bool draw(App &app);
 
-  void moveSong(int delta, AppState &st);
-  void moveChart(int delta, AppState &st);
-
   int selectedSongIndex() const { return song_; }
   int selectedChartIndex() const { return chart_; }
 

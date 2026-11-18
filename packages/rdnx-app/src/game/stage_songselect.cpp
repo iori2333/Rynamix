@@ -116,33 +116,6 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
   }
 }
 
-void SongSelectStage::moveSong(int delta, AppState &st) {
-  if (visible_.empty()) {
-    return;
-  }
-  int next =
-      std::clamp(song_ + delta, 0, static_cast<int>(visible_.size()) - 1);
-  if (next == song_) {
-    return;
-  }
-  song_ = next;
-  scrollToSelection_ = true;
-  chart_ = 0;
-  loadSelection(st);
-}
-
-void SongSelectStage::moveChart(int delta, AppState &st) {
-  if (visible_.empty()) {
-    return;
-  }
-  const SongEntry &s = st.library.songs[visible_[song_]];
-  if (s.charts.empty()) {
-    return;
-  }
-  chart_ = std::clamp(chart_ + delta, 0, static_cast<int>(s.charts.size()) - 1);
-  loadSelection(st);
-}
-
 void SongSelectStage::update(AppState &st, double dt) {
   anim_ += static_cast<float>(dt);
 }
@@ -478,8 +451,8 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
     ImGui::PopFont();
     return measured;
   };
-  const auto titleSize = textSize(ui::titleFont, 42, song.name, width);
-  const auto authorSize = textSize(ui::titleFont, 20, song.author, width);
+  const auto titleSize = textSize(nullptr, 42, song.name, width);
+  const auto authorSize = textSize(nullptr, 20, song.author, width);
   const auto timingSize = textSize(nullptr, 16, timing);
   const auto genreSize =
       textSize(nullptr, 16, song.genre, width - timingSize.x - ui::unit(24));
@@ -489,11 +462,11 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
                            ImGui::GetStyle().ItemSpacing.y * 5 + ui::unit(164);
   ImGui::SetCursorPos({ui::unit(32), (height - infoHeight) / 2});
   ImGui::PushTextWrapPos(ui::unit(32) + width);
-  ImGui::PushFont(ui::titleFont, 42);
+  ImGui::PushFont(nullptr, 42);
   ImGui::TextUnformatted(song.name.c_str());
   ImGui::PopFont();
   ImGui::SetCursorPosX(ui::unit(32));
-  ImGui::PushFont(ui::titleFont, 20);
+  ImGui::PushFont(nullptr, 20);
   ImGui::PushStyleColor(ImGuiCol_Text, {.83f, .88f, .92f, 1});
   ImGui::TextUnformatted(song.author.c_str());
   ImGui::PopStyleColor();
@@ -555,7 +528,9 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
   ImGui::SetCursorPos({ui::unit(52) + modeWidth * 2, modeY});
   if (ui::mode("##narrow", "NARROW", ui::Icon::Narrow,
                options.narrow != NarrowMode::Off, false,
-               {modeWidth, ui::unit(54)}, narrowName(options.narrow))) {
+               {modeWidth, ui::unit(54)},
+               options.narrow == NarrowMode::Off ? "OFF"
+                                                 : narrowName(options.narrow))) {
     options.narrow = nextNarrow(options.narrow);
     optionsChanged = true;
   }

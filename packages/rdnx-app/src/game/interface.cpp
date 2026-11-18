@@ -15,7 +15,6 @@ void Interface::init(Renderer &renderer) {
   IMGUI_CHECKVERSION();
   context_ = ImGui::CreateContext();
   auto &io = ImGui::GetIO();
-  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   io.IniFilename = nullptr;
   fontData_[0] =
       resources().read(gameAssets / "fonts" / "NotoSansCJKtc-Medium.ttf");
@@ -86,11 +85,6 @@ void Interface::shutdown() {
 }
 void Interface::processEvent(const SDL_Event &event) {
   ImGui_ImplSDL3_ProcessEvent(&event);
-}
-bool Interface::capturesKeyboard() const {
-  return ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId) ||
-         ImGui::GetIO().WantTextInput ||
-         (ImGui::GetIO().WantCaptureKeyboard && ImGui::IsAnyItemActive());
 }
 void Interface::beginFrame() {
   ImGui_ImplSDLRenderer3_NewFrame();
