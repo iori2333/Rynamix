@@ -31,6 +31,10 @@ add_library(nlohmann_json INTERFACE)
 target_include_directories(nlohmann_json INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/nlohmann/include)
 add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
 
+add_library(glm INTERFACE)
+target_include_directories(glm SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/glm)
+add_library(glm::glm ALIAS glm)
+
 add_library(imgui STATIC
   ${CMAKE_CURRENT_SOURCE_DIR}/imgui/imgui.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/imgui/imgui_draw.cpp

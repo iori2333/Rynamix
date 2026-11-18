@@ -1,12 +1,21 @@
 [submodule "third_party/sdl3"]
 	path = third_party/sdl3
 	url = https://github.com/libsdl-org/SDL.git
-[submodule "third_party/sdl3_ttf"]
-	path = third_party/sdl3_ttf
-	url = https://github.com/libsdl-org/SDL_ttf.git
 [submodule "third_party/sdl3_mixer"]
 	path = third_party/sdl3_mixer
 	url = https://github.com/libsdl-org/SDL_mixer.git
 [submodule "third_party/stb"]
 	path = third_party/stb
 	url = https://github.com/nothings/stb.git
+[submodule "third_party/glm"]
+	path = third_party/glm
+	url = https://github.com/g-truc/glm.git
+[submodule "third_party/nlohmann"]
+	path = third_party/nlohmann
+	url = https://github.com/nlohmann/json.git
+[submodule "third_party/imgui"]
+	path = third_party/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "third_party/physfs"]
+	path = third_party/physfs
+	url = https://github.com/icculus/physfs.git
