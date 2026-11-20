@@ -47,11 +47,14 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(std::abs(reopened.state().settings.volume - .37f) < .001f,
          "game option loading preserves the audio settings");
   reopened.setFrameMode(FrameMode::Fps60, false);
-  reopened.runFor(.06);
-  click(reopened, 947, 497, true);
+  reopened.runFor(0);
+  finger(reopened, SDL_EVENT_FINGER_DOWN, 947, 497, SDL_GetTicksNS());
+  reopened.runFor(0);
+  finger(reopened, SDL_EVENT_FINGER_UP, 947, 497, SDL_GetTicksNS());
+  reopened.runFor(.2);
   expect(ViewerSettings::load(settingsFile).gameOptions.narrow ==
              NarrowMode::Percent50,
-         "restored Narrow mode cycles and saves from its loaded value");
+         "a touch on the first visible frame cycles and saves restored Narrow mode");
   reopened.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("game option autosave and application restart checks passed");

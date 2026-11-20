@@ -7,9 +7,18 @@
 namespace dnx::ui {
 namespace {
 ImGuiWindow *windowAt(ImVec2 point) {
-  ImGuiWindow *window = nullptr;
-  ImGui::FindHoveredWindowEx(point, true, &window, nullptr);
-  return window;
+  // SDL events arrive between frames, when Active describes what was drawn.
+  const auto &gui = *ImGui::GetCurrentContext();
+  for (int i = gui.Windows.Size - 1; i >= 0; --i) {
+    auto *window = gui.Windows[i];
+    if (window->Active && !window->Hidden &&
+        !(window->Flags & ImGuiWindowFlags_NoMouseInputs) &&
+        window->OuterRectClipped.ContainsWithPad(point,
+                                                 gui.Style.TouchExtraPadding)) {
+      return window;
+    }
+  }
+  return nullptr;
 }
 
 ImGuiWindow *scrollable(ImGuiWindow *window) {
