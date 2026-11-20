@@ -1,5 +1,5 @@
 function(rdnx_add_native_test target source library test_name)
-  add_executable(${target} ${source})
+  add_executable(${target} ${source} src/test_process.cpp)
   target_link_libraries(${target} PRIVATE ${library})
   rdnx_target_defaults(${target})
   add_test(NAME ${test_name} COMMAND ${target})
@@ -12,8 +12,8 @@ rdnx_add_native_test(rdnx-test-hit-sound src/hit_sound.cpp rdnx-app viewer_hit_s
 rdnx_add_native_test(rdnx-test-audio-fade src/audio_fade.cpp rdnx-app viewer_audio_fade)
 rdnx_add_native_test(rdnx-test-judgments src/judgment.cpp rdnx-app viewer_judgments)
 
-add_executable(rdnx-test-interface
-  src/interface.cpp
+rdnx_add_native_test(rdnx-test-interface src/interface.cpp rdnx-app viewer_interface)
+target_sources(rdnx-test-interface PRIVATE
   src/interface/preferences.cpp
   src/interface/display.cpp
   src/interface/navigation.cpp
@@ -25,9 +25,6 @@ add_executable(rdnx-test-interface
   src/interface/system_audio.cpp
   src/interface/tutorial.cpp
 )
-target_link_libraries(rdnx-test-interface PRIVATE rdnx-app)
-rdnx_target_defaults(rdnx-test-interface)
-add_test(NAME viewer_interface COMMAND rdnx-test-interface)
 add_test(NAME rdnx_lifecycle COMMAND rdnx-test-interface --lifecycle)
 add_test(NAME viewer_pause COMMAND rdnx-test-interface --pause)
 add_test(NAME viewer_sort_ui COMMAND rdnx-test-interface --sort)

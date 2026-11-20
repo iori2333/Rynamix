@@ -9,6 +9,7 @@
 #include "dnx/resources.h"
 #include <SDL3/SDL.h>
 #include <cmath>
+#include <format>
 #include <fstream>
 #include <print>
 #include <ranges>
@@ -212,8 +213,18 @@ void timing() {
 void corpus() {
   const auto library = dnx::loadLibrary(dnx::ResourceId("packages/index.json"));
   int count = 0;
-  for (const auto index : {0, 10, 100}) {
+  for (const std::size_t index : {0, 10, 100}) {
+    if (index >= library.songs.size()) {
+      throw std::runtime_error(
+          std::format("Chart corpus sample index {} is unavailable in a "
+                      "library of {} songs",
+                      index, library.songs.size()));
+    }
     const auto &song = library.songs[index];
+    if (song.charts.empty()) {
+      throw std::runtime_error(
+          std::format("Chart corpus sample '{}' has no charts", song.name));
+    }
     for (const auto &ref : std::span(song.charts).last(1)) {
       const auto chart = dnx::loadChart(library.resolve(song, ref.file));
       for (const auto *list :

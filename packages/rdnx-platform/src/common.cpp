@@ -9,6 +9,19 @@
 #include <utility>
 
 namespace dnx::platform {
+namespace {
+SDL_AssertState SDLCALL reportAssertion(const SDL_AssertData *data, void *) {
+  SDL_LogCritical(SDL_LOG_CATEGORY_ASSERT, "SDL assertion failed: %s (%s:%d)",
+                  data->condition, data->filename, data->linenum);
+  return SDL_ASSERTION_ABORT;
+}
+} // namespace
+
+void initialize() {
+  initializeNativeProcess();
+  SDL_SetAssertionHandler(reportAssertion, nullptr);
+}
+
 std::filesystem::path desktopMusicPackagesDirectory() {
   const auto directory = pathFromUtf8(DNX_MUSIC_PACKAGES_DIR);
   return directory.is_absolute() ? directory

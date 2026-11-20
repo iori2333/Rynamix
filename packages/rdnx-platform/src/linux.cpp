@@ -10,7 +10,7 @@ std::filesystem::path musicPackagesDirectory() {
 bool initializeVfs() { return PHYSFS_init(nullptr) != 0; }
 void mountDefaultResources(Vfs &vfs) { vfs.mount(desktopResourceSource()); }
 
-void initialize() {}
+void initializeNativeProcess() {}
 SDL_Window *createWindow(std::string_view title, int width, int height) {
   return createDesktopWindow(title, width, height);
 }

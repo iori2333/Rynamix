@@ -19,7 +19,7 @@ bool initializeVfs() {
 }
 void mountDefaultResources(Vfs &vfs) { vfs.mountArchive(DNX_RESOURCE_SOURCE); }
 
-void initialize() {}
+void initializeNativeProcess() {}
 SDL_Window *createWindow(std::string_view title, int width, int height) {
   SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
   const std::string name(title);

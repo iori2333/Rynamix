@@ -5,6 +5,7 @@ namespace dnx {
 class Vfs;
 }
 namespace dnx::platform {
+void initializeNativeProcess();
 std::filesystem::path desktopResourceSource();
 std::filesystem::path desktopMusicPackagesDirectory();
 bool initializeVfs();
