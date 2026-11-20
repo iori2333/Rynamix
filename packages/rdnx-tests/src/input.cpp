@@ -134,7 +134,10 @@ int main() try {
   SDL_SetWindowSize(window, 640, 360);
   app.runFor(0);
 
-  app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
+  auto &options = app.state().settings.gameOptions;
+  expect(!options.preferBottomInOverlap && !options.originalFrameJudgment,
+         "both judgment options default to off");
+  options.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadSelectedChart(), "manual chart loads");
   const auto &note = app.state().chart.notes.front();
   expect(note.type == dnx::NoteType::Tap,
@@ -244,6 +247,125 @@ int main() try {
              pad[2].result == dnx::Judgment::Perfect && !pad[3].result,
          "a simultaneous Tap and Hold head can hit while the later Hold "
          "tail is still pending after the finger lifts");
+
+  using dnx::Judgment;
+  using dnx::NoteSide;
+  using dnx::NoteType;
+  constexpr float overlapX = 650;
+  constexpr float overlapY = -300;
+  const float bottomPosition =
+      dnx::pianoTouchRectX(overlapX, 0, state.layout.pianoWidth());
+  const float padPosition = dnx::sideTouchRectX(overlapY, 0);
+  auto press = [&](SDL_FingerID id, float y, Uint64 time) {
+    auto down = fingerEvent(SDL_EVENT_FINGER_DOWN, (overlapX + 960) / 1920,
+                            (540 - y) / 1080);
+    down.tfinger.windowID = windowId(app);
+    down.tfinger.fingerID = id;
+    down.common.timestamp = time;
+    auto up = down;
+    up.type = SDL_EVENT_FINGER_UP;
+    expect(SDL_PushEvent(&down) && SDL_PushEvent(&up), "queue an overlap tap");
+  };
+  auto startOverlap = [&](float bottomTime, float padTime, double bars) {
+    state.chart.notes = {{10, NoteType::Tap, bottomTime, bottomPosition, .6f, -1}};
+    state.chart.notesRight = {{11, NoteType::Tap, padTime, padPosition, .6f, -1}};
+    app.setStage(1);
+    app.seekBars(bars);
+    state.playing = true;
+  };
+  auto bottomResult = [&] { return run.track(NoteSide::Center)[0].result; };
+  auto padResult = [&] { return run.track(NoteSide::Right)[0].result; };
+
+  options.preferBottomInOverlap = true;
+  startOverlap(1.02f, 1, .99);
+  press(10, overlapY, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(bottomResult() == Judgment::Perfect && !padResult(),
+         "bottom priority preserves the original bottom-first rule");
+
+  options.preferBottomInOverlap = false;
+  startOverlap(1.02f, 1, .99);
+  press(10, overlapY, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(!bottomResult() && padResult() == Judgment::Perfect,
+         "the closer Pad wins despite the original bottom-first order");
+
+  startOverlap(1, .98f, 1.01);
+  press(10, overlapY, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(bottomResult() == Judgment::Perfect && !padResult(),
+         "a late press also only hits the closer chart time");
+
+  startOverlap(1, 1, .99);
+  state.chart.notesRight.push_back({12, NoteType::Hold, 1, padPosition, .6f, 13});
+  state.chart.notesRight.push_back({13, NoteType::Sub, 2, padPosition, .6f, -1});
+  app.setStage(1);
+  app.seekBars(.99);
+  state.playing = true;
+  press(10, overlapY, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(bottomResult() == Judgment::Perfect &&
+             padResult() == Judgment::Perfect &&
+             run.track(NoteSide::Right)[1].result == Judgment::Perfect &&
+             !run.track(NoteSide::Right)[2].result,
+         "one press hits both lanes at the exact same time, including a "
+         "stacked Tap and Hold head");
+
+  startOverlap(1, 1.02f, .99);
+  const auto chordTime = SDL_GetTicksNS();
+  press(10, overlapY, chordTime);
+  press(11, -420, chordTime);
+  app.runFor(0);
+  expect(bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
+         "two fingers with an identical input timestamp can hit both lanes "
+         "at different chart times");
+
+  auto pressBothInFrame = [&] {
+    const auto now = SDL_GetTicksNS();
+    press(11, -420, now - 12 * SDL_NS_PER_MS);
+    press(10, overlapY, now - 4 * SDL_NS_PER_MS);
+    app.runFor(0);
+  };
+  options.preferBottomInOverlap = true;
+  startOverlap(1, 1.015625f, .99);
+  pressBothInFrame();
+  expect(bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
+         "distinct event timestamps keep the early hits separate in event mode");
+
+  options.originalFrameJudgment = true;
+  startOverlap(1, 1.015625f, .99);
+  pressBothInFrame();
+  expect(bottomResult() == Judgment::Perfect && !padResult(),
+         "original frame judgment shares the early hit limit across touches");
+  state.nowBars = 1.015625;
+  press(10, overlapY, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(padResult() == Judgment::Perfect,
+         "the next frame can hit the note skipped by the earlier press");
+
+  options.preferBottomInOverlap = false;
+  startOverlap(1, 1.015625f, .99);
+  pressBothInFrame();
+  expect(bottomResult() == Judgment::Perfect && !padResult(),
+         "overlap priority still respects the original frame hit limit");
+  state.nowBars = 1.015625 + state.windows.miss + .01;
+  app.runFor(0);
+  expect(padResult() == Judgment::Miss, "a skipped note misses when it expires");
+
+  startOverlap(1, 1, .99);
+  press(10, overlapY, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
+         "one overlap press still hits both lanes at the exact same chart time");
+
+  options.preferBottomInOverlap = true;
+  startOverlap(1, 1.015625f, 1.02);
+  const auto earlier = SDL_GetTicksNS() - 26 * SDL_NS_PER_MS;
+  press(11, -420, earlier);
+  press(10, overlapY, earlier);
+  app.runFor(0);
+  expect(bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
+         "original frame judgment uses the frame time and allows both late hits");
 
   app.shutdown();
   std::filesystem::remove(settingsFile);

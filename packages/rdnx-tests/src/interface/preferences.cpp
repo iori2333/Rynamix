@@ -16,6 +16,16 @@
 
 void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
+  nlohmann::json legacy = GameOptions{};
+  legacy.erase("preferBottomInOverlap");
+  legacy.erase("originalFrameJudgment");
+  const auto defaults = legacy.get<GameOptions>();
+  expect(!defaults.preferBottomInOverlap && !defaults.originalFrameJudgment,
+         "missing judgment settings default to off");
+  legacy["preferClosestNote"] = false;
+  const auto migrated = legacy.get<GameOptions>();
+  expect(migrated.preferBottomInOverlap && !migrated.originalFrameJudgment,
+         "a saved legacy overlap preference keeps its behavior");
   app.setFrameMode(FrameMode::Fps60, false);
   app.runFor(.06);
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;

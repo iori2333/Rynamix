@@ -18,6 +18,8 @@ struct GameOptions {
   NarrowMode narrow = NarrowMode::Off;
   BackgroundDisplay backgroundDisplay = BackgroundDisplay::Bga;
   AutoPlayOptions autoplay;
+  bool preferBottomInOverlap = false;
+  bool originalFrameJudgment = false;
 };
 void to_json(nlohmann::json &data, const GameOptions &options);
 void from_json(const nlohmann::json &data, GameOptions &options);

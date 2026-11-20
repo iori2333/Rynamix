@@ -55,6 +55,23 @@ bool slider(dnx::App &app, const char *id, float &value, float min, float max,
   ImGui::PopStyleVar();
   return changed;
 }
+
+void toggle(dnx::App &app, const char *id, bool &value) {
+  using namespace dnx;
+  const float width = (ImGui::GetContentRegionAvail().x - ui::unit(16)) / 2;
+  ImGui::PushID(id);
+  for (bool enabled : {true, false}) {
+    if (!enabled) {
+      ImGui::SameLine();
+    }
+    if (ui::choice(enabled ? "开启" : "关闭", value == enabled,
+                   {width, ui::target(48)})) {
+      value = enabled;
+      app.saveSettings();
+    }
+  }
+  ImGui::PopID();
+}
 } // namespace
 
 namespace dnx {
@@ -124,19 +141,7 @@ void SettingsStage::drawDisplaySettings(App &app) {
     app.saveSettings();
   }
   ImGui::TextUnformatted("AP/FC 提示");
-  const float toggleWidth =
-      (ImGui::GetContentRegionAvail().x - ui::unit(16)) / 2;
-  for (bool enabled : {true, false}) {
-    if (!enabled) {
-      ImGui::SameLine();
-    }
-    if (ui::choice(enabled ? "开启" : "关闭",
-                   st.settings.apFcIndicator == enabled,
-                   {toggleWidth, ui::target(48)})) {
-      st.settings.apFcIndicator = enabled;
-      app.saveSettings();
-    }
-  }
+  toggle(app, "apFcIndicator", st.settings.apFcIndicator);
   ImGui::TextUnformatted("彩色特效");
   const float effectWidth =
       (ImGui::GetContentRegionAvail().x - ui::unit(32)) / 3;
@@ -185,6 +190,17 @@ void SettingsStage::drawDisplaySettings(App &app) {
 
 void SettingsStage::drawAudioAndChartSettings(App &app) {
   auto &st = app.state();
+  ImGui::Separator();
+  ImGui::TextDisabled("判定");
+  ImGui::TextUnformatted("原版帧判定");
+  ImGui::TextWrapped("同一游戏帧使用同一个判定时刻，并共用提前命中的限制。");
+  toggle(app, "originalFrameJudgment",
+         st.settings.gameOptions.originalFrameJudgment);
+  ImGui::TextUnformatted("重叠区底部优先");
+  ImGui::TextWrapped(
+      "开启时先检查底轨，关闭时优先判时间更近的音符。同刻可双判。");
+  toggle(app, "preferBottomInOverlap",
+         st.settings.gameOptions.preferBottomInOverlap);
   ImGui::Separator();
   ImGui::TextDisabled("音频与谱面");
   ImGui::TextUnformatted("主音量");

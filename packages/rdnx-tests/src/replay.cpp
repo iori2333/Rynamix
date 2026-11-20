@@ -1,10 +1,13 @@
 #include "dnx/replay.h"
 #include "dnx/app.h"
 #include "dnx/gameplay_ending.h"
+#include "dnx/pathutil.h"
 #include <chrono>
 #include <fstream>
 #include <imgui_internal.h>
+#include <memory>
 #include <print>
+#include <sqlite3.h>
 #include <stdexcept>
 
 namespace {
@@ -33,6 +36,44 @@ void write(const std::filesystem::path &path, std::string_view contents) {
   std::ofstream output(path);
   output << contents;
   expect(output.good(), "write replay fixture");
+}
+
+void convertToLegacyReplay(const std::filesystem::path &path, std::int64_t id) {
+  sqlite3 *handle = nullptr;
+  const auto status = sqlite3_open(dnx::pathToUtf8(path).c_str(), &handle);
+  const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db(handle,
+                                                            sqlite3_close);
+  expect(status == SQLITE_OK, "open the test replay database");
+  auto prepare = [&](const char *sql) {
+    sqlite3_stmt *statement = nullptr;
+    expect(sqlite3_prepare_v2(db.get(), sql, -1, &statement, nullptr) == SQLITE_OK,
+           "prepare replay fixture statement");
+    return std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>(
+        statement, sqlite3_finalize);
+  };
+  auto read = prepare("SELECT version, payload FROM replay_input WHERE id = ?1");
+  expect(sqlite3_bind_int64(read.get(), 1, id) == SQLITE_OK &&
+             sqlite3_step(read.get()) == SQLITE_ROW,
+         "read the saved replay payload");
+  const auto *bytes =
+      static_cast<const std::uint8_t *>(sqlite3_column_blob(read.get(), 1));
+  auto payload = nlohmann::json::from_cbor(
+      bytes, bytes + sqlite3_column_bytes(read.get(), 1));
+  expect(sqlite3_column_int(read.get(), 0) == 2 && !payload.contains("options"),
+         "new replay payloads omit settings");
+  read.reset();
+
+  payload["options"] = {{"autoMode", "off"}, {"bleed", false}, {"mirror", false},
+                        {"narrow", 100}, {"preferClosestNote", true},
+                        {"originalFrameJudgment", true}};
+  const auto legacy = nlohmann::json::to_cbor(payload);
+  const auto update =
+      prepare("UPDATE replay_input SET version = 1, payload = ?1 WHERE id = ?2");
+  expect(sqlite3_bind_blob64(update.get(), 1, legacy.data(), legacy.size(),
+                             SQLITE_STATIC) == SQLITE_OK &&
+             sqlite3_bind_int64(update.get(), 2, id) == SQLITE_OK &&
+             sqlite3_step(update.get()) == SQLITE_DONE,
+         "write a version-one replay with legacy settings");
 }
 
 void touch(dnx::App &app, SDL_EventType type, SDL_FingerID id, float x, float y,
@@ -77,7 +118,7 @@ int main() try {
   write(pack / "songs/sample/maps/chart.json", R"({
     "song":"Replay Test", "songId":"sample", "mapId":"replay-map","difficulty":"NORMAL",
     "level":1, "barPerMin":60, "timeOffset":0, "leftRegion":0, "rightRegion":2,
-    "notes":[{"m_id":0,"m_type":0,"m_time":0.25,"m_position":2,"m_width":1,"m_subId":-1}],
+    "notes":[{"m_id":0,"m_type":0,"m_time":0.30,"m_position":4.5,"m_width":1,"m_subId":-1}],
     "notesLeft":[],
     "notesRight":[
       {"m_id":1,"m_type":2,"m_time":0.25,"m_position":2,"m_width":1,"m_subId":2},
@@ -91,6 +132,8 @@ int main() try {
   settings.librarySelection.songKey = songKey;
   settings.librarySelection.chartId = "replay-map";
   settings.gameOptions.autoplay.mode = AutoMode::Off;
+  settings.gameOptions.preferBottomInOverlap = false;
+  settings.gameOptions.originalFrameJudgment = true;
   settings.save(settingsPath);
 
   App app;
@@ -120,14 +163,20 @@ int main() try {
   app.state().playing = true;
   app.state().nowBars = .24;
   const auto now = SDL_GetTicksNS();
-  touch(app, SDL_EVENT_FINGER_DOWN, 1, .5f, .85f, now);
-  touch(app, SDL_EVENT_FINGER_DOWN, 2, .9f, .5f, now);
-  touch(app, SDL_EVENT_FINGER_UP, 1, .5f, .85f, now);
+  touch(app, SDL_EVENT_FINGER_DOWN, 2, .84f, .53f, now);
+  app.runFor(0);
+  expect(!app.judgments().track(NoteSide::Center)[0].result &&
+             app.judgments().track(NoteSide::Right)[0].result == Judgment::Perfect,
+         "the saved timing option gives the first overlap press to the Pad");
+  app.state().nowBars = .29;
+  const auto bottomTime = SDL_GetTicksNS();
+  touch(app, SDL_EVENT_FINGER_DOWN, 1, .84f, .85f, bottomTime);
+  touch(app, SDL_EVENT_FINGER_UP, 1, .84f, .85f, bottomTime);
   app.runFor(0);
   app.state().nowBars = .54;
   app.runFor(GameplayEnding::successDuration + .60);
   expect(app.stage() == 3 && app.judgments().score().perfect == 3,
-         "a manual chord and held tail clear the chart");
+         "manual presses in both lanes and a held tail clear the chart");
   const auto chart = app.state().replayChart;
   const auto records = app.replaysFor(chart);
   expect(records.size() == 1 && records.front().result.grade == 'O' &&
@@ -138,11 +187,16 @@ int main() try {
   const auto recorded = app.replayFor(chart, records.front().id);
   expect(recorded && recorded->summary.result.score == 1'000'000 &&
              recorded->summary.playedAt > 0 &&
-             recorded->frames.front().events.size() == 3 &&
+             recorded->frames.front().events.size() == 1 &&
              recorded->frames.front().active.size() == 1,
          "manual results persist the score, play time and touch state");
 
+  const auto database = directory.path / "replays.sqlite3";
+  convertToLegacyReplay(database, records.front().id);
   app.setStage(0);
+  app.state().settings.gameOptions.preferBottomInOverlap = true;
+  app.state().settings.gameOptions.originalFrameJudgment = false;
+  app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   app.runFor(.1);
   click(app, 570, 640);
   expect(!popups.empty() && popups.back().Window,
@@ -154,13 +208,15 @@ int main() try {
   auto *popup = popups.back().Window;
   click(app, popup->InnerRect.GetCenter().x, popup->InnerRect.Min.y + 100);
   app.runFor(GameplayEnding::successDuration + 1.55);
-  expect(
-      app.stage() == 3 && app.state().replay &&
-          app.judgments().score().value() == recorded->summary.result.score &&
-          app.judgments().score().perfect == 3,
-      "playing the recording through the picker reproduces the manual score");
-  expect(app.replaysFor(chart).size() == 1,
-         "viewing a replay does not save another record");
+  expect(app.stage() == 3 && app.state().replay &&
+             app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
+             app.judgments().track(NoteSide::Center)[0].result == Judgment::Good &&
+             app.judgments().score().value() < recorded->summary.result.score,
+         "legacy playback uses current judgment settings and the recorded touches");
+  const auto afterPlayback = app.replaysFor(chart);
+  expect(afterPlayback.size() == 1 &&
+             afterPlayback.front().result.score == recorded->summary.result.score,
+         "viewing a replay keeps the original score and does not save another record");
 
   app.setStage(0);
   auto incompatible = *recorded;
@@ -195,7 +251,6 @@ int main() try {
              app.replaysFor(chart).size() == 1,
          "failed manual runs do not save a record");
 
-  const auto database = directory.path / "replays.sqlite3";
   auto otherSong = *recorded;
   otherSong.chart.songKey = "other.package/sample";
   for (int i : {3, 1, 6, 5, 2, 4, 7, 0}) {

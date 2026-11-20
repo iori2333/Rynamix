@@ -104,7 +104,7 @@ PREFECT < |d| <= GOOD_TIME -> Good    (w2 = 1)
 ```
 
 三个分支最后都跳到 `CN_PadNormal::noteHit`。同时两侧还记 Fast/Slow 统计：
-`hitCountFastN` / `hitCountSlowN` / `hitFastTime`（`CMP_RegionPad` 的 +0xA0/+0x98/+0x9C）。
+`hitCountFastN` / `hitCountSlowN` / `hitFastTime`（`CMapPlayer` 的 +0xA0/+0x98/+0x9C）。
 
 三种区域类型共用这套判定：
 
@@ -120,7 +120,7 @@ PREFECT < |d| <= GOOD_TIME -> Good    (w2 = 1)
 ```c
 for (每个 touch T) {                    // CInput.getTouches
     for (每个 note N in _normals) {     // 全部音符，不是只取最近的
-        d = N.m_time - time;            // time = 当前触摸时刻（小节）
+        d = N.m_time - time;            // time = 当前帧谱面时间（小节）
         if (d >  MISS_TIME) break;       // 0x1462c44 还太早
         if (d < -MISS_TIME) continue;    // 0x1462c68 已经过期
         if (N 的矩形与 touch 不重叠) continue;
@@ -133,9 +133,8 @@ for (每个 touch T) {                    // CInput.getTouches
 
 ### 双押误判 MISS（社区反馈的独立机制）
 
-**一句话：游戏给判定加了一个「一次触摸只准打一个音符」的开关，但它每隔一帧才清零。
-当你打一下、而这一下的触摸帧时间略早于两个位置重叠且时间差非 0 的音符时，
-第二个音符会被跳过并最终 Miss。**
+**原版在同一游戏帧内共享提前命中的限制。** 两个不同谱面时刻的音符即使都在判定窗内，
+第二个进入提前判定分支的音符也可能被跳过。两根手指分别按在正确位置同样能触发这个限制。
 
 #### 机制
 
@@ -150,14 +149,13 @@ for (每个 touch T) {                    // CInput.getTouches
 重置点在 `CMapPlayer.playUpdate` @ `0x1455954` / `0x1455974`：一次 `str x8,[x19,#0x98]`
 用 8 字节把 `0` 和 `-1.0` 一起写进去，再单独 `str wzr,[x19,#0xA0]` 清 `fastN`。
 
-**注意这是 `playUpdate`，不是 `Update`。** 只有播放中才会每帧跑，而且重置发生在帧末，
-所以**同一帧内**的所有触摸共用这一份状态；一旦跨帧就会清零。
+`playUpdate` 在播放中每帧运行。它先清零，再依次更新底轨、左侧和右侧，因此同一帧内的触点共享这一份状态。
 
 `CMP_RegionPad` 与 `CMP_RegionPiano` 的同名属性都转发到 `CMapPlayer` 单例，
 所以 Piano、左 Pad、右 Pad 共用同一份计数。`CMP_RegionMixer` 没有这三个属性，
 也不参与该 guard。
 
-#### 判定路径（早按一侧，`d = 音符时间 − 触摸时间 > 0`）
+#### 判定路径（提前或准时，`d = 音符时间 − 当前帧谱面时间 >= 0`）
 
 在外层 Miss 窗内，早按的 Perfect、Good 和 Miss 都要经过同一条件。
 当 `fastN > 0` 或 `slowN >= 1` 时，仅允许与 `hitFastTime` 同时刻的音符继续。
@@ -172,7 +170,7 @@ for (每个 touch T) {                    // CInput.getTouches
 ```c
 for (每个 touch T)
   for (每个音符 N)
-    d = N.m_time − 触摸时间;
+    d = N.m_time − 当前帧谱面时间;
     if (d >  MISS_TIME) break;
     if (d < −MISS_TIME) continue;
     if (位置不重叠)      continue;
@@ -181,16 +179,15 @@ for (每个 touch T)
 
 于是：
 
-1. 一次触摸的位置同时覆盖音符 A 和音符 B，且触摸帧时间略早于两个音符。
+1. 一次触摸的位置同时覆盖音符 A 和音符 B，且当前帧的谱面时间略早于两个音符。
 2. A 与 B 的时间差不为 0，但都落在 Perfect / Good 窗口内。
 3. 循环先处理 A。`fastN` 为 0 时 A 通过 guard，正常拿到 Perfect / Good，
    并写下 `hitFastTime = A.m_time`。
 4. 循环接着处理 B。此时 `fastN > 0` 且 `hitFastTime != B.m_time`，函数直接
    `return`，B 这一帧既不判也不消失，等它过期后自动 Miss。
 
-如果触摸时刻落在 A 与 B 之间，A 先走 Slow 分支并增加 `slowN`，B 的
-Fast 分支也会检查这个计数，可能同样被跳过。不同触摸采样即使在一个渲染帧内
-一起收到，也按各自记录的时间处理，同一采样的触点共享计数。
+如果帧时刻落在 A 与 B 之间，A 先走 Slow 分支并增加 `slowN`，B 的
+Fast 分支也会检查这个计数，可能同样被跳过。两颗都走晚按分支时仍可以在同一帧命中。
 
 所以体感就是：明明两个音符都按到了，第二个却 Miss。`checkHoldSingleHit` 共用
 同一组变量，Hold 和 Tap 之间也会互相干扰。
@@ -219,7 +216,9 @@ PERFECT~GOOD 之间」的音符对，全库合计 **29632 对**。这个机制�
 `checkHoldSingleHit` @ `0x146342c` 用同一套 `hitFastTime` / `hitCountFastN`，
 所以 Hold 和 Tap 之间也会互相干扰。
 
-本项目固定保持该 guard，不提供去除开关，行为与原版一致。
+Rynamix 默认按输入事件时间戳分组，每组共享提前命中的限制。手动开启「原版帧判定」后，
+同一游戏帧的触点统一使用当前谱面时间并共享这项限制。「重叠区底部优先」也默认关闭。
+回放使用播放时的判定设置。
 
 ### 音符类型
 

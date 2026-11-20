@@ -44,7 +44,9 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
       {"mirror", options.mirror},
       {"narrow", options.narrow},
       {"backgroundDisplay", backgroundDisplayValue(options.backgroundDisplay)},
-      {"autoMode", autoModeValue(options.autoplay.mode)}};
+      {"autoMode", autoModeValue(options.autoplay.mode)},
+      {"preferBottomInOverlap", options.preferBottomInOverlap},
+      {"originalFrameJudgment", options.originalFrameJudgment}};
 }
 void from_json(const nlohmann::json &data, GameOptions &options) {
   data.at("bleed").get_to(options.bleed);
@@ -54,5 +56,11 @@ void from_json(const nlohmann::json &data, GameOptions &options) {
       data.value("backgroundDisplay", std::string("bga")));
   options.autoplay.mode =
       parseAutoMode(data.value("autoMode", std::string("full")));
+  options.preferBottomInOverlap =
+      data.contains("preferBottomInOverlap")
+          ? data.at("preferBottomInOverlap").get<bool>()
+          : data.contains("preferClosestNote") &&
+                !data.at("preferClosestNote").get<bool>();
+  options.originalFrameJudgment = data.value("originalFrameJudgment", false);
 }
 } // namespace dnx
