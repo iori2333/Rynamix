@@ -114,13 +114,10 @@ ResultAction ResultsStage::draw(AppState &st) const {
                      ui::position(624, 320 + scoreBounds.height() / 2), cyan);
   label(draw, 650, scoreY, 82, white, scoreText, ui::titleFont);
   const std::array counts{score_.perfect, score_.good, score_.miss};
-  const std::array names{"PERFECT", "GOOD", "MISS"};
-  const std::array colors{IM_COL32(255, 221, 153, 255),
-                          IM_COL32(143, 237, 172, 255),
-                          IM_COL32(255, 133, 150, 255)};
   for (std::size_t i = 0; i < counts.size(); ++i) {
     const float x = 652 + static_cast<float>(i) * 184;
-    label(draw, x, 394, 15, colors[i], names[i], ui::titleFont);
+    const auto &judgment = ui::judgmentStyles[i];
+    label(draw, x, 394, 15, judgment.color, judgment.label, ui::titleFont);
     label(draw, x, 410, 35, white, std::to_string(counts[i]), ui::titleFont);
   }
   draw.AddLine(ui::position(652, 488), ui::position(1176, 488),

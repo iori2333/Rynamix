@@ -689,9 +689,23 @@ void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(16, 12));
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
   if (ImGui::BeginPopup("##replayScore")) {
-    ImGui::Text("Perfect   %d", best.perfect);
-    ImGui::Text("Good      %d", best.good);
-    ImGui::Text("Miss      %d", best.miss);
+    ImGui::PushFont(ui::titleFont, 22);
+    const std::array values{std::to_string(best.perfect),
+                            std::to_string(best.good), std::to_string(best.miss)};
+    float valueWidth = ui::unit(36);
+    for (const auto &value : values) {
+      valueWidth = std::max(valueWidth, ImGui::CalcTextSize(value.c_str()).x);
+    }
+    const float labelWidth = ImGui::CalcTextSize(ui::judgmentStyles.front().label).x;
+    const float right = ImGui::GetCursorPosX() + labelWidth + ui::unit(32) + valueWidth;
+    for (std::size_t i = 0; i < values.size(); ++i) {
+      const auto &judgment = ui::judgmentStyles[i];
+      ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(judgment.color), "%s",
+                         judgment.label);
+      ImGui::SameLine(right - ImGui::CalcTextSize(values[i].c_str()).x);
+      ImGui::TextUnformatted(values[i].c_str());
+    }
+    ImGui::PopFont();
     ImGui::EndPopup();
   }
   ImGui::PopStyleColor();

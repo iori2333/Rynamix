@@ -19,6 +19,15 @@ enum class Icon {
   Auto,
   Background
 };
+struct JudgmentStyle {
+  const char *label;
+  ImU32 color;
+};
+inline constexpr std::array judgmentStyles{
+    JudgmentStyle{"PERFECT", IM_COL32(255, 221, 153, 255)},
+    JudgmentStyle{"GOOD", IM_COL32(143, 237, 172, 255)},
+    JudgmentStyle{"MISS", IM_COL32(255, 133, 150, 255)},
+};
 struct TextBounds {
   float left, top, right, bottom;
   float width() const { return right - left; }
