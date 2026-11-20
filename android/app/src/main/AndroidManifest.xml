@@ -12,10 +12,12 @@
         android:hardwareAccelerated="true"
         android:label="Rynamix"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        <!-- SDL keeps one native game session per process. -->
         <activity
             android:name=".RynamixActivity"
             android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
