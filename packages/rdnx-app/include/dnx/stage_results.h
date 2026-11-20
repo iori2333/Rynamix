@@ -1,5 +1,6 @@
 #pragma once
-#include "dnx/particles.h"
+#include "dnx/grade_badge.h"
+#include "dnx/model.h"
 
 namespace dnx {
 struct AppState;
@@ -15,8 +16,7 @@ public:
 private:
   Score score_;
   bool failed_ = false;
-  Texture grade_, light_;
-  ParticleProfile glow_;
+  GradeBadge grade_;
   double elapsed_ = 0;
 };
 } // namespace dnx

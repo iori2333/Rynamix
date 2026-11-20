@@ -13,6 +13,7 @@ add_library(rdnx-app STATIC
   src/data/library_selection.cpp
   src/data/music_package.cpp
   src/data/note_geometry.cpp
+  src/data/replay.cpp
   src/data/settings.cpp
   src/game/app.cpp
   src/game/input.cpp
@@ -32,6 +33,7 @@ add_library(rdnx-app STATIC
   src/render/bga_mesh_scene.cpp
   src/render/bga_mesh_gpu.cpp
   src/render/frame_pacer.cpp
+  src/render/grade_badge.cpp
   src/render/hit_effects.cpp
   src/render/note_renderer.cpp
   src/render/particles.cpp
@@ -49,5 +51,5 @@ target_link_libraries(rdnx-app PUBLIC
   SDL3_mixer::SDL3_mixer
   imgui
 )
-target_link_libraries(rdnx-app PRIVATE glm::glm)
+target_link_libraries(rdnx-app PRIVATE glm::glm rdnx_sqlite rdnx_picosha2)
 rdnx_target_defaults(rdnx-app)

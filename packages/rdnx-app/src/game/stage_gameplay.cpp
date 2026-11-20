@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <span>
+#include <utility>
 
 namespace dnx {
 namespace {
@@ -220,7 +222,7 @@ void GameplayStage::enter(AppState &st) {
   loadHud(st);
   field_.load(st.render);
   judgments_.reset(st.chart, st.windows, st.effectiveAutoplayOptions(),
-                   !st.tutorial && st.settings.gameOptions.bleed);
+                   !st.tutorial && st.gameOptions().bleed);
   restart(st);
   const auto title =
       st.tutorial ? std::string("Rynamix - 基础教程")
@@ -237,8 +239,22 @@ void GameplayStage::restart(AppState &st) {
   mixerPointers_.fill(std::nullopt);
   st.audio.stop();
   seek(st, st.chart.timeOffset);
+  if (!st.tutorial && !st.replay && !st.developmentResult &&
+      !st.replayChart.sha256.empty() &&
+      st.effectiveAutoplayOptions().mode == AutoMode::Off) {
+    SDL_Time now = 0;
+    SDL_GetCurrentTime(&now);
+    recording_.emplace();
+    recording_->chart = st.replayChart;
+    recording_->chartSignature = replayChartSignature(st.chart, st.windows);
+    recording_->summary.playedAt = now / static_cast<SDL_Time>(SDL_NS_PER_MS);
+    recording_->options = st.gameOptions();
+    recording_->rate = st.gameRate();
+  }
 }
 void GameplayStage::seek(AppState &st, double bars) {
+  recording_.reset();
+  replayFrame_ = 0;
   st.nowBars = bars;
   if (st.audio.isLoaded()) {
     st.audio.seek(audioSeconds(bars, st.chart));
@@ -251,11 +267,22 @@ void GameplayStage::seek(AppState &st, double bars) {
 void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
   st.playing = false;
   ending_.begin(kind);
+  if (recording_) {
+    if (kind == EndingKind::Failed || judgments_.score().total == 0 ||
+        recording_->frames.empty()) {
+      recording_.reset();
+    } else {
+      const auto &score = judgments_.score();
+      recording_->summary.result = {score.value(), score.perfect, score.good,
+                                    score.miss, score.grade()};
+    }
+  }
   if (kind == EndingKind::Failed) {
     st.audio.playFailureSound();
   }
 }
 void GameplayStage::preview(AppState &st, DevelopmentResult result) {
+  recording_.reset();
   ending_.reset();
   audioFadeStarted_ = false;
   judgments_.preview(result);
@@ -288,7 +315,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
   }
 
   const auto touches = frameTouches(st.render, input, frameTime);
-  const double barsPerSecond = st.chart.barPerMin / 60.0 * st.playbackRate;
+  const double barsPerSecond = st.chart.barPerMin / 60.0 * st.gameRate();
   HitGuard guard;
   double sampleBars = st.nowBars;
   auto applyDecision = [&](NoteSide side, std::size_t index, const Note &note,
@@ -580,6 +607,28 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
   }
 }
 
+std::optional<Replay> GameplayStage::takeReplay() {
+  if (!ending_.active()) {
+    return std::nullopt;
+  }
+  return std::exchange(recording_, std::nullopt);
+}
+
+void GameplayStage::judgeFrame(AppState &st, const PointerInput &input,
+                               bool interactive, double dt, Uint64 frameTime) {
+  if (interactive) {
+    processInput(st, input, dt, frameTime);
+  }
+  for (const auto &event : judgments_.advance(st.nowBars)) {
+    if (event.result != Judgment::Miss && event.type != NoteType::Sub) {
+      st.audio.hitSound().play();
+    }
+  }
+  if (!st.playing) {
+    judgments_.advance(st.chart.lastNoteTime() + st.windows.miss + 1);
+  }
+}
+
 bool GameplayStage::update(AppState &st, const PointerInput &input,
                            bool interactive, double dt) {
   hud_.update(!st.playing && !ending_.active(), dt);
@@ -587,12 +636,12 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
     if (ending_.failed() && st.audio.isLoaded() && st.audio.isPlaying()) {
       st.nowBars = chartBars(st.audio.position(), st.chart);
     } else {
-      st.nowBars += dt * st.chart.barPerMin / 60 * st.playbackRate;
+      st.nowBars += dt * st.chart.barPerMin / 60 * st.gameRate();
     }
     field_.update(st.chart, st.nowBars, dt, st.settings, automaticMixers(st));
     if (!ending_.failed() && st.audio.isPlaying() && !audioFadeStarted_) {
       const double remaining =
-          (st.audio.duration() - st.audio.position()) / st.playbackRate;
+          (st.audio.duration() - st.audio.position()) / st.gameRate();
       if (remaining <= .7) {
         st.audio.fadeOut(remaining);
         audioFadeStarted_ = true;
@@ -615,29 +664,52 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
     st.nowBars = chartBars(
         st.playing ? st.audio.position() : st.audio.duration(), st.chart);
     const double remaining =
-        (st.audio.duration() - st.audio.position()) / st.playbackRate;
+        (st.audio.duration() - st.audio.position()) / st.gameRate();
     if (st.playing && remaining <= .7 && !audioFadeStarted_) {
       st.audio.fadeOut(remaining);
       audioFadeStarted_ = true;
     }
   } else {
-    st.nowBars += dt * st.chart.barPerMin / 60.0 * st.playbackRate;
+    st.nowBars += dt * st.chart.barPerMin / 60.0 * st.gameRate();
     if (st.nowBars > st.chart.lastNoteTime() + 1) {
       st.playing = false;
     }
   }
-  if (interactive) {
-    processInput(st, input, dt, frameTime);
+  if (st.replay) {
+    const double nowBars = st.nowBars;
+    const bool playing = st.playing;
+    const auto &frames = st.replay->frames;
+    // Only differences within a frame matter. Use the same origin even if the
+    // current app session is younger than a recorded input's delivery delay.
+    constexpr Uint64 replayClock = std::numeric_limits<Uint64>::max();
+    while (replayFrame_ < frames.size() &&
+           (!playing || frames[replayFrame_].bars <= nowBars)) {
+      const auto &frame = frames[replayFrame_++];
+      st.nowBars = frame.bars;
+      st.playing = frame.playing;
+      replayInput_.restoreFrame(frame.events, frame.active, replayClock);
+      judgeFrame(st, replayInput_, frame.interactive, frame.dt, replayClock);
+    }
+    st.nowBars = nowBars;
+    st.playing = playing && replayFrame_ < frames.size();
+  } else {
+    if (recording_ && recording_->frames.size() == maxReplayFrames) {
+      recording_.reset();
+    }
+    if (recording_) {
+      ReplayFrame frame{st.nowBars, dt, interactive, st.playing, {}, {}};
+      frame.events.assign(input.events().begin(), input.events().end());
+      frame.active.assign(input.active().begin(), input.active().end());
+      for (auto &event : frame.events) {
+        event.timestamp = event.timestamp && event.timestamp < frameTime
+                              ? frameTime - event.timestamp
+                              : 0;
+      }
+      recording_->frames.push_back(std::move(frame));
+    }
+    judgeFrame(st, input, interactive, dt, frameTime);
   }
   field_.update(st.chart, st.nowBars, dt, st.settings, automaticMixers(st));
-  for (const auto &event : judgments_.advance(st.nowBars)) {
-    if (event.result != Judgment::Miss && event.type != NoteType::Sub) {
-      st.audio.hitSound().play();
-    }
-  }
-  if (!st.playing) {
-    judgments_.advance(st.chart.lastNoteTime() + st.windows.miss + 1);
-  }
   if (st.tutorial) {
     // Keep the music's outro after the final exercise, without an ending
     // animation or result screen.
@@ -674,17 +746,17 @@ GameplayAction GameplayStage::draw(AppState &st) {
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
     notes_.draw(r, st.chart.notes, NoteSide::Center, st.layout, st.nowBars,
                 st.windows.perfect, st.settings, st.chart.barPerMin,
-                judgments_.track(NoteSide::Center), layer, st.playbackRate);
+                judgments_.track(NoteSide::Center), layer, st.gameRate());
     if (st.chart.leftRegion != RegionType::None) {
       notes_.draw(r, st.chart.notesLeft, NoteSide::Left, st.layout, st.nowBars,
                   st.windows.perfect, st.settings, st.chart.barPerMin,
-                  judgments_.track(NoteSide::Left), layer, st.playbackRate);
+                  judgments_.track(NoteSide::Left), layer, st.gameRate());
     }
     if (st.chart.rightRegion != RegionType::None) {
       notes_.draw(r, st.chart.notesRight, NoteSide::Right, st.layout,
                   st.nowBars, st.windows.perfect, st.settings,
                   st.chart.barPerMin, judgments_.track(NoteSide::Right), layer,
-                  st.playbackRate);
+                  st.gameRate());
     }
   }
   for (const auto layer : {HitEffectLayer::Flash, HitEffectLayer::Particles}) {
@@ -692,19 +764,19 @@ GameplayAction GameplayStage::draw(AppState &st) {
       field_.drawSliders(r, st.layout, st.chart, SliderLayer::Glow);
     }
     effects_.draw(r, st.chart.notes, NoteSide::Center, RegionType::None,
-                  st.layout, st.nowBars, barTime, st.playbackRate,
+                  st.layout, st.nowBars, barTime, st.gameRate(),
                   judgments_.track(NoteSide::Center), layer,
                   st.settings.particleDetail);
     if (st.chart.leftRegion != RegionType::None) {
       effects_.draw(r, st.chart.notesLeft, NoteSide::Left, st.chart.leftRegion,
-                    st.layout, st.nowBars, barTime, st.playbackRate,
+                    st.layout, st.nowBars, barTime, st.gameRate(),
                     judgments_.track(NoteSide::Left), layer,
                     st.settings.particleDetail);
     }
     if (st.chart.rightRegion != RegionType::None) {
       effects_.draw(r, st.chart.notesRight, NoteSide::Right,
                     st.chart.rightRegion, st.layout, st.nowBars, barTime,
-                    st.playbackRate, judgments_.track(NoteSide::Right), layer,
+                    st.gameRate(), judgments_.track(NoteSide::Right), layer,
                     st.settings.particleDetail);
     }
   }

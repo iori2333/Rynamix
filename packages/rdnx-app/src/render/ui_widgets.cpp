@@ -142,6 +142,14 @@ void icon(ImDrawList &draw, Icon type, ImVec2 c, float r, ImU32 color) {
     draw.PathStroke(color, 0, stroke);
     draw.AddTriangleFilled(p(-.37f, -.79f), p(-.51f, -.25f), p(-.91f, -.65f),
                            color);
+  } else if (type == Icon::Replay) {
+    draw.PathArcTo(c, r * .95f, -.35f * std::numbers::pi_v<float>,
+                   1.35f * std::numbers::pi_v<float>, 28);
+    draw.PathStroke(color, 0, stroke);
+    draw.AddTriangleFilled(p(-.43f, -.86f), p(-1.f, -.73f),
+                           p(-.6f, -.38f), color);
+    draw.AddTriangleFilled(p(-.28f, -.43f), p(.47f, 0), p(-.28f, .43f),
+                           color);
   } else if (type == Icon::Play) {
     draw.AddTriangleFilled(p(-.48f, -.72f), p(.75f, 0), p(-.48f, .72f), color);
   } else if (type == Icon::Sort) {

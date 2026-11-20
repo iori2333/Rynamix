@@ -5,6 +5,7 @@
 #include "dnx/hit_effects.h"
 #include "dnx/input.h"
 #include "dnx/note_renderer.h"
+#include "dnx/replay.h"
 #include <array>
 #include <optional>
 
@@ -19,6 +20,7 @@ public:
   void restart(AppState &state);
   void seek(AppState &state, double bars);
   void preview(AppState &state, DevelopmentResult result);
+  std::optional<Replay> takeReplay();
   bool finishing() const { return ending_.active(); }
   const JudgmentRun &judgments() const { return judgments_; }
 
@@ -34,6 +36,8 @@ private:
   void processInput(AppState &state, const PointerInput &input, double dt,
                     Uint64 frameTime);
   void beginEnding(AppState &state, EndingKind kind);
+  void judgeFrame(AppState &state, const PointerInput &input, bool interactive,
+                  double dt, Uint64 frameTime);
   NoteRenderer notes_;
   FieldRenderer field_;
   HitEffects effects_;
@@ -44,5 +48,8 @@ private:
   std::array<std::optional<PointerInput::Id>, 2> mixerPointers_;
   bool hudLoaded_ = false;
   bool audioFadeStarted_ = false;
+  std::optional<Replay> recording_;
+  std::size_t replayFrame_ = 0;
+  PointerInput replayInput_;
 };
 } // namespace dnx

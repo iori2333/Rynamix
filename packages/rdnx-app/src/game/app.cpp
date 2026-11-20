@@ -149,25 +149,23 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   if (state_.tutorial) {
     leaveTutorial();
   }
-  auto chart = loadChart(state_.library.resolve(song, ref.file));
+  const auto bytes = resources().read(state_.library.resolve(song, ref.file));
+  const ReplayChart replayChart{state_.library.songKey(song), song.id, ref.mapId,
+                                 replayChartHash(bytes), ref.difficulty};
+  auto chart = parseChart(bytes);
   const float authoredOffset = chart.timeOffset;
   chart.timeOffset =
       state_.calibration.offsetFor(chart.songId, chart.mapId, authoredOffset);
   std::println(stderr, "timing: {} offset {:.6f} -> {:.6f} bars", chart.mapId,
                authoredOffset, chart.timeOffset);
-  if (state_.settings.gameOptions.mirror) {
+  if (state_.gameOptions().mirror) {
     for (auto &note : chart.notes) {
       note.position = 5.f - note.position - note.width;
     }
     std::swap(chart.notesLeft, chart.notesRight);
     std::swap(chart.leftRegion, chart.rightRegion);
   }
-  applyNarrow(chart, state_.settings.gameOptions.narrow);
-  state_.chart = std::move(chart);
-  state_.chart.songName = song.name;
-  state_.chart.difficulty = ref.difficulty;
-  state_.chart.level = ref.level;
-  state_.chart.bpm = ref.media.bpm;
+  applyNarrow(chart, state_.gameOptions().narrow);
 
   // Judge windows follow the chart's own LevelName, exactly as
   // CMapPlayer.<load>d__105::MoveNext does.
@@ -181,7 +179,20 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   } else if (ref.difficulty == "GIGA") {
     lv = LevelName::Giga;
   }
-  state_.windows = JudgeWindows::forLevel(lv);
+  const auto windows = JudgeWindows::forLevel(lv);
+  if (state_.replay &&
+      (state_.replay->chart != replayChart ||
+       replayChartSignature(chart, windows) != state_.replay->chartSignature)) {
+    return false;
+  }
+  state_.chart = std::move(chart);
+  state_.chart.mapId = ref.mapId;
+  state_.chart.songName = song.name;
+  state_.chart.difficulty = ref.difficulty;
+  state_.chart.level = ref.level;
+  state_.chart.bpm = ref.media.bpm;
+  state_.windows = windows;
+  state_.replayChart = replayChart;
 
   state_.chartLoaded = true;
   state_.currentSong = songIndex;
@@ -189,7 +200,7 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
 
   if (!ref.media.audio.empty()) {
     state_.audio.load(state_.library.resolve(song, ref.media.audio));
-    state_.audio.setRate(state_.playbackRate);
+    state_.audio.setRate(state_.gameRate());
   } else {
     state_.audio.unload();
   }
@@ -238,6 +249,36 @@ void App::restartPlayback() {
   state_.audio.play();
 }
 void App::startSelected() { requestStage(1, Entry::Selection); }
+std::filesystem::path App::replayDatabase() const {
+  return settingsPath_.parent_path() / "replays.sqlite3";
+}
+ReplayChart App::replayChartFor(const SongEntry &song, const ChartRef &ref) const {
+  return {state_.library.songKey(song), song.id, ref.mapId,
+          replayChartHash(resources().read(state_.library.resolve(song, ref.file))),
+          ref.difficulty};
+}
+std::vector<ReplaySummary> App::replaysFor(const ReplayChart &chart) const {
+  return listReplays(replayDatabase(), chart);
+}
+std::optional<Replay> App::replayFor(const ReplayChart &chart, std::int64_t id) const {
+  return loadReplay(replayDatabase(), chart, id);
+}
+bool App::startReplay(Replay replay) {
+  if (stage_ != 0 || transition_.active() || replay.frames.empty() ||
+      select_->selectedLibraryIndex() < 0) {
+    return false;
+  }
+  const auto &song = state_.library.songs[select_->selectedLibraryIndex()];
+  const auto &ref = song.charts[select_->selectedChartIndex()];
+  if (state_.library.songKey(song) != replay.chart.songKey ||
+      ref.mapId != replay.chart.chartId || ref.difficulty != replay.chart.difficulty) {
+    return false;
+  }
+  state_.replayError.clear();
+  pendingReplay_ = std::move(replay);
+  requestStage(1, Entry::Replay);
+  return true;
+}
 void App::startTutorial() {
   if (stage_ == 2 && !transition_.active()) {
     saveSettings();
@@ -282,7 +323,7 @@ void App::requestStage(int which, Entry entry) {
         state_.library.songs[state_.currentSong]
             .charts[state_.currentChart]
             .media;
-    transitionSourceDisplay_ = state_.settings.gameOptions.backgroundDisplay;
+    transitionSourceDisplay_ = state_.gameOptions().backgroundDisplay;
     if (transitionSourceDisplay_ == BackgroundDisplay::Bga &&
         !media.bga.empty()) {
       returningBga_ = state_.library.resolve(
@@ -296,10 +337,23 @@ void App::requestStage(int which, Entry entry) {
   }
 }
 void App::commitStage() {
-  if (pendingEntry_ == Entry::Selection && !loadSelectedChart()) {
+  if (pendingEntry_ == Entry::Replay) {
+    const int index = select_->selectedLibraryIndex();
+    state_.replay = std::exchange(pendingReplay_, std::nullopt);
+    if (!loadChartAt(index, select_->selectedChartIndex())) {
+      state_.replay.reset();
+      state_.replayError = "谱面已更新或不可用，无法播放此回放";
+      pendingStage_ = 0;
+    }
+  } else if (pendingEntry_ == Entry::Selection && !loadSelectedChart()) {
     pendingStage_ = 0;
   } else if (pendingEntry_ == Entry::Retry) {
-    loadChartAt(state_.currentSong, state_.currentChart);
+    if (!loadChartAt(state_.currentSong, state_.currentChart)) {
+      if (state_.replay) {
+        state_.replayError = "谱面已更新或不可用，无法播放此回放";
+      }
+      pendingStage_ = 0;
+    }
   } else if (pendingEntry_ == Entry::Tutorial) {
     loadTutorial();
   }
@@ -358,10 +412,19 @@ void App::applyStage(int which) {
   }
   stage_ = which;
   if (stage_ == 0) {
+    state_.replay.reset();
     state_.playing = false;
     state_.audio.pause();
     select_->enter(state_);
   } else if (stage_ == 3) {
+    if (auto replay = gameplay_->takeReplay()) {
+      try {
+        saveReplay(replayDatabase(), *replay);
+      } catch (const std::exception &error) {
+        std::println(stderr, "save replay: {}", error.what());
+        state_.replayError = "无法保存回放";
+      }
+    }
     results_->enter(state_, gameplay_->judgments().score(),
                     gameplay_->judgments().failed());
   } else {
@@ -370,7 +433,7 @@ void App::applyStage(int which) {
       const auto &song = state_.library.songs[state_.currentSong];
       const auto &media = song.charts[state_.currentChart].media;
       const bool useBga =
-          state_.settings.gameOptions.backgroundDisplay ==
+          state_.gameOptions().backgroundDisplay ==
               BackgroundDisplay::Bga &&
           !media.bga.empty();
       presentation_.prepareBga(
@@ -436,7 +499,7 @@ void App::drawFrame() {
     const auto &media = song.charts[chartIndex].media;
     const bool gameplayBackground = stage_ == 1;
     const bool useBga = gameplayBackground &&
-                        state_.settings.gameOptions.backgroundDisplay ==
+                        state_.gameOptions().backgroundDisplay ==
                             BackgroundDisplay::Bga &&
                         !media.bga.empty();
     const bool enteringGameplay = stage_ == 1 && pendingStage_ == 1 &&
@@ -445,12 +508,12 @@ void App::drawFrame() {
                       transition_.active();
     if (!media.cover.empty() &&
         (!gameplayBackground ||
-         ((state_.settings.gameOptions.backgroundDisplay !=
+         ((state_.gameOptions().backgroundDisplay !=
                BackgroundDisplay::Off &&
            !useBga) ||
           (enteringGameplay &&
            (useBga ||
-            state_.settings.gameOptions.backgroundDisplay ==
+            state_.gameOptions().backgroundDisplay ==
                 BackgroundDisplay::Off))))) {
       cover = state_.library.resolve(song, media.cover);
     }
@@ -462,7 +525,7 @@ void App::drawFrame() {
     }
     if (enteringGameplay &&
         (useBga ||
-         state_.settings.gameOptions.backgroundDisplay ==
+         state_.gameOptions().backgroundDisplay ==
              BackgroundDisplay::Off)) {
       coverOpacity =
           transition_.fadingIn() ? 1 - transition_.opacity() : 1;

@@ -1,11 +1,8 @@
 #include "dnx/stage_results.h"
 #include "dnx/app_state.h"
-#include "dnx/json.h"
-#include "dnx/resources.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <cfloat>
-#include <cmath>
 #include <format>
 
 namespace dnx {
@@ -40,12 +37,7 @@ void ResultsStage::enter(AppState &st, const Score &score, bool failed) {
   failed_ = failed;
   score_ = score;
   elapsed_ = 0;
-  grade_ = st.render.loadImage(gameAssets / "images/hud" /
-                               std::format("grade_{}.png", score.grade()));
-  light_ = st.render.loadImage(gameAssets / "images/hud" / "grade_light.png");
-  const auto profiles =
-      readJson(gameAssets / "data/hud" / "grade_effects.json");
-  glow_ = ParticleProfile::read(profiles.at(std::string(1, score.grade())));
+  grade_.load(st.render, score.grade());
   st.playing = false;
   if (failed_) {
     st.audio.unload();
@@ -57,19 +49,7 @@ void ResultsStage::enter(AppState &st, const Score &score, bool failed) {
 }
 void ResultsStage::update(double dt) { elapsed_ += dt; }
 ResultAction ResultsStage::draw(AppState &st) const {
-  auto &r = st.render;
-  // Sharedassets2 GradeLight: prewarmed continuous emission, original additive
-  // material.
-  SDL_SetTextureBlendMode(light_.tex, SDL_BLENDMODE_ADD);
-  const double time = elapsed_ + glow_.maxLife;
-  const int last = static_cast<int>(std::floor(time * glow_.emission));
-  const int first = std::max(
-      0, static_cast<int>(std::floor((time - glow_.maxLife) * glow_.emission)));
-  for (int i = first; i <= last; ++i) {
-    glow_.draw(r, light_, static_cast<float>(time - i / glow_.emission),
-               static_cast<unsigned>(i + 17), {-465, 15}, {.8f, .8f}, .8f);
-  }
-  r.drawTexture(grade_, 150, 192, 360, 360);
+  grade_.draw(st.render, {330, 372}, 360, elapsed_);
 
   ImGui::SetNextWindowPos(ui::safeOrigin);
   ImGui::SetNextWindowSize(ui::safeSize);
@@ -79,10 +59,12 @@ ResultAction ResultsStage::draw(AppState &st) const {
                    ImGuiWindowFlags_NoScrollWithMouse);
   auto &draw = *ImGui::GetWindowDrawList();
   std::string autoStatus;
-  if (st.developmentResult) {
+  if (st.replay) {
+    autoStatus = "REPLAY";
+  } else if (st.developmentResult) {
     autoStatus = "DEV PREVIEW";
-  } else if (st.settings.gameOptions.autoplay.mode != AutoMode::Off) {
-    autoStatus = autoModeName(st.settings.gameOptions.autoplay.mode);
+  } else if (st.gameOptions().autoplay.mode != AutoMode::Off) {
+    autoStatus = autoModeName(st.gameOptions().autoplay.mode);
   }
   constexpr float headerCenter = 56;
   label(draw, 72, centeredTop("演奏结算", 24, headerCenter), 24, white,
@@ -158,14 +140,14 @@ ResultAction ResultsStage::draw(AppState &st) const {
     }
     options += name;
   };
-  if (st.settings.gameOptions.mirror) {
+  if (st.gameOptions().mirror) {
     appendMode("MIRROR");
   }
-  if (st.settings.gameOptions.narrow != NarrowMode::Off) {
+  if (st.gameOptions().narrow != NarrowMode::Off) {
     appendMode(
-        std::format("NARROW {}", narrowName(st.settings.gameOptions.narrow)));
+        std::format("NARROW {}", narrowName(st.gameOptions().narrow)));
   }
-  if (st.settings.gameOptions.bleed) {
+  if (st.gameOptions().bleed) {
     appendMode("BLEED");
   }
   if (!options.empty()) {

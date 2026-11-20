@@ -10,6 +10,7 @@ enum class Icon {
   Back,
   Forward,
   Retry,
+  Replay,
   Play,
   Sort,
   Narrow,

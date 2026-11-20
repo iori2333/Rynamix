@@ -1,7 +1,9 @@
 // Song select: pick a song, then a difficulty, using the library index.
 #pragma once
 
+#include "dnx/grade_badge.h"
 #include "dnx/library_selection.h"
+#include "dnx/replay.h"
 #include "dnx/resources.h"
 #include <array>
 #include <string>
@@ -49,13 +51,16 @@ private:
   bool drawDifficulties(const SongEntry &song, float width);
   bool drawGameOptions(GameOptions &options, float width, bool hasBga);
   bool drawPreview(App &app);
+  void drawBestReplay(Renderer &renderer, float footerY, float playHeight,
+                      float availableWidth);
+  void drawReplayMenu(App &app, ImVec2 anchor);
   void rebuildFilter(AppState &st);
   void reorder(AppState &st);
   void loadSelection(AppState &st, double fadeIn = 0);
 
   int song_ = 0;  // index into visible_
   int chart_ = 0; // index into the song's charts
-  float anim_ = 0;
+  double elapsed_ = 0;
 
   SongOrder order_ = SongOrder::Dynamix;
   bool ascending_ = false;
@@ -67,6 +72,11 @@ private:
   std::array<char, 256> search_{};
   bool scrollToSelection_ = false;
   ResourceId previewPath_;
+  ReplayChart replayChart_;
+  std::vector<ReplaySummary> replays_;
+  GradeBadge replayGrade_;
+  int bestReplaySong_ = -1;
+  int bestReplayChart_ = -1;
 };
 
 } // namespace dnx

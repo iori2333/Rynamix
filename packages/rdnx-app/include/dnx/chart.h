@@ -2,8 +2,10 @@
 #pragma once
 
 #include "dnx/resources.h"
+#include <cstdint>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -65,5 +67,6 @@ Library
 loadLibrary(const ResourceId &indexFile = ResourceId("packages/index.json"));
 
 Chart loadChart(const ResourceId &jsonPath);
+Chart parseChart(std::span<const std::uint8_t> bytes);
 
 } // namespace dnx

@@ -87,7 +87,10 @@ Library loadLibrary(const ResourceId &indexFile) {
 }
 
 Chart loadChart(const ResourceId &file) {
-  const auto data = readJson(file);
+  return parseChart(resources().read(file));
+}
+Chart parseChart(std::span<const std::uint8_t> bytes) {
+  const auto data = nlohmann::json::parse(bytes.begin(), bytes.end());
   Chart chart;
   data.at("song").get_to(chart.songName);
   data.at("songId").get_to(chart.songId);

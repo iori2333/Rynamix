@@ -76,6 +76,16 @@ bool PointerInput::processEvent(const SDL_Event &event,
   return true;
 }
 
+void PointerInput::restoreFrame(std::span<const Event> events,
+                                std::span<const Pointer> active,
+                                Uint64 frameTime) {
+  events_.assign(events.begin(), events.end());
+  active_.assign(active.begin(), active.end());
+  for (auto &event : events_) {
+    event.timestamp = frameTime - std::min(frameTime, event.timestamp);
+  }
+}
+
 bool PointerInput::pressedInside(float x, float y, float width,
                                  float height) const {
   return std::ranges::any_of(events_, [&](const Event &event) {

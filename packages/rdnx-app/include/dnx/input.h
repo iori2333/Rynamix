@@ -37,6 +37,8 @@ public:
   };
 
   bool processEvent(const SDL_Event &event, const Renderer &renderer);
+  void restoreFrame(std::span<const Event> events,
+                    std::span<const Pointer> active, Uint64 frameTime);
   void beginFrame() { events_.clear(); }
   void reset() {
     events_.clear();

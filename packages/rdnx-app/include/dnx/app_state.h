@@ -5,7 +5,9 @@
 #include "dnx/chart.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
+#include "dnx/replay.h"
 #include "dnx/settings.h"
+#include <optional>
 
 namespace dnx {
 
@@ -31,14 +33,19 @@ struct AppState {
 
   ViewerSettings settings;
   bool developmentResult = false;
+  ReplayChart replayChart;
+  std::optional<Replay> replay;
+  std::string replayError;
 
   int currentSong = -1;
   int currentChart = -1;
 
+  const GameOptions &gameOptions() const {
+    return replay ? replay->options : settings.gameOptions;
+  }
+  double gameRate() const { return replay ? replay->rate : playbackRate; }
   AutoPlayOptions effectiveAutoplayOptions() const {
-    AutoPlayOptions forced;
-    forced.mode = AutoMode::FullAuto;
-    return tutorial ? forced : settings.gameOptions.autoplay;
+    return tutorial ? AutoPlayOptions{AutoMode::FullAuto} : gameOptions().autoplay;
   }
 };
 

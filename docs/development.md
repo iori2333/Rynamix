@@ -58,6 +58,10 @@ Windows 和 Android 已接入构建，Android 的 Activity 和 APK 打包位于 
 
 菜单由 `TouchUi` 统一处理 SDL 触摸事件。可滚动的 ImGui 子窗口和弹层自动支持拖动与惯性，应用不需要在每页实现滚动手势。滑块在绘制后登记其命中区域，手指横拖调值，纵拖滚动所在窗口。新控件应沿用安全区坐标与共用的触控尺寸；曲目详情和设置的主要操作留在滚动区外。
 
+回放数据库 `replays.sqlite3` 位于设置文件旁。SQLite 3.54.1 使用官方公共领域 amalgamation，谱面原始文件的 SHA-256 由 PicoSHA2（MIT，版本 `161cb3fc`）计算。索引按包限定的曲目 ID、谱面 ID、SHA-256 和难度查分数。每个匹配组合独立保留五条，旧版谱面和发生 ID 冲突的第三方谱面记录仍可留在库中。元数据查询无需加载输入，选中某一条后才读取版本化输入数据。
+
+CMake 在首次配置时通过 `FetchContent` 下载 SQLite 与 PicoSHA2，并校验源码归档的 SHA-256。同一个构建目录会复用下载缓存。离线构建可通过 `FETCHCONTENT_SOURCE_DIR_RDNX_SQLITE_SOURCE` 和 `FETCHCONTENT_SOURCE_DIR_RDNX_PICOSHA2_SOURCE` 指定已解压的源码目录。
+
 ## 资源与验证
 
 原始与提取素材保留在根 `assets/`，`tools/assets/prepare.py` 复制整理到 `assets/v1/`。发布时由 `pack-assets` 按运行时清单和选定曲目收集依赖，生成 `build/bin/resources.rpak`。

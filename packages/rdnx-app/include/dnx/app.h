@@ -66,6 +66,10 @@ public:
   void togglePlayback();
   void restartPlayback();
   void startSelected();
+  bool startReplay(Replay replay);
+  ReplayChart replayChartFor(const SongEntry &song, const ChartRef &ref) const;
+  std::vector<ReplaySummary> replaysFor(const ReplayChart &chart) const;
+  std::optional<Replay> replayFor(const ReplayChart &chart, std::int64_t id) const;
   void startTutorial();
   void retryResult();
   void previewResult(DevelopmentResult result, bool skipAnimation = false);
@@ -75,7 +79,7 @@ public:
   void setStage(int which);
 
 private:
-  enum class Entry { Current, Selection, Retry, Tutorial };
+  enum class Entry { Current, Selection, Retry, Tutorial, Replay };
   void loadTutorial();
   void leaveTutorial();
   void requestStage(int which, Entry entry = Entry::Current);
@@ -88,6 +92,7 @@ private:
   void processEvents();
   void handleLifecycle(platform::LifecycleEvent event);
   void runLoop(std::optional<double> seconds);
+  std::filesystem::path replayDatabase() const;
 
   AppState state_;
   std::unique_ptr<SongSelectStage> select_;
@@ -100,6 +105,7 @@ private:
   ScenePresentation presentation_;
   int pendingStage_ = 0;
   Entry pendingEntry_ = Entry::Current;
+  std::optional<Replay> pendingReplay_;
   BackgroundDisplay transitionSourceDisplay_ = BackgroundDisplay::Image;
   ResourceId returningBga_;
   Interface interface_;

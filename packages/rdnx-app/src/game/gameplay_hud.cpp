@@ -152,7 +152,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   constexpr auto muted = IM_COL32(163, 188, 201, 255);
   const auto canvas = gameplayCanvas(st.render);
   hudGradient(draw, canvas, 0, 1280, {0, 0, 0, 144 / 255.f});
-  if (!st.tutorial && st.settings.gameOptions.bleed) {
+  if (!st.tutorial && st.gameOptions().bleed) {
     const float halfWidth = 640 * health.fraction();
     hudGradient(draw, canvas, 640 - halfWidth, 640 + halfWidth,
                 {210 / 255.f, 24 / 255.f, 38 / 255.f, 96 / 255.f},
@@ -216,20 +216,22 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   };
   if (st.tutorial) {
     appendStatus("TUTORIAL", muted);
-  } else if (st.settings.gameOptions.autoplay.mode != AutoMode::Off) {
-    appendStatus(autoModeName(st.settings.gameOptions.autoplay.mode),
+  } else if (st.replay) {
+    appendStatus("REPLAY", IM_COL32(255, 211, 112, 255));
+  } else if (st.gameOptions().autoplay.mode != AutoMode::Off) {
+    appendStatus(autoModeName(st.gameOptions().autoplay.mode),
                  IM_COL32(255, 211, 112, 255));
   }
   std::string modifiers;
-  if (!st.tutorial && st.settings.gameOptions.mirror) {
+  if (!st.tutorial && st.gameOptions().mirror) {
     modifiers = "MIRROR";
   }
-  if (!st.tutorial && st.settings.gameOptions.narrow != NarrowMode::Off) {
+  if (!st.tutorial && st.gameOptions().narrow != NarrowMode::Off) {
     if (!modifiers.empty()) {
       modifiers += "   /   ";
     }
     modifiers +=
-        std::format("NARROW {}", narrowName(st.settings.gameOptions.narrow));
+        std::format("NARROW {}", narrowName(st.gameOptions().narrow));
   }
   if (!modifiers.empty()) {
     appendStatus(std::move(modifiers), white);

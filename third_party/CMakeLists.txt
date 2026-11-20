@@ -1,5 +1,36 @@
 set(BUILD_TESTING OFF)
 
+# Replay dependencies, shared by the desktop and Android builds.
+include(FetchContent)
+FetchContent_Declare(
+  rdnx_sqlite_source
+  URL https://sqlite.org/2026/sqlite-amalgamation-3540100.zip
+  URL_HASH SHA256=0a9c8e34352dad46006aa82836d5383bff9dc6bc9ce5a60553c05aa30e6ad1f9
+  TLS_VERIFY TRUE
+  DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+)
+FetchContent_Declare(
+  rdnx_picosha2_source
+  URL https://codeload.github.com/okdshin/PicoSHA2/tar.gz/161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29
+  URL_HASH SHA256=6cf473a00c98298d3ddee0aed853e3c799791f49dbc01c996ea46cb248e85802
+  TLS_VERIFY TRUE
+  DOWNLOAD_EXTRACT_TIMESTAMP FALSE
+  # PicoSHA2 is header-only; skip the upstream examples and tests.
+  SOURCE_SUBDIR include
+)
+FetchContent_MakeAvailable(rdnx_sqlite_source rdnx_picosha2_source)
+
+find_package(Threads REQUIRED)
+add_library(rdnx_sqlite STATIC "${rdnx_sqlite_source_SOURCE_DIR}/sqlite3.c")
+target_include_directories(rdnx_sqlite SYSTEM PUBLIC "${rdnx_sqlite_source_SOURCE_DIR}")
+target_compile_definitions(rdnx_sqlite PRIVATE SQLITE_OMIT_LOAD_EXTENSION)
+target_link_libraries(rdnx_sqlite PRIVATE Threads::Threads)
+if(UNIX)
+  target_link_libraries(rdnx_sqlite PRIVATE m)
+endif()
+add_library(rdnx_picosha2 INTERFACE)
+target_include_directories(rdnx_picosha2 SYSTEM INTERFACE "${rdnx_picosha2_source_SOURCE_DIR}")
+
 # ---------------------------------------------------------------- SDL3
 # Built from source as a subproject so no package manager is required.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <print>
 #include <string>
 
 namespace dnx {
@@ -35,6 +36,7 @@ void SongSelectStage::restoreSelection(AppState &st) {
 }
 
 void SongSelectStage::enter(AppState &st) {
+  bestReplaySong_ = -1;
   rebuildFilter(st);
   if (st.currentSong >= 0) {
     const auto current = std::ranges::find(visible_, st.currentSong);
@@ -117,7 +119,7 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
 }
 
 void SongSelectStage::update(AppState &st, double dt) {
-  anim_ += static_cast<float>(dt);
+  elapsed_ += dt;
 }
 
 bool SongSelectStage::draw(App &app) {
@@ -605,6 +607,18 @@ bool SongSelectStage::drawPreview(App &app) {
     loadSelection(st);
   }
   const auto &selectedChart = song.charts[chart_];
+  if (bestReplaySong_ != selectedLibraryIndex() || bestReplayChart_ != chart_) {
+    bestReplaySong_ = selectedLibraryIndex();
+    bestReplayChart_ = chart_;
+    replays_.clear();
+    try {
+      replayChart_ = app.replayChartFor(song, selectedChart);
+      replays_ = app.replaysFor(replayChart_);
+    } catch (const std::exception &error) {
+      std::println(stderr, "load replay list: {}", error.what());
+      st.replayError = "无法读取回放";
+    }
+  }
   if (drawGameOptions(st.settings.gameOptions, width,
                       !selectedChart.media.bga.empty())) {
     app.saveSettings();
@@ -613,11 +627,129 @@ bool SongSelectStage::drawPreview(App &app) {
     ImGui::EndChild();
   }
   const ImVec2 playSize{ui::unit(240), playHeight};
-  ImGui::SetCursorPos(
-      {ImGui::GetWindowWidth() - ui::unit(32) - playSize.x, footerY});
+  const float playX = ImGui::GetWindowWidth() - ui::unit(32) - playSize.x;
+  const float replayX = playX - playHeight - ui::unit(12);
+  drawBestReplay(st.render, footerY, playHeight, replayX - ui::unit(44));
+  ImGui::SetCursorPos({replayX, footerY});
+  const float top = ImGui::GetCursorScreenPos().y;
+  if (ui::iconButton("##replays", ui::Icon::Replay, {playHeight, playHeight})) {
+    ImGui::OpenPopup("##replayMenu");
+  }
+  ImGui::SetItemTooltip("演奏回放");
+  drawReplayMenu(app, {ImGui::GetWindowPos().x + playX + playSize.x,
+                       top - ui::unit(8)});
+  ImGui::SetCursorPos({playX, footerY});
   play = ui::playButton(playSize);
+  if (!ImGui::IsPopupOpen("##replayMenu") && !st.replayError.empty()) {
+    ImGui::SetCursorPos({ui::unit(32), footerY - ui::unit(25)});
+    ImGui::TextUnformatted(st.replayError.c_str());
+  }
   ImGui::EndChild();
   return play;
+}
+
+void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
+                                     float playHeight, float availableWidth) {
+  if (replays_.empty() || availableWidth <= 0) {
+    return;
+  }
+  const auto &best = replays_.front().result;
+
+  ImGui::SetCursorPos({ui::unit(32), footerY});
+  const auto position = ImGui::GetCursorScreenPos();
+  const ImVec2 size{std::min(availableWidth, ui::unit(216)), playHeight};
+  if (ImGui::InvisibleButton("##bestReplay", size)) {
+    ImGui::OpenPopup("##replayScore");
+  }
+  const float scale = std::min(1.f, size.x / ui::unit(192));
+  const float badgeSize = ui::unit(44 * scale);
+  const float centerY = position.y + size.y / 2;
+  replayGrade_.load(renderer, best.grade);
+  Point center;
+  float right;
+  if (SDL_RenderCoordinatesFromWindow(renderer.handle(),
+                                      position.x + badgeSize / 2, centerY,
+                                      &center.x, &center.y) &&
+      SDL_RenderCoordinatesFromWindow(renderer.handle(), position.x + badgeSize,
+                                      centerY, &right, nullptr)) {
+    replayGrade_.draw(renderer, center, 2 * (right - center.x), elapsed_);
+  }
+  const auto score = std::format("{:07d}", best.score);
+  const float fontSize = 30 * scale;
+  const auto bounds = ui::textBounds(score, fontSize, ui::titleFont);
+  const auto color = replayGrade_.textColor();
+  ImGui::GetWindowDrawList()->AddText(
+      ui::titleFont, ui::unit(fontSize),
+      {position.x + ui::unit(52 * scale - bounds.left),
+       centerY - ui::unit((bounds.top + bounds.bottom) / 2)},
+      IM_COL32(color.r, color.g, color.b, color.a), score.c_str());
+
+  ImGui::SetNextWindowPos({position.x, position.y - ui::unit(8)},
+                          ImGuiCond_Appearing, {0, 1});
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(16, 12));
+  ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
+  if (ImGui::BeginPopup("##replayScore")) {
+    ImGui::Text("Perfect   %d", best.perfect);
+    ImGui::Text("Good      %d", best.good);
+    ImGui::Text("Miss      %d", best.miss);
+    ImGui::EndPopup();
+  }
+  ImGui::PopStyleColor();
+  ImGui::PopStyleVar();
+}
+
+void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
+  const float width = ui::unit(400);
+  ImGui::SetNextWindowPos(anchor, ImGuiCond_Appearing, {1, 1});
+  ImGui::SetNextWindowSizeConstraints({width, 0},
+                                      {width, anchor.y - ui::safeOrigin.y});
+  // ImGui truncates the constrained size before comparing it with the padding.
+  const auto padding = ui::size(14, 12);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                      {std::round(padding.x), std::round(padding.y)});
+  ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
+  if (ImGui::BeginPopup("##replayMenu")) {
+    ImGui::TextUnformatted("演奏回放");
+    const auto &error = app.state().replayError;
+    if (replays_.empty() && !error.empty()) {
+      ImGui::TextUnformatted(error.c_str());
+    } else if (replays_.empty()) {
+      ImGui::TextDisabled("该难度还没有手动通关回放");
+    } else {
+      ImGui::TextDisabled("最高分 %07d", replays_.front().result.score);
+      for (std::size_t i = 0; i < replays_.size(); ++i) {
+        const auto &replay = replays_[i];
+        SDL_DateTime date{};
+        const auto when =
+            SDL_TimeToDateTime(
+                replay.playedAt * static_cast<SDL_Time>(SDL_NS_PER_MS), &date, true)
+              ? std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", date.year,
+                            date.month, date.day, date.hour, date.minute, date.second)
+              : std::string("未知时间");
+        const auto label = std::format("{}   {:07d}\n{}", replay.result.grade,
+                                        replay.result.score, when);
+        ImGui::PushID(static_cast<int>(i));
+        const bool pressed = ImGui::Selectable(label.c_str(), false, 0,
+                                               {0, ui::target(58)});
+        ImGui::PopID();
+        if (pressed) {
+          try {
+            auto input = app.replayFor(replayChart_, replay.id);
+            if (!input || !app.startReplay(std::move(*input))) {
+              app.state().replayError = "此回放已不可用";
+            }
+          } catch (const std::exception &error) {
+            std::println(stderr, "load replay: {}", error.what());
+            app.state().replayError = "无法读取回放";
+          }
+          break;
+        }
+      }
+    }
+    ImGui::EndPopup();
+  }
+  ImGui::PopStyleColor();
+  ImGui::PopStyleVar();
 }
 
 } // namespace dnx
