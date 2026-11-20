@@ -51,8 +51,8 @@ void ResultsStage::update(double dt) { elapsed_ += dt; }
 ResultAction ResultsStage::draw(AppState &st) const {
   grade_.draw(st.render, {330, 372}, 360, elapsed_);
 
-  ImGui::SetNextWindowPos(ui::safeOrigin);
-  ImGui::SetNextWindowSize(ui::safeSize);
+  ImGui::SetNextWindowPos(ui::canvasOrigin);
+  ImGui::SetNextWindowSize(ui::canvasSize);
   ImGui::SetNextWindowScroll({0, 0});
   ImGui::Begin("##results", nullptr,
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar |

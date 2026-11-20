@@ -332,7 +332,7 @@ int main(int argc, char **argv) try {
   app.runFor(.1);
   expect(std::abs(ImGui::GetStyle().FontScaleDpi - dpi) < .001f,
          "resize preserves device DPI");
-  expect(std::abs(dnx::ui::safeSize.x / dnx::ui::safeSize.y - 16.f / 9) < .001f,
+  expect(std::abs(dnx::ui::canvasSize.x / dnx::ui::canvasSize.y - 16.f / 9) < .001f,
          "menu retains gameplay aspect ratio");
   click(app, 564, 321, true);
   expect(app.stage() == 1, "landscape play button accepts touch input");

@@ -124,7 +124,7 @@ void SongSelectStage::update(AppState &st, double dt) {
 
 bool SongSelectStage::draw(App &app) {
   auto &st = app.state();
-  const auto screen = ui::safeSize;
+  const auto screen = ui::canvasSize;
   ImGui::SetNextWindowPos(ui::position(32, 24));
   ImGui::SetNextWindowSize({screen.x - ui::unit(64), screen.y - ui::unit(48)});
   ImGui::Begin("##library", nullptr,
@@ -716,7 +716,7 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
   const float width = ui::unit(400);
   ImGui::SetNextWindowPos(anchor, ImGuiCond_Appearing, {1, 1});
   ImGui::SetNextWindowSizeConstraints({width, 0},
-                                      {width, anchor.y - ui::safeOrigin.y});
+                                      {width, anchor.y - ui::canvasOrigin.y});
   // ImGui truncates the constrained size before comparing it with the padding.
   const auto padding = ui::size(14, 12);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,

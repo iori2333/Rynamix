@@ -60,7 +60,7 @@ bool slider(dnx::App &app, const char *id, float &value, float min, float max,
 namespace dnx {
 void SettingsStage::draw(App &app) {
   auto &st = app.state();
-  const auto screen = ui::safeSize;
+  const auto screen = ui::canvasSize;
   ImGui::SetNextWindowPos(ui::position(32, 24));
   ImGui::SetNextWindowSize({screen.x - ui::unit(78), screen.y - ui::unit(48)});
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(18, 18));

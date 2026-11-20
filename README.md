@@ -462,7 +462,7 @@ FAILED 淡出结束后立即结算并保持静音，不播放结算 BGM；未判
 GUI 使用由 submodule 管理的 [Dear ImGui](https://github.com/ocornut/imgui)
 及官方 SDL3 后端，采用深色背景、青色细线与原游戏字体。
 设备 DPI 与布局倍率独立：DPI 来自 SDL 的窗口显示倍率与像素密度，
-布局和游戏画面统一使用 1280×720 的 16:9 设计画布，在窗口安全区域内居中等比缩放，
+布局和游戏画面统一使用 1280×720 的 16:9 设计画布，在窗口内居中等比缩放，
 多余区域留黑边。字号、间距、控件及触摸位置一起缩放；改变窗口分辨率不会写入或累乘 DPI 倍率。
 字体图集按实际 framebuffer 密度生成。参考 SDL 的
 [显示倍率](https://wiki.libsdl.org/SDL3/SDL_GetWindowDisplayScale)与

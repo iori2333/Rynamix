@@ -42,7 +42,6 @@ bool TouchUi::processEvent(const SDL_Event &event, SDL_Window *window) {
   switch (event.type) {
   case SDL_EVENT_WINDOW_FOCUS_LOST:
   case SDL_EVENT_WINDOW_RESIZED:
-  case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
     cancel();
     return false;
   case SDL_EVENT_MOUSE_WHEEL:

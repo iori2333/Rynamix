@@ -93,14 +93,12 @@ void Interface::beginFrame() {
   ImGui_ImplSDL3_NewFrame();
   const float density = SDL_GetWindowPixelDensity(window_);
   const float dpi = SDL_GetWindowDisplayScale(window_) / density;
-  SDL_Rect safe{};
-  if (!SDL_GetWindowSafeArea(window_, &safe) || safe.w <= 0 || safe.h <= 0) {
-    SDL_GetWindowSize(window_, &safe.w, &safe.h);
-  }
-  const float scale = std::min(safe.w / 1280.f, safe.h / 720.f);
-  ui::safeSize = {1280.f * scale, 720.f * scale};
-  ui::safeOrigin = {safe.x + (safe.w - ui::safeSize.x) / 2,
-                    safe.y + (safe.h - ui::safeSize.y) / 2};
+  int width = 0, height = 0;
+  SDL_GetWindowSize(window_, &width, &height);
+  const float scale = std::min(width / 1280.f, height / 720.f);
+  ui::canvasSize = {1280.f * scale, 720.f * scale};
+  ui::canvasOrigin = {(width - ui::canvasSize.x) / 2,
+                      (height - ui::canvasSize.y) / 2};
   const float layoutScale = scale / dpi;
   auto &style = ImGui::GetStyle();
   if (scale != scale_) {
