@@ -11,6 +11,10 @@ rdnx_add_native_test(rdnx-test-scene-transition src/scene_transition.cpp rdnx-ap
 rdnx_add_native_test(rdnx-test-hit-sound src/hit_sound.cpp rdnx-app viewer_hit_sound)
 rdnx_add_native_test(rdnx-test-audio-fade src/audio_fade.cpp rdnx-app viewer_audio_fade)
 rdnx_add_native_test(rdnx-test-judgments src/judgment.cpp rdnx-app viewer_judgments)
+rdnx_add_native_test(rdnx-test-input src/input.cpp rdnx-app viewer_pointer_input)
+set_tests_properties(viewer_pointer_input
+  PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
+)
 
 rdnx_add_native_test(rdnx-test-interface src/interface.cpp rdnx-app viewer_interface)
 target_sources(rdnx-test-interface PRIVATE

@@ -2,7 +2,6 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
-#include <numeric>
 #include <optional>
 #include <print>
 #include <string>
@@ -28,8 +27,6 @@ struct Options {
   std::optional<dnx::DevelopmentResult> result;
   bool directResult = false;
   std::optional<dnx::AutoMode> autoMode;
-  std::optional<std::uint32_t> testSeed;
-  std::optional<std::array<double, 3>> testWeights;
   std::optional<std::pair<int, int>> windowSize;
   int song = -1;
   int chart = 0;
@@ -56,9 +53,7 @@ void usage() {
       "  --bars T             seek gameplay to bar T before the screenshot\n"
       "  --result MODE        developer ending: ap, fc, cleared, failed\n"
       "  --direct-result      skip the developer ending animation\n"
-      "  --auto MODE          full or test (development preview)\n"
-      "  --test-seed N        repeatable TEST random seed\n"
-      "  --test-weights P G M TEST judgment weights (default 80 18 2)\n"
+      "  --auto MODE          off, l, r, lr or full\n"
       "  --narrow MODE        off, 75 or 50 percent note width\n"
       "  --mirror             enable Mirror mode\n"
       "  --bleed              enable Bleed mode\n"
@@ -131,20 +126,6 @@ Options parseArgs(int argc, char **argv) {
       o.directResult = true;
     } else if (a == "--auto") {
       o.autoMode = dnx::parseAutoMode(next("--auto"));
-    } else if (a == "--test-seed") {
-      o.testSeed =
-          static_cast<std::uint32_t>(toInt(next("--test-seed"), "seed"));
-    } else if (a == "--test-weights") {
-      std::array<double, 3> weights;
-      for (auto &weight : weights) {
-        weight = toDouble(next("--test-weights"), "weight");
-      }
-      if (std::ranges::any_of(weights,
-                              [](double weight) { return weight < 0; }) ||
-          std::accumulate(weights.begin(), weights.end(), 0.0) <= 0) {
-        die("TEST weights must be nonnegative with a positive total");
-      }
-      o.testWeights = weights;
     } else if (a == "--narrow") {
       o.narrow = dnx::parseNarrow(next("--narrow"));
     } else if (a == "--mirror") {
@@ -205,12 +186,6 @@ int main(int argc, char **argv) try {
   }
   if (opt.autoMode) {
     gameOptions.autoplay.mode = *opt.autoMode;
-  }
-  if (opt.testSeed) {
-    gameOptions.autoplay.testSeed = *opt.testSeed;
-  }
-  if (opt.testWeights) {
-    gameOptions.autoplay.testWeights = *opt.testWeights;
   }
   if (opt.frameMode) {
     app.setFrameMode(*opt.frameMode, false);

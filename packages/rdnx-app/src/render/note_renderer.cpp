@@ -93,17 +93,23 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
       } else if (tailState.result == Judgment::Miss) {
         holdMiss = &tailState;
       }
-      if (hit && tailState.result && *tailState.result != Judgment::Miss &&
-          now >= endTime) {
+      if (hit && tailState.result && *tailState.result != Judgment::Miss) {
         continue;
       }
     } else if (hit && now >= endTime) {
       continue;
     }
-    auto front = movement.at(
-        note.time,
-        hit && hold ? std::min(now, static_cast<double>(note.time)) : now,
-        perfectWindow);
+    float opacity = 1.f;
+    if (holdMiss) {
+      const double seconds =
+          (now - holdMiss->time) * 60 / barPerMin / playbackRate;
+      if (seconds >= .5) {
+        continue;
+      }
+      opacity = 1 - std::clamp(static_cast<float>(seconds * 2), 0.f, 1.f);
+    }
+    auto front =
+        movement.at(note.time, hit && hold ? note.time : now, perfectWindow);
     if (center || hold) {
       front.x = start;
     } else {
@@ -112,25 +118,18 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
     // Local 90-degree hold rotation has the same world axes as the normal side
     // note.
     Point origin = hold && !center ? Point{-front.y, front.x} : front;
-    float opacity = 1.f;
-    if (!center && hold) {
-      if (holdMiss) {
-        const double seconds =
-            (now - holdMiss->time) * 60 / barPerMin / playbackRate;
-        opacity = 1 - std::clamp(static_cast<float>(seconds * 2), 0.f, 1.f);
-      } else if (!hit) {
-        const float enterT =
-            static_cast<float>(1 - (note.time - now) * movement.enterSpeed);
-        opacity = .8f * std::sqrt(std::max(0.f, enterT)) + .2f;
-      }
-    } else if (!center && !hold) {
+    if (!center && hold && !holdMiss && !hit) {
+      const float enterT =
+          static_cast<float>(1 - (note.time - now) * movement.enterSpeed);
+      opacity = .8f * std::sqrt(std::max(0.f, enterT)) + .2f;
+    } else if (!hold) {
       const float enterT =
           static_cast<float>(1 - (note.time - now) * movement.enterSpeed);
       if (now - .5 * perfectWindow > note.time) {
         opacity = 1 - std::clamp(static_cast<float>((now - note.time) *
                                                     movement.exitSpeed),
                                  0.f, 1.f);
-      } else {
+      } else if (!center) {
         opacity = note.type == NoteType::Chain
                       ? std::sqrt(std::max(0.f, enterT))
                       : .8f * std::sqrt(std::max(0.f, enterT)) + .2f;
@@ -143,7 +142,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
     };
     if (hold) {
       const auto back = movement.at(tail->time, now, perfectWindow);
-      const bool holding = hit && now >= note.time;
+      const bool holding = hit;
       const float distance = holding ? std::max(0.f, back.y - front.y)
                                      : std::max(68.f, back.y - front.y);
       const float frameHeight = std::max(0.f, distance - 67.9f);
@@ -152,7 +151,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
                                       SDL_TEXTURE_ADDRESS_WRAP);
       sprite(renderer, holdPattern_, origin, side, 18.5f, distance / 2.f,
              width - 37.f, distance, .5f, {0, 0, 1, distance / 180.f},
-             {1, holding && !holdMiss ? 1.6f : 1.f, 1, opacity});
+             {1, holding ? 1.6f : 1.f, 1, opacity * .5f});
       SDL_SetRenderTextureAddressMode(renderer.handle(),
                                       SDL_TEXTURE_ADDRESS_CLAMP,
                                       SDL_TEXTURE_ADDRESS_CLAMP);

@@ -141,7 +141,8 @@ Shape 缩放模式为 2，仅缩放发射区域，不缩放粒子尺寸。
 CN_PianoHold.setup @ `0x14656A0` 设置发射位置为音符起点 + 宽度/2 - 37，
 发射区 X 缩放为 m_width，速率为 m_width × 30；
 CN_PadHold.setup @ `0x14623C8` 设置位置为宽度/2，X 缩放为 m_width/2，
-速率为 m_width × 15。按下后启用循环发射，结束后保留已发射粒子的剩余寿命。
+速率为 m_width × 15。按下后启用循环发射；尾判定为 Perfect/Good 时对象立即回池，
+尾 Miss 后继续随 0.5 秒淡出窗口发射，随后与长条对象一起消失。
 
 原版瞬时光效队列上限为底部 5、每侧 3；viewer 按需求放宽为底部 10、每侧 6。
 Mixer 光效使用独立的 0.5 秒淡出，不套用 Piano/Pad 的 0.4 秒缩放。
@@ -182,8 +183,7 @@ Distance NORMAL；音频检查使用 44100 Hz / 48000 Hz 短 WAV，覆盖暂停�
 
 ## 开发判定与结算
 
-`JudgmentRun` 统一管理 FULL AUTO 与 TEST 的逐音符事件、分数、连击和血量。
-TEST 默认权重 80 / 18 / 2，使用标准库随机分布与固定种子；普通、Chain、长条头尾均计入。
+`JudgmentRun` 统一管理 OFF / L AUTO / R AUTO / LR AUTO / FULL AUTO 的逐音符事件、分数、连击和血量。OFF 由共享指针层即时判定，超窗音符按原版 Miss 截止时间自动结算；L / R / LR 只预判定对应侧轨，FULL AUTO 预判定全部区域。
 `CN_PianoHold.updateNoteTime` @ `0x1470c7c..0x1470c98` 对释放子音符调用区域判定，因此尾判定也计分。
 Good 使用原 Piano / Pad Good 粒子参数；Miss 不产生彩色命中粒子。
 

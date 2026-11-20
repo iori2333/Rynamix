@@ -526,28 +526,30 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
     optionsChanged = true;
   }
   ImGui::SetCursorPos({ui::unit(52) + modeWidth * 2, modeY});
-  if (ui::mode("##narrow", "NARROW", ui::Icon::Narrow,
-               options.narrow != NarrowMode::Off, false,
-               {modeWidth, ui::unit(54)},
-               options.narrow == NarrowMode::Off ? "OFF"
-                                                 : narrowName(options.narrow))) {
+  if (ui::mode(
+          "##narrow", "NARROW", ui::Icon::Narrow,
+          options.narrow != NarrowMode::Off, false, {modeWidth, ui::unit(54)},
+          options.narrow == NarrowMode::Off ? "OFF"
+                                            : narrowName(options.narrow))) {
     options.narrow = nextNarrow(options.narrow);
     optionsChanged = true;
   }
   ImGui::SetCursorPos({ui::unit(62) + modeWidth * 3, modeY});
   auto &autoMode = options.autoplay.mode;
-  const auto &weights = options.autoplay.testWeights;
-  const double totalWeight = weights[0] + weights[1] + weights[2];
-  const auto detail = autoMode == AutoMode::Test
-                          ? std::format("开发预览 · {:.0f}/{:.0f}/{:.0f}%",
-                                        weights[0] * 100 / totalWeight,
-                                        weights[1] * 100 / totalWeight,
-                                        weights[2] * 100 / totalWeight)
-                          : std::string("ALL PERFECT");
-  if (ui::mode("##auto", autoModeName(autoMode), ui::Icon::Auto, true, false,
-               {modeWidth, ui::unit(54)}, detail.c_str())) {
-    autoMode =
-        autoMode == AutoMode::FullAuto ? AutoMode::Test : AutoMode::FullAuto;
+  const auto detail =
+      autoMode == AutoMode::Off             ? std::string("MANUAL")
+      : autoMode == AutoMode::LeftAuto      ? std::string("LEFT LANE")
+      : autoMode == AutoMode::RightAuto     ? std::string("RIGHT LANE")
+      : autoMode == AutoMode::LeftRightAuto ? std::string("BOTH SIDE LANES")
+                                            : std::string("ALL PERFECT");
+  if (ui::mode("##auto", autoModeName(autoMode), ui::Icon::Auto,
+               autoMode != AutoMode::Off, false, {modeWidth, ui::unit(54)},
+               detail.c_str())) {
+    autoMode = autoMode == AutoMode::Off             ? AutoMode::LeftAuto
+               : autoMode == AutoMode::LeftAuto      ? AutoMode::RightAuto
+               : autoMode == AutoMode::RightAuto     ? AutoMode::LeftRightAuto
+               : autoMode == AutoMode::LeftRightAuto ? AutoMode::FullAuto
+                                                     : AutoMode::Off;
     optionsChanged = true;
   }
   const float backgroundWidth = modeWidth;
@@ -563,10 +565,9 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
   const auto current = background == BackgroundDisplay::Bga && !hasBga
                            ? BackgroundDisplay::Image
                            : background;
-  const char *backgroundDetail = current == BackgroundDisplay::Bga    ? "BGA"
-                                 : current == BackgroundDisplay::Image
-                                     ? "IMAGE"
-                                     : "OFF";
+  const char *backgroundDetail = current == BackgroundDisplay::Bga     ? "BGA"
+                                 : current == BackgroundDisplay::Image ? "IMAGE"
+                                                                       : "OFF";
   ImGui::SetCursorPos({ui::unit(32), backgroundY});
   if (ui::mode("##backgroundDisplay", "BACKGROUND", ui::Icon::Background,
                current != BackgroundDisplay::Off, false,

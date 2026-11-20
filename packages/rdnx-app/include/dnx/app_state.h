@@ -34,6 +34,12 @@ struct AppState {
 
   int currentSong = -1;
   int currentChart = -1;
+
+  AutoPlayOptions effectiveAutoplayOptions() const {
+    AutoPlayOptions forced;
+    forced.mode = AutoMode::FullAuto;
+    return tutorial ? forced : settings.gameOptions.autoplay;
+  }
 };
 
 } // namespace dnx

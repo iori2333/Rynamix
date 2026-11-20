@@ -19,6 +19,13 @@ float noteStart(const Note &note, NoteSide side, float pianoWidth);
 float noteWidth(const Note &note, NoteSide side, float pianoWidth);
 Point projectNote(Point local, NoteSide side, bool hold);
 float mixerNoteCenter(const Note &note);
+bool pianoHitRegion(float x, float y);
+bool sideHitRegion(RegionType region, NoteSide side, float x, float y);
+float pianoTouchRectX(float worldX, float regionX, float pianoWidth);
+float sideTouchRectX(float worldY, float regionY);
+float mixerTouchRectX(float sliderY);
+float clampMixerSliderY(float worldY);
+bool touchRectOverlapsNote(const Note &note, float rectX, float rectWidth);
 float mixerSliderStep(float current, std::span<const Note> notes, double now,
                       double dt);
 double chartBars(double audioSeconds, const Chart &chart);

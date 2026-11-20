@@ -55,6 +55,46 @@ Point projectNote(Point local, NoteSide side, bool hold) {
 float mixerNoteCenter(const Note &note) {
   return note.position * 144.f - 360.f + note.width * 72.f;
 }
+bool pianoHitRegion(float x, float y) {
+  // CMP_RegionPiano._hitRegion1 / _hitRegion2 from assets/layout.json.
+  const bool region1 = x >= -750.f && x <= 750.f && y >= -940.f && y <= 260.f;
+  const bool region2 = x >= -960.f && x <= 960.f && y >= -940.f && y <= -240.f;
+  return region1 || region2;
+}
+bool sideHitRegion(RegionType region, NoteSide side, float x, float y) {
+  if (y < -540.f || y > 540.f) {
+    return false;
+  }
+  if (region == RegionType::Pad) {
+    return side == NoteSide::Right ? x >= 610.f && x <= 2360.f
+                                   : x >= -2360.f && x <= -610.f;
+  }
+  if (region == RegionType::Mixer) {
+    return side == NoteSide::Right ? x >= 680.f && x <= 2360.f
+                                   : x >= -2360.f && x <= -680.f;
+  }
+  return false;
+}
+float pianoTouchRectX(float worldX, float regionX, float pianoWidth) {
+  // CMP_RegionPiano::checkHits @ 0x1465F80..0x1465FA0.
+  return (worldX - regionX + pianoWidth * .5f) / pianoWidth * 5.f - .3f;
+}
+float sideTouchRectX(float worldY, float regionY) {
+  // CMP_RegionPad::checkHits @ 0x1462B14..0x1462B38.
+  return (worldY - regionY + 390.f) / 144.f - .3f;
+}
+float mixerTouchRectX(float sliderY) {
+  // CMP_RegionMixer::checkHits @ 0x1460DEC..0x1460E20.
+  return (sliderY + 390.f) / 144.f - .7638889f;
+}
+float clampMixerSliderY(float worldY) {
+  // CMP_RegionMixer.m_sliderUpperBound / m_sliderLowerBound.
+  return std::clamp(worldY, -305.f, 305.f);
+}
+bool touchRectOverlapsNote(const Note &note, float rectX, float rectWidth) {
+  return note.position < rectX + rectWidth &&
+         note.position + note.width > rectX;
+}
 float mixerSliderStep(float current, std::span<const Note> notes, double now,
                       double dt) {
   const auto first = std::ranges::lower_bound(notes, now, {}, &Note::time);

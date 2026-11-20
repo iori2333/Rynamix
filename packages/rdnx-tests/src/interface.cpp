@@ -245,14 +245,26 @@ int main(int argc, char **argv) try {
   click(app, 580, 497);
   expect(app.state().settings.gameOptions.bleed,
          "bleed option accepts mouse input");
+  app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   click(app, 1130, 497);
-  expect(app.stage() == 0 && app.state().settings.gameOptions.autoplay.mode ==
-                                 dnx::AutoMode::Test,
-         "Auto tile selects development TEST mode");
+  expect(app.state().settings.gameOptions.autoplay.mode ==
+             dnx::AutoMode::LeftAuto,
+         "Auto tile selects L AUTO");
+  click(app, 1130, 497);
+  expect(app.state().settings.gameOptions.autoplay.mode ==
+             dnx::AutoMode::RightAuto,
+         "Auto tile switches to R AUTO");
+  click(app, 1130, 497);
+  expect(app.state().settings.gameOptions.autoplay.mode ==
+             dnx::AutoMode::LeftRightAuto,
+         "Auto tile switches to LR AUTO");
   click(app, 1130, 497);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::FullAuto,
-         "Auto tile switches back to FULL AUTO");
+         "Auto tile switches to FULL AUTO");
+  click(app, 1130, 497);
+  expect(app.state().settings.gameOptions.autoplay.mode == dnx::AutoMode::Off,
+         "Auto tile returns to OFF");
   click(app, 1128, 642);
   expect(app.stage() == 1 && app.state().playing,
          "mouse starts selected chart");
@@ -331,8 +343,7 @@ int main(int argc, char **argv) try {
     app.setStage(0);
   }
   SDL_SetWindowSize(window, 1280, 720);
-  app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Test;
-  app.state().settings.gameOptions.autoplay.testWeights = {0, 1, 0};
+  app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::FullAuto;
   expect(app.loadChartAt(sampleSong(app), 0), "results sample chart loads");
   app.setStage(1);
   const double fullDuration = app.state().audio.duration();
@@ -356,11 +367,12 @@ int main(int argc, char **argv) try {
   expect(app.stage() == 3 && !app.state().playing,
          "success animation completes into results");
   const auto finalScore = app.results().score();
-  expect(finalScore.total == 678 && finalScore.good == 678 &&
-             finalScore.miss == 0,
-         "result preserves complete TEST judgments including hold releases");
-  expect(finalScore.value() == 632000 && finalScore.grade() == 'C',
-         "result score and original C rank use the scoring rules");
+  expect(
+      finalScore.total == 678 && finalScore.perfect == 678 &&
+          finalScore.miss == 0,
+      "result preserves complete FULL AUTO judgments including hold releases");
+  expect(finalScore.value() == 1000000 && finalScore.grade() == 'O',
+         "result score and original O rank use the scoring rules");
   expect(app.state().audio.isLooping() && app.state().audio.isPlaying() &&
              app.state().audio.duration() < fullDuration,
          "results starts the looping original result BGM");
@@ -383,7 +395,7 @@ int main(int argc, char **argv) try {
              app.state().audio.isLooping(),
          "result return button restores song preview");
   app.state().settings.gameOptions.bleed = true;
-  app.state().settings.gameOptions.autoplay.testWeights = {0, 0, 1};
+  app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadChartAt(sampleSong(app), 0), "Bleed failure sample loads");
   app.setStage(1);
   app.seekBars(5);
@@ -430,10 +442,9 @@ int main(int argc, char **argv) try {
       app.stage() == 3 && !app.results().failed() &&
           app.results().score().miss == 678,
       "ordinary completion uses only a scene fade, without a status animation");
-  for (const auto result : {dnx::DevelopmentResult::AllPerfect,
-                            dnx::DevelopmentResult::FullCombo,
-                            dnx::DevelopmentResult::Cleared,
-                            dnx::DevelopmentResult::Failed}) {
+  for (const auto result :
+       {dnx::DevelopmentResult::AllPerfect, dnx::DevelopmentResult::FullCombo,
+        dnx::DevelopmentResult::Cleared, dnx::DevelopmentResult::Failed}) {
     app.previewResult(result, true);
     expect(app.stage() == 3 && app.state().developmentResult,
            "development preview opens a marked result immediately");

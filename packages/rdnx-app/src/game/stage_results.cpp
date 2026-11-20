@@ -77,18 +77,19 @@ ResultAction ResultsStage::draw(AppState &st) const {
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
   auto &draw = *ImGui::GetWindowDrawList();
-  const bool test = st.settings.gameOptions.autoplay.mode == AutoMode::Test;
-  const auto autoStatus =
-      std::string(st.developmentResult ? "DEV PREVIEW"
-                  : test               ? "TEST · 开发预览"
-                                       : "FULL AUTO");
+  std::string autoStatus;
+  if (st.developmentResult) {
+    autoStatus = "DEV PREVIEW";
+  } else if (st.settings.gameOptions.autoplay.mode != AutoMode::Off) {
+    autoStatus = autoModeName(st.settings.gameOptions.autoplay.mode);
+  }
   constexpr float headerCenter = 56;
   label(draw, 72, centeredTop("演奏结算", 24, headerCenter), 24, white,
         "演奏结算");
-  rightLabel(draw, 1208, centeredTop(autoStatus, 16, headerCenter),
-             16,
-             test ? IM_COL32(255, 175, 111, 255) : IM_COL32(255, 220, 145, 255),
-             autoStatus);
+  if (!autoStatus.empty()) {
+    rightLabel(draw, 1208, centeredTop(autoStatus, 16, headerCenter), 16,
+               IM_COL32(255, 220, 145, 255), autoStatus);
+  }
   draw.AddLine(ui::position(72, 88), ui::position(1208, 88),
                IM_COL32(204, 235, 247, 45));
   const auto &song = st.library.songs[st.currentSong];

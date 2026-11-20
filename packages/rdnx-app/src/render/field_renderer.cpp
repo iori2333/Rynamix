@@ -13,7 +13,8 @@ void FieldRenderer::load(Renderer &renderer) {
   }
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,
-                           const ViewerSettings &settings) {
+                           const ViewerSettings &settings,
+                           std::array<bool, 2> automaticMixers) {
   const double lead =
       .5 / normalizedDropSpeed(settings.scrollSpeed, chart.barPerMin);
   if (chart.leftRegion != RegionType::None) {
@@ -22,15 +23,18 @@ void FieldRenderer::update(const Chart &chart, double now, double dt,
   if (chart.rightRegion != RegionType::None) {
     cues_[1].update(chart.notesRight, now, dt, lead);
   }
-  if (chart.leftRegion == RegionType::Mixer) {
-    sliderY_[0] = mixerSliderStep(sliderY_[0], chart.notesLeft, now, dt);
+  if (automaticMixers[0] && chart.leftRegion == RegionType::Mixer) {
+    sliderY_[0] = clampMixerSliderY(
+        mixerSliderStep(sliderY_[0], chart.notesLeft, now, dt));
   }
-  if (chart.rightRegion == RegionType::Mixer) {
-    sliderY_[1] = mixerSliderStep(sliderY_[1], chart.notesRight, now, dt);
+  if (automaticMixers[1] && chart.rightRegion == RegionType::Mixer) {
+    sliderY_[1] = clampMixerSliderY(
+        mixerSliderStep(sliderY_[1], chart.notesRight, now, dt));
   }
 }
 void FieldRenderer::seek(const Chart &chart, double now,
-                         const ViewerSettings &settings) {
+                         const ViewerSettings &settings,
+                         std::array<bool, 2> automaticMixers) {
   const double lead =
       .5 / normalizedDropSpeed(settings.scrollSpeed, chart.barPerMin);
   const double start = std::min(now, static_cast<double>(chart.timeOffset));
@@ -41,8 +45,11 @@ void FieldRenderer::seek(const Chart &chart, double now,
   constexpr double tick = 1.0 / 60;
   for (double elapsed = 0; elapsed < seconds; elapsed += tick) {
     update(chart, chartBars(elapsed, chart), std::min(tick, seconds - elapsed),
-           settings);
+           settings, automaticMixers);
   }
+}
+void FieldRenderer::setSliderY(bool left, float worldY) {
+  sliderY_[left ? 0 : 1] = clampMixerSliderY(worldY);
 }
 void FieldRenderer::node(Renderer &renderer, const Layout &layout,
                          std::string_view path, bool mirror, float alpha,

@@ -9,6 +9,7 @@
 #include "dnx/app_state.h"
 #include "dnx/frame_pacer.h"
 #include "dnx/interface.h"
+#include "dnx/input.h"
 #include "dnx/judgment.h"
 #include "dnx/platform.h"
 #include "dnx/scene_presentation.h"
@@ -55,6 +56,7 @@ public:
   int stage() const { return stage_; }
   bool transitioning() const { return transition_.active(); }
   double fps() const { return framePacer_.fps(); }
+  const PointerInput &input() const { return input_; }
   void openSettings();
   void closeSettings();
   void applySettings(bool persist);
@@ -67,6 +69,7 @@ public:
   void retryResult();
   void previewResult(DevelopmentResult result, bool skipAnimation = false);
   const ResultsStage &results() const { return *results_; }
+  const JudgmentRun &judgments() const;
   // 0 = song select, 1 = gameplay, 2 = settings, 3 = results.
   void setStage(int which);
 
@@ -99,6 +102,7 @@ private:
   BackgroundDisplay transitionSourceDisplay_ = BackgroundDisplay::Image;
   ResourceId returningBga_;
   Interface interface_;
+  PointerInput input_;
   FramePacer framePacer_;
   std::filesystem::path settingsPath_;
   int stage_ = 0;

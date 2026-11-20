@@ -12,9 +12,12 @@ class FieldRenderer {
 public:
   void load(Renderer &renderer);
   void update(const Chart &chart, double now, double dt,
-              const ViewerSettings &settings = {});
-  void seek(const Chart &chart, double now,
-            const ViewerSettings &settings = {});
+              const ViewerSettings &settings = {},
+              std::array<bool, 2> automaticMixers = {true, true});
+  void seek(const Chart &chart, double now, const ViewerSettings &settings = {},
+            std::array<bool, 2> automaticMixers = {true, true});
+  void setSliderY(bool left, float worldY);
+  float sliderY(bool left) const { return sliderY_[left ? 0 : 1]; }
   void draw(Renderer &renderer, const Layout &layout, const Chart &chart,
             double now, Judgment judgment, bool apFcIndicator = true) const;
   void drawSliders(Renderer &renderer, const Layout &layout, const Chart &chart,

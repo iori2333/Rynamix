@@ -1,15 +1,14 @@
 #pragma once
 #include "dnx/chart_modifiers.h"
 #include "dnx/judgment.h"
-#include <nlohmann/json.hpp>
 #include <array>
+#include <nlohmann/json.hpp>
 #include <string_view>
 
 namespace dnx {
 enum class BackgroundDisplay { Bga, Image, Off };
-inline constexpr std::array backgroundDisplays{BackgroundDisplay::Bga,
-                                               BackgroundDisplay::Image,
-                                               BackgroundDisplay::Off};
+inline constexpr std::array backgroundDisplays{
+    BackgroundDisplay::Bga, BackgroundDisplay::Image, BackgroundDisplay::Off};
 std::string_view backgroundDisplayValue(BackgroundDisplay display);
 BackgroundDisplay parseBackgroundDisplay(std::string_view value);
 

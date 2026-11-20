@@ -54,6 +54,9 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     if (!state.result) {
       continue;
     }
+    if (mixer && *state.result == Judgment::Miss) {
+      continue;
+    }
     const double lifetime = mixer && *state.result != Judgment::Miss ? .5 : .4;
     const double age = (now - state.time) * barTime / rate;
     if (age >= 0 && age < lifetime) {
@@ -160,7 +163,19 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const float age = static_cast<float>((now - state.time) * barTime / rate);
     const float duration =
         static_cast<float>((tail->time - state.time) * barTime / rate);
-    if (age < 0 || age > duration + holding.maxLife) {
+    float emissionDuration = duration;
+    const auto &tailState = judgments[tail - notes.begin()];
+    if (tailState.result) {
+      if (*tailState.result != Judgment::Miss) {
+        continue;
+      }
+      const float resolutionAge =
+          static_cast<float>((tailState.time - state.time) * barTime / rate);
+      emissionDuration = std::max(0.f, resolutionAge + .5f);
+      if (age < 0 || age > emissionDuration) {
+        continue;
+      }
+    } else if (age < 0 || age > duration + holding.maxLife) {
       continue;
     }
     const float start = noteStart(note, side, layout.pianoWidth()),
@@ -176,7 +191,7 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const int firstParticle =
         static_cast<int>(std::max(0.f, age - holding.maxLife) * emission);
     const int lastParticle =
-        static_cast<int>(std::min(age, duration) * emission);
+        static_cast<int>(std::min(age, emissionDuration) * emission);
     SDL_SetTextureBlendMode(particle_.tex, SDL_BLENDMODE_ADD);
     for (int i =
              ((firstParticle + particleStep - 1) / particleStep) * particleStep;

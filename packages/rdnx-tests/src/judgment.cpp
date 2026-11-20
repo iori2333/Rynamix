@@ -1,4 +1,6 @@
 #include "dnx/judgment.h"
+#include "dnx/note_geometry.h"
+#include <cmath>
 #include <print>
 #include <stdexcept>
 #include <tuple>
@@ -28,6 +30,31 @@ void sameRun(const dnx::JudgmentRun &a, const dnx::JudgmentRun &b) {
 }
 int main() try {
   using namespace dnx;
+  auto near = [](float value, float expected) {
+    return std::abs(value - expected) < 1e-5f;
+  };
+  expect(pianoHitRegion(-750.f, -940.f) && pianoHitRegion(750.f, 260.f) &&
+             pianoHitRegion(960.f, -240.f) && !pianoHitRegion(961.f, -240.f),
+         "Piano uses the two serialized hit bounds");
+  expect(sideHitRegion(RegionType::Pad, NoteSide::Right, 610.f, -540.f) &&
+             sideHitRegion(RegionType::Pad, NoteSide::Left, -610.f, 540.f) &&
+             !sideHitRegion(RegionType::Pad, NoteSide::Right, 609.f, 0.f),
+         "Pad uses the serialized side hit bounds");
+  expect(sideHitRegion(RegionType::Mixer, NoteSide::Right, 680.f, 540.f) &&
+             sideHitRegion(RegionType::Mixer, NoteSide::Left, -680.f, -540.f),
+         "Mixer uses the serialized side hit bounds");
+  expect(near(pianoTouchRectX(0.f, 0.f, 1500.f), 2.2f) &&
+             near(sideTouchRectX(0.f, 0.f), 2.4083333f) &&
+             near(mixerTouchRectX(0.f), 1.9444444f),
+         "touch rectangles use the original region formulas");
+  expect(clampMixerSliderY(-999.f) == -305.f &&
+             clampMixerSliderY(999.f) == 305.f,
+         "Mixer slider uses the original ±305 bounds");
+  const Note overlapNote{0, NoteType::Tap, 1, 2, 1, -1};
+  expect(touchRectOverlapsNote(overlapNote, 1.9f, .6f) &&
+             touchRectOverlapsNote(overlapNote, 2.5f, .6f) &&
+             !touchRectOverlapsNote(overlapNote, 3.1f, .6f),
+         "note matching uses strict touch-rectangle overlap");
   Score rounded;
   rounded.total = 7;
   rounded.good = 3;
@@ -72,37 +99,28 @@ int main() try {
   expect(full.score().value() == 1000000, "FULL AUTO produces full score");
   expect(!full.track(NoteSide::Center)[3].result, "bar markers are not judged");
   AutoPlayOptions options;
-  options.mode = AutoMode::Test;
-  options.testWeights = {0, 1, 0};
-  JudgmentRun good;
-  good.reset(chart, windows, options);
-  good.advance(4);
-  expect(good.score().good == 6 && good.combo() == 6 &&
-             good.score().value() == 632000,
-         "TEST Good updates score and preserves combo");
-  expect(good.score().worstJudgment() == Judgment::Good,
-         "TEST Good drives the green pulse state");
-  expect(good.track(NoteSide::Center)[1].result == Judgment::Good &&
-             good.track(NoteSide::Center)[2].result == Judgment::Good,
-         "TEST covers hold head and release");
-  options.testWeights = {0, 0, 1};
-  JudgmentRun miss;
-  miss.reset(chart, windows, options);
-  miss.advance(1.1);
-  expect(miss.score().miss == 0,
-         "Miss waits for the chart difficulty's miss deadline");
-  miss.advance(1.16);
-  expect(miss.score().miss == 1,
-         "Miss deadline resolves the pending note once");
-  miss.advance(4);
-  miss.advance(4);
-  expect(miss.score().miss == 6 && miss.combo() == 0 &&
-             miss.health().current == 4000,
-         "TEST Miss resets combo, deducts health, and is never applied twice");
-  expect(miss.score().worstJudgment() == Judgment::Miss,
-         "TEST Miss switches off the pulse");
-  options.testWeights = {40, 40, 20};
-  options.testSeed = 1234;
+  options.mode = AutoMode::LeftAuto;
+  JudgmentRun left;
+  left.reset(chart, windows, options);
+  expect(left.manual(NoteSide::Center) && !left.manual(NoteSide::Left) &&
+             left.manual(NoteSide::Right),
+         "L AUTO keeps Piano and right side manual");
+  left.advance(4);
+  expect(left.score().perfect == 2 && left.score().miss == 4,
+         "L AUTO only pre-judges the left side");
+  options.mode = AutoMode::RightAuto;
+  JudgmentRun right;
+  right.reset(chart, windows, options);
+  right.advance(4);
+  expect(right.score().perfect == 1 && right.score().miss == 5,
+         "R AUTO only pre-judges the right side");
+  options.mode = AutoMode::LeftRightAuto;
+  JudgmentRun sideAuto;
+  sideAuto.reset(chart, windows, options);
+  sideAuto.advance(4);
+  expect(sideAuto.score().perfect == 3 && sideAuto.score().miss == 3,
+         "LR AUTO pre-judges both sides while Piano stays manual");
+  options.mode = AutoMode::LeftAuto;
   JudgmentRun oneFrame, manyFrames;
   oneFrame.reset(chart, windows, options);
   manyFrames.reset(chart, windows, options);
@@ -111,6 +129,49 @@ int main() try {
     manyFrames.advance(i * .01);
   }
   sameRun(oneFrame, manyFrames);
+
+  options.mode = AutoMode::Off;
+  JudgmentRun manual;
+  manual.reset(chart, windows, options);
+  expect(manual.score().total == 6 && manual.combo() == 0,
+         "OFF counts all supported notes without pre-judging them");
+  const auto earlyTap = manual.judge(0, 0, 1 - windows.miss);
+  expect(!earlyTap && !manual.track(NoteSide::Center)[0].result,
+         "OFF ignores input before the miss window opens");
+  const auto perfectTap = manual.judge(0, 0, 1);
+  const auto perfectHold = manual.judge(0, 1, 2);
+  const auto perfectRelease = manual.judge(0, 2, 3);
+  const auto goodChain = manual.judge(1, 0, 1.05 + windows.good);
+  expect(perfectTap && perfectTap->result == Judgment::Perfect && perfectHold &&
+             perfectHold->result == Judgment::Perfect && perfectRelease &&
+             perfectRelease->result == Judgment::Perfect && goodChain &&
+             goodChain->result == Judgment::Good,
+         "OFF judges immediate pointer input with the original windows");
+  expect(!manual.judge(0, 0, 1), "OFF never judges the same note twice");
+  manual.advance(1.3);
+  expect(manual.score().perfect == 3 && manual.score().good == 1 &&
+             manual.score().miss == 1,
+         "OFF resolves expired notes as Miss once");
+  manual.seek(0);
+  expect(manual.score().perfect == 0 && manual.score().good == 0 &&
+             manual.score().miss == 0 && manual.combo() == 0,
+         "OFF restart clears every manual judgment");
+  JudgmentRun deadline;
+  Chart deadlineChart;
+  deadlineChart.barPerMin = 45;
+  deadlineChart.notes.push_back({0, NoteType::Tap, 1, 2, 1, -1});
+  deadline.reset(deadlineChart, windows, options);
+  deadline.advance(1 + windows.miss);
+  expect(deadline.score().miss == 0,
+         "the original Miss deadline is exclusive at note time + MISS");
+  deadline.advance(1 + windows.miss + .001);
+  expect(deadline.score().miss == 1,
+         "a note past the exclusive deadline resolves as Miss");
+  JudgmentRun holdRelease;
+  holdRelease.reset(chart, windows, options);
+  expect(holdRelease.judge(0, 1, 2, Judgment::Perfect) &&
+             holdRelease.judge(0, 2, 2.1, Judgment::Miss),
+         "a released hold tail can resolve before its own MISS window");
   oneFrame.seek(1.5);
   JudgmentRun fresh;
   fresh.reset(chart, windows, options);
@@ -129,7 +190,7 @@ int main() try {
     failureChart.notes.push_back(
         {i, NoteType::Tap, static_cast<float>(i + 1), 2, 1, -1});
   }
-  options.testWeights = {0, 0, 1};
+  options.mode = AutoMode::Off;
   JudgmentRun bleed, ordinary;
   bleed.reset(failureChart, windows, options, true);
   ordinary.reset(failureChart, windows, options);
@@ -149,10 +210,16 @@ int main() try {
   expect(!bleed.failed() && bleed.health().current == Health::maximum &&
              bleed.score().miss == 0,
          "restart clears the failed state and restores health");
-  options.testWeights = {20, 0, 80};
-  options.testSeed = 42;
   oneFrame.reset(failureChart, windows, options, true);
   manyFrames.reset(failureChart, windows, options, true);
+  for (int i = 0; i < 5; ++i) {
+    oneFrame.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Perfect);
+    manyFrames.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Perfect);
+  }
+  for (int i = 5; i < 15; ++i) {
+    oneFrame.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Miss);
+    manyFrames.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Miss);
+  }
   oneFrame.advance(100);
   for (int i = 0; i <= 1000; ++i) {
     manyFrames.advance(i * .1);
@@ -177,7 +244,7 @@ int main() try {
   expect(oneFrame.failed() && oneFrame.score().perfect == 5 &&
              oneFrame.score().miss == 10 && oneFrame.score().value() > 0,
          "Failed preset keeps a partial earned score");
-  std::println("FULL AUTO / TEST judgment checks passed");
+  std::println("AUTO judgment checks passed");
 } catch (const std::exception &error) {
   std::println(stderr, "Judgment check failed: {}", error.what());
   return 1;

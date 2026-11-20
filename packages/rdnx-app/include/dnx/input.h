@@ -1,0 +1,53 @@
+#pragma once
+
+#include <cstdint>
+#include <span>
+#include <vector>
+
+#include <SDL3/SDL.h>
+
+namespace dnx {
+
+class Renderer;
+
+class PointerInput {
+public:
+  enum class Phase { Down, Move, Up };
+
+  struct Id {
+    bool touch = false;
+    std::uint64_t device = 0;
+    std::uint64_t finger = 0;
+
+    bool operator==(const Id &) const = default;
+  };
+
+  struct Event {
+    Id id;
+    Phase phase = Phase::Down;
+    float x = 0;
+    float y = 0;
+  };
+
+  struct Pointer {
+    Id id;
+    float x = 0;
+    float y = 0;
+  };
+
+  bool processEvent(const SDL_Event &event, const Renderer &renderer);
+  void beginFrame() { events_.clear(); }
+
+  std::span<const Event> events() const { return events_; }
+  std::span<const Pointer> active() const { return active_; }
+
+  bool pressedInside(float x, float y, float width, float height) const;
+  bool releasedInside(float x, float y, float width, float height) const;
+  bool activeInside(float x, float y, float width, float height) const;
+
+private:
+  std::vector<Event> events_;
+  std::vector<Pointer> active_;
+};
+
+} // namespace dnx

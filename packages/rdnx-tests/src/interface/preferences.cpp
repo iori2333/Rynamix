@@ -18,8 +18,7 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
   app.setFrameMode(FrameMode::Fps60, false);
   app.runFor(.06);
-  app.state().settings.gameOptions.autoplay.testSeed = 1234;
-  app.state().settings.gameOptions.autoplay.testWeights = {70, 20, 10};
+  app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
   click(app, 580, 497);
   click(app, 760, 497, true);
   click(app, 947, 497);
@@ -28,7 +27,7 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(saved.gameOptions.bleed && saved.gameOptions.mirror,
          "Bleed and Mirror save immediately after selection");
   expect(saved.gameOptions.narrow == NarrowMode::Percent75 &&
-             saved.gameOptions.autoplay.mode == AutoMode::Test,
+             saved.gameOptions.autoplay.mode == AutoMode::LeftAuto,
          "Narrow and AUTO mode save immediately after selection");
   app.state().settings.volume = .37f;
   app.applySettings(true);
@@ -41,11 +40,10 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   const auto &options = reopened.state().settings.gameOptions;
   expect(options.bleed && options.mirror &&
              options.narrow == NarrowMode::Percent75 &&
-             options.autoplay.mode == AutoMode::Test,
+             options.autoplay.mode == AutoMode::LeftAuto,
          "all game options restore at application startup");
-  expect(options.autoplay.testSeed == 1234 &&
-             options.autoplay.testWeights == std::array{70., 20., 10.},
-         "TEST parameters restore with its mode");
+  expect(options.autoplay.mode == AutoMode::LeftAuto,
+         "L AUTO restores with the other game options");
   expect(std::abs(reopened.state().settings.volume - .37f) < .001f,
          "game option loading preserves the audio settings");
   reopened.setFrameMode(FrameMode::Fps60, false);

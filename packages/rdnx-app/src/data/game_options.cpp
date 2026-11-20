@@ -21,19 +21,30 @@ BackgroundDisplay parseBackgroundDisplay(std::string_view value) {
       return display;
     }
   }
-  throw std::invalid_argument(
-      "Background display must be bga, image or off");
+  throw std::invalid_argument("Background display must be bga, image or off");
 }
 void to_json(nlohmann::json &data, const GameOptions &options) {
-  data = {{"bleed", options.bleed},
-          {"mirror", options.mirror},
-          {"narrow", options.narrow},
-          {"backgroundDisplay",
-           backgroundDisplayValue(options.backgroundDisplay)},
-          {"autoMode",
-           options.autoplay.mode == AutoMode::FullAuto ? "full" : "test"},
-          {"testSeed", options.autoplay.testSeed},
-          {"testWeights", options.autoplay.testWeights}};
+  const auto autoModeValue = [](AutoMode mode) {
+    switch (mode) {
+    case AutoMode::Off:
+      return "off";
+    case AutoMode::LeftAuto:
+      return "l";
+    case AutoMode::RightAuto:
+      return "r";
+    case AutoMode::LeftRightAuto:
+      return "lr";
+    case AutoMode::FullAuto:
+      return "full";
+    }
+    std::unreachable();
+  };
+  data = {
+      {"bleed", options.bleed},
+      {"mirror", options.mirror},
+      {"narrow", options.narrow},
+      {"backgroundDisplay", backgroundDisplayValue(options.backgroundDisplay)},
+      {"autoMode", autoModeValue(options.autoplay.mode)}};
 }
 void from_json(const nlohmann::json &data, GameOptions &options) {
   data.at("bleed").get_to(options.bleed);
@@ -41,8 +52,7 @@ void from_json(const nlohmann::json &data, GameOptions &options) {
   data.at("narrow").get_to(options.narrow);
   options.backgroundDisplay = parseBackgroundDisplay(
       data.value("backgroundDisplay", std::string("bga")));
-  options.autoplay.mode = parseAutoMode(data.at("autoMode").get<std::string>());
-  data.at("testSeed").get_to(options.autoplay.testSeed);
-  data.at("testWeights").get_to(options.autoplay.testWeights);
+  options.autoplay.mode =
+      parseAutoMode(data.value("autoMode", std::string("full")));
 }
 } // namespace dnx

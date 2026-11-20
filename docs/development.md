@@ -78,7 +78,7 @@ Windows 已完成本机构建与验证。Linux 和 Android 已提供条件编译
 `rdnx_startup` 定向验证加载与点击的双重条件、鼠标/触摸输入和音乐切换。
 
 设置页底部的“基础教程”按钮独立加载 `data/tutorial.json` 和 `audio/tutorial6.ogg`，不向曲库注册歌曲。
-教程使用旧版 Tutorial 的三路音符，播放过程中显示分阶段操作说明，背景固定为纯黑；演示不应用 TEST、Bleed、Mirror 或 Narrow。
+教程使用旧版 Tutorial 的三路音符，播放过程中显示分阶段操作说明，背景固定为纯黑；演示强制 FULL AUTO，不应用 Bleed、Mirror 或 Narrow。
 音乐播完后直接返回设置页，暂停返回也回到设置，重试只重播教程，不显示结算或成绩动画。
 原始整理文件为 `assets/tutorial.json`，音乐来自 `assets/bgm/tutorial6.ogg`，运行素材位于 `assets/v1/data` 和 `assets/v1/audio`，随公共资源打包。
 教程的运行偏移校准为 `-0.028` 小节：对比音源前后段的 18 个敲击瞬态，修正旧值 `-0.075` 导致的约 98 毫秒落键延迟；三路音符和 115 BPM 保持原值。

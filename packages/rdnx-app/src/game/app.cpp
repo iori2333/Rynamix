@@ -336,6 +336,9 @@ void App::setStage(int which) {
   transition_.reset();
   applyStage(which);
 }
+const JudgmentRun &App::judgments() const {
+  return gameplay_->judgments();
+}
 void App::applyStage(int which) {
   if (state_.tutorial && which != 1) {
     if (which == 3) {
@@ -396,7 +399,8 @@ void App::step(double dt) {
   if (stage_ == 0) {
     select_->update(state_, dt);
   } else if (stage_ == 1) {
-    if (gameplay_->update(state_, dt) && !transition_.active()) {
+    if (gameplay_->update(state_, input_, !transition_.active(), dt) &&
+        !transition_.active()) {
       requestStage(state_.tutorial ? 2 : 3);
     }
   } else if (stage_ == 3) {
@@ -532,18 +536,19 @@ void App::render() {
   state_.render.endFrame();
 }
 void App::processEvents() {
+  input_.beginFrame();
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
     interface_.processEvent(event);
+    input_.processEvent(event, state_.render);
     if (event.type == SDL_EVENT_QUIT) {
       quit_ = true;
     }
-    if (stage_ == 4 && !transition_.active() &&
-        ((event.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-          event.button.button == SDL_BUTTON_LEFT) ||
-         event.type == SDL_EVENT_FINGER_DOWN)) {
-      startup_->activate();
-    }
+  }
+  if (stage_ == 4 && !transition_.active() &&
+      input_.pressedInside(0, 0, state_.render.logicalW(),
+                           state_.render.logicalH())) {
+    startup_->activate();
   }
   for (const auto event : lifecycle_->takeEvents()) {
     handleLifecycle(event);

@@ -432,12 +432,12 @@ build/bin/rdnx.exe
 默认血量上限 10000，Perfect / Good / Miss 分别为 +20 / +10 / -1000；Auto 正常判定时维持满血。
 只有中间按钮响应鼠标/触摸暂停，其他信息区域不响应点击。暂停时画面渐暗，中央继续按钮左右在 0.22 秒内淡入返回选曲与重试图标；恢复后两侧图标淡出并停止接收输入。返回与重试复用连续曲绘的页面切换。游戏中不能进入设置，暂停界面的返回按钮回到曲库。
 设置页使用单语分段和独立滚动的选项区；右上角叉号关闭页面，右下角固定显示恢复默认按钮。
-底部显示放大的曲名及专用字体的配色难度；右下角用相同专用字体纵向显示金色 AUTO（TEST 模式始终显示橙色 TEST）、同一行的 MIRROR / NARROW（开启时）与 SPEED，左右信息组按实际字形在底部垂直居中，不显示 BPM。
-BLEED、MIRROR、NARROW、FULL AUTO / TEST 与设置一起自动保存，重启后恢复；命令行只覆盖显式传入的选项。
+底部显示放大的曲名及专用字体的配色难度；右下角用相同专用字体纵向显示金色 L AUTO / R AUTO / LR AUTO / FULL AUTO（OFF 模式不显示）、同一行的 MIRROR / NARROW（开启时）与 SPEED，左右信息组按实际字形在底部垂直居中，不显示 BPM。
+BLEED、MIRROR、NARROW、OFF / L AUTO / R AUTO / LR AUTO / FULL AUTO 与设置一起自动保存，重启后恢复；命令行只覆盖显式传入的选项。
 NARROW 在 OFF / 75% / 50% 间切换，按原版规则保持中心位置并缩小三轨音符和长条头尾；开启后在游玩 HUD 和结算页面与 MIRROR 一起显示。命令行使用 `--narrow off|75|50`。
-FULL AUTO 全 Perfect；TEST 仅用于开发预览，默认按 Perfect / Good / Miss = 80 / 18 / 2 随机判定普通音符、Chain、长条头尾。
-同一随机种子保持每个音符的结果稳定，暂停、重试和不同帧率不改变判定序列。
-可用 `--auto test --test-seed 123 --test-weights 80 18 2` 指定比例；`0 1 0` 和 `0 0 1` 分别验证全 Good 与全 Miss 光效。
+游戏选项提供 OFF / L AUTO / R AUTO / LR AUTO / FULL AUTO。OFF 使用触摸或鼠标手动判定；L / R / LR 分别自动判定左轨、右轨或两侧轨并保持其它轨道手动；FULL AUTO 全区域全 Perfect。
+可用 `--auto off|l|r|lr|full` 切换手动或分区自动判定。
+同帧 Fast/Slow guard 保持原版行为，即一次触摸帧略早于两个时间相近且位置重叠的音符时，后一个音符会被跳过并最终 Miss。
 
 歌曲自然结束后进入结算，显示得分、最高连击、Perfect / Good / Miss 和 AP / FC 状态。
 最后一个有效音符判定完成即播放 ALL PERFECT / FULL COMBO 动画；动画完成后若原曲仍在播放则继续等待。普通 CLEARED 仅进行场景淡出。
@@ -451,7 +451,7 @@ FAILED 淡出结束后立即结算并保持静音，不播放结算 BGM；未判
 动画素材通过 `uv pip install --python .venv/Scripts/python.exe numpy scipy` 安装提取依赖后，运行 `tools/extract/extract_endings.py` 导出。
 计分沿用三项权重和原版分项截断，评级按原版严格大于阈值计算；评级采用原 grade 字母、GradeLight 光束贴图及对应粒子参数。
 正常结算循环播放原 `bgm/result.ogg`，共用全局音量；鼠标或触摸可重试、返回选曲。
-`--song 25 --stage 3 --shot result.png --frames 50` 可生成该谱面的完整结算预览，并可叠加 TEST 参数。
+`--song 25 --stage 3 --shot result.png --frames 50` 可生成该谱面的完整结算预览，并可叠加 `--auto` 参数。
 
 设置页包含帧率、音量、全局音符流速和 AUTO 标识显示开关；隐藏标识不会关闭 Auto。
 中央、左右轨道共用同一流速设置，HUD 的 SPEED 显示该流速。

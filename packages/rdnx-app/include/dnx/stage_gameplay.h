@@ -3,15 +3,18 @@
 #include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
 #include "dnx/hit_effects.h"
+#include "dnx/input.h"
 #include "dnx/note_renderer.h"
 #include <array>
+#include <optional>
 
 namespace dnx {
 struct AppState;
 class GameplayStage {
 public:
   void enter(AppState &state);
-  bool update(AppState &state, double dt);
+  bool update(AppState &state, const PointerInput &input, bool interactive,
+              double dt);
   GameplayAction draw(AppState &state);
   void restart(AppState &state);
   void seek(AppState &state, double bars);
@@ -20,7 +23,15 @@ public:
   const JudgmentRun &judgments() const { return judgments_; }
 
 private:
+  struct HoldState {
+    NoteSide side;
+    std::size_t headIndex;
+    std::size_t tailIndex;
+    int unheldFrames;
+  };
+
   void loadHud(AppState &state);
+  void processInput(AppState &state, const PointerInput &input, double dt);
   void beginEnding(AppState &state, EndingKind kind);
   NoteRenderer notes_;
   FieldRenderer field_;
@@ -28,6 +39,8 @@ private:
   GameplayHud hud_;
   GameplayEnding ending_;
   JudgmentRun judgments_;
+  std::vector<HoldState> holds_;
+  std::array<std::optional<PointerInput::Id>, 2> mixerPointers_;
   bool hudLoaded_ = false;
   bool audioFadeStarted_ = false;
 };

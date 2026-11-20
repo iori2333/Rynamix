@@ -18,8 +18,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(app.loadChartAt(sampleSong(app), 0), "the previous selection loads");
   app.setStage(0);
   auto &options = state.settings.gameOptions;
-  options.autoplay.mode = AutoMode::Test;
-  options.autoplay.testWeights = {0, 0, 100};
+  options.autoplay.mode = AutoMode::Off;
   options.bleed = true;
   options.mirror = true;
   options.narrow = NarrowMode::Percent50;
@@ -77,7 +76,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.runFor(.15);
   expect(app.stage() == 1 && state.playing &&
              !state.audio.isFailureSoundPlaying(),
-         "the tutorial completes its exercises without TEST, Bleed or an "
+         "the tutorial completes its exercises without AUTO, Bleed or an "
          "ending banner interrupting the music outro");
   click(app, 640, 48);
   click(app, 732, 48, true);

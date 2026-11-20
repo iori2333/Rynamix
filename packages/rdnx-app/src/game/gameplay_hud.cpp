@@ -192,10 +192,9 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   };
   if (st.tutorial) {
     appendStatus("TUTORIAL", muted);
-  } else if (st.settings.gameOptions.autoplay.mode == AutoMode::Test) {
-    appendStatus("TEST", IM_COL32(255, 166, 96, 255));
-  } else {
-    appendStatus("AUTO", IM_COL32(255, 211, 112, 255));
+  } else if (st.settings.gameOptions.autoplay.mode != AutoMode::Off) {
+    appendStatus(autoModeName(st.settings.gameOptions.autoplay.mode),
+                 IM_COL32(255, 211, 112, 255));
   }
   std::string modifiers;
   if (!st.tutorial && st.settings.gameOptions.mirror) {
