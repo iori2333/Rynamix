@@ -84,6 +84,8 @@ Android 的 Activity 和 APK 打包位于 `android/`，HarmonyOS 的 UIAbility �
 
 CMake 在首次配置时通过 `FetchContent` 下载 SQLite 与 PicoSHA2，并校验源码归档的 SHA-256。同一个构建目录会复用下载缓存。离线构建可通过 `FETCHCONTENT_SOURCE_DIR_RDNX_SQLITE_SOURCE` 和 `FETCHCONTENT_SOURCE_DIR_RDNX_PICOSHA2_SOURCE` 指定已解压的源码目录。
 
+各平台共用含 HarmonyOS 后端的 SDL 提交 `aa60500`，SDL_mixer 固定在 `release-3.2.4`。启用 SDL 的 Vulkan 2D 后端时，CMake 用 Git 将顶点缓冲区 workaround 应用到构建目录中的源码副本。更新 SDL 时应重新运行最小复现，确认上游已修复后即可移除补丁。
+
 ## 资源与验证
 
 原始与提取素材保留在根 `assets/`，`tools/assets/prepare.py` 复制整理到 `assets/v1/`。发布时由 `pack-assets` 按运行时清单和选定曲目收集依赖，生成 `build/bin/resources.rpak`。

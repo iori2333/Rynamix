@@ -47,6 +47,7 @@ set(SDL_TEST OFF   CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
 add_subdirectory(sdl3 EXCLUDE_FROM_ALL)
+include(cmake/SdlVulkanWorkaround.cmake)
 
 # ---------------------------------------------------------------- SDL3_mixer
 # Audio playback. Same SDL3 family as the rest of the program, and vendored so

@@ -1,0 +1,24 @@
+--- a/src/render/vulkan/SDL_render_vulkan.c
++++ b/src/render/vulkan/SDL_render_vulkan.c
+@@ -1351,4 +1351,2 @@
+     rendererData->currentPipelineState = NULL;
+-    rendererData->currentVertexBuffer = 0;
+-    rendererData->issueBatch = false;
+     rendererData->cliprectDirty = true;
+@@ -3937,7 +3935,13 @@
+     if (rendererData->issueBatch) {
+-        if (VULKAN_IssueBatch(rendererData) != VK_SUCCESS) {
+-            return SDL_SetError("Failed to issue intermediate batch");
+-        }
++        /* Rynamix workaround: drain GPU work before wrapping the vertex ring. */
++        if (rendererData->currentCommandBuffer != VK_NULL_HANDLE) {
++            if (VULKAN_IssueBatch(rendererData) != VK_SUCCESS) {
++                return SDL_SetError("Failed to issue intermediate batch");
++            }
++        } else {
++            VULKAN_WaitForGPU(rendererData);
++        }
++        rendererData->issueBatch = false;
+     }
+     // If the existing vertex buffer isn't big enough, we need to recreate a big enough one
+     if (dataSizeInBytes > rendererData->vertexBuffers[vbidx].size) {
