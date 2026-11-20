@@ -1,6 +1,10 @@
 # ---- build outputs -------------------------------------------------------
 build/
 out/
+android/local.properties
+android/.gradle/
+android/app/build/
+android/app/.cxx/
 *.exe
 *.dll
 *.pdb

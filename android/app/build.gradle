@@ -1,0 +1,74 @@
+plugins {
+    id 'com.android.application'
+}
+
+def repoRoot = file('../..')
+def generatedAssets = file('build/generated/assets')
+def resourcesPackage = file('build/generated/assets/resources.rpak')
+
+android {
+    namespace 'dev.rynamix'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    ndkVersion '28.2.13676358'
+
+    defaultConfig {
+        applicationId 'dev.rynamix'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static',
+                        '-DRDNX_ASSET_TOOLS=OFF',
+                        '-DBUILD_TESTING=OFF'
+                abiFilters 'arm64-v8a'
+            }
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs 'src/main/java',
+                    "${repoRoot}/third_party/sdl3/android-project/app/src/main/java"
+            assets.srcDirs 'src/main/assets', generatedAssets
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path "${repoRoot}/CMakeLists.txt"
+            version '3.31.6'
+        }
+    }
+
+    androidResources {
+        noCompress 'rpak'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+}
+
+tasks.register('packageResources', Exec) {
+    workingDir repoRoot
+    commandLine 'python', "${repoRoot}/tools/assets/pack.py",
+            '--source', "${repoRoot}/assets/v1",
+            '--output', resourcesPackage,
+            '--package', 'dynamix',
+            '--package', 'dynamix.wave-test',
+            '--package', 'dynamix.extra'
+    outputs.file resourcesPackage
+    doFirst {
+        generatedAssets.mkdirs()
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn 'packageResources'
+}
