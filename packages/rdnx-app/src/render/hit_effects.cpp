@@ -54,10 +54,14 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     if (!state.result) {
       continue;
     }
-    if (mixer && *state.result == Judgment::Miss) {
+    const auto &note = notes[index];
+    // An expired Hold tail still counts in the score. Only an early tail
+    // Miss represents a break that needs to flash at the judgment line.
+    if (state.result == Judgment::Miss &&
+        (mixer || (note.type == NoteType::Sub && state.time >= note.time))) {
       continue;
     }
-    const double lifetime = mixer && *state.result != Judgment::Miss ? .5 : .4;
+    const double lifetime = mixer ? .5 : .4;
     const double age = (now - state.time) * barTime / rate;
     if (age >= 0 && age < lifetime) {
       auto end = active.begin() + activeCount;
