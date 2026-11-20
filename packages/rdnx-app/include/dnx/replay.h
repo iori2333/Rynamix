@@ -1,7 +1,7 @@
 #pragma once
 
-#include "dnx/game_options.h"
 #include "dnx/input.h"
+#include "dnx/model.h"
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -47,7 +47,6 @@ struct Replay {
   ReplayChart chart;
   std::uint32_t chartSignature = 0;
   ReplaySummary summary;
-  GameOptions options;
   double rate = 1;
   std::vector<ReplayFrame> frames;
 };

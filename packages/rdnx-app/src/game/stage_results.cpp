@@ -63,8 +63,8 @@ ResultAction ResultsStage::draw(AppState &st) const {
     autoStatus = "REPLAY";
   } else if (st.developmentResult) {
     autoStatus = "DEV PREVIEW";
-  } else if (st.gameOptions().autoplay.mode != AutoMode::Off) {
-    autoStatus = autoModeName(st.gameOptions().autoplay.mode);
+  } else if (st.settings.gameOptions.autoplay.mode != AutoMode::Off) {
+    autoStatus = autoModeName(st.settings.gameOptions.autoplay.mode);
   }
   constexpr float headerCenter = 56;
   label(draw, 72, centeredTop("演奏结算", 24, headerCenter), 24, white,
@@ -137,14 +137,14 @@ ResultAction ResultsStage::draw(AppState &st) const {
     }
     options += name;
   };
-  if (st.gameOptions().mirror) {
+  if (st.settings.gameOptions.mirror) {
     appendMode("MIRROR");
   }
-  if (st.gameOptions().narrow != NarrowMode::Off) {
+  if (st.settings.gameOptions.narrow != NarrowMode::Off) {
     appendMode(
-        std::format("NARROW {}", narrowName(st.gameOptions().narrow)));
+        std::format("NARROW {}", narrowName(st.settings.gameOptions.narrow)));
   }
-  if (st.gameOptions().bleed) {
+  if (st.settings.gameOptions.bleed) {
     appendMode("BLEED");
   }
   if (!options.empty()) {

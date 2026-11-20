@@ -171,14 +171,14 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
       state_.calibration.offsetFor(chart.songId, chart.mapId, authoredOffset);
   dnx::println(stderr, "timing: {} offset {:.6f} -> {:.6f} bars", chart.mapId,
                authoredOffset, chart.timeOffset);
-  if (state_.gameOptions().mirror) {
+  if (state_.settings.gameOptions.mirror) {
     for (auto &note : chart.notes) {
       note.position = 5.f - note.position - note.width;
     }
     std::swap(chart.notesLeft, chart.notesRight);
     std::swap(chart.leftRegion, chart.rightRegion);
   }
-  applyNarrow(chart, state_.gameOptions().narrow);
+  applyNarrow(chart, state_.settings.gameOptions.narrow);
 
   // Judge windows follow the chart's own LevelName, exactly as
   // CMapPlayer.<load>d__105::MoveNext does.
@@ -336,7 +336,7 @@ void App::requestStage(int which, Entry entry) {
         state_.library.songs[state_.currentSong]
             .charts[state_.currentChart]
             .media;
-    transitionSourceDisplay_ = state_.gameOptions().backgroundDisplay;
+    transitionSourceDisplay_ = state_.settings.gameOptions.backgroundDisplay;
     if (transitionSourceDisplay_ == BackgroundDisplay::Bga &&
         !media.bga.empty()) {
       returningBga_ = state_.library.resolve(
@@ -454,7 +454,7 @@ void App::applyStage(int which) {
       const auto &song = state_.library.songs[state_.currentSong];
       const auto &media = song.charts[state_.currentChart].media;
       const bool useBga =
-          state_.gameOptions().backgroundDisplay ==
+          state_.settings.gameOptions.backgroundDisplay ==
               BackgroundDisplay::Bga &&
           !media.bga.empty();
       presentation_.prepareBga(
@@ -520,7 +520,7 @@ void App::drawFrame() {
     const auto &media = song.charts[chartIndex].media;
     const bool gameplayBackground = stage_ == 1;
     const bool useBga = gameplayBackground &&
-                        state_.gameOptions().backgroundDisplay ==
+                        state_.settings.gameOptions.backgroundDisplay ==
                             BackgroundDisplay::Bga &&
                         !media.bga.empty();
     const bool enteringGameplay = stage_ == 1 && pendingStage_ == 1 &&
@@ -529,12 +529,12 @@ void App::drawFrame() {
                       transition_.active();
     if (!media.cover.empty() &&
         (!gameplayBackground ||
-         ((state_.gameOptions().backgroundDisplay !=
+         ((state_.settings.gameOptions.backgroundDisplay !=
                BackgroundDisplay::Off &&
            !useBga) ||
           (enteringGameplay &&
            (useBga ||
-            state_.gameOptions().backgroundDisplay ==
+            state_.settings.gameOptions.backgroundDisplay ==
                 BackgroundDisplay::Off))))) {
       cover = state_.library.resolve(song, media.cover);
     }
@@ -546,7 +546,7 @@ void App::drawFrame() {
     }
     if (enteringGameplay &&
         (useBga ||
-         state_.gameOptions().backgroundDisplay ==
+         state_.settings.gameOptions.backgroundDisplay ==
              BackgroundDisplay::Off)) {
       coverOpacity =
           transition_.fadingIn() ? 1 - transition_.opacity() : 1;

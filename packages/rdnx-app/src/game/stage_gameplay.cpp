@@ -222,7 +222,7 @@ void GameplayStage::enter(AppState &st) {
   loadHud(st);
   field_.load(st.render);
   judgments_.reset(st.chart, st.windows, st.effectiveAutoplayOptions(),
-                   !st.tutorial && st.gameOptions().bleed);
+                   !st.tutorial && st.settings.gameOptions.bleed);
   restart(st);
   const auto title =
       st.tutorial ? std::string("Rynamix - 基础教程")
@@ -248,7 +248,6 @@ void GameplayStage::restart(AppState &st) {
     recording_->chart = st.replayChart;
     recording_->chartSignature = replayChartSignature(st.chart, st.windows);
     recording_->summary.playedAt = now / static_cast<SDL_Time>(SDL_NS_PER_MS);
-    recording_->options = st.gameOptions();
     recording_->rate = st.gameRate();
   }
 }

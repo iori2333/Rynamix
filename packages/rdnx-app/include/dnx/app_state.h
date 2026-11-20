@@ -40,12 +40,13 @@ struct AppState {
   int currentSong = -1;
   int currentChart = -1;
 
-  const GameOptions &gameOptions() const {
-    return replay ? replay->options : settings.gameOptions;
-  }
   double gameRate() const { return replay ? replay->rate : playbackRate; }
   AutoPlayOptions effectiveAutoplayOptions() const {
-    return tutorial ? AutoPlayOptions{AutoMode::FullAuto} : gameOptions().autoplay;
+    if (tutorial) {
+      return {AutoMode::FullAuto};
+    }
+    return replay ? AutoPlayOptions{AutoMode::Off}
+                  : settings.gameOptions.autoplay;
   }
 };
 

@@ -14,7 +14,8 @@ using Database = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
 using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
 constexpr int schemaVersion = 1;
-constexpr int payloadVersion = 1;
+constexpr int legacyPayloadVersion = 1;
+constexpr int payloadVersion = 2;
 
 void require(sqlite3 *db, int status, int expected = SQLITE_OK) {
   if (status != expected) {
@@ -135,9 +136,7 @@ json writePayload(const Replay &replay) {
     frames.push_back({frame.bars, frame.dt, frame.interactive, frame.playing,
                       std::move(events), std::move(active)});
   }
-  return {{"options", replay.options},
-          {"rate", replay.rate},
-          {"frames", std::move(frames)}};
+  return {{"rate", replay.rate}, {"frames", std::move(frames)}};
 }
 
 PointerInput::Id readPointerId(const json &data) {
@@ -146,11 +145,9 @@ PointerInput::Id readPointerId(const json &data) {
 }
 
 void readPayload(Replay &result, const json &data) {
-  data.at("options").get_to(result.options);
   data.at("rate").get_to(result.rate);
   const auto &frames = data.at("frames");
   if (!frames.is_array() || frames.empty() || frames.size() > maxReplayFrames ||
-      result.options.autoplay.mode != AutoMode::Off ||
       !std::isfinite(result.rate) || result.rate <= 0) {
     throw std::runtime_error("Invalid replay data");
   }
@@ -251,7 +248,8 @@ std::optional<Replay> loadReplay(const std::filesystem::path &database,
     return std::nullopt;
   }
   require(db.get(), status, SQLITE_ROW);
-  if (sqlite3_column_int(query.get(), 8) != payloadVersion) {
+  const int version = sqlite3_column_int(query.get(), 8);
+  if (version != legacyPayloadVersion && version != payloadVersion) {
     throw std::runtime_error("Unsupported replay input version");
   }
   const auto *data =
@@ -270,8 +268,7 @@ std::optional<Replay> loadReplay(const std::filesystem::path &database,
 }
 
 void saveReplay(const std::filesystem::path &database, const Replay &replay) {
-  if (replay.frames.empty() || replay.frames.size() > maxReplayFrames ||
-      replay.options.autoplay.mode != AutoMode::Off) {
+  if (replay.frames.empty() || replay.frames.size() > maxReplayFrames) {
     throw std::invalid_argument("Invalid manual replay");
   }
   const auto data = json::to_cbor(writePayload(replay));
