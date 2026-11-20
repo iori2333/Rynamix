@@ -50,14 +50,12 @@ public:
   const Score &score() const { return score_; }
   const Health &health() const { return health_; }
   int combo() const { return combo_; }
-  std::span<const JudgmentEvent> events() const {
-    return std::span<const JudgmentEvent>(events_).first(cursor_);
-  }
+  std::span<const JudgmentEvent> events() const { return events_; }
   bool failed() const { return bleed_ && health_.current == 0; }
 
 private:
   void apply(const JudgmentEvent &event);
-  void rebuildAutoEvents();
+  void scheduleJudgments();
   Judgment classify(double noteTime, double bars) const;
   std::optional<JudgmentEvent> judge(std::size_t side, std::size_t index,
                                      double bars,
@@ -67,6 +65,7 @@ private:
   std::array<std::vector<PendingNote>, 3> notes_;
   std::array<bool, 3> active_{};
   std::vector<JudgmentEvent> events_;
+  std::vector<JudgmentEvent> scheduled_;
   std::vector<JudgmentEvent> frameEvents_;
   std::size_t cursor_ = 0;
   JudgeWindows windows_;

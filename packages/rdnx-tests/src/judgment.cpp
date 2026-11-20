@@ -135,13 +135,15 @@ int main() try {
   manual.reset(chart, windows, options);
   expect(manual.score().total == 6 && manual.combo() == 0,
          "OFF counts all supported notes without pre-judging them");
-  const auto earlyTap = manual.judge(0, 0, 1 - windows.miss);
+  const auto earlyTap = manual.judge(0, 0, 1 - windows.miss - .001);
   expect(!earlyTap && !manual.track(NoteSide::Center)[0].result,
          "OFF ignores input before the miss window opens");
   const auto perfectTap = manual.judge(0, 0, 1);
   const auto perfectHold = manual.judge(0, 1, 2);
   const auto perfectRelease = manual.judge(0, 2, 3);
-  const auto goodChain = manual.judge(1, 0, 1.05 + windows.good);
+  const auto goodChain =
+      manual.judge(1, 0, static_cast<double>(chart.notesLeft[0].time) +
+                            windows.good);
   expect(perfectTap && perfectTap->result == Judgment::Perfect && perfectHold &&
              perfectHold->result == Judgment::Perfect && perfectRelease &&
              perfectRelease->result == Judgment::Perfect && goodChain &&
@@ -172,6 +174,7 @@ int main() try {
   expect(holdRelease.judge(0, 1, 2, Judgment::Perfect) &&
              holdRelease.judge(0, 2, 2.1, Judgment::Miss),
          "a released hold tail can resolve before its own MISS window");
+  options.mode = AutoMode::LeftAuto;
   oneFrame.seek(1.5);
   JudgmentRun fresh;
   fresh.reset(chart, windows, options);

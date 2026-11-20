@@ -541,6 +541,9 @@ void App::processEvents() {
   while (SDL_PollEvent(&event)) {
     interface_.processEvent(event);
     input_.processEvent(event, state_.render);
+    if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+      input_.reset();
+    }
     if (event.type == SDL_EVENT_QUIT) {
       quit_ = true;
     }
@@ -556,6 +559,7 @@ void App::processEvents() {
 }
 void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
+    input_.reset();
     resumeAudio_ =
         (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
         (stage_ != 1 || gameplay_->finishing());

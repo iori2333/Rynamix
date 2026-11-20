@@ -90,15 +90,13 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
       }
     }
   }
-  rebuildAutoEvents();
   seek(chart.timeOffset);
 }
 
-void JudgmentRun::rebuildAutoEvents() {
-  events_.clear();
-  frameEvents_.clear();
+void JudgmentRun::scheduleJudgments() {
+  scheduled_.clear();
   for (std::size_t side = 0; side < notes_.size(); ++side) {
-    if (manual_[side] || !active_[side]) {
+    if (!active_[side]) {
       continue;
     }
     for (std::size_t index = 0; index < notes_[side].size(); ++index) {
@@ -107,24 +105,30 @@ void JudgmentRun::rebuildAutoEvents() {
           note.type != NoteType::Hold && note.type != NoteType::Sub) {
         continue;
       }
-      tracks_[side][index].time = note.time;
-      events_.push_back({side, index, Judgment::Perfect, note.time, note.type});
+      const bool manual = manual_[side];
+      scheduled_.push_back(
+          {side, index, manual ? Judgment::Miss : Judgment::Perfect,
+           manual ? note.time + windows_.miss : note.time, note.type});
     }
   }
-  std::ranges::stable_sort(events_, {}, &JudgmentEvent::time);
+  std::ranges::stable_sort(scheduled_, [](const auto &a, const auto &b) {
+    if (a.time != b.time) {
+      return a.time < b.time;
+    }
+    return a.result != Judgment::Miss && b.result == Judgment::Miss;
+  });
 }
 
 void JudgmentRun::seek(double bars) {
   for (auto &track : tracks_) {
-    for (auto &note : track) {
-      note.result.reset();
-    }
+    std::ranges::fill(track, NoteJudgment{});
   }
   cursor_ = 0;
   const int total = score_.total;
   score_ = {};
   score_.total = total;
-  rebuildAutoEvents();
+  events_.clear();
+  scheduleJudgments();
   health_ = {};
   combo_ = 0;
   advance(bars);
@@ -133,6 +137,9 @@ void JudgmentRun::seek(double bars) {
 void JudgmentRun::apply(const JudgmentEvent &event) {
   tracks_[event.side][event.index].result = event.result;
   tracks_[event.side][event.index].time = event.time;
+  const auto insertion =
+      std::ranges::upper_bound(events_, event.time, {}, &JudgmentEvent::time);
+  events_.insert(insertion, event);
   health_.apply(event.result);
   switch (event.result) {
   case Judgment::Perfect:
@@ -185,7 +192,7 @@ JudgmentRun::judge(std::size_t side, std::size_t index, double bars,
                    const std::optional<Judgment> &result) {
   if (side >= manual_.size() || !manual_[side] || side >= tracks_.size() ||
       !active_[side] || index >= tracks_[side].size() ||
-      tracks_[side][index].result) {
+      tracks_[side][index].result || failed()) {
     return std::nullopt;
   }
   const auto &note = notes_[side][index];
@@ -198,20 +205,14 @@ JudgmentRun::judge(std::size_t side, std::size_t index, double bars,
   }
   const JudgmentEvent event{side, index, *result, bars, note.type};
   apply(event);
-  events_.push_back(event);
-  std::ranges::stable_sort(events_, {}, &JudgmentEvent::time);
-  cursor_ = static_cast<std::size_t>(
-      std::ranges::upper_bound(events_, event.time, {}, &JudgmentEvent::time) -
-      events_.begin());
   return event;
 }
 void JudgmentRun::preview(DevelopmentResult result) {
   bleed_ = result == DevelopmentResult::Failed;
   manual_.fill(false);
-  rebuildAutoEvents();
   seek(-std::numeric_limits<double>::infinity());
-  for (std::size_t i = 0; i < events_.size(); ++i) {
-    auto &event = events_[i];
+  for (std::size_t i = 0; i < scheduled_.size(); ++i) {
+    auto &event = scheduled_[i];
     event.result = Judgment::Perfect;
     if (result == DevelopmentResult::FullCombo && i == 0) {
       event.result = Judgment::Good;
@@ -224,9 +225,9 @@ void JudgmentRun::preview(DevelopmentResult result) {
     }
   }
   if (result == DevelopmentResult::Failed) {
-    const auto count = std::min<std::size_t>(events_.size(), 15);
+    const auto count = std::min<std::size_t>(scheduled_.size(), 15);
     for (std::size_t i = 0; i < count; ++i) {
-      advance(events_[i].time);
+      advance(scheduled_[i].time);
     }
     health_.current = 0;
   } else {
@@ -235,43 +236,17 @@ void JudgmentRun::preview(DevelopmentResult result) {
 }
 std::span<const JudgmentEvent> JudgmentRun::advance(double bars) {
   frameEvents_.clear();
-  while (!failed() && cursor_ < events_.size() &&
-         events_[cursor_].time <= bars) {
-    const auto &event = events_[cursor_++];
-    apply(event);
-    frameEvents_.push_back(event);
-  }
-  if (failed()) {
-    std::ranges::stable_sort(events_, {}, &JudgmentEvent::time);
-    cursor_ = static_cast<std::size_t>(
-        std::ranges::upper_bound(events_, bars, {}, &JudgmentEvent::time) -
-        events_.begin());
-    return frameEvents_;
-  }
-  for (std::size_t side = 0; side < notes_.size(); ++side) {
-    if (!manual_[side] || !active_[side]) {
-      continue;
+  while (!failed() && cursor_ < scheduled_.size()) {
+    const auto &event = scheduled_[cursor_];
+    if (event.time > bars || (manual_[event.side] && event.time == bars)) {
+      break;
     }
-    for (std::size_t index = 0; index < notes_[side].size(); ++index) {
-      const auto &note = notes_[side][index];
-      if (note.type == NoteType::Sub || tracks_[side][index].result ||
-          (note.type != NoteType::Tap && note.type != NoteType::Chain &&
-           note.type != NoteType::Hold && note.type != NoteType::Sub)) {
-        continue;
-      }
-      if (bars <= note.time + windows_.miss) {
-        continue;
-      }
-      const JudgmentEvent event{side, index, Judgment::Miss, bars, note.type};
+    ++cursor_;
+    if (!tracks_[event.side][event.index].result) {
       apply(event);
-      events_.push_back(event);
       frameEvents_.push_back(event);
     }
   }
-  std::ranges::stable_sort(events_, {}, &JudgmentEvent::time);
-  cursor_ = static_cast<std::size_t>(
-      std::ranges::upper_bound(events_, bars, {}, &JudgmentEvent::time) -
-      events_.begin());
   return frameEvents_;
 }
 } // namespace dnx

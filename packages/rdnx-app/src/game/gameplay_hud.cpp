@@ -19,8 +19,30 @@ void label(ImDrawList &draw, float x, float y, float size, ImU32 color,
   draw.AddText(font ? font : ImGui::GetFont(), ui::unit(size),
                ui::position(x, y), color, value.c_str());
 }
-void hudGradient(ImDrawList &draw, float left, float right, ImVec4 tint,
-                 float featherWidth = 0) {
+struct Canvas {
+  ImVec2 origin;
+  ImVec2 scale;
+
+  ImVec2 position(float x, float y) const {
+    return {origin.x + x * scale.x, origin.y + y * scale.y};
+  }
+};
+Canvas gameplayCanvas(const Renderer &renderer) {
+  ImVec2 topLeft, bottomRight;
+  if (!SDL_RenderCoordinatesToWindow(renderer.handle(), 0, 0, &topLeft.x,
+                                     &topLeft.y) ||
+      !SDL_RenderCoordinatesToWindow(renderer.handle(), renderer.logicalW(),
+                                     renderer.logicalH(), &bottomRight.x,
+                                     &bottomRight.y)) {
+    topLeft = ui::position(0, 0);
+    bottomRight = ui::position(1280, 720);
+  }
+  return {
+      topLeft,
+      {(bottomRight.x - topLeft.x) / 1280, (bottomRight.y - topLeft.y) / 720}};
+}
+void hudGradient(ImDrawList &draw, const Canvas &canvas, float left,
+                 float right, ImVec4 tint, float featherWidth = 0) {
   constexpr float height = 96;
   const float feather = std::min(featherWidth, (right - left) / 2);
   auto color = [&](float opacity) {
@@ -33,17 +55,18 @@ void hudGradient(ImDrawList &draw, float left, float right, ImVec4 tint,
     const float top = i / static_cast<float>(bands),
                 bottom = (i + 1) / static_cast<float>(bands);
     const auto upper = color(1 - top), lower = color(1 - bottom);
-    draw.AddRectFilledMultiColor(ui::position(left + feather, height * top),
-                                 ui::position(right - feather, height * bottom),
-                                 upper, upper, lower, lower);
+    draw.AddRectFilledMultiColor(
+        canvas.position(left + feather, height * top),
+        canvas.position(right - feather, height * bottom), upper, upper, lower,
+        lower);
     if (feather > 0) {
       draw.AddRectFilledMultiColor(
-          ui::position(left, height * top),
-          ui::position(left + feather, height * bottom), clear, upper, lower,
+          canvas.position(left, height * top),
+          canvas.position(left + feather, height * bottom), clear, upper, lower,
           clear);
-      draw.AddRectFilledMultiColor(ui::position(right - feather, height * top),
-                                   ui::position(right, height * bottom), upper,
-                                   clear, clear, lower);
+      draw.AddRectFilledMultiColor(
+          canvas.position(right - feather, height * top),
+          canvas.position(right, height * bottom), upper, clear, clear, lower);
     }
   }
 }
@@ -127,10 +150,11 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   auto &draw = *ImGui::GetForegroundDrawList();
   constexpr auto white = IM_COL32(239, 247, 251, 255);
   constexpr auto muted = IM_COL32(163, 188, 201, 255);
-  hudGradient(draw, 0, 1280, {0, 0, 0, 144 / 255.f});
+  const auto canvas = gameplayCanvas(st.render);
+  hudGradient(draw, canvas, 0, 1280, {0, 0, 0, 144 / 255.f});
   if (!st.tutorial && st.settings.gameOptions.bleed) {
     const float halfWidth = 640 * health.fraction();
-    hudGradient(draw, 640 - halfWidth, 640 + halfWidth,
+    hudGradient(draw, canvas, 640 - halfWidth, 640 + halfWidth,
                 {210 / 255.f, 24 / 255.f, 38 / 255.f, 96 / 255.f},
                 std::min(64.f, 640 - halfWidth));
   }
@@ -149,7 +173,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                               : audioSeconds(st.chart.lastNoteTime(), st.chart);
   const float progress = static_cast<float>(
       std::clamp(audioSeconds(st.nowBars, st.chart) / duration, 0.0, 1.0));
-  draw.AddRectFilled(ui::position(0, 0), ui::position(1280 * progress, 2),
+  draw.AddRectFilled(canvas.origin, canvas.position(1280 * progress, 2),
                      IM_COL32(140, 218, 230, 220));
 
   const float titleWidth =
@@ -230,7 +254,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   }
   const float pauseOpacity =
       pauseProgress_ * pauseProgress_ * (3 - 2 * pauseProgress_);
-  draw.AddRectFilled(ui::safeOrigin, ui::position(1280, 720),
+  draw.AddRectFilled(canvas.origin, canvas.position(1280, 720),
                      IM_COL32(0, 0, 0, static_cast<int>(145 * pauseOpacity)));
   GameplayAction action = GameplayAction::None;
   auto pauseControl = [&](const char *id, ui::Icon icon, float x) {

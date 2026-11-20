@@ -121,8 +121,8 @@ PREFECT < |d| <= GOOD_TIME -> Good    (w2 = 1)
 for (每个 touch T) {                    // CInput.getTouches
     for (每个 note N in _normals) {     // 全部音符，不是只取最近的
         d = N.m_time - time;            // time = 当前触摸时刻（小节）
-        if (d >  MISS_TIME) break;       // 0x1462c44 已经过期
-        if (d < -MISS_TIME) continue;    // 0x1462c68 还太远
+        if (d >  MISS_TIME) break;       // 0x1462c44 还太早
+        if (d < -MISS_TIME) continue;    // 0x1462c68 已经过期
         if (N 的矩形与 touch 不重叠) continue;
         if (N.m_type == 0) checkNormalHit(N, d, T, x, rect);
         if (N.m_type == 2) checkHoldSingleHit(...);
@@ -159,17 +159,11 @@ for (每个 touch T) {                    // CInput.getTouches
 
 #### 判定路径（早按一侧，`d = 音符时间 − 触摸时间 > 0`）
 
-```c
-if (d <= PREFECT) goto PERFECT_GUARD;   // 完美，但要过 guard
-if (GOOD < d)     goto 真·超窗;          // 正常 MISS
-if (fastN <= 0 && slowN < 1) goto 判MISS;
-if (hitFastTime != 本音符.m_time) return; // 放弃，不判定
-判MISS:
-  fastN++;
-  noteHit(MISS);                         // 覆盖成 Miss
-```
-
-`0x1463358` 的完美分支有一份同样的 `hitFastTime != 本音符.m_time → return` 镜像。
+在外层 Miss 窗内，早按的 Perfect、Good 和 Miss 都要经过同一条件。
+当 `fastN > 0` 或 `slowN >= 1` 时，仅允许与 `hitFastTime` 同时刻的音符继续。
+普通点按的早按 Miss 增加 `fastN`，Perfect 和 Good 还记录 `hitFastTime`。
+侧板的三个分支见 `0x1463358`、`0x14633C0` 和 `0x1463300`。
+底轨普通音符的对应分支见 `0x1466AEC`、`0x1466B70` 和 `0x1466A70`。
 
 #### 为什么「打一下、两个音符」会中招
 
@@ -194,9 +188,9 @@ for (每个 touch T)
 4. 循环接着处理 B。此时 `fastN > 0` 且 `hitFastTime != B.m_time`，函数直接
    `return`，B 这一帧既不判也不消失，等它过期后自动 Miss。
 
-如果触摸帧时间正好落在 A 与 B 之间，A 走 Slow 分支、B 走 Fast 分支；
-Slow 分支只增加 `slowN`，不会写下 `hitFastTime`，因此这个特定 guard 不会直接
-吞掉 B。触发误判的关键是「同一触摸帧时间早于两个不同时间的音符」。
+如果触摸时刻落在 A 与 B 之间，A 先走 Slow 分支并增加 `slowN`，B 的
+Fast 分支也会检查这个计数，可能同样被跳过。不同触摸采样即使在一个渲染帧内
+一起收到，也按各自记录的时间处理，同一采样的触点共享计数。
 
 所以体感就是：明明两个音符都按到了，第二个却 Miss。`checkHoldSingleHit` 共用
 同一组变量，Hold 和 Tap 之间也会互相干扰。

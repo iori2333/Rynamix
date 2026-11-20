@@ -2,6 +2,7 @@
 #include "dnx/app.h"
 #include "dnx/note_geometry.h"
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -113,6 +114,26 @@ int main() try {
              app.input().releasedInside(940, 340, 40, 40),
          "touch release is reported once");
 
+  SDL_SetWindowAspectRatio(window, 0, 0);
+  SDL_SetWindowSize(window, 1000, 450);
+  app.runFor(0);
+  touchDown.tfinger.x = .95f;
+  SDL_PushEvent(&touchDown);
+  app.runFor(0);
+  expect(app.input().active().size() == 1 &&
+             app.input().active().front().x > 1280,
+         "touches in a widescreen black bar stay outside the gameplay canvas");
+  auto cancel = touchDown;
+  cancel.type = SDL_EVENT_FINGER_CANCELED;
+  SDL_PushEvent(&cancel);
+  app.runFor(0);
+  expect(app.input().active().empty() &&
+             app.input().events().front().phase ==
+                 dnx::PointerInput::Phase::Cancel,
+         "canceled touches cannot remain held");
+  SDL_SetWindowSize(window, 640, 360);
+  app.runFor(0);
+
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadSelectedChart(), "manual chart loads");
   const auto &note = app.state().chart.notes.front();
@@ -133,18 +154,96 @@ int main() try {
   auto manualTap =
       fingerEvent(SDL_EVENT_FINGER_DOWN, designX / 1920.f, designY / 1080.f);
   manualTap.tfinger.windowID = windowId(app);
+  auto manualRelease = manualTap;
+  manualRelease.type = SDL_EVENT_FINGER_UP;
+  manualRelease.tfinger.x = 0;
   SDL_PushEvent(&manualTap);
-  app.runFor(0);
-  expect(app.stage() == 1 && app.judgments().score().perfect == 1 &&
-             app.judgments().track(dnx::NoteSide::Center).front().result ==
-                 dnx::Judgment::Perfect,
-         "manual touch input reaches the gameplay judgment system");
-
-  auto manualRelease =
-      fingerEvent(SDL_EVENT_FINGER_UP, designX / 1920.f, designY / 1080.f);
-  manualRelease.tfinger.windowID = windowId(app);
   SDL_PushEvent(&manualRelease);
   app.runFor(0);
+  expect(app.input().active().empty() && app.stage() == 1 &&
+             app.judgments().score().perfect == 1 &&
+             app.judgments().track(dnx::NoteSide::Center).front().result ==
+                 dnx::Judgment::Perfect,
+         "a same-frame tap is judged at its press, not its release");
+
+  auto &state = app.state();
+  state.audio.unload();
+  state.settings.gameOptions.autoplay.mode = dnx::AutoMode::LeftRightAuto;
+  state.chart.timeOffset = 0;
+  state.chart.barPerMin = 60;
+  state.chart.leftRegion = dnx::RegionType::Mixer;
+  state.chart.rightRegion = dnx::RegionType::Pad;
+  state.chart.notes = {{1, dnx::NoteType::Tap, .75f, 2, 1, -1},
+                       {2, dnx::NoteType::Tap, .8f, 2, 1, -1},
+                       {3, dnx::NoteType::Tap, .925f, 2, 1, -1}};
+  state.chart.notesLeft = {{4, dnx::NoteType::Chain, .79f, 2, 1, -1}};
+  state.chart.notesRight = {{5, dnx::NoteType::Tap, .8f, 2, 1, -1}};
+  app.setStage(1);
+  app.seekBars(.8);
+  state.playing = true;
+  manualTap.tfinger.x = .5f;
+  manualRelease.tfinger.x = .5f;
+  const auto now = SDL_GetTicksNS();
+  manualTap.common.timestamp = now - 50 * SDL_NS_PER_MS;
+  manualRelease.common.timestamp = now - 40 * SDL_NS_PER_MS;
+  SDL_PushEvent(&manualTap);
+  SDL_PushEvent(&manualRelease);
+  manualTap.common.timestamp = now;
+  manualRelease.common.timestamp = now;
+  SDL_PushEvent(&manualTap);
+  SDL_PushEvent(&manualRelease);
+  app.runFor(0);
+  const auto &run = app.judgments();
+  expect(run.track(dnx::NoteSide::Center)[0].result == dnx::Judgment::Perfect &&
+             run.track(dnx::NoteSide::Center)[1].result ==
+                 dnx::Judgment::Perfect &&
+             !run.track(dnx::NoteSide::Center)[2].result,
+         "distinct touch samples in one render frame hit distinct notes "
+         "without consuming a later overlapping note");
+  expect(run.track(dnx::NoteSide::Left)[0].result == dnx::Judgment::Perfect &&
+             run.track(dnx::NoteSide::Right)[0].result ==
+                 dnx::Judgment::Perfect,
+         "manual input preserves both pending side Auto judgments");
+
+  state.settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
+  state.chart.notes.clear();
+  state.chart.leftRegion = dnx::RegionType::None;
+  state.chart.notesLeft.clear();
+  state.chart.notesRight = {{8, dnx::NoteType::Hold, 1, .5f, 4, 9},
+                            {9, dnx::NoteType::Sub, 1, .5f, 4, -1},
+                            {6, dnx::NoteType::Tap, 1, .5f, 4, -1},
+                            {7, dnx::NoteType::Tap, 1, .5f, 4, -1}};
+  app.setStage(1);
+  app.seekBars(.99);
+  state.playing = true;
+  manualTap.tfinger.x = .9f;
+  manualTap.tfinger.y = .5f;
+  manualTap.common.timestamp = 0;
+  manualRelease = manualTap;
+  manualRelease.type = SDL_EVENT_FINGER_UP;
+  SDL_PushEvent(&manualTap);
+  SDL_PushEvent(&manualRelease);
+  app.runFor(0);
+  expect(run.score().perfect == 4 && run.score().miss == 0,
+         "a side Pad press can hit a Hold and two Taps with the same timing "
+         "and hit area, including a zero-length Hold tail");
+
+  state.chart.notesRight[1].time = 2;
+  std::ranges::stable_sort(state.chart.notesRight, {}, &dnx::Note::time);
+  app.setStage(1);
+  app.seekBars(.99);
+  state.playing = true;
+  manualTap.common.timestamp = 0;
+  manualRelease.common.timestamp = 0;
+  SDL_PushEvent(&manualTap);
+  SDL_PushEvent(&manualRelease);
+  app.runFor(0);
+  const auto pad = run.track(dnx::NoteSide::Right);
+  expect(pad[0].result == dnx::Judgment::Perfect &&
+             pad[1].result == dnx::Judgment::Perfect &&
+             pad[2].result == dnx::Judgment::Perfect && !pad[3].result,
+         "a simultaneous Tap and Hold head can hit while the later Hold "
+         "tail is still pending after the finger lifts");
 
   app.shutdown();
   std::filesystem::remove(settingsFile);

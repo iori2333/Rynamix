@@ -12,7 +12,7 @@ class Renderer;
 
 class PointerInput {
 public:
-  enum class Phase { Down, Move, Up };
+  enum class Phase { Down, Move, Up, Cancel };
 
   struct Id {
     bool touch = false;
@@ -27,6 +27,7 @@ public:
     Phase phase = Phase::Down;
     float x = 0;
     float y = 0;
+    Uint64 timestamp = 0;
   };
 
   struct Pointer {
@@ -37,6 +38,10 @@ public:
 
   bool processEvent(const SDL_Event &event, const Renderer &renderer);
   void beginFrame() { events_.clear(); }
+  void reset() {
+    events_.clear();
+    active_.clear();
+  }
 
   std::span<const Event> events() const { return events_; }
   std::span<const Pointer> active() const { return active_; }

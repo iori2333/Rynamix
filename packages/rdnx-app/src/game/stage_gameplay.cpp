@@ -21,6 +21,7 @@ struct WorldTouch {
   PointerInput::Id id;
   WorldPoint point;
   bool began;
+  Uint64 timestamp;
 };
 
 struct HitGuard {
@@ -31,9 +32,11 @@ struct HitGuard {
   bool allows(double noteTime) const {
     return (fastCount == 0 && slowCount < 1) || fastTime == noteTime;
   }
-  void addFast(double noteTime) {
+  void addFast(double noteTime, bool rememberTime) {
     ++fastCount;
-    fastTime = noteTime;
+    if (rememberTime) {
+      fastTime = noteTime;
+    }
   }
 };
 
@@ -65,61 +68,82 @@ std::span<const Note> notesFor(const Chart &chart, NoteSide side) {
 }
 
 std::vector<WorldTouch> frameTouches(const Renderer &renderer,
-                                     const PointerInput &input) {
+                                     const PointerInput &input,
+                                     Uint64 frameTime) {
   std::vector<WorldTouch> touches;
   touches.reserve(input.active().size() + input.events().size());
-  for (const auto &pointer : input.active()) {
-    const bool began = std::ranges::any_of(input.events(), [&](const auto &e) {
-      return e.id == pointer.id && e.phase == PointerInput::Phase::Down;
-    });
-    touches.push_back(
-        {pointer.id, worldPoint(renderer, pointer.x, pointer.y), began});
-  }
+  const auto inside = [&](float x, float y) {
+    return x >= 0 && x < renderer.logicalW() && y >= 0 &&
+           y < renderer.logicalH();
+  };
   for (const auto &event : input.events()) {
-    if (event.phase == PointerInput::Phase::Up) {
+    if ((event.phase == PointerInput::Phase::Down ||
+         event.phase == PointerInput::Phase::Move) &&
+        inside(event.x, event.y)) {
       touches.push_back(
-          {event.id, worldPoint(renderer, event.x, event.y), false});
+          {event.id, worldPoint(renderer, event.x, event.y),
+           event.phase == PointerInput::Phase::Down,
+           event.timestamp ? std::min(event.timestamp, frameTime) : frameTime});
     }
   }
+  for (const auto &pointer : input.active()) {
+    if (inside(pointer.x, pointer.y)) {
+      touches.push_back({pointer.id, worldPoint(renderer, pointer.x, pointer.y),
+                         false, frameTime});
+    }
+  }
+  std::ranges::stable_sort(touches, {}, &WorldTouch::timestamp);
   return touches;
 }
 
 std::optional<InputDecision> tapDecision(double d, const JudgeWindows &w) {
   if (d >= 0) {
     if (d <= w.perfect) {
-      return InputDecision{Judgment::Perfect, true, false, true};
+      return InputDecision{.grade = Judgment::Perfect,
+                           .useGuard = true,
+                           .fastBefore = true};
     }
     if (d <= w.good) {
-      return InputDecision{Judgment::Good, true, false, true};
+      return InputDecision{.grade = Judgment::Good,
+                           .useGuard = true,
+                           .fastBefore = true};
     }
-    return InputDecision{Judgment::Miss};
+    return InputDecision{.grade = Judgment::Miss,
+                         .useGuard = true,
+                         .fastBefore = true};
   }
   if (d >= -w.perfect) {
-    return InputDecision{Judgment::Perfect, false, true};
+    return InputDecision{.grade = Judgment::Perfect, .slowBefore = true};
   }
   if (d >= -w.good) {
-    return InputDecision{Judgment::Good, false, true};
+    return InputDecision{.grade = Judgment::Good, .slowBefore = true};
   }
-  return InputDecision{Judgment::Miss};
+  return InputDecision{.grade = Judgment::Miss, .slowBefore = true};
 }
 
 std::optional<InputDecision> holdDecision(double d, const JudgeWindows &w) {
   if (d >= 0) {
     if (d <= w.perfect) {
-      return InputDecision{Judgment::Perfect, true, false, false, true};
+      return InputDecision{.grade = Judgment::Perfect,
+                           .useGuard = true,
+                           .fastAfter = true};
     }
     if (d <= w.good) {
-      return InputDecision{Judgment::Good, true, false, false, true};
+      return InputDecision{.grade = Judgment::Good,
+                           .useGuard = true,
+                           .fastAfter = true};
     }
-    return InputDecision{Judgment::Miss};
+    return InputDecision{.grade = Judgment::Miss,
+                         .useGuard = true,
+                         .fastAfter = true};
   }
   if (d >= -w.perfect) {
-    return InputDecision{Judgment::Perfect, false, false, false, true};
+    return InputDecision{.grade = Judgment::Perfect, .slowAfter = true};
   }
   if (d >= -w.good) {
-    return InputDecision{Judgment::Good, false, false, false, true};
+    return InputDecision{.grade = Judgment::Good, .slowAfter = true};
   }
-  return InputDecision{Judgment::Miss};
+  return InputDecision{.grade = Judgment::Miss, .slowAfter = true};
 }
 
 std::optional<InputDecision> pianoChainDecision(double d, const JudgeWindows &w,
@@ -129,16 +153,18 @@ std::optional<InputDecision> pianoChainDecision(double d, const JudgeWindows &w,
       if (!began) {
         return std::nullopt;
       }
-      return InputDecision{Judgment::Perfect, false, true};
+      return InputDecision{.grade = Judgment::Perfect, .slowBefore = true};
     }
     if (d >= -w.good) {
-      return InputDecision{Judgment::Good, false, began};
+      return InputDecision{.grade = Judgment::Good, .slowBefore = began};
     }
-    return InputDecision{Judgment::Miss, false, began};
+    return InputDecision{.grade = Judgment::Miss, .slowBefore = began};
   }
   if (d <= w.perfect) {
     if (began) {
-      return InputDecision{Judgment::Perfect, true, false, true};
+      return InputDecision{.grade = Judgment::Perfect,
+                           .useGuard = true,
+                           .fastBefore = true};
     }
     if (d <= w.perfect * .5f) {
       return InputDecision{Judgment::Perfect};
@@ -256,13 +282,15 @@ void GameplayStage::preview(AppState &st, DevelopmentResult result) {
   st.audio.play(false, .15);
 }
 void GameplayStage::processInput(AppState &st, const PointerInput &input,
-                                 double dt) {
+                                 double dt, Uint64 frameTime) {
   if (!st.playing || ending_.active()) {
     return;
   }
 
-  const auto touches = frameTouches(st.render, input);
+  const auto touches = frameTouches(st.render, input, frameTime);
+  const double barsPerSecond = st.chart.barPerMin / 60.0 * st.playbackRate;
   HitGuard guard;
+  double sampleBars = st.nowBars;
   auto applyDecision = [&](NoteSide side, std::size_t index, const Note &note,
                            const InputDecision &decision) {
     if (decision.slowBefore) {
@@ -272,11 +300,11 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
       return;
     }
     if (decision.fastBefore) {
-      guard.addFast(note.time);
+      guard.addFast(note.time, decision.grade != Judgment::Miss);
     }
     const auto sideIndex = static_cast<std::size_t>(side);
     const auto event =
-        judgments_.judge(sideIndex, index, st.nowBars, decision.grade);
+        judgments_.judge(sideIndex, index, sampleBars, decision.grade);
     if (!event) {
       return;
     }
@@ -284,7 +312,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
       ++guard.slowCount;
     }
     if (decision.fastAfter) {
-      guard.addFast(note.time);
+      guard.addFast(note.time, true);
     }
     if (event->result != Judgment::Miss) {
       st.audio.hitSound().play();
@@ -300,18 +328,21 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
   };
 
-  auto processPiano = [&] {
+  auto processPiano = [&](std::span<const WorldTouch> samples) {
     if (!judgments_.manual(NoteSide::Center)) {
       return;
     }
     const std::span<const Note> notes = st.chart.notes;
-    for (const auto &touch : touches) {
+    for (const auto &touch : samples) {
       if (!pianoHitRegion(touch.point.x, touch.point.y)) {
         continue;
       }
       const float rectX =
           pianoTouchRectX(touch.point.x, 0.f, st.layout.pianoWidth());
-      for (std::size_t index = 0; index < notes.size(); ++index) {
+      const auto first = std::ranges::lower_bound(
+          notes, sampleBars - st.windows.miss, {}, &Note::time);
+      for (std::size_t index = first - notes.begin(); index < notes.size();
+           ++index) {
         const auto &note = notes[index];
         if (note.type != NoteType::Tap && note.type != NoteType::Chain &&
             note.type != NoteType::Hold) {
@@ -320,7 +351,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
         if (judgments_.track(NoteSide::Center)[index].result) {
           continue;
         }
-        const double d = note.time - st.nowBars;
+        const double d = note.time - sampleBars;
         if (d > st.windows.miss) {
           break;
         }
@@ -345,41 +376,33 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
   };
 
-  auto updateMixerSlider = [&](NoteSide side) {
+  auto updateMixerSlider = [&](NoteSide side,
+                               std::span<const WorldTouch> samples) {
     const bool left = side == NoteSide::Left;
     const auto slot = left ? 0 : 1;
-    const WorldTouch *inside = nullptr;
-    for (const auto &touch : touches) {
-      if (sideHitRegion(RegionType::Mixer, side, touch.point.x,
-                        touch.point.y)) {
-        inside = &touch;
+    auto &captured = mixerPointers_[slot];
+    for (const auto &sample : samples) {
+      if ((captured && sample.id == *captured) ||
+          sideHitRegion(RegionType::Mixer, side, sample.point.x,
+                        sample.point.y)) {
+        field_.setSliderY(left, sample.point.y);
+        captured = sample.id;
       }
-    }
-    if (inside) {
-      field_.setSliderY(left, inside->point.y);
-      mixerPointers_[slot] = inside->id;
-      return;
-    }
-    const auto held =
-        std::ranges::find_if(touches, [&](const WorldTouch &touch) {
-          return mixerPointers_[slot] && touch.id == *mixerPointers_[slot];
-        });
-    if (held != touches.end()) {
-      field_.setSliderY(left, held->point.y);
-    } else {
-      mixerPointers_[slot].reset();
     }
   };
 
-  auto processMixer = [&](NoteSide side) {
+  auto processMixer = [&](NoteSide side, std::span<const WorldTouch> samples) {
     if (!judgments_.manual(side)) {
       return;
     }
-    updateMixerSlider(side);
+    updateMixerSlider(side, samples);
     const bool left = side == NoteSide::Left;
     const auto notes = notesFor(st.chart, side);
     const float rectX = mixerTouchRectX(field_.sliderY(left));
-    for (std::size_t index = 0; index < notes.size(); ++index) {
+    const auto first = std::ranges::lower_bound(
+        notes, sampleBars - st.windows.miss, {}, &Note::time);
+    for (std::size_t index = first - notes.begin(); index < notes.size();
+         ++index) {
       const auto &note = notes[index];
       if (note.type != NoteType::Chain) {
         continue;
@@ -387,7 +410,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
       if (judgments_.track(side)[index].result) {
         continue;
       }
-      const double d = note.time - st.nowBars;
+      const double d = note.time - sampleBars;
       if (d > st.windows.miss) {
         break;
       }
@@ -403,17 +426,20 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
   };
 
-  auto processPad = [&](NoteSide side) {
+  auto processPad = [&](NoteSide side, std::span<const WorldTouch> samples) {
     if (!judgments_.manual(side)) {
       return;
     }
     const auto notes = notesFor(st.chart, side);
-    for (const auto &touch : touches) {
+    for (const auto &touch : samples) {
       if (!sideHitRegion(RegionType::Pad, side, touch.point.x, touch.point.y)) {
         continue;
       }
       const float rectX = sideTouchRectX(touch.point.y, 0.f);
-      for (std::size_t index = 0; index < notes.size(); ++index) {
+      const auto first = std::ranges::lower_bound(
+          notes, sampleBars - st.windows.miss, {}, &Note::time);
+      for (std::size_t index = first - notes.begin(); index < notes.size();
+           ++index) {
         const auto &note = notes[index];
         if (note.type != NoteType::Tap && note.type != NoteType::Hold) {
           continue;
@@ -421,7 +447,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
         if (judgments_.track(side)[index].result) {
           continue;
         }
-        const double d = note.time - st.nowBars;
+        const double d = note.time - sampleBars;
         if (d > st.windows.miss) {
           break;
         }
@@ -444,16 +470,41 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
   };
 
-  processPiano();
-  if (st.chart.leftRegion == RegionType::Mixer) {
-    processMixer(NoteSide::Left);
-  } else if (st.chart.leftRegion == RegionType::Pad) {
-    processPad(NoteSide::Left);
+  auto processSample = [&](std::span<const WorldTouch> samples) {
+    guard = {};
+    processPiano(samples);
+    if (st.chart.leftRegion == RegionType::Mixer) {
+      processMixer(NoteSide::Left, samples);
+    } else if (st.chart.leftRegion == RegionType::Pad) {
+      processPad(NoteSide::Left, samples);
+    }
+    if (st.chart.rightRegion == RegionType::Mixer) {
+      processMixer(NoteSide::Right, samples);
+    } else if (st.chart.rightRegion == RegionType::Pad) {
+      processPad(NoteSide::Right, samples);
+    }
+  };
+  auto samples = std::span(touches);
+  while (!samples.empty() && samples.front().timestamp < frameTime) {
+    const auto time = samples.front().timestamp;
+    const auto end =
+        std::ranges::find_if(samples, [time](const WorldTouch &sample) {
+          return sample.timestamp != time;
+        });
+    const auto count = static_cast<std::size_t>(end - samples.begin());
+    sampleBars = st.nowBars - static_cast<double>(frameTime - time) /
+                                  SDL_NS_PER_SECOND * barsPerSecond;
+    processSample(samples.first(count));
+    samples = samples.subspan(count);
   }
-  if (st.chart.rightRegion == RegionType::Mixer) {
-    processMixer(NoteSide::Right);
-  } else if (st.chart.rightRegion == RegionType::Pad) {
-    processPad(NoteSide::Right);
+  sampleBars = st.nowBars;
+  processSample(samples);
+  for (auto &captured : mixerPointers_) {
+    if (captured &&
+        std::ranges::find(input.active(), *captured,
+                          &PointerInput::Pointer::id) == input.active().end()) {
+      captured.reset();
+    }
   }
 
   for (auto hold = holds_.begin(); hold != holds_.end();) {
@@ -476,19 +527,23 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
 
     const auto &head = notes[hold->headIndex];
-    const bool overlap = std::ranges::any_of(touches, [&](const auto &touch) {
-      if (hold->side == NoteSide::Center) {
-        return pianoHitRegion(touch.point.x, touch.point.y) &&
-               touchRectOverlapsNote(
-                   head,
-                   pianoTouchRectX(touch.point.x, 0.f, st.layout.pianoWidth()),
-                   .6f);
-      }
-      return sideHitRegion(RegionType::Pad, hold->side, touch.point.x,
-                           touch.point.y) &&
-             touchRectOverlapsNote(head, sideTouchRectX(touch.point.y, 0.f),
-                                   .6f);
-    });
+    const bool overlap =
+        std::ranges::any_of(input.active(), [&](const auto &pointer) {
+          if (pointer.x < 0 || pointer.x >= st.render.logicalW() ||
+              pointer.y < 0 || pointer.y >= st.render.logicalH()) {
+            return false;
+          }
+          const auto point = worldPoint(st.render, pointer.x, pointer.y);
+          if (hold->side == NoteSide::Center) {
+            return pianoHitRegion(point.x, point.y) &&
+                   touchRectOverlapsNote(
+                       head,
+                       pianoTouchRectX(point.x, 0.f, st.layout.pianoWidth()),
+                       .6f);
+          }
+          return sideHitRegion(RegionType::Pad, hold->side, point.x, point.y) &&
+                 touchRectOverlapsNote(head, sideTouchRectX(point.y, 0.f), .6f);
+        });
     if (overlap) {
       hold->unheldFrames = 0;
       ++hold;
@@ -554,6 +609,7 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
   if (!st.chartLoaded || !st.playing) {
     return false;
   }
+  const auto frameTime = SDL_GetTicksNS();
   if (st.audio.isLoaded()) {
     st.playing = st.audio.isPlaying();
     st.nowBars = chartBars(
@@ -571,7 +627,7 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
     }
   }
   if (interactive) {
-    processInput(st, input, dt);
+    processInput(st, input, dt, frameTime);
   }
   field_.update(st.chart, st.nowBars, dt, st.settings, automaticMixers(st));
   for (const auto &event : judgments_.advance(st.nowBars)) {

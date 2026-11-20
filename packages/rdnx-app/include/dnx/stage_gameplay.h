@@ -31,7 +31,8 @@ private:
   };
 
   void loadHud(AppState &state);
-  void processInput(AppState &state, const PointerInput &input, double dt);
+  void processInput(AppState &state, const PointerInput &input, double dt,
+                    Uint64 frameTime);
   void beginEnding(AppState &state, EndingKind kind);
   NoteRenderer notes_;
   FieldRenderer field_;
