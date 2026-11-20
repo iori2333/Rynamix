@@ -31,8 +31,9 @@ float centeredTop(const std::string &value, float size, float center,
 }
 bool action(const char *id, const char *title, ui::Icon icon, float x,
             float width, bool primary) {
-  ImGui::SetCursorPos(ui::size(x, 622));
-  return ui::actionButton(id, title, icon, ui::size(width, 62), primary, 22);
+  const float height = ui::target(62);
+  ImGui::SetCursorPos({ui::unit(x), ui::unit(684) - height});
+  return ui::actionButton(id, title, icon, {ui::unit(width), height}, primary, 22);
 }
 } // namespace
 void ResultsStage::enter(AppState &st, const Score &score, bool failed) {

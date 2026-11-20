@@ -84,15 +84,19 @@ void Interface::shutdown() {
   context_ = nullptr;
 }
 void Interface::processEvent(const SDL_Event &event) {
-  ImGui_ImplSDL3_ProcessEvent(&event);
+  if (!touch_.processEvent(event, window_)) {
+    ImGui_ImplSDL3_ProcessEvent(&event);
+  }
 }
 void Interface::beginFrame() {
   ImGui_ImplSDLRenderer3_NewFrame();
   ImGui_ImplSDL3_NewFrame();
   const float density = SDL_GetWindowPixelDensity(window_);
   const float dpi = SDL_GetWindowDisplayScale(window_) / density;
-  SDL_Rect safe;
-  SDL_GetWindowSafeArea(window_, &safe);
+  SDL_Rect safe{};
+  if (!SDL_GetWindowSafeArea(window_, &safe) || safe.w <= 0 || safe.h <= 0) {
+    SDL_GetWindowSize(window_, &safe.w, &safe.h);
+  }
   const float scale = std::min(safe.w / 1280.f, safe.h / 720.f);
   ui::safeSize = {1280.f * scale, 720.f * scale};
   ui::safeOrigin = {safe.x + (safe.w - ui::safeSize.x) / 2,
@@ -106,6 +110,10 @@ void Interface::beginFrame() {
   }
   style.FontScaleDpi = dpi;
   style.FontScaleMain = layoutScale;
+#ifdef SDL_PLATFORM_ANDROID
+  ui::touchScale = dpi;
+#endif
+  touch_.beginFrame(ImGui::GetIO().DeltaTime);
   ImGui::NewFrame();
 }
 void Interface::drawNavigation(App &app) {
@@ -113,15 +121,17 @@ void Interface::drawNavigation(App &app) {
     return;
   }
   const bool settings = app.stage() == 2;
-  ImGui::SetNextWindowPos(ui::position(1184, 8));
+  const float target = ui::target(72);
+  const auto edge = ui::position(1256, 8);
+  ImGui::SetNextWindowPos({edge.x - target, edge.y});
   ImGui::SetNextWindowScroll({0, 0});
-  ImGui::SetNextWindowSize(ui::size(72, 72));
+  ImGui::SetNextWindowSize({target, target});
   ImGui::Begin("##navigation", nullptr,
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
   ImGui::SetCursorPos({0, 0});
   if (ui::iconButton("##settings",
                      settings ? ui::Icon::Close : ui::Icon::Settings,
-                     ui::size(72, 72))) {
+                     {target, target})) {
     if (app.stage() == 2) {
       app.closeSettings();
     } else {
@@ -132,6 +142,7 @@ void Interface::drawNavigation(App &app) {
 }
 
 void Interface::endFrame(Renderer &renderer) {
+  touch_.endFrame();
   ImGui::Render();
   SDL_SetRenderLogicalPresentation(renderer.handle(), 0, 0,
                                    SDL_LOGICAL_PRESENTATION_DISABLED);

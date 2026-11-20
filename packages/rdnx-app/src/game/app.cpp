@@ -49,7 +49,8 @@ bool App::init(const ResourceId &libraryIndex,
   }
 
   lifecycle_ = std::make_unique<platform::LifecycleMonitor>();
-  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "1");
+  // The interface consumes SDL finger events directly, including cancellation.
+  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
   state_.audio.init();
   settingsPath_ =
       settingsFile.empty() ? platform::settingsFile() : settingsFile;
@@ -214,11 +215,13 @@ void App::setFrameMode(FrameMode mode, bool persist) {
 }
 void App::openSettings() {
   if (stage_ == 0) {
+    touchUi().cancel();
     stage_ = 2;
   }
 }
 void App::closeSettings() {
   saveSettings();
+  touchUi().cancel();
   stage_ = 0;
 }
 void App::togglePlayback() {
@@ -267,6 +270,7 @@ void App::retryResult() {
   requestStage(1, state_.tutorial ? Entry::Current : Entry::Retry);
 }
 void App::requestStage(int which, Entry entry) {
+  touchUi().cancel();
   pendingStage_ = which;
   pendingEntry_ = entry;
   transitionSourceDisplay_ = BackgroundDisplay::Image;
@@ -340,6 +344,7 @@ const JudgmentRun &App::judgments() const {
   return gameplay_->judgments();
 }
 void App::applyStage(int which) {
+  touchUi().cancel();
   if (state_.tutorial && which != 1) {
     if (which == 3) {
       which = 2;
@@ -560,6 +565,7 @@ void App::processEvents() {
 void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
     input_.reset();
+    touchUi().cancel();
     resumeAudio_ =
         (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
         (stage_ != 1 || gameplay_->finishing());

@@ -1,6 +1,7 @@
 #include "scenarios.h"
 #include <algorithm>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <print>
 
 void runBgaFilter(dnx::App &app, const std::filesystem::path &settingsFile) {
@@ -55,10 +56,23 @@ void runMusicPackages(dnx::App &app,
   expect(app.state().settings.librarySelection.filter == MusicFilter::External,
          "the general external option selects all external packages");
   click(app, 200, 120);
-  const auto builtin = std::ranges::count_if(app.state().library.packages,
-                                             &MusicPackage::builtIn);
-  expect(builtin >= 0, "the package list includes built-in groups");
-  click(app, 200, 520);
+  auto *popup = ImGui::GetCurrentContext()->OpenPopupStack.back().Window;
+  expect(popup && popup->ScrollMax.y > 0,
+         "the grouped package picker can scroll to external packages");
+  const auto center = popup->InnerRect.GetCenter();
+  const auto now = SDL_GetTicksNS();
+  finger(app, SDL_EVENT_FINGER_DOWN, center.x, center.y + 120,
+         now - 60 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_MOTION, center.x, center.y - 120,
+         now - 30 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_UP, center.x, center.y - 120, now);
+  app.runFor(.2);
+  expect(popup->Scroll.y == popup->ScrollMax.y &&
+             app.state().settings.librarySelection.filter == MusicFilter::External,
+         "a swipe reaches the external packages without choosing an entry");
+  // Two external packages are in the test fixture. Select the penultimate row.
+  click(app, center.x, popup->InnerRect.Max.y - popup->WindowPadding.y - 63,
+        true);
   expect(app.state().settings.librarySelection.filter == MusicFilter::Package &&
              app.state().settings.librarySelection.packageId == "external.one",
          "the external group selects one specific package");

@@ -40,6 +40,21 @@ std::string rendererLabel(const std::string &driver) {
   }
   return driver;
 }
+
+bool slider(dnx::App &app, const char *id, float &value, float min, float max,
+            const char *format) {
+  using namespace dnx;
+  auto padding = ImGui::GetStyle().FramePadding;
+  padding.y +=
+      (ui::target(0) - std::min(ui::target(0), ImGui::GetFrameHeight())) / 2;
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, padding);
+  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+  const bool changed = ImGui::SliderFloat(id, &value, min, max, format,
+                                          ImGuiSliderFlags_NoInput);
+  app.touchUi().horizontalItem();
+  ImGui::PopStyleVar();
+  return changed;
+}
 } // namespace
 
 namespace dnx {
@@ -53,8 +68,9 @@ void SettingsStage::draw(App &app) {
                ui::pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus |
                    ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
+  const float footerHeight = ui::target(48);
   const float footerY =
-      ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - ui::unit(48);
+      ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - footerHeight;
   const float left = ImGui::GetCursorPosX();
   const float right = left + ImGui::GetContentRegionAvail().x;
   ImGui::PushFont(nullptr, 32);
@@ -65,14 +81,13 @@ void SettingsStage::draw(App &app) {
                     {0, footerY - ImGui::GetCursorPosY() - ui::unit(24)});
   drawDisplaySettings(app);
   drawAudioAndChartSettings(app);
-  ui::touchScroll();
   ImGui::EndChild();
   ImGui::SetCursorPos({left, footerY});
-  if (ui::choice("基础教程", false, ui::size(180, 48))) {
+  if (ui::choice("基础教程", false, {ui::unit(180), footerHeight})) {
     app.startTutorial();
   }
   ImGui::SetCursorPos({right - ui::unit(160), footerY});
-  if (ui::choice("恢复默认", false, ui::size(160, 48))) {
+  if (ui::choice("恢复默认", false, {ui::unit(160), footerHeight})) {
     const auto selection = st.settings.librarySelection;
     st.settings = {};
     st.settings.librarySelection = selection;
@@ -92,7 +107,7 @@ void SettingsStage::drawDisplaySettings(App &app) {
       ImGui::SameLine();
     }
     if (ui::choice(labels[i], st.settings.frameMode == frameModes[i],
-                   {tileWidth, ui::unit(52)})) {
+                   {tileWidth, ui::target(52)})) {
       st.settings.frameMode = frameModes[i];
       app.applySettings(true);
     }
@@ -100,10 +115,9 @@ void SettingsStage::drawDisplaySettings(App &app) {
   const auto performance = std::format("{:.0f} FPS", app.fps());
   ImGui::TextDisabled("%s", performance.c_str());
   ImGui::TextUnformatted("游戏内背景不透明度");
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   float backgroundPercent = st.settings.gameplayBackgroundTransparency * 100;
-  if (ImGui::SliderFloat("##backgroundTransparency", &backgroundPercent, 0, 100,
-                         "%.0f%%")) {
+  if (slider(app, "##backgroundTransparency", backgroundPercent, 0, 100,
+             "%.0f%%")) {
     st.settings.gameplayBackgroundTransparency = backgroundPercent / 100;
   }
   if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -118,7 +132,7 @@ void SettingsStage::drawDisplaySettings(App &app) {
     }
     if (ui::choice(enabled ? "开启" : "关闭",
                    st.settings.apFcIndicator == enabled,
-                   {toggleWidth, ui::unit(48)})) {
+                   {toggleWidth, ui::target(48)})) {
       st.settings.apFcIndicator = enabled;
       app.saveSettings();
     }
@@ -135,7 +149,7 @@ void SettingsStage::drawDisplaySettings(App &app) {
     }
     ImGui::PushID("particleDetail");
     if (ui::choice(effectLabels[i], st.settings.particleDetail == details[i],
-                   {effectWidth, ui::unit(48)})) {
+                   {effectWidth, ui::target(48)})) {
       st.settings.particleDetail = details[i];
       app.saveSettings();
     }
@@ -144,21 +158,21 @@ void SettingsStage::drawDisplaySettings(App &app) {
   ImGui::TextUnformatted("渲染后端");
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   const bool automaticBackend = st.settings.rendererBackend == "auto";
-  const auto preview =
-      automaticBackend
-          ? std::format("自动（当前 {}）",
-                        rendererLabel(st.render.driverName()))
-          : rendererLabel(st.settings.rendererBackend);
+  const auto preview = automaticBackend
+                           ? std::format("自动（当前 {}）",
+                                         rendererLabel(st.render.driverName()))
+                           : rendererLabel(st.settings.rendererBackend);
   if (ImGui::BeginCombo("##rendererBackend", preview.c_str())) {
-    if (ImGui::Selectable("自动", automaticBackend)) {
+    const ImVec2 optionSize{0, ui::target(0)};
+    if (ImGui::Selectable("自动", automaticBackend, 0, optionSize)) {
       st.settings.rendererBackend = "auto";
       app.saveSettings();
     }
     for (const auto &driver : st.render.availableDrivers()) {
       const auto label = rendererLabel(driver);
-      const bool selected = !automaticBackend &&
-                            st.settings.rendererBackend == driver;
-      if (ImGui::Selectable(label.c_str(), selected)) {
+      const bool selected =
+          !automaticBackend && st.settings.rendererBackend == driver;
+      if (ImGui::Selectable(label.c_str(), selected, 0, optionSize)) {
         st.settings.rendererBackend = driver;
         app.saveSettings();
       }
@@ -174,9 +188,8 @@ void SettingsStage::drawAudioAndChartSettings(App &app) {
   ImGui::Separator();
   ImGui::TextDisabled("音频与谱面");
   ImGui::TextUnformatted("主音量");
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   float percent = st.settings.volume * 100;
-  if (ImGui::SliderFloat("##volume", &percent, 0, 100, "%.0f%%")) {
+  if (slider(app, "##volume", percent, 0, 100, "%.0f%%")) {
     st.settings.volume = percent / 100;
     app.applySettings(false);
   }
@@ -184,10 +197,8 @@ void SettingsStage::drawAudioAndChartSettings(App &app) {
     app.saveSettings();
   }
   ImGui::TextUnformatted("音效音量");
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   float effectPercent = st.settings.hitSoundVolume * 100;
-  if (ImGui::SliderFloat("##hitSoundVolume", &effectPercent, 0, 100,
-                         "%.0f%%")) {
+  if (slider(app, "##hitSoundVolume", effectPercent, 0, 100, "%.0f%%")) {
     st.settings.hitSoundVolume = effectPercent / 100;
     app.applySettings(false);
   }
@@ -195,9 +206,7 @@ void SettingsStage::drawAudioAndChartSettings(App &app) {
     app.saveSettings();
   }
   ImGui::TextUnformatted("音符流速");
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-  if (ImGui::SliderFloat("##scrollSpeed", &st.settings.scrollSpeed, .2f, 3.f,
-                         "%.2f")) {
+  if (slider(app, "##scrollSpeed", st.settings.scrollSpeed, .2f, 3.f, "%.2f")) {
     app.applySettings(false);
   }
   if (ImGui::IsItemDeactivatedAfterEdit()) {

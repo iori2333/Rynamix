@@ -58,6 +58,22 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
     app.runFor(dnx::SceneTransition::inDuration + .25);
   }
 }
+void finger(dnx::App &app, SDL_EventType type, float x, float y, Uint64 timestamp) {
+  auto *window = SDL_GetRenderWindow(app.state().render.handle());
+  int width = 0, height = 0;
+  expect(SDL_GetWindowSize(window, &width, &height) && width > 0 && height > 0,
+         "the window is available for finger input");
+  SDL_Event event{};
+  event.type = type;
+  event.tfinger.timestamp = timestamp;
+  event.tfinger.windowID = SDL_GetWindowID(window);
+  event.tfinger.touchID = 1;
+  event.tfinger.fingerID = 2;
+  event.tfinger.x = x / width;
+  event.tfinger.y = y / height;
+  SDL_PushEvent(&event);
+}
+
 int main(int argc, char **argv) try {
   const dnx::Note mixerNote{0, dnx::NoteType::Chain, 1.f, 2.f, 1.5f, -1};
   const float mixerCenter =

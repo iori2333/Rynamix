@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <imgui.h>
 namespace dnx::ui {
 inline float unit(float value) {
@@ -8,17 +9,13 @@ inline float unit(float value) {
 inline ImFont *titleFont = nullptr;
 inline ImVec2 safeOrigin;
 inline ImVec2 safeSize;
+inline float touchScale = 0;
+inline float target(float designSize) {
+  return std::max(unit(designSize), 48 * touchScale);
+}
 inline ImVec2 size(float x, float y) { return {unit(x), unit(y)}; }
 inline ImVec2 position(float x, float y) {
   return {safeOrigin.x + unit(x), safeOrigin.y + unit(y)};
-}
-inline void touchScroll() {
-  const auto &io = ImGui::GetIO();
-  if (io.MouseSource == ImGuiMouseSource_TouchScreen &&
-      ImGui::IsWindowHovered() && !ImGui::IsAnyItemActive() &&
-      ImGui::IsMouseDragging(0, unit(6))) {
-    ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseDelta.y);
-  }
 }
 inline constexpr ImVec4 accent{.37f, .89f, .94f, 1};
 inline constexpr auto pageFlags =

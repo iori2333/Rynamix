@@ -57,6 +57,7 @@ public:
   bool transitioning() const { return transition_.active(); }
   double fps() const { return framePacer_.fps(); }
   const PointerInput &input() const { return input_; }
+  ui::TouchUi &touchUi() { return interface_.touch(); }
   void openSettings();
   void closeSettings();
   void applySettings(bool persist);

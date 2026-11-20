@@ -10,15 +10,81 @@
 #include <filesystem>
 #include <format>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <print>
 #include <stdexcept>
 #include <string_view>
 
+namespace {
+ImGuiWindow &scrollWindow(std::string_view name) {
+  for (auto *window : ImGui::GetCurrentContext()->Windows) {
+    if (window->Active &&
+        std::string_view(window->Name).find(name) != std::string_view::npos &&
+        window->ScrollMax.y > 0) {
+      return *window;
+    }
+  }
+  throw std::runtime_error(std::format("Scrollable window '{}' missing", name));
+}
+
+void exerciseTouchUi(dnx::App &app) {
+  app.runFor(.1);
+  auto &songs = scrollWindow("/##songs");
+  ImGui::SetScrollY(&songs, 0);
+  app.runFor(0);
+  const auto song = app.state().settings.librarySelection.songKey;
+  auto now = SDL_GetTicksNS();
+  finger(app, SDL_EVENT_FINGER_DOWN, 200, 520, now - 61 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_MOTION, 200, 468, now - 41 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_MOTION, 200, 412, now - 21 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_UP, 200, 412, now);
+  app.runFor(0);
+  const auto onRelease = songs.Scroll.y;
+  app.runFor(.06);
+  expect(songs.Scroll.y > onRelease + 20,
+         "the song list keeps scrolling after a finger fling");
+  now = SDL_GetTicksNS();
+  finger(app, SDL_EVENT_FINGER_DOWN, 200, 412, now);
+  finger(app, SDL_EVENT_FINGER_UP, 200, 412, now);
+  app.runFor(0);
+  const auto stopped = songs.Scroll.y;
+  app.runFor(.06);
+  expect(songs.Scroll.y == stopped &&
+             app.state().settings.librarySelection.songKey == song,
+         "a swipe or a tap to stop inertia never selects a song");
+
+  app.openSettings();
+  app.runFor(.08);
+  auto &settings = scrollWindow("/##settingsOptions");
+  const float percent = app.state().settings.gameplayBackgroundTransparency;
+  now = SDL_GetTicksNS();
+  finger(app, SDL_EVENT_FINGER_DOWN, 300, 336, now - 60 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_MOTION, 315, 210, now - 30 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_UP, 315, 210, now);
+  app.runFor(.06);
+  expect(settings.Scroll.y > 60 &&
+             app.state().settings.gameplayBackgroundTransparency == percent,
+         "a vertical swipe starting on a slider scrolls without editing it");
+
+  app.touchUi().cancel();
+  ImGui::SetScrollY(&settings, 0);
+  app.runFor(.06);
+  now = SDL_GetTicksNS();
+  finger(app, SDL_EVENT_FINGER_DOWN, 300, 336, now);
+  finger(app, SDL_EVENT_FINGER_MOTION, 850, 343, now + 20 * SDL_NS_PER_MS);
+  app.runFor(.06);
+  finger(app, SDL_EVENT_FINGER_UP, 850, 343, SDL_GetTicksNS());
+  app.runFor(.06);
+  expect(settings.Scroll.y == 0 &&
+             app.state().settings.gameplayBackgroundTransparency > .65f,
+         "a horizontal slider drag edits its value without scrolling");
+}
+} // namespace
+
 void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
   app.setFrameMode(FrameMode::Fps60, false);
-  app.openSettings();
-  app.runFor(.08);
+  exerciseTouchUi(app);
   click(app, 300, 336, true);
   const float transparency =
       app.state().settings.gameplayBackgroundTransparency;

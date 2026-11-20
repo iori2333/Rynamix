@@ -1,5 +1,6 @@
 #pragma once
 #include "dnx/render.h"
+#include "dnx/touch_ui.h"
 #include <array>
 #include <cstdint>
 #include <imgui.h>
@@ -17,6 +18,7 @@ public:
   void beginFrame();
   void drawNavigation(App &app);
   void endFrame(Renderer &renderer);
+  ui::TouchUi &touch() { return touch_; }
 
 private:
   std::array<std::vector<std::uint8_t>, 2> fontData_;
@@ -24,5 +26,6 @@ private:
   SDL_Window *window_ = nullptr;
   float scale_ = 1;
   ImGuiStyle baseStyle_;
+  ui::TouchUi touch_;
 };
 } // namespace dnx

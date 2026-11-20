@@ -257,37 +257,45 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   draw.AddRectFilled(canvas.origin, canvas.position(1280, 720),
                      IM_COL32(0, 0, 0, static_cast<int>(145 * pauseOpacity)));
   GameplayAction action = GameplayAction::None;
+  const float height = ui::target(80);
+  const float pauseWidth = ui::target(76);
+  const float centerY = 8 + height / (2 * ui::unit(1));
+  const float spacing = std::max(92.f, pauseWidth / ui::unit(1) + 12);
+  auto placeControl = [&](float centerX, float width) {
+    const auto center = ui::position(centerX, centerY);
+    ImGui::SetNextWindowPos({center.x - width / 2, center.y - height / 2});
+    ImGui::SetNextWindowSize({width, height});
+  };
   auto pauseControl = [&](const char *id, ui::Icon icon, float x) {
-    ImGui::SetNextWindowPos(ui::position(x - 36, 8));
-    ImGui::SetNextWindowSize(ui::size(72, 80));
+    const float width = ui::target(72);
+    placeControl(x, width);
     const auto flags = ui::pageFlags | ImGuiWindowFlags_NoScrollbar |
                        (st.playing ? ImGuiWindowFlags_NoInputs : 0);
     ImGui::Begin(id, nullptr, flags);
-    const bool pressed = ImGui::InvisibleButton("##action", ui::size(72, 80));
+    const bool pressed = ImGui::InvisibleButton("##action", {width, height});
     const auto color =
         IM_COL32(239, 247, 251, static_cast<int>(255 * pauseOpacity));
-    ui::icon(draw, icon, ui::position(x, 48), ui::unit(20), color);
+    ui::icon(draw, icon, ui::position(x, centerY), ui::unit(20), color);
     ImGui::End();
     return pressed;
   };
   if (pauseProgress_ > 0) {
-    if (pauseControl("##pauseLibrary", ui::Icon::Back, 548)) {
+    if (pauseControl("##pauseLibrary", ui::Icon::Back, 640 - spacing)) {
       action = GameplayAction::Library;
     }
-    if (pauseControl("##pauseRestart", ui::Icon::Retry, 732)) {
+    if (pauseControl("##pauseRestart", ui::Icon::Retry, 640 + spacing)) {
       action = GameplayAction::Restart;
     }
   }
-  ImGui::SetNextWindowPos(ui::position(602, 8));
-  ImGui::SetNextWindowSize(ui::size(76, 80));
+  placeControl(640, pauseWidth);
   ImGui::Begin("##gamePause", nullptr,
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
-  const bool clicked = ImGui::InvisibleButton("##toggle", ui::size(76, 80));
+  const bool clicked = ImGui::InvisibleButton("##toggle", {pauseWidth, height});
   auto &button = draw;
-  const auto center = ui::position(640, 48);
+  const auto center = ui::position(640, centerY);
   if (st.playing) {
-    button.AddImage(texture(pause_), ui::position(627, 26),
-                    ui::position(653, 70));
+    button.AddImage(texture(pause_), ui::position(627, centerY - 22),
+                    ui::position(653, centerY + 22));
   } else {
     ui::icon(button, ui::Icon::Play, center, ui::unit(23), white);
   }

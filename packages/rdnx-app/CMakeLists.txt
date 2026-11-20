@@ -19,6 +19,7 @@ add_library(rdnx-app STATIC
   src/game/gameplay_ending.cpp
   src/game/gameplay_hud.cpp
   src/game/interface.cpp
+  src/game/touch_ui.cpp
   src/game/song_order.cpp
   src/game/stage_gameplay.cpp
   src/game/stage_results.cpp

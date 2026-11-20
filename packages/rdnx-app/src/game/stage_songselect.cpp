@@ -126,7 +126,9 @@ bool SongSelectStage::draw(App &app) {
   ImGui::SetNextWindowPos(ui::position(32, 24));
   ImGui::SetNextWindowSize({screen.x - ui::unit(64), screen.y - ui::unit(48)});
   ImGui::Begin("##library", nullptr,
-               ui::pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus);
+               ui::pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus |
+                   ImGuiWindowFlags_NoScrollbar |
+                   ImGuiWindowFlags_NoScrollWithMouse);
   bool play = false;
   if (ImGui::BeginTable("##libraryColumns", 2,
                         ImGuiTableFlags_SizingStretchProp)) {
@@ -143,7 +145,6 @@ bool SongSelectStage::draw(App &app) {
     }
     ImGui::EndTable();
   }
-  ui::touchScroll();
   ImGui::End();
   return play;
 }
@@ -152,7 +153,8 @@ void SongSelectStage::drawCollection(AppState &st) {
   ImGui::PushStyleColor(ImGuiCol_ChildBg, {0, 0, 0, 0});
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(18, 18));
   ImGui::BeginChild("##collection", {0, ImGui::GetContentRegionAvail().y},
-                    ImGuiChildFlags_AlwaysUseWindowPadding);
+                    ImGuiChildFlags_AlwaysUseWindowPadding,
+                    ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
   drawSearch(st);
   drawSongList(st);
   ImGui::EndChild();
@@ -161,6 +163,9 @@ void SongSelectStage::drawCollection(AppState &st) {
 }
 
 void SongSelectStage::drawSearch(AppState &st) {
+  auto padding = ImGui::GetStyle().FramePadding;
+  padding.y += (ui::target(0) - std::min(ui::target(0), ImGui::GetFrameHeight())) / 2;
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, padding);
   const float searchHeight = ImGui::GetFrameHeight();
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - searchHeight -
                           ui::unit(8));
@@ -180,7 +185,7 @@ void SongSelectStage::drawSearch(AppState &st) {
     loadSelection(st);
   }
   ImGui::PopStyleColor(4);
-  ImGui::PopStyleVar(2);
+  ImGui::PopStyleVar(3);
   ImGui::SameLine(0, ui::unit(8));
   const auto sortPos = ImGui::GetCursorScreenPos();
   const bool sortPressed =
@@ -213,7 +218,10 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
                        SongOrder::Duration}) {
       ImGui::PushID(static_cast<int>(order));
       const auto row = ImGui::GetCursorScreenPos();
-      if (ImGui::Selectable("##entry", order_ == order, 0, ui::size(144, 38))) {
+      const float rowHeight = ui::target(38);
+      const float centerY = row.y + rowHeight / 2;
+      if (ImGui::Selectable("##entry", order_ == order, 0,
+                            {ui::unit(144), rowHeight})) {
         if (order_ == order) {
           ascending_ = !ascending_;
         } else {
@@ -225,10 +233,10 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
       const auto bounds = ui::textBounds(songOrderName(order), 16);
       ImGui::GetWindowDrawList()->AddText(
           ImGui::GetFont(), ui::unit(16),
-          {row.x, row.y + ui::unit(19 - (bounds.top + bounds.bottom) / 2)},
+          {row.x, centerY - ui::unit((bounds.top + bounds.bottom) / 2)},
           IM_COL32(225, 241, 247, 255), songOrderName(order));
       if (order_ == order) {
-        const ImVec2 center{row.x + ui::unit(128), row.y + ui::unit(19)};
+        const ImVec2 center{row.x + ui::unit(128), centerY};
         const float sign = ascending_ ? 1.f : -1.f;
         ImGui::GetWindowDrawList()->AddTriangleFilled(
             {center.x - ui::unit(4), center.y + ui::unit(3) * sign},
@@ -249,19 +257,9 @@ void SongSelectStage::drawSongList(AppState &st) {
   drawPackageFilter(st);
   ImGui::PushStyleColor(ImGuiCol_ChildBg, {0, 0, 0, 0});
   ImGui::BeginChild("##songs", {0, 0});
-  auto &io = ImGui::GetIO();
-  if (io.MouseSource == ImGuiMouseSource_TouchScreen &&
-      ImGui::IsWindowHovered() && ImGui::IsMouseClicked(0)) {
-    touchListActive_ = true;
-  }
-  if (touchListActive_ && io.MouseDown[0] &&
-      ImGui::IsMouseDragging(0, ui::unit(6))) {
-    touchScrolling_ = true;
-    ImGui::SetScrollY(ImGui::GetScrollY() - io.MouseDelta.y);
-  }
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 8));
   ImGuiListClipper clipper;
-  clipper.Begin(static_cast<int>(visible_.size()), ui::unit(82));
+  clipper.Begin(static_cast<int>(visible_.size()), ui::target(74) + ui::unit(8));
   if (scrollToSelection_ && !visible_.empty()) {
     clipper.IncludeItemByIndex(song_);
   }
@@ -271,9 +269,6 @@ void SongSelectStage::drawSongList(AppState &st) {
     }
   }
   ImGui::PopStyleVar();
-  if (ImGui::IsMouseReleased(0)) {
-    touchListActive_ = touchScrolling_ = false;
-  }
   ImGui::EndChild();
   ImGui::PopStyleColor();
 }
@@ -304,7 +299,7 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
     break;
   }
   const auto p = ImGui::GetCursorScreenPos();
-  const ImVec2 dimensions{ImGui::GetContentRegionAvail().x, ui::unit(34)};
+  const ImVec2 dimensions{ImGui::GetContentRegionAvail().x, ui::target(34)};
   const bool pressed = ImGui::InvisibleButton("##packageFilter", dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   ui::selectionSurface(draw, p, {p.x + dimensions.x, p.y + dimensions.y},
@@ -347,7 +342,7 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
       ImGui::PushID(static_cast<int>(scope));
       ImGui::PushID(id.c_str());
       const auto row = ImGui::GetCursorScreenPos();
-      const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::unit(38)};
+      const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::target(38)};
       const bool selected = filterScope_ == scope && packageFilter_ == id;
       if (ImGui::Selectable("##package", selected, 0, size)) {
         filterScope_ = scope;
@@ -385,7 +380,6 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
         entry(MusicFilter::Package, item.id, item.name);
       }
     }
-    ui::touchScroll();
     ImGui::PopFont();
     ImGui::EndPopup();
   }
@@ -398,8 +392,8 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   ImGui::PushID(i);
   const auto pos = ImGui::GetCursorScreenPos();
   const float width = ImGui::GetContentRegionAvail().x;
-  if (ImGui::InvisibleButton("##song", {width, ui::unit(74)}) &&
-      !touchScrolling_) {
+  const float height = ui::target(74);
+  if (ImGui::InvisibleButton("##song", {width, height})) {
     song_ = i;
     chart_ = 0;
     loadSelection(st);
@@ -410,9 +404,9 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   }
   const bool hovered = ImGui::IsItemHovered();
   auto &draw = *ImGui::GetWindowDrawList();
-  draw.PushClipRect(pos, {pos.x + width - ui::unit(6), pos.y + ui::unit(74)},
+  draw.PushClipRect(pos, {pos.x + width - ui::unit(6), pos.y + height},
                     true);
-  const ImVec2 edge{pos.x + width - ui::unit(6), pos.y + ui::unit(74)};
+  const ImVec2 edge{pos.x + width - ui::unit(6), pos.y + height};
   if (i == song_ || hovered) {
     ui::selectionSurface(draw, pos, edge, IM_COL32(146, 236, 235, 255),
                          i == song_, hovered);
@@ -426,7 +420,7 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   const auto detail =
       std::format("{}  /  {:.0f} BPM", song.author,
                   song.charts[i == song_ ? chart_ : 0].media.bpm);
-  const auto y = ui::textPairY(song.name, 20, detail, 14, 74, 8);
+  const auto y = ui::textPairY(song.name, 20, detail, 14, height / ui::unit(1), 8);
   draw.AddText(ImGui::GetFont(), ui::unit(20),
                {pos.x + ui::unit(16), pos.y + ui::unit(y[0])},
                IM_COL32(238, 244, 249, 255), song.name.c_str());
@@ -460,7 +454,16 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
                            std::max(timingSize.y, genreSize.y) +
                            textSize(nullptr, 14, "游戏选项").y +
                            ImGui::GetStyle().ItemSpacing.y * 5 + ui::unit(164);
-  ImGui::SetCursorPos({ui::unit(32), (height - infoHeight) / 2});
+  float top = (height - infoHeight) / 2;
+  if (ui::touchScale > 0) {
+    const float contentHeight =
+        infoHeight - ui::unit(164) + ui::target(86) +
+        2 * ui::target(54) + ui::unit(32);
+    const float available = ImGui::GetContentRegionAvail().y;
+    top = std::min((height - contentHeight) / 2, available - contentHeight);
+  }
+  ImGui::SetCursorPos(
+      {ui::unit(32), std::max(ui::unit(12), top)});
   ImGui::PushTextWrapPos(ui::unit(32) + width);
   ImGui::PushFont(nullptr, 42);
   ImGui::TextUnformatted(song.name.c_str());
@@ -488,6 +491,7 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
   const float difficultyY = ImGui::GetCursorPosY();
   constexpr std::array names{"BASIC", "NORMAL", "HARD", "MEGA", "GIGA"};
   const float cardWidth = (width - ui::unit(40)) / 5;
+  const float cardHeight = ui::target(86);
   for (std::size_t i = 0; i < names.size(); ++i) {
     ImGui::SetCursorPos(
         {ui::unit(32) + i * (cardWidth + ui::unit(10)), difficultyY});
@@ -496,12 +500,12 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
     const int index = static_cast<int>(chart - song.charts.begin());
     const int level = chart != song.charts.end() ? chart->level : -1;
     if (ui::difficulty(names[i], names[i], level, index == chart_,
-                       {cardWidth, ui::unit(86)})) {
+                       {cardWidth, cardHeight})) {
       changed = chart_ != index;
       chart_ = index;
     }
   }
-  ImGui::SetCursorPos({ui::unit(32), difficultyY + ui::unit(104)});
+  ImGui::SetCursorPos({ui::unit(32), difficultyY + cardHeight + ui::unit(18)});
   return changed;
 }
 
@@ -512,23 +516,24 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
   ImGui::TextColored({.75f, .83f, .88f, 1}, "游戏选项");
   ImGui::PopFont();
   const float modeWidth = (width - ui::unit(30)) / 4;
+  const float modeHeight = ui::target(54);
   const float modeY = ImGui::GetCursorPosY();
   ImGui::SetCursorPos({ui::unit(32), modeY});
   if (ui::mode("##bleed", "BLEED", ui::Icon::Bleed, options.bleed, false,
-               {modeWidth, ui::unit(54)})) {
+               {modeWidth, modeHeight})) {
     options.bleed = !options.bleed;
     optionsChanged = true;
   }
   ImGui::SetCursorPos({ui::unit(42) + modeWidth, modeY});
   if (ui::mode("##mirror", "MIRROR", ui::Icon::Mirror, options.mirror, false,
-               {modeWidth, ui::unit(54)})) {
+               {modeWidth, modeHeight})) {
     options.mirror = !options.mirror;
     optionsChanged = true;
   }
   ImGui::SetCursorPos({ui::unit(52) + modeWidth * 2, modeY});
   if (ui::mode(
           "##narrow", "NARROW", ui::Icon::Narrow,
-          options.narrow != NarrowMode::Off, false, {modeWidth, ui::unit(54)},
+          options.narrow != NarrowMode::Off, false, {modeWidth, modeHeight},
           options.narrow == NarrowMode::Off ? "OFF"
                                             : narrowName(options.narrow))) {
     options.narrow = nextNarrow(options.narrow);
@@ -543,7 +548,7 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
       : autoMode == AutoMode::LeftRightAuto ? std::string("BOTH SIDE LANES")
                                             : std::string("ALL PERFECT");
   if (ui::mode("##auto", autoModeName(autoMode), ui::Icon::Auto,
-               autoMode != AutoMode::Off, false, {modeWidth, ui::unit(54)},
+               autoMode != AutoMode::Off, false, {modeWidth, modeHeight},
                detail.c_str())) {
     autoMode = autoMode == AutoMode::Off             ? AutoMode::LeftAuto
                : autoMode == AutoMode::LeftAuto      ? AutoMode::RightAuto
@@ -553,7 +558,7 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
     optionsChanged = true;
   }
   const float backgroundWidth = modeWidth;
-  const float backgroundY = modeY + ui::unit(62);
+  const float backgroundY = modeY + modeHeight + ui::unit(8);
   const auto &background = options.backgroundDisplay;
   std::vector<BackgroundDisplay> available;
   available.reserve(3);
@@ -571,7 +576,7 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
   ImGui::SetCursorPos({ui::unit(32), backgroundY});
   if (ui::mode("##backgroundDisplay", "BACKGROUND", ui::Icon::Background,
                current != BackgroundDisplay::Off, false,
-               {backgroundWidth, ui::unit(54)}, backgroundDetail)) {
+               {backgroundWidth, modeHeight}, backgroundDetail)) {
     const auto next = std::ranges::find(available, current);
     options.backgroundDisplay =
         next == available.end() || next + 1 == available.end()
@@ -587,8 +592,14 @@ bool SongSelectStage::drawPreview(App &app) {
   bool play = false;
   const auto &song = st.library.songs[visible_[song_]];
   ImGui::BeginChild("##preview", {0, ImGui::GetContentRegionAvail().y});
-  const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
   const float height = ImGui::GetContentRegionAvail().y;
+  const float playHeight = ui::target(60);
+  const bool mobile = ui::touchScale > 0;
+  const float footerY = height - playHeight - ui::unit(22);
+  if (mobile) {
+    ImGui::BeginChild("##chartOptions", {0, footerY - ui::unit(8)});
+  }
+  const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
   drawSongInformation(song, width, height);
   if (drawDifficulties(song, width)) {
     loadSelection(st);
@@ -598,9 +609,12 @@ bool SongSelectStage::drawPreview(App &app) {
                       !selectedChart.media.bga.empty())) {
     app.saveSettings();
   }
-  const auto playSize = ui::size(240, 60);
+  if (mobile) {
+    ImGui::EndChild();
+  }
+  const ImVec2 playSize{ui::unit(240), playHeight};
   ImGui::SetCursorPos(
-      {ui::unit(32) + width - playSize.x, height - ui::unit(82)});
+      {ImGui::GetWindowWidth() - ui::unit(32) - playSize.x, footerY});
   play = ui::playButton(playSize);
   ImGui::EndChild();
   return play;

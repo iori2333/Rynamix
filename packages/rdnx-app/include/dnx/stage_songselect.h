@@ -66,7 +66,6 @@ private:
 
   std::array<char, 256> search_{};
   bool scrollToSelection_ = false;
-  bool touchListActive_ = false, touchScrolling_ = false;
   ResourceId previewPath_;
 };
 
