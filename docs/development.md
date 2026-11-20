@@ -16,13 +16,34 @@ ctest --test-dir build -L smoke --output-on-failure
 `packages/.clang-format` 仅声明 `BasedOnStyle: LLVM`。
 格式化目标枚举 `packages` 内各项目 `src` 和 `include` 中的 C/C++ 文件。
 
+## HarmonyOS 手机和平板
+
+原生工程位于 `harmonyos/`。目标和最低兼容版本均为 API 26.0.0，通过 DevEco Studio 配套 SDK 构建 ARM64 HAP。
+在 Windows 上安装 DevEco Studio，准备好 `assets/v1/` 和 Git 子模块，然后在 Git Bash 中从仓库根目录运行：
+
+```bash
+bash harmonyos/build.sh
+```
+
+脚本使用与 Android 相同的三个内置音乐包生成 `resources.rpak`，再运行 ohpm 和 Hvigor。
+可用环境变量 `DEVECO_STUDIO_HOME` 指定安装目录，或用 `PYTHON` 指定 Python 解释器。产物位于
+`harmonyos/entry/build/default/outputs/default/`。
+
+真机调试时，先执行 `bash harmonyos/build.sh --assets-only`，再用 DevEco Studio 打开 `harmonyos/`。
+在 **Project Structure > Signing Configs** 配置本机调试签名，连接已开启 USB 调试的手机或平板后运行 `entry`。
+若构建仍提示找不到签名配置，在 `harmonyos/build-profile.json5` 的 `app.products` 中为 `default` 产品设置 `signingConfig`，值与本机签名方案名称一致。
+签名方案引用和凭据应保留在本机。用于上架的构建使用 DevEco Studio Release 和发布签名。
+
+真机优先验证横屏两向的菜单布局、三面同时触控、整曲判定、切入后台后的暂停恢复，以及重启后读取设置和回放。
+外部曲包沿用应用沙箱中的 `music-packages/` 扫描目录。
+
 ## 项目结构
 
 根 CMake 汇总第三方依赖和 `packages`，每个目标在自己的目录中维护 CMake 文件。
 
 | 项目 | 职责 | 直接依赖 |
 | --- | --- | --- |
-| `rdnx` | SDL 程序入口、命令行；桌面为可执行文件，Android 为共享库 | rdnx-app |
+| `rdnx` | SDL 程序入口、命令行；桌面为可执行文件，Android 和 HarmonyOS 为共享库 | rdnx-app |
 | `rdnx-app` | 完整的平台无关游戏实现 | rdnx-platform、SDL3_mixer、Dear ImGui、nlohmann/json |
 | `rdnx-platform` | 资源与配置路径、文件读写、窗口、平台初始化和生命周期通知 | SDL3、PhysicsFS |
 | `rdnx-tests` | 按场景拆分的原生验证程序 | 对应被测目标 |
@@ -51,10 +72,11 @@ CMake 按目标平台选择一个实现文件：
 | `windows.cpp` | UTF-8 控制台、桌面资源根目录、可缩放窗口、最小化/恢复通知 |
 | `linux.cpp` | 桌面资源根目录、可缩放窗口、最小化/恢复通知 |
 | `android.cpp` | APK 内资源包挂载、横屏全屏窗口、进入后台/回到前台通知 |
+| `harmonyos.cpp` | HAP 内资源包挂载、全屏窗口、触摸时钟转换、游戏音频用途提示和前后台通知 |
 
 生命周期通过 SDL event watch 接收，再交给游戏主线程处理。
 进入后台时冻结游戏时间并暂停音频；回到前台后恢复选曲试听和结算音乐，游玩保持暂停，等待玩家继续。
-Windows 和 Android 已接入构建，Android 的 Activity 和 APK 打包位于 `android/`。Linux 已提供条件编译实现。
+Android 的 Activity 和 APK 打包位于 `android/`，HarmonyOS 的 UIAbility 和 HAP 打包位于 `harmonyos/`。Linux 已提供条件编译实现。
 
 菜单由 `TouchUi` 统一处理 SDL 触摸事件。可滚动的 ImGui 子窗口和弹层自动支持拖动与惯性，应用不需要在每页实现滚动手势。滑块在绘制后登记其命中区域，手指横拖调值，纵拖滚动所在窗口。新控件应沿用安全区坐标与共用的触控尺寸；曲目详情和设置的主要操作留在滚动区外。
 
@@ -65,7 +87,7 @@ CMake 在首次配置时通过 `FetchContent` 下载 SQLite 与 PicoSHA2，并�
 ## 资源与验证
 
 原始与提取素材保留在根 `assets/`，`tools/assets/prepare.py` 复制整理到 `assets/v1/`。发布时由 `pack-assets` 按运行时清单和选定曲目收集依赖，生成 `build/bin/resources.rpak`。
-`RDNX_ASSET_DIR` 指定打包输入，默认 `assets/v1/`，`RDNX_RESOURCE_SOURCE` 指定默认运行资源源；桌面相对路径以可执行文件目录为基准，Android 默认挂载 APK assets 内的 `resources.rpak`。
+`RDNX_ASSET_DIR` 指定打包输入，默认 `assets/v1/`，`RDNX_RESOURCE_SOURCE` 指定默认运行资源源；桌面相对路径以可执行文件目录为基准，Android 和 HarmonyOS 分别从 APK assets 和 HAP rawfile 挂载 `resources.rpak`。
 资源标识符、打包和部署命令见 [资源系统](resources.md)。
 打包与测试使用 Python 3；可激活虚拟环境，或在配置时设置 `Python3_EXECUTABLE`。
 

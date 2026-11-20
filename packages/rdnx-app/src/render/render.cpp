@@ -2,6 +2,7 @@
 
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
+#include "dnx/print.h"
 
 #include <algorithm>
 #include <array>
@@ -9,7 +10,6 @@
 #include <cstdlib>
 #include <memory>
 #include <numbers>
-#include <print>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -81,7 +81,7 @@ bool Renderer::init(SDL_Window *win, int w, int h,
     ren_ = SDL_CreateRenderer(win, nullptr);
   }
   if (!ren_) {
-    std::println(stderr, "SDL_CreateRenderer: {}", SDL_GetError());
+    dnx::println(stderr, "SDL_CreateRenderer: {}", SDL_GetError());
     return false;
   }
   SDL_GetRenderOutputSize(ren_, &pw_, &ph_);
@@ -216,7 +216,7 @@ bool Renderer::saveScreenshot(const std::string &path) {
   SDL_SetRenderLogicalPresentation(ren_, lw_, lh_,
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
   if (!surf) {
-    std::println(stderr, "SDL_RenderReadPixels: {}", SDL_GetError());
+    dnx::println(stderr, "SDL_RenderReadPixels: {}", SDL_GetError());
     return false;
   }
 

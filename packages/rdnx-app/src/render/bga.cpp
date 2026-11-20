@@ -485,9 +485,9 @@ void Bga::draw(Renderer &renderer, double bars, double seconds,
            pose[Green] * layer->colorMultiplier,
            pose[Blue] * layer->colorMultiplier,
            std::min(1.f, pose[Alpha] * layer->colorMultiplier)},
-          particleTime, matrix, [&](double birth) {
+          particleTime, matrix, [&, nodeIndex = layer->node](double birth) {
             glm::mat4 result(1);
-            for (int index = layer->node; index >= 0;
+            for (int index = nodeIndex; index >= 0;
                  index = nodes_[index].parent) {
               const auto &node = nodes_[index];
               const auto sampled =

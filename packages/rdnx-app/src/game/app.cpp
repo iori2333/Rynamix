@@ -3,12 +3,12 @@
 #include "dnx/music_package.h"
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
+#include "dnx/print.h"
 #include "dnx/resources.h"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
-#include <print>
 #include <stdexcept>
 #include <string_view>
 
@@ -21,6 +21,16 @@
 namespace dnx {
 
 namespace {
+#ifdef SDL_PLATFORM_OPENHARMONY
+void reportForegroundGameScene(int stage) {
+  using platform::GameScene;
+  const auto scene = stage == 4   ? GameScene::Startup
+                     : stage == 1 ? GameScene::Playing
+                                  : GameScene::Menu;
+  platform::reportGameScene(scene);
+}
+#endif
+
 constexpr int kWinW = 1280;
 constexpr int kWinH = 720;
 float pageShade(int stage, const ViewerSettings &settings) {
@@ -44,7 +54,7 @@ bool App::init(const ResourceId &libraryIndex,
                const std::optional<std::filesystem::path> &musicPackages,
                StartupMode startup) {
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
-    std::println(stderr, "SDL_Init: {}", SDL_GetError());
+    dnx::println(stderr, "SDL_Init: {}", SDL_GetError());
     return false;
   }
 
@@ -60,19 +70,19 @@ bool App::init(const ResourceId &libraryIndex,
   if (state_.settings.rendererBackend != "auto" &&
       std::ranges::find(availableRenderers, state_.settings.rendererBackend) ==
           availableRenderers.end()) {
-    std::println(stderr, "renderer backend {} is unavailable; using auto",
+    dnx::println(stderr, "renderer backend {} is unavailable; using auto",
                  state_.settings.rendererBackend);
     state_.settings.rendererBackend = "auto";
   }
 
   SDL_Window *win = platform::createWindow("Rynamix", kWinW, kWinH);
   if (!win) {
-    std::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
+    dnx::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
     return false;
   }
   if (!state_.render.init(win, kWinW, kWinH,
                           state_.settings.rendererBackend)) {
-    std::println(stderr, "renderer init failed");
+    dnx::println(stderr, "renderer init failed");
     return false;
   }
   if (requestedRenderer != state_.settings.rendererBackend) {
@@ -80,7 +90,7 @@ bool App::init(const ResourceId &libraryIndex,
   }
   if (requestedRenderer != "auto" &&
       requestedRenderer != state_.render.driverName()) {
-    std::println(stderr, "renderer backend {} failed; using auto ({})",
+    dnx::println(stderr, "renderer backend {} failed; using auto ({})",
                  requestedRenderer, state_.render.driverName());
     state_.settings.rendererBackend = "auto";
     saveSettings();
@@ -88,7 +98,7 @@ bool App::init(const ResourceId &libraryIndex,
   framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
-  std::println(stderr, "renderer ready: {}", state_.render.driverName());
+  dnx::println(stderr, "renderer ready: {}", state_.render.driverName());
 
   interface_.init(state_.render);
   settings_ = std::make_unique<SettingsStage>();
@@ -100,6 +110,9 @@ bool App::init(const ResourceId &libraryIndex,
   if (startup == StartupMode::Interactive) {
     stage_ = 4;
     startup_ = std::make_unique<StartupStage>();
+#ifdef SDL_PLATFORM_OPENHARMONY
+    reportForegroundGameScene(stage_);
+#endif
     state_.audio.load(gameAssets / "audio" / "intro_loop.ogg");
     state_.audio.play(true);
     startup_->begin(state_.render, libraryIndex, directory);
@@ -115,7 +128,7 @@ void App::acceptContent(StartupContent content) {
   state_.layout = std::move(content.layout);
   state_.calibration = std::move(content.calibration);
   state_.libraryLoaded = true;
-  std::println(stderr, "library: {} songs, {} charts",
+  dnx::println(stderr, "library: {} songs, {} charts",
                state_.library.songs.size(), chartCount(state_.library));
 }
 
@@ -156,7 +169,7 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   const float authoredOffset = chart.timeOffset;
   chart.timeOffset =
       state_.calibration.offsetFor(chart.songId, chart.mapId, authoredOffset);
-  std::println(stderr, "timing: {} offset {:.6f} -> {:.6f} bars", chart.mapId,
+  dnx::println(stderr, "timing: {} offset {:.6f} -> {:.6f} bars", chart.mapId,
                authoredOffset, chart.timeOffset);
   if (state_.gameOptions().mirror) {
     for (auto &note : chart.notes) {
@@ -337,6 +350,11 @@ void App::requestStage(int which, Entry entry) {
   }
 }
 void App::commitStage() {
+#ifdef SDL_PLATFORM_OPENHARMONY
+  if (pendingStage_ == 1) {
+    platform::reportGameScene(platform::GameScene::Loading);
+  }
+#endif
   if (pendingEntry_ == Entry::Replay) {
     const int index = select_->selectedLibraryIndex();
     state_.replay = std::exchange(pendingReplay_, std::nullopt);
@@ -369,6 +387,9 @@ void App::commitStage() {
     state_.playing = true;
     state_.audio.play(false, SceneTransition::inDuration);
   }
+#ifdef SDL_PLATFORM_OPENHARMONY
+  reportForegroundGameScene(stage_);
+#endif
 }
 void App::previewResult(DevelopmentResult result, bool skipAnimation) {
   if (state_.tutorial) {
@@ -421,7 +442,7 @@ void App::applyStage(int which) {
       try {
         saveReplay(replayDatabase(), *replay);
       } catch (const std::exception &error) {
-        std::println(stderr, "save replay: {}", error.what());
+        dnx::println(stderr, "save replay: {}", error.what());
         state_.replayError = "无法保存回放";
       }
     }
@@ -637,6 +658,9 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
     }
     state_.audio.pause();
     suspended_ = true;
+#ifdef SDL_PLATFORM_OPENHARMONY
+    platform::reportGameScene(platform::GameScene::Ended);
+#endif
   } else if (event == platform::LifecycleEvent::Resume && suspended_) {
     suspended_ = false;
     resetClock_ = true;
@@ -644,6 +668,9 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
       state_.audio.play();
     }
     resumeAudio_ = false;
+#ifdef SDL_PLATFORM_OPENHARMONY
+    reportForegroundGameScene(stage_);
+#endif
   }
 }
 void App::runLoop(std::optional<double> seconds) {
@@ -652,7 +679,7 @@ void App::runLoop(std::optional<double> seconds) {
   double nextReport = .5;
   std::uint64_t frames = 0;
   if (seconds) {
-    std::println(stderr, "run: mode={} playing={} audioLoaded={}",
+    dnx::println(stderr, "run: mode={} playing={} audioLoaded={}",
                  frameModeName(state_.settings.frameMode), state_.playing,
                  state_.audio.isLoaded());
   }
@@ -671,7 +698,7 @@ void App::runLoop(std::optional<double> seconds) {
         static_cast<double>(SDL_GetTicksNS() - start) / 1000000000.0;
     if (seconds && elapsed >= nextReport) {
       const auto &score = gameplay_->judgments().score();
-      std::println(stderr,
+      dnx::println(stderr,
                    "run t={:.1f}s audioPos={:.3f}s playing={} bar={:.3f} "
                    "fps={:.1f} P={} G={} M={}",
                    elapsed, state_.audio.position(), state_.audio.isPlaying(),
@@ -680,7 +707,7 @@ void App::runLoop(std::optional<double> seconds) {
       nextReport += .5;
     }
     if (seconds && elapsed >= *seconds) {
-      std::println(
+      dnx::println(
           stderr, "frames={} elapsed={:.3f}s averageFPS={:.2f} mode={}", frames,
           elapsed, frames / elapsed, frameModeName(state_.settings.frameMode));
       break;

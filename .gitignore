@@ -5,6 +5,12 @@ android/local.properties
 android/.gradle/
 android/app/build/
 android/app/.cxx/
+/harmonyos/.hvigor/
+/harmonyos/.sign/
+/harmonyos/entry/.cxx/
+/harmonyos/**/oh_modules/
+/harmonyos/local.properties
+/harmonyos/entry/src/main/resources/rawfile/resources.rpak
 *.exe
 *.dll
 *.pdb

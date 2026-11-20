@@ -24,6 +24,10 @@ FileBytes readFile(const std::filesystem::path &file);
 void writeFile(const std::filesystem::path &file,
                std::span<const std::uint8_t> bytes);
 SDL_Window *createWindow(std::string_view title, int width, int height);
+#ifdef SDL_PLATFORM_OPENHARMONY
+enum class GameScene { Ended = 0, Startup = 1, Menu = 4, Loading = 5, Playing = 7 };
+void reportGameScene(GameScene scene);
+#endif
 
 class LifecycleMonitor {
 public:

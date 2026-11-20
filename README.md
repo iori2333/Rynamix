@@ -470,7 +470,7 @@ GUI 使用由 submodule 管理的 [Dear ImGui](https://github.com/ocornut/imgui)
 
 应用仅支持横屏，桌面窗口固定 16:9，移动端允许左右横屏方向。
 可用 `--size 960x540` 设置窗口大小，`--fps 120` 临时指定帧率。
-当前可执行文件面向桌面；Android 打包与真机验证尚未实现。
+移动端构建工程位于 `android/` 和 `harmonyos/`。HarmonyOS 面向 API 26.0.0 的 ARM64 手机和平板，构建与真机调试步骤见 [开发文档](docs/development.md#harmonyos-手机和平板)。
 
 实现与反编译对应关系见 [docs/layout.md](docs/layout.md)。JSON 使用由 submodule 管理的
 [nlohmann/json](https://github.com/nlohmann/json)，

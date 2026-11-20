@@ -34,8 +34,15 @@ target_include_directories(rdnx_picosha2 SYSTEM INTERFACE "${rdnx_picosha2_sourc
 # ---------------------------------------------------------------- SDL3
 # Built from source as a subproject so no package manager is required.
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-set(SDL_SHARED OFF CACHE BOOL "" FORCE)
-set(SDL_STATIC ON  CACHE BOOL "" FORCE)
+if(OHOS)
+  # ArkTS loads SDL's Node-API module before SDL loads the game library.
+  set(SDL_SHARED ON CACHE BOOL "" FORCE)
+  set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+  set(SDL_CAMERA OFF CACHE BOOL "" FORCE)
+else()
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+endif()
 set(SDL_TEST OFF   CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
@@ -56,6 +63,9 @@ set(SDLMIXER_MOD OFF CACHE BOOL "" FORCE)
 set(SDLMIXER_MP3 OFF CACHE BOOL "" FORCE)
 set(SDLMIXER_MIDI OFF CACHE BOOL "" FORCE)
 set(SDLMIXER_WAVPACK OFF CACHE BOOL "" FORCE)
+if(OHOS)
+  set(SDLMIXER_VORBIS_VORBISFILE_SHARED OFF CACHE BOOL "" FORCE)
+endif()
 add_subdirectory(sdl3_mixer EXCLUDE_FROM_ALL)
 
 add_library(nlohmann_json INTERFACE)

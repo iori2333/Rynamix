@@ -43,7 +43,7 @@ add_library(rdnx-app STATIC
   src/render/ui_widgets.cpp
 )
 target_include_directories(rdnx-app PUBLIC include)
-target_include_directories(rdnx-app PRIVATE "${CMAKE_SOURCE_DIR}/third_party/stb")
+target_include_directories(rdnx-app PRIVATE "${PROJECT_SOURCE_DIR}/third_party/stb")
 target_link_libraries(rdnx-app PUBLIC
   Threads::Threads
   rdnx-platform

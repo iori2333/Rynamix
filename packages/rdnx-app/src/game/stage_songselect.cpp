@@ -1,6 +1,7 @@
 #include "dnx/stage_songselect.h"
 #include "dnx/app.h"
 #include "dnx/music_package.h"
+#include "dnx/print.h"
 #include "dnx/scene_transition.h"
 #include "dnx/ui_widgets.h"
 #include <array>
@@ -9,7 +10,6 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
-#include <print>
 #include <string>
 
 namespace dnx {
@@ -615,7 +615,7 @@ bool SongSelectStage::drawPreview(App &app) {
       replayChart_ = app.replayChartFor(song, selectedChart);
       replays_ = app.replaysFor(replayChart_);
     } catch (const std::exception &error) {
-      std::println(stderr, "load replay list: {}", error.what());
+      dnx::println(stderr, "load replay list: {}", error.what());
       st.replayError = "无法读取回放";
     }
   }
@@ -753,7 +753,7 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
               app.state().replayError = "此回放已不可用";
             }
           } catch (const std::exception &error) {
-            std::println(stderr, "load replay: {}", error.what());
+            dnx::println(stderr, "load replay: {}", error.what());
             app.state().replayError = "无法读取回放";
           }
           break;

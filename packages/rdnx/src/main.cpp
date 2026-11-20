@@ -3,13 +3,13 @@
 #include <filesystem>
 #include <format>
 #include <optional>
-#include <print>
 #include <string>
 #include <string_view>
 
 #include "dnx/app.h"
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
+#include "dnx/print.h"
 #include "dnx/resources.h"
 #include <SDL3/SDL_main.h>
 
@@ -37,7 +37,7 @@ struct Options {
 };
 
 void usage() {
-  std::println(
+  dnx::println(
       stderr,
       "usage: rdnx [libraryIndex] [options]\n"
       "\n"
@@ -65,7 +65,7 @@ void usage() {
 }
 
 [[noreturn]] void die(std::string_view msg) {
-  std::println(stderr, "error: {}", msg);
+  dnx::println(stderr, "error: {}", msg);
   std::exit(2);
 }
 
@@ -234,7 +234,7 @@ int main(int argc, char **argv) try {
       app.state().currentSong = opt.song;
       app.state().currentChart = opt.chart;
       if (!app.loadChartAt(opt.song, opt.chart)) {
-        std::println(stderr, "failed to load song {} chart {}", opt.song,
+        dnx::println(stderr, "failed to load song {} chart {}", opt.song,
                      opt.chart);
         app.shutdown();
         return 1;
@@ -260,9 +260,9 @@ int main(int argc, char **argv) try {
     }
     const bool ok = app.screenshot(opt.shot, opt.frames);
     if (ok) {
-      std::println(stderr, "wrote {}", opt.shot);
+      dnx::println(stderr, "wrote {}", opt.shot);
     } else {
-      std::println(stderr, "screenshot failed: {}", opt.shot);
+      dnx::println(stderr, "screenshot failed: {}", opt.shot);
     }
     app.shutdown();
     return ok ? 0 : 1;
@@ -274,6 +274,6 @@ int main(int argc, char **argv) try {
 }
 
 catch (const std::exception &error) {
-  std::println(stderr, "rdnx: {}", error.what());
+  dnx::println(stderr, "rdnx: {}", error.what());
   return 1;
 }

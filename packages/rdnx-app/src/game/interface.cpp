@@ -110,7 +110,7 @@ void Interface::beginFrame() {
   }
   style.FontScaleDpi = dpi;
   style.FontScaleMain = layoutScale;
-#ifdef SDL_PLATFORM_ANDROID
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_OPENHARMONY)
   ui::touchScale = dpi;
 #endif
   touch_.beginFrame(ImGui::GetIO().DeltaTime);
