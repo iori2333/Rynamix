@@ -5,9 +5,11 @@ import unittest
 import zipfile
 from contextlib import ExitStack
 
+from install_bga import rewrite_archives, write_bga_directory
 from pack import build, build_music_package, read_library
 from prepare import prepare, prepare_library
 from song_pack import build_song
+from song_metadata import bga_assets
 
 
 def write_json(path, value):
@@ -22,15 +24,12 @@ class PackTests(unittest.TestCase):
             source = root / "song"
             metadata = {"id": "solo", "cover": "cover.png", "audio": ["audio.ogg"],
                         "preview": "audio.ogg", "charts": [{"file": "map.json"}],
-                        "bga": "bga/animation.json"}
+                        "bga": "bga/loop.webm"}
             write_json(source / "song.json", metadata)
             write_json(source / "map.json", {})
-            write_json(source / "bga/animation.json", {"version": 1, "layers": [{"image": "images/star.png"}],
-                       "white": "images/white.png", "meshes": [{"image": "images/tunnel.png"}]})
-            (source / "bga/images").mkdir(parents=True)
-            (source / "bga/images/star.png").write_bytes(b"star")
-            (source / "bga/images/white.png").write_bytes(b"white")
-            (source / "bga/images/tunnel.png").write_bytes(b"tunnel")
+            write_json(source / "bga/animation.json", {"version": 1})
+            (source / "bga/loop.webm").write_bytes(b"video")
+            (source / "bga/loop.intro.webm").write_bytes(b"intro")
             for name in ("cover.png", "audio.ogg", "unused.bin"):
                 (source / name).write_bytes(name.encode())
             archive_path = root / "bundles/arbitrary-name.zip"
@@ -38,12 +37,91 @@ class PackTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path) as archive:
                 self.assertEqual(json.loads(archive.read("song.json")), metadata)
                 self.assertEqual(set(archive.namelist()),
-                                 {"song.json", "map.json", "cover.png", "audio.ogg", "resource-index.json", "bga/animation.json", "bga/images/star.png", "bga/images/white.png", "bga/images/tunnel.png"})
+                                 {"song.json", "map.json", "cover.png", "audio.ogg", "resource-index.json",
+                                  "bga/loop.webm"})
                 self.assertEqual(archive.getinfo("audio.ogg").compress_type, zipfile.ZIP_STORED)
+                self.assertEqual(archive.getinfo("bga/loop.webm").compress_type, zipfile.ZIP_STORED)
             with ExitStack() as stack:
                 catalog = read_library(root / "core", stack, root / "bundles")
                 self.assertEqual(catalog["packages"], [])
                 self.assertEqual(catalog["songs"], [])
+
+    def test_video_only_bga_in_directories_and_zip_packages(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            videos = root / "video"
+            write_json(videos / "manifest.json", {"charts": {"a": "_map_a.mp4", "b": "_map_a.mp4"}})
+            (videos / "_map_a.mp4").write_bytes(b"intro and loop")
+            metadata = {"id": "_song_example", "charts": [{"id": "a"}, {"id": "b"}]}
+            assets = bga_assets(videos, metadata)
+            self.assertEqual(metadata["bga"], "bga/_bga_example.mp4")
+
+            song = root / "package/songs/example"
+            write_json(song / "bga/runtime/animation.json", {})
+            backup = root / "backup"
+            write_bga_directory(song, assets, backup, metadata)
+            self.assertEqual({p.name for p in (song / "bga").iterdir()},
+                             {"_bga_example.mp4"})
+            self.assertTrue((backup / "package/example/bga/runtime/animation.json").is_file())
+            self.assertEqual(json.loads((song / "song.json").read_bytes()), metadata)
+
+            write_json(videos / "manifest.json", {"charts": {"a": "_map_a.mp4", "b": "_map_b.mp4"}})
+            (videos / "_map_b.mp4").write_bytes(b"unique")
+            assets = bga_assets(videos, metadata)
+            self.assertEqual(metadata["bga"], ["bga/_bga_a.mp4", "bga/_bga_b.mp4"])
+            prefix = "songs/example/"
+            path = root / "package.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr(prefix + "bga/runtime/animation.json", "{}")
+                archive.writestr(prefix + "bga/video/_map_a.mp4", b"old")
+                archive.writestr(prefix + "chart.json", "{}")
+            rewrite_archives({path: {prefix + name: source for name, source in assets.items()}},
+                             {path: [prefix + "bga/"]}, backup)
+            with zipfile.ZipFile(path) as archive:
+                self.assertEqual(set(archive.namelist()),
+                                 {prefix + "chart.json", *(prefix + name for name in assets)})
+                self.assertEqual(archive.read(prefix + "bga/_bga_a.mp4"), b"intro and loop")
+                self.assertEqual(archive.getinfo(prefix + "bga/_bga_b.mp4").compress_type, zipfile.ZIP_STORED)
+
+    def test_package_shared_bga_survives_archive_exports(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "assets"
+            package = source / "packages/waves"
+            meta = {"id": "waves", "name": "Waves", "author": "Author", "version": "1",
+                    "songs": ["one", "two"]}
+            write_json(package / "package.json", meta)
+            video = "bga/stage.mov"
+            for id in meta["songs"]:
+                song = package / "songs" / id
+                write_json(song / "song.json",
+                           {"id": id, "name": id, "cover": "cover.png", "audio": "music.ogg",
+                            "preview": "music.ogg", "charts": [{"file": "map.json"}], "bga": "package:" + video})
+                write_json(song / "map.json", {})
+                for name in ("cover.png", "music.ogg"):
+                    (song / name).write_bytes(b"fixture")
+            shared = package / video
+            shared.parent.mkdir()
+            shared.write_bytes(b"video and loop metadata")
+            manifest = root / "roots.json"
+            write_json(manifest, {"resources": []})
+            resources = root / "resources.rpak"
+            build(source, manifest, resources, ["one", "two"])
+            with zipfile.ZipFile(resources) as archive:
+                self.assertEqual([path for path in archive.namelist() if path.endswith(".mov")],
+                                 ["packages/waves/" + video])
+            music = root / "collection.zip"
+            build_music_package(source, music, "collection", "Collection", "Author", "1", ["one", "two"])
+            with zipfile.ZipFile(music) as archive:
+                self.assertEqual([path for path in archive.namelist() if path.endswith(".mov")], [video])
+                selected = json.loads(archive.read("songs/two/song.json"))
+                self.assertEqual(selected["bga"], "package:" + video)
+                self.assertEqual(archive.read(video), shared.read_bytes())
+            standalone = root / "standalone.zip"
+            build_song(package / "songs/one", standalone)
+            with zipfile.ZipFile(standalone) as archive:
+                self.assertEqual(json.loads(archive.read("song.json"))["bga"], video)
+                self.assertEqual(archive.read(video), shared.read_bytes())
 
     def test_original_descending_indices_reverse_across_packages(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -28,15 +28,25 @@ def referenced_resources(value):
 
 def relative_resources(data):
     bga = data.get("bga", [])
-    yield from (path for path in (bga if isinstance(bga, list) else [bga]) if path)
-    if data.get("version") == 1:
-        for field in ("layers", "meshes"):
-            yield from (layer["image"] for layer in data.get(field, []))
-        if "white" in data:
-            yield data["white"]
+    yield from (path for path in (bga if isinstance(bga, list) else [bga])
+                if isinstance(path, str) and path)
 
 
-def dependency_closure(source, roots, package_directories):
+def package_bga(video):
+    if video.startswith("package:bga/"):
+        path = video.removeprefix("package:")
+        if not PurePosixPath(path).name or "\\" in path or ".." in PurePosixPath(path).parts:
+            raise ValueError(f"Invalid package BGA path: {video}")
+        return path
+    return None
+
+
+def remap_bga(data, transform):
+    bga = data["bga"]
+    data["bga"] = [transform(path) for path in bga] if isinstance(bga, list) else transform(bga)
+
+
+def dependency_closure(source, roots, package_directories, standalone_package=None):
     pending = list(roots)
     files = {}
     while pending:
@@ -52,8 +62,16 @@ def dependency_closure(source, roots, package_directories):
         if path.endswith(".json"):
             data = read_json(file)
             pending.extend(referenced_resources(data))
-            pending.extend(str(PurePosixPath(path).parent / relative)
-                           for relative in relative_resources(data))
+            for video in relative_resources(data):
+                if shared := package_bga(video):
+                    if len(parts) >= 5 and parts[0] == "packages" and parts[2] == "songs":
+                        pending.append(str(PurePosixPath(*parts[:2]) / shared))
+                    elif path == "song.json" and standalone_package is not None:
+                        files[shared] = standalone_package / shared
+                    else:
+                        raise ValueError(f"Package BGA has no package root: {path}")
+                else:
+                    pending.append(str(PurePosixPath(path).parent / video))
     return files
 
 
@@ -173,12 +191,28 @@ def build_music_package(source, output, package_id, name, author, version,
         songs = library["songs"]
         manifest = package_manifest({"id": package_id, "name": name, "author": author, "version": version}, songs)
         mappings = {}
+        generated = {"package.json": manifest}
+        multiple_packages = len(library["packages"]) > 1
         for song in songs:
-            prefix = f"packages/{song['package']}/songs/{song['id']}/"
+            package = song["package"]
+            root = f"packages/{package}/"
+            song_path = f"songs/{song['id']}/"
+            prefix = root + song_path
             for path, file in files.items():
                 if path.startswith(prefix):
-                    mappings[f"songs/{song['id']}/" + path[len(prefix):]] = file
-        count, size = write_archive(output, mappings, {"package.json": manifest})
+                    mappings[song_path + path[len(prefix):]] = file
+            if any(package_bga(video) for video in relative_resources(song)):
+                def move_bga(video):
+                    shared = package_bga(video)
+                    if not shared:
+                        return video
+                    target = f"bga/{package}/{shared.removeprefix('bga/')}" if multiple_packages else shared
+                    mappings[target] = files[root + shared]
+                    return "package:" + target
+                metadata = read_json(mappings.pop(song_path + "song.json"))
+                remap_bga(metadata, move_bga)
+                generated[song_path + "song.json"] = metadata
+        count, size = write_archive(output, mappings, generated)
     return len(songs), count, size
 
 

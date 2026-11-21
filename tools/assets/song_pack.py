@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from pack import read_json, write_archive, dependency_closure
+from pack import read_json, write_archive, dependency_closure, package_bga, relative_resources, remap_bga
 
 
 def build_song(source, output):
@@ -13,7 +13,14 @@ def build_song(source, output):
         values = metadata[field]
         paths.update(value for value in (values if isinstance(values, list) else [values]) if value)
     paths.update(chart["file"] for chart in metadata["charts"])
-    return write_archive(output, dependency_closure(source, paths, {}), {})
+    package = source.resolve().parent.parent if source.parent.name == "songs" else None
+    files = dependency_closure(source, paths, {}, standalone_package=package)
+    generated = {}
+    if any(package_bga(video) for video in relative_resources(metadata)):
+        remap_bga(metadata, lambda video: package_bga(video) or video)
+        files.pop("song.json")
+        generated["song.json"] = metadata
+    return write_archive(output, files, generated)
 
 
 def main():
