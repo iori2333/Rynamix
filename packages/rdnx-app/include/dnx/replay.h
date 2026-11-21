@@ -54,6 +54,8 @@ struct Replay {
 std::uint32_t replayChartSignature(const Chart &chart,
                                    const JudgeWindows &windows);
 std::string replayChartHash(std::span<const std::uint8_t> chartBytes);
+bool hasReplayCandidates(const std::filesystem::path &database,
+                         const ReplayChart &chart);
 std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
                                        const ReplayChart &chart);
 std::optional<Replay> loadReplay(const std::filesystem::path &database,

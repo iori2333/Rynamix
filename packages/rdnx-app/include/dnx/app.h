@@ -67,6 +67,7 @@ public:
   void restartPlayback();
   void startSelected();
   bool startReplay(Replay replay);
+  // A lookup without candidate records can omit the content hash.
   ReplayChart replayChartFor(const SongEntry &song, const ChartRef &ref) const;
   std::vector<ReplaySummary> replaysFor(const ReplayChart &chart) const;
   std::optional<Replay> replayFor(const ReplayChart &chart, std::int64_t id) const;
@@ -82,6 +83,7 @@ private:
   enum class Entry { Current, Selection, Retry, Tutorial, Replay };
   void loadTutorial();
   void leaveTutorial();
+  void attachChartAudio();
   void requestStage(int which, Entry entry = Entry::Current);
   void applyStage(int which);
   void commitStage();
@@ -104,6 +106,8 @@ private:
   SceneTransition transition_;
   double gameplayLeadIn_ = 0;
   ScenePresentation presentation_;
+  ResourceId chartAudio_;
+  ResourceBytes chartBytes_;
   int pendingStage_ = 0;
   Entry pendingEntry_ = Entry::Current;
   int pendingSong_ = -1;

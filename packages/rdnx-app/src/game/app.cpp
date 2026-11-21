@@ -27,6 +27,11 @@ int normalizedChartIndex(const SongEntry &song, int index) {
   return index >= 0 && index < static_cast<int>(song.charts.size()) ? index : 0;
 }
 
+ReplayChart chartIdentity(const Library &library, const SongEntry &song,
+                          const ChartRef &ref) {
+  return {library.songKey(song), song.id, ref.mapId, {}, ref.difficulty};
+}
+
 #ifdef SDL_PLATFORM_OPENHARMONY
 void reportForegroundGameScene(int stage) {
   using platform::GameScene;
@@ -166,9 +171,8 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   if (state_.tutorial) {
     leaveTutorial();
   }
-  const auto bytes = resources().read(state_.library.resolve(song, ref.file));
-  const ReplayChart replayChart{state_.library.songKey(song), song.id, ref.mapId,
-                                 replayChartHash(bytes), ref.difficulty};
+  auto bytes = resources().read(state_.library.resolve(song, ref.file));
+  auto replayChart = chartIdentity(state_.library, song, ref);
   auto chart = parseChart(bytes);
   const float authoredOffset = chart.timeOffset;
   chart.timeOffset =
@@ -197,10 +201,13 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
     lv = LevelName::Giga;
   }
   const auto windows = JudgeWindows::forLevel(lv);
-  if (state_.replay &&
-      (state_.replay->chart != replayChart ||
-       replayChartSignature(chart, windows) != state_.replay->chartSignature)) {
-    return false;
+  if (state_.replay) {
+    replayChart.sha256 = state_.replay->chart.sha256;
+    if (state_.replay->chart != replayChart ||
+        replayChartSignature(chart, windows) != state_.replay->chartSignature ||
+        replayChartHash(bytes) != replayChart.sha256) {
+      return false;
+    }
   }
   state_.chart = std::move(chart);
   state_.chart.mapId = ref.mapId;
@@ -209,19 +216,28 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   state_.chart.level = ref.level;
   state_.chart.bpm = ref.media.bpm;
   state_.windows = windows;
-  state_.replayChart = replayChart;
+  state_.replayChart = std::move(replayChart);
+  // Hash the exact chart that was played if this run produces a saved replay.
+  chartBytes_ = std::move(bytes);
 
   state_.chartLoaded = true;
   state_.currentSong = songIndex;
   state_.currentChart = chartIndex;
 
-  if (!ref.media.audio.empty()) {
-    state_.audio.loadSong(state_.library.resolve(song, ref.media.audio));
+  chartAudio_ = ref.media.audio.empty()
+                    ? ResourceId{}
+                    : state_.library.resolve(song, ref.media.audio);
+  attachChartAudio();
+  return true;
+}
+
+void App::attachChartAudio() {
+  if (!chartAudio_.empty()) {
+    state_.audio.loadSong(chartAudio_);
     state_.audio.setRate(state_.gameRate());
   } else {
     state_.audio.unload();
   }
-  return true;
 }
 
 void App::seekBars(double bars) { gameplay_->seek(state_, bars); }
@@ -274,12 +290,16 @@ std::filesystem::path App::replayDatabase() const {
   return settingsPath_.parent_path() / "replays.sqlite3";
 }
 ReplayChart App::replayChartFor(const SongEntry &song, const ChartRef &ref) const {
-  return {state_.library.songKey(song), song.id, ref.mapId,
-          replayChartHash(resources().read(state_.library.resolve(song, ref.file))),
-          ref.difficulty};
+  auto chart = chartIdentity(state_.library, song, ref);
+  if (hasReplayCandidates(replayDatabase(), chart)) {
+    chart.sha256 =
+        replayChartHash(resources().read(state_.library.resolve(song, ref.file)));
+  }
+  return chart;
 }
 std::vector<ReplaySummary> App::replaysFor(const ReplayChart &chart) const {
-  return listReplays(replayDatabase(), chart);
+  return chart.sha256.empty() ? std::vector<ReplaySummary>{}
+                              : listReplays(replayDatabase(), chart);
 }
 std::optional<Replay> App::replayFor(const ReplayChart &chart, std::int64_t id) const {
   return loadReplay(replayDatabase(), chart, id);
@@ -314,6 +334,9 @@ void App::loadTutorial() {
   state_.audio.setRate(1);
   state_.chart = std::move(chart);
   state_.chartLoaded = true;
+  chartBytes_.clear();
+  chartAudio_.clear();
+  state_.replayChart = {};
   state_.tutorial = true;
   state_.developmentResult = false;
   state_.windows = JudgeWindows::forLevel(LevelName::Basic);
@@ -342,12 +365,13 @@ void App::requestStage(int which, Entry entry) {
   if (entry == Entry::Selection || entry == Entry::Replay) {
     pendingSong_ = select_->selectedLibraryIndex();
     pendingChart_ = select_->selectedChartIndex();
-  } else if (entry == Entry::Retry) {
-    pendingSong_ = state_.currentSong;
-    pendingChart_ = state_.currentChart;
   }
   if (entry == Entry::Tutorial) {
     state_.audio.prepareSong(tutorialAudio);
+  } else if (entry == Entry::Retry) {
+    if (!chartAudio_.empty()) {
+      state_.audio.prepareSong(chartAudio_);
+    }
   } else if (pendingSong_ >= 0 &&
              pendingSong_ < static_cast<int>(state_.library.songs.size())) {
     const auto &song = state_.library.songs[pendingSong_];
@@ -383,7 +407,10 @@ void App::commitStage() {
              !loadChartAt(pendingSong_, pendingChart_)) {
     pendingStage_ = 0;
   } else if (pendingEntry_ == Entry::Retry) {
-    if (!loadChartAt(pendingSong_, pendingChart_)) {
+    if (state_.chartLoaded) {
+      state_.developmentResult = false;
+      attachChartAudio();
+    } else {
       if (state_.replay) {
         state_.replayError = "谱面已更新或不可用，无法播放此回放";
       }
@@ -460,6 +487,10 @@ void App::applyStage(int which) {
   } else if (stage_ == 3) {
     if (auto replay = gameplay_->takeReplay()) {
       try {
+        if (state_.replayChart.sha256.empty()) {
+          state_.replayChart.sha256 = replayChartHash(chartBytes_);
+        }
+        replay->chart.sha256 = state_.replayChart.sha256;
         saveReplay(replayDatabase(), *replay);
       } catch (const std::exception &error) {
         dnx::println(stderr, "save replay: {}", error.what());

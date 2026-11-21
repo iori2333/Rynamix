@@ -142,10 +142,13 @@ int main() try {
          "app initializes");
   expect(app.loadSelectedChart() && app.state().chart.mapId == "replay-map",
          "select the replay fixture");
+  const auto &selectedSong = app.state().library.songs[app.state().currentSong];
+  const auto &selectedChart = selectedSong.charts[app.state().currentChart];
   expect(app.state().replayChart.chartId == chartId &&
-             app.state().replayChart.sha256.size() == 64 &&
+             app.state().replayChart.sha256.empty() &&
+             app.replayChartFor(selectedSong, selectedChart).sha256.empty() &&
              app.replaysFor(app.state().replayChart).empty(),
-         "a new chart has a SHA-256 identity and no replay score");
+         "starting a chart and looking up an empty replay list skip hashing");
 
   auto *window = SDL_GetRenderWindow(app.state().render.handle());
   auto &popups = ImGui::GetCurrentContext()->OpenPopupStack;
@@ -178,6 +181,7 @@ int main() try {
   expect(app.stage() == 3 && app.judgments().score().perfect == 3,
          "manual presses in both lanes and a held tail clear the chart");
   const auto chart = app.state().replayChart;
+  expect(chart.sha256.size() == 64, "saving a manual clear computes the hash");
   const auto records = app.replaysFor(chart);
   expect(records.size() == 1 && records.front().result.grade == 'O' &&
              records.front().result.perfect == 3 &&
@@ -223,10 +227,17 @@ int main() try {
   incompatible.chartSignature ^= 1u;
   expect(app.startReplay(std::move(incompatible)),
          "open an incompatible recording");
-  app.runFor(.65);
+  app.runFor(1.0);
   expect(app.stage() == 0 && !app.state().replay &&
              !app.state().replayError.empty(),
          "outdated recordings return to the library without starting gameplay");
+  auto wrongChart = *recorded;
+  wrongChart.chart.sha256.assign(64, '0');
+  expect(app.startReplay(std::move(wrongChart)), "open a mismatched chart hash");
+  app.runFor(.65);
+  expect(app.stage() == 0 && !app.state().replay &&
+             !app.state().replayError.empty(),
+         "playback checks the original chart bytes");
 
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   expect(app.loadSelectedChart(), "reload the test chart");
@@ -235,8 +246,22 @@ int main() try {
   app.state().nowBars = .54;
   app.runFor(GameplayEnding::successDuration + .7);
   expect(app.stage() == 3 && app.judgments().score().perfect == 3 &&
+             app.state().replayChart.sha256.empty() &&
              app.replaysFor(chart).size() == 1,
-         "Auto clears do not save a record");
+         "Auto clears skip hashing and recording");
+
+  if (app.transitioning()) {
+    app.runFor(SceneTransition::inDuration + .25);
+  }
+  const auto chartPath = pack / "songs/sample/maps/chart.json";
+  const auto backupPath = chartPath.parent_path() / "chart-backup.json";
+  std::filesystem::rename(chartPath, backupPath);
+  app.retryResult();
+  app.runFor(.65);
+  std::filesystem::rename(backupPath, chartPath);
+  expect(app.stage() == 1 && app.state().chart.mapId == chartId &&
+             app.state().replayChart.sha256.empty(),
+         "retry uses the chart already in memory");
 
   app.setStage(0);
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
@@ -248,8 +273,9 @@ int main() try {
   app.state().nowBars = .54;
   app.runFor(GameplayEnding::failedDuration + .7);
   expect(app.stage() == 3 && app.judgments().failed() &&
+             app.state().replayChart.sha256.empty() &&
              app.replaysFor(chart).size() == 1,
-         "failed manual runs do not save a record");
+         "failed manual runs skip hashing and recording");
 
   auto otherSong = *recorded;
   otherSong.chart.songKey = "other.package/sample";

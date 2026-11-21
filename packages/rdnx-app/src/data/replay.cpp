@@ -206,6 +206,28 @@ std::string replayChartHash(std::span<const std::uint8_t> chartBytes) {
   return picosha2::hash256_hex_string(chartBytes.begin(), chartBytes.end());
 }
 
+bool hasReplayCandidates(const std::filesystem::path &database,
+                         const ReplayChart &chart) {
+  const auto db = openDatabase(database, false);
+  if (!db) {
+    return false;
+  }
+  const auto query = prepare(db.get(), R"sql(
+    SELECT 1 FROM replay
+     WHERE song_key = ?1 AND chart_id = ?2 AND difficulty = ?3
+     LIMIT 1
+  )sql");
+  bindText(query.get(), 1, chart.songKey);
+  bindText(query.get(), 2, chart.chartId);
+  bindText(query.get(), 3, chart.difficulty);
+  const int status = sqlite3_step(query.get());
+  if (status == SQLITE_ROW) {
+    return true;
+  }
+  require(db.get(), status, SQLITE_DONE);
+  return false;
+}
+
 std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
                                        const ReplayChart &chart) {
   const auto db = openDatabase(database, false);

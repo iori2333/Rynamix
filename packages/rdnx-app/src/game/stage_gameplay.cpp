@@ -240,7 +240,7 @@ void GameplayStage::restart(AppState &st) {
   st.audio.stop();
   seek(st, st.chart.timeOffset);
   if (!st.tutorial && !st.replay && !st.developmentResult &&
-      !st.replayChart.sha256.empty() &&
+      !st.replayChart.songKey.empty() &&
       st.effectiveAutoplayOptions().mode == AutoMode::Off) {
     SDL_Time now = 0;
     SDL_GetCurrentTime(&now);
