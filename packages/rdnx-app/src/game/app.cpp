@@ -21,6 +21,12 @@
 namespace dnx {
 
 namespace {
+const auto tutorialAudio = gameAssets / "audio/tutorial6.ogg";
+
+int normalizedChartIndex(const SongEntry &song, int index) {
+  return index >= 0 && index < static_cast<int>(song.charts.size()) ? index : 0;
+}
+
 #ifdef SDL_PLATFORM_OPENHARMONY
 void reportForegroundGameScene(int stage) {
   using platform::GameScene;
@@ -154,9 +160,7 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
     return false;
   }
 
-  if (chartIndex < 0 || chartIndex >= static_cast<int>(song.charts.size())) {
-    chartIndex = 0;
-  }
+  chartIndex = normalizedChartIndex(song, chartIndex);
   const ChartRef &ref = song.charts[chartIndex];
 
   if (state_.tutorial) {
@@ -212,7 +216,7 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   state_.currentChart = chartIndex;
 
   if (!ref.media.audio.empty()) {
-    state_.audio.load(state_.library.resolve(song, ref.media.audio));
+    state_.audio.loadSong(state_.library.resolve(song, ref.media.audio));
     state_.audio.setRate(state_.gameRate());
   } else {
     state_.audio.unload();
@@ -304,7 +308,7 @@ void App::startTutorial() {
 }
 void App::loadTutorial() {
   auto chart = loadChart(gameAssets / "data/tutorial.json");
-  state_.audio.load(gameAssets / "audio/tutorial6.ogg");
+  state_.audio.loadSong(tutorialAudio);
   tutorialPlaybackRate_ = state_.playbackRate;
   state_.playbackRate = 1;
   state_.audio.setRate(1);
@@ -328,9 +332,33 @@ void App::retryResult() {
   requestStage(1, state_.tutorial ? Entry::Current : Entry::Retry);
 }
 void App::requestStage(int which, Entry entry) {
+  if (transition_.active()) {
+    return;
+  }
   touchUi().cancel();
   pendingStage_ = which;
   pendingEntry_ = entry;
+  pendingSong_ = -1;
+  if (entry == Entry::Selection || entry == Entry::Replay) {
+    pendingSong_ = select_->selectedLibraryIndex();
+    pendingChart_ = select_->selectedChartIndex();
+  } else if (entry == Entry::Retry) {
+    pendingSong_ = state_.currentSong;
+    pendingChart_ = state_.currentChart;
+  }
+  if (entry == Entry::Tutorial) {
+    state_.audio.prepareSong(tutorialAudio);
+  } else if (pendingSong_ >= 0 &&
+             pendingSong_ < static_cast<int>(state_.library.songs.size())) {
+    const auto &song = state_.library.songs[pendingSong_];
+    if (!song.charts.empty()) {
+      pendingChart_ = normalizedChartIndex(song, pendingChart_);
+      const auto &audio = song.charts[pendingChart_].media.audio;
+      if (!audio.empty()) {
+        state_.audio.prepareSong(state_.library.resolve(song, audio));
+      }
+    }
+  }
   transition_.begin(pageShade(stage_, state_.settings),
                     pageShade(which, state_.settings));
   if (state_.audio.isPlaying()) {
@@ -345,17 +373,17 @@ void App::commitStage() {
   }
 #endif
   if (pendingEntry_ == Entry::Replay) {
-    const int index = select_->selectedLibraryIndex();
     state_.replay = std::exchange(pendingReplay_, std::nullopt);
-    if (!loadChartAt(index, select_->selectedChartIndex())) {
+    if (!loadChartAt(pendingSong_, pendingChart_)) {
       state_.replay.reset();
       state_.replayError = "谱面已更新或不可用，无法播放此回放";
       pendingStage_ = 0;
     }
-  } else if (pendingEntry_ == Entry::Selection && !loadSelectedChart()) {
+  } else if (pendingEntry_ == Entry::Selection &&
+             !loadChartAt(pendingSong_, pendingChart_)) {
     pendingStage_ = 0;
   } else if (pendingEntry_ == Entry::Retry) {
-    if (!loadChartAt(state_.currentSong, state_.currentChart)) {
+    if (!loadChartAt(pendingSong_, pendingChart_)) {
       if (state_.replay) {
         state_.replayError = "谱面已更新或不可用，无法播放此回放";
       }
@@ -461,7 +489,7 @@ void App::step(double dt) {
     }
   }
   const bool wasTransitioning = transition_.active();
-  if (transition_.update(dt)) {
+  if (transition_.update(dt, state_.audio.songReady())) {
     commitStage();
   }
   if (!transition_.active()) {

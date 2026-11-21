@@ -3,6 +3,8 @@
 #include "dnx/resources.h"
 #include <SDL3_mixer/SDL_mixer.h>
 #include <algorithm>
+#include <chrono>
+#include <future>
 #include <memory>
 #include <stdexcept>
 
@@ -18,11 +20,12 @@ struct QuitMixer {
 };
 } // namespace
 struct Audio::Impl {
+  using Decoded = std::shared_ptr<MIX_Audio>;
+
   QuitMixer runtime;
   std::unique_ptr<MIX_Mixer, decltype(&MIX_DestroyMixer)> mixer{
       nullptr, MIX_DestroyMixer};
-  std::unique_ptr<MIX_Audio, decltype(&MIX_DestroyAudio)> audio{
-      nullptr, MIX_DestroyAudio};
+  Decoded audio;
   std::unique_ptr<MIX_Track, decltype(&MIX_DestroyTrack)> track{
       nullptr, MIX_DestroyTrack};
   std::unique_ptr<MIX_Audio, decltype(&MIX_DestroyAudio)> failureSound{
@@ -34,6 +37,28 @@ struct Audio::Impl {
   double duration = 0;
   double rate = 1;
   Sint64 startFrame = 0;
+  // Keep the gameplay track available when a preview or results cue takes over.
+  ResourceId songPath;
+  Decoded song;
+  // Destroy this before the mixer and its runtime, including on shutdown.
+  std::future<Decoded> songLoading;
+
+  static Decoded decode(MIX_Mixer *mixer, const ResourceId &file) {
+    auto *data =
+        MIX_LoadAudio_IO(mixer, resources().open(file).release(), true, true);
+    require(data != nullptr);
+    return {data, MIX_DestroyAudio};
+  }
+
+  void attach(Decoded data) {
+    SDL_AudioSpec source{};
+    require(MIX_GetAudioFormat(data.get(), &source));
+    require(MIX_SetTrackAudio(track.get(), data.get()));
+    sourceRate = source.freq;
+    duration = static_cast<double>(MIX_GetAudioDuration(data.get())) /
+               sourceRate;
+    audio = std::move(data);
+  }
 };
 Audio::Audio() = default;
 Audio::~Audio() = default;
@@ -69,16 +94,36 @@ void Audio::unload() {
 void Audio::load(const ResourceId &file) {
   require(MIX_StopTrack(impl_->failureTrack.get(), 0));
   unload();
-  impl_->audio.reset(MIX_LoadAudio_IO(
-      impl_->mixer.get(), resources().open(file).release(), true, true));
-  require(impl_->audio != nullptr);
-  SDL_AudioSpec source{};
-  require(MIX_GetAudioFormat(impl_->audio.get(), &source));
-  impl_->sourceRate = source.freq;
-  impl_->duration =
-      static_cast<double>(MIX_GetAudioDuration(impl_->audio.get())) /
-      source.freq;
-  require(MIX_SetTrackAudio(impl_->track.get(), impl_->audio.get()));
+  impl_->attach(Impl::decode(impl_->mixer.get(), file));
+}
+void Audio::prepareSong(const ResourceId &file) {
+  if (file == impl_->songPath && (impl_->song || impl_->songLoading.valid())) {
+    return;
+  }
+  impl_->songPath = file;
+  impl_->song.reset();
+  impl_->songLoading =
+      std::async(std::launch::async, Impl::decode, impl_->mixer.get(), file);
+}
+bool Audio::songReady() const {
+  return !impl_->songLoading.valid() ||
+         impl_->songLoading.wait_for(std::chrono::seconds(0)) ==
+             std::future_status::ready;
+}
+void Audio::loadSong(const ResourceId &file) {
+  require(MIX_StopTrack(impl_->failureTrack.get(), 0));
+  unload();
+  if (impl_->songPath != file) {
+    impl_->songLoading = {};
+    impl_->song.reset();
+    impl_->songPath = file;
+  }
+  if (!impl_->song) {
+    impl_->song = impl_->songLoading.valid()
+                      ? impl_->songLoading.get()
+                      : Impl::decode(impl_->mixer.get(), file);
+  }
+  impl_->attach(impl_->song);
 }
 void Audio::play(bool loop, double fadeInSeconds) {
   if (MIX_TrackPaused(impl_->failureTrack.get())) {

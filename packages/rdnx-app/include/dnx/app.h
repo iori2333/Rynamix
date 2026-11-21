@@ -106,6 +106,8 @@ private:
   ScenePresentation presentation_;
   int pendingStage_ = 0;
   Entry pendingEntry_ = Entry::Current;
+  int pendingSong_ = -1;
+  int pendingChart_ = 0;
   std::optional<Replay> pendingReplay_;
   Interface interface_;
   PointerInput input_;

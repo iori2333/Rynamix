@@ -27,6 +27,9 @@ public:
   // Takes a filesystem path: song names contain non-ASCII characters and
   // SDL accepts the UTF-8 path directly.
   void load(const ResourceId &file);
+  void prepareSong(const ResourceId &file);
+  bool songReady() const;
+  void loadSong(const ResourceId &file);
   void play(bool loop = false, double fadeInSeconds = 0);
   void fadeOut(double seconds);
   bool isFading() const;

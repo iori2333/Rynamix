@@ -18,8 +18,13 @@ int main() try {
     expect(!transition.update(.175) &&
                std::abs(transition.opacity() - .5f) < .001f,
            "outgoing elements fade independently");
-    expect(transition.update(.175) && transition.opacity() == 0,
-           "page switches with a transparent foreground");
+    expect(!transition.update(.175, false) && transition.fadingOut() &&
+               transition.opacity() == 0,
+           "the outgoing background stays visible while audio is loading");
+    expect(!transition.update(loadingTime, false) && transition.fadingOut(),
+           "slow audio preparation delays the page switch");
+    expect(transition.update(0, true) && transition.opacity() == 0,
+           "page switches as soon as audio is ready");
     transition.update(loadingTime);
     expect(transition.active() && transition.opacity() == 0 &&
                transition.shade(169) == 190,

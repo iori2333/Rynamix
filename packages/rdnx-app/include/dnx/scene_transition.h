@@ -23,7 +23,7 @@ public:
       prepared_ = true;
     }
   }
-  bool update(double dt) {
+  bool update(double dt, bool commitReady = true) {
     if (phase_ == Phase::Idle) {
       return false;
     }
@@ -35,7 +35,7 @@ public:
       return false;
     }
     elapsed_ += dt;
-    if (phase_ == Phase::Out && elapsed_ >= outDuration) {
+    if (phase_ == Phase::Out && elapsed_ >= outDuration && commitReady) {
       phase_ = Phase::Preparing;
       elapsed_ = 0;
       return true;
