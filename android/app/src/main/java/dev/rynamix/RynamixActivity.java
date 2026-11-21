@@ -2,6 +2,10 @@ package dev.rynamix;
 
 import android.content.Context;
 import android.media.AudioManager;
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
+import android.media.MediaFormat;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
@@ -11,6 +15,40 @@ import org.libsdl.app.SDLSurface;
 public final class RynamixActivity extends SDLActivity {
     private static native void setTouchEventAge(long ageMillis);
     private static native void configureAudio(String sampleRate, String framesPerBurst);
+
+    public static String bgaHardwareDecoder(String mime, int profile) {
+        if (Build.VERSION.SDK_INT < 29) {
+            return null;
+        }
+        for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
+            if (info.isEncoder() || !info.isHardwareAccelerated()) {
+                continue;
+            }
+            for (String type : info.getSupportedTypes()) {
+                if (!mime.equalsIgnoreCase(type)) {
+                    continue;
+                }
+                MediaCodecInfo.CodecCapabilities capabilities = info.getCapabilitiesForType(type);
+                boolean highBitDepth = MediaFormat.MIMETYPE_VIDEO_HEVC.equalsIgnoreCase(type) &&
+                    (profile == 0 || profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 ||
+                     profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10 ||
+                     profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10Plus);
+                int p010 = 0, nv12 = 0;
+                for (int color : capabilities.colorFormats) {
+                    if (color == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUVP010) {
+                        p010 = color;
+                    } else if (color == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar) {
+                        nv12 = color;
+                    }
+                }
+                int selected = p010 != 0 && (highBitDepth || nv12 == 0) ? p010 : nv12;
+                if (selected != 0) {
+                    return info.getName() + "\t" + selected;
+                }
+            }
+        }
+        return null;
+    }
 
     @Override
     protected String[] getLibraries() {

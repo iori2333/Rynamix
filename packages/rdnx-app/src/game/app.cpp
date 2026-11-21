@@ -249,6 +249,9 @@ void App::closeSettings() {
   stage_ = 0;
 }
 void App::togglePlayback() {
+  if (gameplayLeadIn_ > 0) {
+    return;
+  }
   state_.playing = !state_.playing;
   if (state_.playing) {
     state_.audio.play();
@@ -257,6 +260,7 @@ void App::togglePlayback() {
   }
 }
 void App::restartPlayback() {
+  gameplayLeadIn_ = 0;
   gameplay_->restart(state_);
   state_.playing = true;
   state_.audio.play();
@@ -327,22 +331,6 @@ void App::requestStage(int which, Entry entry) {
   touchUi().cancel();
   pendingStage_ = which;
   pendingEntry_ = entry;
-  transitionSourceDisplay_ = BackgroundDisplay::Image;
-  returningBga_ = ResourceId{};
-  if (stage_ == 1 && which == 0 && state_.chartLoaded &&
-      state_.currentSong >= 0 &&
-      state_.currentSong < static_cast<int>(state_.library.songs.size())) {
-    const auto &media =
-        state_.library.songs[state_.currentSong]
-            .charts[state_.currentChart]
-            .media;
-    transitionSourceDisplay_ = state_.settings.gameOptions.backgroundDisplay;
-    if (transitionSourceDisplay_ == BackgroundDisplay::Bga &&
-        !media.bga.empty()) {
-      returningBga_ = state_.library.resolve(
-          state_.library.songs[state_.currentSong], media.bga);
-    }
-  }
   transition_.begin(pageShade(stage_, state_.settings),
                     pageShade(which, state_.settings));
   if (state_.audio.isPlaying()) {
@@ -350,6 +338,7 @@ void App::requestStage(int which, Entry entry) {
   }
 }
 void App::commitStage() {
+  presentation_.captureBackground();
 #ifdef SDL_PLATFORM_OPENHARMONY
   if (pendingStage_ == 1) {
     platform::reportGameScene(platform::GameScene::Loading);
@@ -383,9 +372,9 @@ void App::commitStage() {
   } else {
     applyStage(pendingStage_);
   }
-  if (pendingStage_ == 1) {
-    state_.playing = true;
-    state_.audio.play(false, SceneTransition::inDuration);
+  if (stage_ == 1) {
+    state_.playing = false;
+    gameplayLeadIn_ = GameplayStage::leadInDuration;
   }
 #ifdef SDL_PLATFORM_OPENHARMONY
   reportForegroundGameScene(stage_);
@@ -396,6 +385,7 @@ void App::previewResult(DevelopmentResult result, bool skipAnimation) {
     return;
   }
   transition_.reset();
+  gameplayLeadIn_ = 0;
   if (stage_ == 0 || stage_ == 2) {
     if (!loadSelectedChart()) {
       return;
@@ -413,6 +403,7 @@ void App::previewResult(DevelopmentResult result, bool skipAnimation) {
 }
 void App::setStage(int which) {
   transition_.reset();
+  presentation_.resetBackgroundTransition();
   applyStage(which);
 }
 const JudgmentRun &App::judgments() const {
@@ -420,6 +411,7 @@ const JudgmentRun &App::judgments() const {
 }
 void App::applyStage(int which) {
   touchUi().cancel();
+  gameplayLeadIn_ = 0;
   if (state_.tutorial && which != 1) {
     if (which == 3) {
       which = 2;
@@ -450,17 +442,6 @@ void App::applyStage(int which) {
                     gameplay_->judgments().failed());
   } else {
     gameplay_->enter(state_);
-    if (state_.chartLoaded && !state_.tutorial) {
-      const auto &song = state_.library.songs[state_.currentSong];
-      const auto &media = song.charts[state_.currentChart].media;
-      const bool useBga =
-          state_.settings.gameOptions.backgroundDisplay ==
-              BackgroundDisplay::Bga &&
-          !media.bga.empty();
-      presentation_.prepareBga(
-          state_.render,
-          useBga ? state_.library.resolve(song, media.bga) : ResourceId{});
-    }
   }
 }
 
@@ -479,6 +460,7 @@ void App::step(double dt) {
       requestStage(0);
     }
   }
+  const bool wasTransitioning = transition_.active();
   if (transition_.update(dt)) {
     commitStage();
   }
@@ -488,6 +470,17 @@ void App::step(double dt) {
   if (stage_ == 0) {
     select_->update(state_, dt);
   } else if (stage_ == 1) {
+    if (gameplayLeadIn_ > 0) {
+      if (!wasTransitioning) {
+        gameplayLeadIn_ = std::max(0.0, gameplayLeadIn_ - dt);
+        if (gameplayLeadIn_ == 0) {
+          input_.reset();
+          state_.playing = true;
+          state_.audio.play();
+        }
+      }
+      return;
+    }
     if (gameplay_->update(state_, input_, !transition_.active(), dt) &&
         !transition_.active()) {
       requestStage(state_.tutorial ? 2 : 3);
@@ -510,68 +503,34 @@ void App::drawFrame() {
                             : state_.currentSong;
   ResourceId cover;
   ResourceId bga;
-  float coverOpacity = 1;
-  bool enteringLibrary = false;
+  const bool preparingGameplay = gameplayLeadIn_ > 0;
   if (songIndex >= 0 && !(stage_ == 1 && state_.tutorial)) {
     const auto &song = state_.library.songs[songIndex];
     const int chartIndex = (stage_ == 0 || stage_ == 2)
                                ? select_->selectedChartIndex()
                                : state_.currentChart;
     const auto &media = song.charts[chartIndex].media;
-    const bool gameplayBackground = stage_ == 1;
-    const bool useBga = gameplayBackground &&
-                        state_.settings.gameOptions.backgroundDisplay ==
-                            BackgroundDisplay::Bga &&
-                        !media.bga.empty();
-    const bool enteringGameplay = stage_ == 1 && pendingStage_ == 1 &&
-                                 transition_.active();
-    enteringLibrary = stage_ == 0 && pendingStage_ == 0 &&
-                      transition_.active();
+    const auto display = state_.settings.gameOptions.backgroundDisplay;
     if (!media.cover.empty() &&
-        (!gameplayBackground ||
-         ((state_.settings.gameOptions.backgroundDisplay !=
-               BackgroundDisplay::Off &&
-           !useBga) ||
-          (enteringGameplay &&
-           (useBga ||
-            state_.settings.gameOptions.backgroundDisplay ==
-                BackgroundDisplay::Off))))) {
+        (stage_ != 1 || display != BackgroundDisplay::Off)) {
       cover = state_.library.resolve(song, media.cover);
     }
-    if (useBga) {
-      bga = state_.library.resolve(song, media.bga);
-    }
-    if (enteringLibrary && !returningBga_.empty()) {
-      bga = returningBga_;
-    }
-    if (enteringGameplay &&
-        (useBga ||
-         state_.settings.gameOptions.backgroundDisplay ==
-             BackgroundDisplay::Off)) {
-      coverOpacity =
-          transition_.fadingIn() ? 1 - transition_.opacity() : 1;
-    }
-    if (enteringLibrary &&
-        (transitionSourceDisplay_ == BackgroundDisplay::Off ||
-         !returningBga_.empty())) {
-      coverOpacity = transition_.opacity();
+    if (stage_ == 1 && display == BackgroundDisplay::Bga && !media.bga.empty()) {
+      bga = state_.library.resolveBga(song, media.bga);
     }
   }
-  float bgaOpacity = transition_.opacity();
-  if (transition_.fadingOut()) {
-    bgaOpacity = 1;
-  } else if (enteringLibrary && !returningBga_.empty()) {
-    bgaOpacity = 1 - transition_.opacity();
+  std::optional<double> backgroundTime = 0;
+  if (!bga.empty() && !preparingGameplay) {
+    if (gameplay_->finishing()) {
+      backgroundTime.reset();
+    } else {
+      backgroundTime = audioSeconds(state_.nowBars, state_.chart);
+    }
   }
-  presentation_.background(
-      state_.render, cover,
-      transition_.shade(pageShade(stage_, state_.settings)), bga,
-      state_.nowBars,
-      bga.empty() ? 0 : audioSeconds(state_.nowBars, state_.chart),
-      bgaOpacity, state_.nowBars - state_.chart.timeOffset,
-      stage_ == 1 ? gameplay_->judgments().events()
-                  : std::span<const JudgmentEvent>{},
-      coverOpacity);
+  const bool backgroundReady = presentation_.background(
+      state_.render, cover, bga, backgroundTime,
+      transition_.fadingOut() ? 1 : transition_.opacity(),
+      transition_.shade(pageShade(stage_, state_.settings)));
   const float opacity = transition_.opacity();
   if (startupReveal_) {
     state_.render.fillRect(
@@ -590,7 +549,7 @@ void App::drawFrame() {
   if (stage_ == 0) {
     playSelected = select_->draw(*this);
   } else if (stage_ == 1) {
-    gameAction = gameplay_->draw(state_);
+    gameAction = gameplay_->draw(state_, gameplayLeadIn_);
   } else if (stage_ == 3) {
     result = results_->draw(state_);
   } else {
@@ -603,7 +562,9 @@ void App::drawFrame() {
   if (layered) {
     presentation_.composeForeground(state_.render, opacity);
   }
-  transition_.framePrepared();
+  if (backgroundReady) {
+    transition_.framePrepared();
+  }
   if (gameAction == GameplayAction::TogglePlayback) {
     togglePlayback();
   } else if (gameAction == GameplayAction::Library) {

@@ -13,10 +13,11 @@ namespace dnx {
 struct AppState;
 class GameplayStage {
 public:
+  static constexpr double leadInDuration = 1.0;
   void enter(AppState &state);
   bool update(AppState &state, const PointerInput &input, bool interactive,
               double dt);
-  GameplayAction draw(AppState &state);
+  GameplayAction draw(AppState &state, double leadInRemaining);
   void restart(AppState &state);
   void seek(AppState &state, double bars);
   void preview(AppState &state, DevelopmentResult result);

@@ -38,6 +38,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(app.screenshot(settingsShot.string(), 1), "settings capture succeeds");
   // This footer button stays outside the settings scroll area.
   click(app, 140, 654, true);
+  waitForGameplayPlayback(app);
   expect(app.stage() == 1 && state.tutorial && state.playing,
          "the settings touch button starts the tutorial");
   expect(state.chart.mapId == "_map_tutorial" &&
@@ -80,6 +81,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
          "ending banner interrupting the music outro");
   click(app, 640, 48);
   click(app, 732, 48, true);
+  waitForGameplayPlayback(app);
   expect(app.stage() == 1 && state.tutorial && state.playing &&
              state.chart.mapId == "_map_tutorial" && state.audio.position() < 1,
          "tutorial retry restarts the tutorial instead of the selected song");
@@ -104,6 +106,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.startTutorial();
   app.runFor(1.1);
   settle();
+  waitForGameplayPlayback(app);
   expect(state.tutorial && app.stage() == 1, "the tutorial can be replayed");
   app.seekBars(chartBars(state.audio.duration() - .15, state.chart));
   app.runFor(1.3);
@@ -115,6 +118,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.startTutorial();
   app.runFor(1.1);
   settle();
+  waitForGameplayPlayback(app);
   click(app, 640, 48);
   click(app, 548, 48, true);
   settle();

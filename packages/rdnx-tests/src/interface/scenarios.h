@@ -5,6 +5,7 @@
 void expect(bool condition, const char *message);
 void click(dnx::App &app, float x, float y, bool touch = false,
            Uint8 button = SDL_BUTTON_LEFT);
+void waitForGameplayPlayback(dnx::App &app);
 void finger(dnx::App &app, SDL_EventType type, float x, float y, Uint64 timestamp);
 void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile);
 void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile);

@@ -29,6 +29,7 @@ ImGuiWindow &scrollWindow(std::string_view name) {
 
 void exerciseTouchUi(dnx::App &app) {
   app.runFor(.1);
+  app.runFor(0);
   auto &songs = scrollWindow("/##songs");
   ImGui::SetScrollY(&songs, 0);
   app.runFor(0);

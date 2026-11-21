@@ -7,6 +7,19 @@ add_library(rdnx-platform STATIC
   $<$<PLATFORM_ID:Android>:src/android.cpp>
   $<$<PLATFORM_ID:OHOS>:src/harmonyos.cpp>
 )
+if(WIN32)
+  target_sources(rdnx-platform PRIVATE src/video_windows.cpp)
+  target_link_libraries(rdnx-platform PRIVATE d3d11 dxguid mfplat mfreadwrite mfuuid ole32)
+elseif(ANDROID)
+  target_sources(rdnx-platform PRIVATE src/video_android.cpp)
+  target_link_libraries(rdnx-platform PRIVATE mediandk)
+elseif(OHOS)
+  target_sources(rdnx-platform PRIVATE src/video_harmonyos.cpp)
+  target_link_libraries(rdnx-platform PRIVATE native_media_avsource native_media_avdemuxer
+    native_media_vdec native_media_codecbase native_media_core)
+else()
+  target_sources(rdnx-platform PRIVATE src/video_unsupported.cpp)
+endif()
 target_include_directories(rdnx-platform PUBLIC include)
 target_link_libraries(rdnx-platform PUBLIC SDL3::SDL3 PRIVATE PhysFS::PhysFS-static)
 if(OHOS)

@@ -59,6 +59,7 @@ struct Library {
 
   // Resolves a song-relative path into the resource namespace.
   ResourceId resolve(const SongEntry &s, const std::string &rel) const;
+  ResourceId resolveBga(const SongEntry &s, const std::string &rel) const;
   std::string songKey(const SongEntry &song) const;
 };
 

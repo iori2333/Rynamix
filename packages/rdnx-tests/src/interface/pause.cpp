@@ -54,6 +54,10 @@ void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(app.state().playing, "center button resumes playback");
   click(app, 640, 48);
   click(app, 732, 48, true);
+  expect(app.stage() == 1 && !app.state().playing &&
+             !app.state().audio.isPlaying(),
+         "retry from pause shows the lead-in again");
+  waitForGameplayPlayback(app);
   expect(app.stage() == 1 && app.state().playing &&
              app.state().audio.position() < 1,
          "right pause control restarts the chart with touch");

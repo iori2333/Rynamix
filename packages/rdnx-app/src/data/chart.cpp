@@ -71,6 +71,16 @@ ResourceId Library::resolve(const SongEntry &song,
   return song.resourceRoot / relative;
 }
 
+ResourceId Library::resolveBga(const SongEntry &song,
+                               const std::string &relative) const {
+  constexpr std::string_view packagePrefix = "package:";
+  if (song.packageIndex && relative.starts_with("package:bga/")) {
+    return packages.at(*song.packageIndex).songsRoot.parent() /
+           std::string_view(relative).substr(packagePrefix.size());
+  }
+  return resolve(song, relative);
+}
+
 Library loadLibrary(const ResourceId &indexFile) {
   const auto index = readJson(indexFile);
   if (index.at("version").get<int>() != 3) {

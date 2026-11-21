@@ -1,0 +1,10 @@
+#include "dnx/video_decoder.h"
+
+#include <stdexcept>
+
+namespace dnx::platform {
+std::unique_ptr<VideoDecoder> openHardwareVideo(const std::filesystem::path &) {
+  throw std::runtime_error(
+      "System BGA decoding is unavailable on this platform");
+}
+} // namespace dnx::platform

@@ -127,15 +127,7 @@ set_tests_properties(rdnx_startup PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO
 add_test(NAME rdnx_standalone_songs_ui COMMAND rdnx-test-interface --singles)
 set_tests_properties(rdnx_standalone_songs_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 
-rdnx_add_native_test(rdnx-test-bga src/bga.cpp rdnx-app rdnx_bga)
-target_include_directories(rdnx-test-bga PRIVATE "${CMAKE_SOURCE_DIR}/packages/rdnx-app/src/render")
-target_compile_definitions(rdnx-test-bga PRIVATE DNX_VFS_FIXTURES="${RDNX_VFS_FIXTURES}")
-add_dependencies(rdnx-test-bga rdnx-resource-fixtures)
-set_tests_properties(rdnx_bga PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
-
 rdnx_add_native_test(rdnx-test-particles src/particles.cpp rdnx-app rdnx_particles)
-target_compile_definitions(rdnx-test-particles PRIVATE DNX_VFS_FIXTURES="${RDNX_VFS_FIXTURES}")
-add_dependencies(rdnx-test-particles rdnx-resource-fixtures)
 set_tests_properties(rdnx_particles PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 
 rdnx_add_native_test(rdnx-test-hit-effects src/hit_effects.cpp rdnx-app rdnx_hit_effects)

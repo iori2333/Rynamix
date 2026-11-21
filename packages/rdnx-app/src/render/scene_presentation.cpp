@@ -1,45 +1,63 @@
 #include "dnx/scene_presentation.h"
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 namespace dnx {
-void ScenePresentation::prepareBga(Renderer &renderer, const ResourceId &bga) {
-  if (bga != bgaPath_) {
-    if (bga.empty()) {
-      bga_.clear();
-    } else {
-      bga_.load(renderer, bga);
-    }
-    bgaPath_ = bga;
+namespace {
+void drawBackground(Renderer &renderer, const Texture &texture, float opacity) {
+  if (!texture.valid() || opacity <= 0) {
+    return;
   }
+  const float width = static_cast<float>(renderer.logicalW());
+  const float height = static_cast<float>(renderer.logicalH());
+  const float scale = std::max(width / texture.w, height / texture.h);
+  const float sourceWidth = width / scale, sourceHeight = height / scale;
+  const SDL_FRect source{(texture.w - sourceWidth) / 2,
+                         (texture.h - sourceHeight) / 2, sourceWidth,
+                         sourceHeight};
+  const SDL_FRect canvas{0, 0, width, height};
+  SDL_SetTextureColorMod(texture.tex, 255, 255, 255);
+  SDL_SetTextureAlphaMod(texture.tex, static_cast<Uint8>(255 * opacity));
+  SDL_RenderTexture(renderer.handle(), texture.tex, &source, &canvas);
 }
-void ScenePresentation::background(Renderer &r, const ResourceId &cover,
-                                   float shade, const ResourceId &bga,
-                                   double bars, double seconds,
-                                   float bgaOpacity, double audioBars,
-                                   std::span<const JudgmentEvent> events,
-                                   float coverOpacity) {
+} // namespace
+
+void ScenePresentation::captureBackground() {
+  previousBackground_ = video_.takeFrame();
+  if (!previousBackground_.valid()) {
+    previousBackground_ = std::move(cover_);
+    coverPath_.clear();
+  }
+  video_.setSource({});
+}
+
+void ScenePresentation::resetBackgroundTransition() {
+  previousBackground_ = {};
+  video_.setSource({});
+}
+
+bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
+                                   const ResourceId &bga,
+                                   std::optional<double> seconds, float blend,
+                                   float shade) {
   if (cover != coverPath_) {
-    cover_ = cover.empty() ? Texture{} : r.loadImage(cover);
+    cover_ = cover.empty() ? Texture{} : renderer.loadImage(cover);
     coverPath_ = cover;
   }
-  if (cover_.valid()) {
-    const float scale = std::max(1280.f / cover_.w, 720.f / cover_.h);
-    r.drawTexture(cover_, (1280 - cover_.w * scale) / 2,
-                  (720 - cover_.h * scale) / 2, cover_.w * scale,
-                  cover_.h * scale,
-                  Color::white().withAlpha(
-                      static_cast<std::uint8_t>(255 * coverOpacity)));
+  video_.setSource(bga, renderer.handle());
+  const auto &frame = video_.frame(renderer, seconds);
+  const auto &target = frame.valid() ? frame : cover_;
+  if (blend >= 1) {
+    previousBackground_ = {};
   }
-  prepareBga(r, bga);
-  if (!bga.empty()) {
-    beginForeground(r);
-    r.fillRect(0, 0, 1280, 720, Color::rgb(0, 0, 0));
-    bga_.draw(r, bars, seconds, audioBars, events);
-    composeForeground(r, bgaOpacity);
-  }
-  r.fillRect(0, 0, 1280, 720, {0, 0, 0, static_cast<Uint8>(shade)});
+  drawBackground(renderer, previousBackground_, target.valid() ? 1 : 1 - blend);
+  drawBackground(renderer, target, blend);
+  renderer.fillRect(0, 0, renderer.logicalW(), renderer.logicalH(),
+                    {0, 0, 0, static_cast<Uint8>(shade)});
+  return !video_.awaitingFirstFrame();
 }
+
 void ScenePresentation::beginForeground(Renderer &r) {
   int width, height;
   SDL_GetRenderOutputSize(r.handle(), &width, &height);
@@ -73,10 +91,10 @@ void ScenePresentation::composeForeground(Renderer &r, float opacity) {
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 void ScenePresentation::clear() {
+  previousBackground_ = {};
   foreground_ = {};
   cover_ = {};
   coverPath_.clear();
-  bga_.clear();
-  bgaPath_.clear();
+  video_.clear();
 }
 } // namespace dnx

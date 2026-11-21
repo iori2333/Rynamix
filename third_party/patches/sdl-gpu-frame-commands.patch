@@ -1,0 +1,11 @@
+--- a/src/render/gpu/SDL_render_gpu.c
++++ b/src/render/gpu/SDL_render_gpu.c
+@@ -1969,5 +1969,8 @@
+     data->state.command_buffer = SDL_AcquireGPUCommandBuffer(data->device);
+ 
+     SDL_SetPointerProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_GPU_DEVICE_POINTER, data->device);
++    // Expose the current recording slot to the app for pre-draw texture uploads.
++    SDL_SetPointerProperty(SDL_GetRendererProperties(renderer), "rdnx.renderer.gpu.frame_commands",
++                           &data->state.command_buffer);
+ 
+     return true;

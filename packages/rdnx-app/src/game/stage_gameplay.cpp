@@ -802,28 +802,40 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
   }
   return false;
 }
-GameplayAction GameplayStage::draw(AppState &st) {
+GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
   auto &r = st.render;
   if (!st.chartLoaded) {
     return GameplayAction::None;
   }
 
-  field_.draw(r, st.layout, st.chart, st.nowBars,
+  const bool preparing = leadInRemaining > 0;
+  double visualBars = st.nowBars;
+  if (preparing) {
+    const double rate = st.chart.barPerMin / 60.0 * st.gameRate();
+    const double travel =
+        .5 / normalizedDropSpeed(st.settings.scrollSpeed, st.chart.barPerMin);
+    const double extra = std::max(0.0, travel - rate * leadInDuration);
+    const double fraction = leadInRemaining / leadInDuration;
+    visualBars = st.chart.timeOffset - rate * leadInRemaining -
+                 extra * fraction * fraction;
+  }
+
+  field_.draw(r, st.layout, st.chart, visualBars,
               judgments_.score().worstJudgment(), st.settings.apFcIndicator);
 
   const auto barTime = st.chart.barDurationSeconds();
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
-    notes_.draw(r, st.chart.notes, NoteSide::Center, st.layout, st.nowBars,
+    notes_.draw(r, st.chart.notes, NoteSide::Center, st.layout, visualBars,
                 st.windows.perfect, st.settings, st.chart.barPerMin,
                 judgments_.track(NoteSide::Center), layer, st.gameRate());
     if (st.chart.leftRegion != RegionType::None) {
-      notes_.draw(r, st.chart.notesLeft, NoteSide::Left, st.layout, st.nowBars,
+      notes_.draw(r, st.chart.notesLeft, NoteSide::Left, st.layout, visualBars,
                   st.windows.perfect, st.settings, st.chart.barPerMin,
                   judgments_.track(NoteSide::Left), layer, st.gameRate());
     }
     if (st.chart.rightRegion != RegionType::None) {
       notes_.draw(r, st.chart.notesRight, NoteSide::Right, st.layout,
-                  st.nowBars, st.windows.perfect, st.settings,
+                  visualBars, st.windows.perfect, st.settings,
                   st.chart.barPerMin, judgments_.track(NoteSide::Right), layer,
                   st.gameRate());
     }
@@ -831,6 +843,9 @@ GameplayAction GameplayStage::draw(AppState &st) {
   for (const auto layer : {HitEffectLayer::Flash, HitEffectLayer::Particles}) {
     if (layer == HitEffectLayer::Particles) {
       field_.drawSliders(r, st.layout, st.chart, SliderLayer::Glow);
+    }
+    if (preparing) {
+      continue;
     }
     effects_.draw(r, st.chart.notes, NoteSide::Center, RegionType::None,
                   st.layout, st.nowBars, barTime, st.gameRate(),
@@ -860,6 +875,6 @@ GameplayAction GameplayStage::draw(AppState &st) {
     return GameplayAction::None;
   }
   return hud_.draw(st, judgments_.score(), judgments_.health(),
-                   judgments_.combo());
+                   judgments_.combo(), !preparing);
 }
 } // namespace dnx

@@ -66,7 +66,6 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
       options.mode == AutoMode::Off || options.mode == AutoMode::RightAuto,
       options.mode == AutoMode::Off || options.mode == AutoMode::LeftAuto};
   windows_ = windows;
-  events_.clear();
   frameEvents_.clear();
   score_.total = 0;
   const std::array<std::span<const Note>, 3> lists{chart.notes, chart.notesLeft,
@@ -127,7 +126,6 @@ void JudgmentRun::seek(double bars) {
   const int total = score_.total;
   score_ = {};
   score_.total = total;
-  events_.clear();
   scheduleJudgments();
   health_ = {};
   combo_ = 0;
@@ -137,9 +135,6 @@ void JudgmentRun::seek(double bars) {
 void JudgmentRun::apply(const JudgmentEvent &event) {
   tracks_[event.side][event.index].result = event.result;
   tracks_[event.side][event.index].time = event.time;
-  const auto insertion =
-      std::ranges::upper_bound(events_, event.time, {}, &JudgmentEvent::time);
-  events_.insert(insertion, event);
   health_.apply(event.result);
   switch (event.result) {
   case Judgment::Perfect:

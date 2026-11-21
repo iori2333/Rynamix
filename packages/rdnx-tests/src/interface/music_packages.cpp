@@ -6,6 +6,13 @@
 
 void runBgaFilter(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
+  auto &songs = app.state().library.songs;
+  const auto fixture =
+      std::ranges::find(songs, "_song_AnotherWorld", &SongEntry::id);
+  expect(fixture != songs.end(), "the BGA filter fixture song exists");
+  for (auto &chart : fixture->charts) {
+    chart.media.bga.clear();
+  }
   app.setFrameMode(FrameMode::Fps60, false);
   app.runFor(.08);
   click(app, 200, 120);
@@ -68,7 +75,8 @@ void runMusicPackages(dnx::App &app,
   finger(app, SDL_EVENT_FINGER_UP, center.x, center.y - 120, now);
   app.runFor(.2);
   expect(popup->Scroll.y == popup->ScrollMax.y &&
-             app.state().settings.librarySelection.filter == MusicFilter::External,
+             app.state().settings.librarySelection.filter ==
+                 MusicFilter::External,
          "a swipe reaches the external packages without choosing an entry");
   // Two external packages are in the test fixture. Select the penultimate row.
   click(app, center.x, popup->InnerRect.Max.y - popup->WindowPadding.y - 63,

@@ -64,13 +64,13 @@ int main() try {
              normal.duration == 90,
          "all five media fields select values by chart index");
   data["cover"] = {"shared.png"};
-  data["bga"] = {"bga/basic.json", "", "bga/hard.json"};
+  data["bga"] = {"bga/basic.webm", "", "bga/hard.mov"};
   song = readSongEntry(data, 0);
   expect(song.charts[2].media.cover == "shared.png",
          "a single array entry also represents one shared value");
-  expect(song.charts[0].media.bga == "bga/basic.json" &&
+  expect(song.charts[0].media.bga == "bga/basic.webm" &&
              song.charts[1].media.bga.empty() &&
-             song.charts[2].media.bga == "bga/hard.json",
+             song.charts[2].media.bga == "bga/hard.mov",
          "each difficulty may select a BGA or retain its static cover");
   expect(song.hasBga, "playable BGA declarations also enter the BGA filter");
   LibrarySelection selection;

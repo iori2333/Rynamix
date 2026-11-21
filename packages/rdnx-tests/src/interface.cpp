@@ -58,6 +58,13 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
     app.runFor(dnx::SceneTransition::inDuration + .25);
   }
 }
+void waitForGameplayPlayback(dnx::App &app) {
+  for (int i = 0; i < 14 && !app.state().playing; ++i) {
+    app.runFor(.2);
+  }
+  expect(app.state().playing, "gameplay starts after the lead-in");
+}
+
 void finger(dnx::App &app, SDL_EventType type, float x, float y, Uint64 timestamp) {
   auto *window = SDL_GetRenderWindow(app.state().render.handle());
   int width = 0, height = 0;
@@ -282,8 +289,19 @@ int main(int argc, char **argv) try {
   expect(app.state().settings.gameOptions.autoplay.mode == dnx::AutoMode::Off,
          "Auto tile returns to OFF");
   click(app, 1128, 642);
-  expect(app.stage() == 1 && app.state().playing,
-         "mouse starts selected chart");
+  expect(app.stage() == 1 && !app.transitioning() && !app.state().playing &&
+             !app.state().audio.isPlaying(),
+         "mouse opens the gameplay screen before playback");
+  app.runFor(.35);
+  expect(!app.state().playing && !app.state().audio.isPlaying() &&
+             app.state().nowBars == app.state().chart.timeOffset &&
+             app.judgments().score().perfect == 0 &&
+             app.judgments().score().good == 0 &&
+             app.judgments().score().miss == 0,
+         "the visible lead-in keeps audio and judgment at the start");
+  waitForGameplayPlayback(app);
+  expect(app.state().playing && app.state().audio.isPlaying(),
+         "music starts automatically after the lead-in");
   expect(!app.state().audio.isLooping() &&
              app.state().audio.duration() > previewDuration,
          "starting gameplay replaces the preview with non-looping full audio");
@@ -396,9 +414,13 @@ int main(int argc, char **argv) try {
   expect(app.results().score().value() == finalScore.value(),
          "result BGM does not advance the completed score");
   click(app, 900, 650, true);
-  expect(app.stage() == 1 && app.state().playing &&
+  expect(app.stage() == 1 && !app.state().playing &&
+             !app.state().audio.isPlaying() &&
              !app.state().audio.isLooping(),
-         "result retry touch starts full song from the beginning");
+         "result retry returns to the silent lead-in");
+  waitForGameplayPlayback(app);
+  expect(app.state().playing && app.state().audio.isPlaying(),
+         "result retry starts the full song after the lead-in");
   expect(std::abs(app.state().audio.duration() - fullDuration) < .001 &&
              app.state().audio.position() < 1,
          "retry replaces result BGM with full song audio");
@@ -442,6 +464,7 @@ int main(int argc, char **argv) try {
   expect(!app.state().audio.isPlaying() && !app.state().audio.isLoaded(),
          "FAILED results remain silent without loading result BGM");
   click(app, 900, 650, true);
+  waitForGameplayPlayback(app);
   expect(app.stage() == 1 && app.state().playing &&
              app.state().audio.position() < 1,
          "retry starts a fresh run after failure");

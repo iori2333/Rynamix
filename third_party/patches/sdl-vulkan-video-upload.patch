@@ -1,0 +1,307 @@
+--- a/src/render/vulkan/SDL_render_vulkan.c
++++ b/src/render/vulkan/SDL_render_vulkan.c
+@@ -27,6 +27,8 @@
+ #define SDL_VULKAN_VERTEX_BUFFER_DEFAULT_SIZE   65536
+ #define SDL_VULKAN_CONSTANT_BUFFER_DEFAULT_SIZE 65536
+ #define SDL_VULKAN_NUM_UPLOAD_BUFFERS           32
++#define SDL_VULKAN_CACHED_UPLOAD_BUFFERS         2
++#define SDL_VULKAN_CACHED_UPLOAD_MAX_SIZE        (4 * 1024 * 1024)
+ #define SDL_VULKAN_MAX_DESCRIPTOR_SETS          4096
+ #define SDL_VULKAN_NUM_TEXTURE_BINDINGS         3
+ 
+@@ -40,6 +42,7 @@
+ #include "../../video/SDL_pixels_c.h"
+ #include "../../video/SDL_yuv_c.h"
+ #include "SDL_shaders_vulkan.h"
++#include "dnx/vulkan_video_upload.h"
+ 
+ #ifdef SDL_PLATFORM_ANDROID
+ #include <dlfcn.h>
+@@ -268,6 +271,22 @@
+ 
+ } VULKAN_Buffer;
+ 
++typedef enum
++{
++    VULKAN_VIDEO_UPLOAD_IDLE,
++    VULKAN_VIDEO_UPLOAD_WRITING,
++    VULKAN_VIDEO_UPLOAD_READY,
++    VULKAN_VIDEO_UPLOAD_IN_FLIGHT
++} VULKAN_VideoUploadState;
++
++typedef struct
++{
++    VULKAN_Buffer buffer;
++    VULKAN_VideoUploadState state;
++    Uint64 token;
++    Uint32 commandIndex;
++} VULKAN_VideoUploadSlot;
++
+ // Vulkan image
+ typedef struct
+ {
+@@ -379,6 +398,13 @@
+     uint32_t currentCommandBufferIndex;
+     VkCommandBuffer currentCommandBuffer;
+     VkFence *fences;
++
++    SDL_Mutex *videoUploadMutex;
++    SDL_Condition *videoUploadFinished;
++    bool acceptVideoUploads;
++    Uint64 nextVideoUploadToken;
++    // Accommodate decoded frames queued by the worker and outstanding copies.
++    VULKAN_VideoUploadSlot videoUploads[10];
+     VkSurfaceCapabilitiesKHR surfaceCapabilities;
+     VkSurfaceFormatKHR *surfaceFormats;
+     bool recreateSwapchain;
+@@ -659,6 +685,9 @@
+ static bool VULKAN_IsDisplayRotated90Degrees(VkSurfaceTransformFlagBitsKHR rotation);
+ static void VULKAN_UpdateHDRMetadata(SDL_Renderer *renderer);
+ 
++static void VULKAN_DestroyVideoUploads(VULKAN_RenderData *data);
++static void VULKAN_ReclaimVideoUploads(VULKAN_RenderData *data, bool allCommands);
++
+ static void VULKAN_DestroyAll(SDL_Renderer *renderer)
+ {
+     VULKAN_RenderData *rendererData;
+@@ -831,7 +860,10 @@
+ 
+     if (rendererData->currentUploadBuffer) {
+         for (uint32_t i = 0; i < rendererData->swapchainImageCount; ++i) {
+-            for (int j = 0; j < rendererData->currentUploadBuffer[i]; ++j) {
++            if (!rendererData->uploadBuffers[i]) {
++                continue;
++            }
++            for (int j = 0; j < SDL_VULKAN_NUM_UPLOAD_BUFFERS; ++j) {
+                 VULKAN_DestroyBuffer(rendererData, &rendererData->uploadBuffers[i][j]);
+             }
+             SDL_free(rendererData->uploadBuffers[i]);
+@@ -855,6 +887,8 @@
+         SDL_free(rendererData->numConstantBuffers);
+         rendererData->numConstantBuffers = NULL;
+     }
++
++    VULKAN_DestroyVideoUploads(rendererData);
+ 
+     if (rendererData->device != VK_NULL_HANDLE) {
+         if (!rendererData->device_external) {
+@@ -1339,6 +1373,7 @@
+ static void VULKAN_ResetCommandList(VULKAN_RenderData *rendererData)
+ {
+     vkResetCommandBuffer(rendererData->currentCommandBuffer, 0);
++    VULKAN_ReclaimVideoUploads(rendererData, false);
+     for (uint32_t i = 0; i < rendererData->numDescriptorPools[rendererData->currentCommandBufferIndex]; i++) {
+         vkResetDescriptorPool(rendererData->device, rendererData->descriptorPools[rendererData->currentCommandBufferIndex][i], 0);
+     }
+@@ -1357,9 +1392,13 @@
+     rendererData->currentConstantBufferOffset = -1;
+     rendererData->currentConstantBufferIndex = 0;
+ 
+-    // Release any upload buffers that were inflight
++    // The command buffer's previous submissions have completed. Keep the
++    // first two small staging buffers for recurring video plane uploads.
+     for (int i = 0; i < rendererData->currentUploadBuffer[rendererData->currentCommandBufferIndex]; ++i) {
+-        VULKAN_DestroyBuffer(rendererData, &rendererData->uploadBuffers[rendererData->currentCommandBufferIndex][i]);
++        VULKAN_Buffer *uploadBuffer = &rendererData->uploadBuffers[rendererData->currentCommandBufferIndex][i];
++        if (i >= SDL_VULKAN_CACHED_UPLOAD_BUFFERS || uploadBuffer->size > SDL_VULKAN_CACHED_UPLOAD_MAX_SIZE) {
++            VULKAN_DestroyBuffer(rendererData, uploadBuffer);
++        }
+     }
+     rendererData->currentUploadBuffer[rendererData->currentCommandBufferIndex] = 0;
+ }
+@@ -1420,6 +1459,8 @@
+             vkDeviceWaitIdle(rendererData->device);
+             VULKAN_DestroyAll(renderer);
+         }
++        SDL_DestroyCondition(rendererData->videoUploadFinished);
++        SDL_DestroyMutex(rendererData->videoUploadMutex);
+         SDL_free(rendererData);
+     }
+ }
+@@ -2487,7 +2528,10 @@
+     }
+     if (rendererData->currentUploadBuffer) {
+         for (uint32_t i = 0; i < rendererData->swapchainImageCount; ++i) {
+-            for (int j = 0; j < rendererData->currentUploadBuffer[i]; ++j) {
++            if (!rendererData->uploadBuffers[i]) {
++                continue;
++            }
++            for (int j = 0; j < SDL_VULKAN_NUM_UPLOAD_BUFFERS; ++j) {
+                 VULKAN_DestroyBuffer(rendererData, &rendererData->uploadBuffers[i][j]);
+             }
+             SDL_free(rendererData->uploadBuffers[i]);
+@@ -2857,6 +2901,7 @@
+     // Release resources in the current command list
+     VULKAN_IssueBatch(rendererData);
+     VULKAN_WaitForGPU(rendererData);
++    VULKAN_ReclaimVideoUploads(rendererData, true);
+ 
+     /* The width and height of the swap chain must be based on the display's
+      * non-rotated size.
+@@ -2882,6 +2927,11 @@
+ 
+     if (VULKAN_CreateDeviceResources(renderer, rendererData->create_props) == VK_SUCCESS &&
+         VULKAN_CreateWindowSizeDependentResources(renderer) == VK_SUCCESS) {
++        if (rendererData->videoUploadMutex) {
++            SDL_LockMutex(rendererData->videoUploadMutex);
++            rendererData->acceptVideoUploads = true;
++            SDL_UnlockMutex(rendererData->videoUploadMutex);
++        }
+         recovered = true;
+     } else {
+         SDL_LogError(SDL_LOG_CATEGORY_RENDER, "Renderer couldn't recover from device lost: %s", SDL_GetError());
+@@ -3420,48 +3470,9 @@
+     texture->internal = NULL;
+ }
+ 
+-static bool VULKAN_UpdateTextureInternal(VULKAN_RenderData *rendererData, VkImage image, VkFormat format, int plane, int x, int y, int w, int h, const void *pixels, int pitch, VkImageLayout *imageLayout)
+-{
+-    VkDeviceSize pixelSize = VULKAN_GetBytesPerPixel(format, plane);
+-    VkDeviceSize length = w * pixelSize;
+-    VkDeviceSize uploadBufferSize = length * h;
+-    const Uint8 *src;
+-    Uint8 *dst;
+-    VkResult rc;
+-    int planeCount = VULKAN_VkFormatGetNumPlanes(format);
+-
+-    if (!VULKAN_EnsureCommandBuffer(rendererData)) {
+-        return false;
+-    }
+-
+-    int currentUploadBufferIndex = rendererData->currentUploadBuffer[rendererData->currentCommandBufferIndex];
+-    VULKAN_Buffer *uploadBuffer = &rendererData->uploadBuffers[rendererData->currentCommandBufferIndex][currentUploadBufferIndex];
+-
+-    rc = VULKAN_AllocateBuffer(rendererData, uploadBufferSize,
+-        VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+-        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+-        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+-        VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+-        uploadBuffer);
+-    if (rc != VK_SUCCESS) {
+-        return false;
+-    }
+-
+-    src = (const Uint8 *)pixels;
+-    dst = (Uint8 *)uploadBuffer->mappedBufferPtr;
+-    if (length == (VkDeviceSize)pitch) {
+-        SDL_memcpy(dst, src, (size_t)length * h);
+-    } else {
+-        if (length > (VkDeviceSize)pitch) {
+-            length = pitch;
+-        }
+-        for (VkDeviceSize row = h; row--; ) {
+-            SDL_memcpy(dst, src, (size_t)length);
+-            src += pitch;
+-            dst += length;
+-        }
+-    }
+-
++static void VULKAN_CopyUploadToImage(VULKAN_RenderData *rendererData, VkBuffer buffer, VkImage image,
++                                    VkImageLayout *imageLayout, const VkBufferImageCopy *regions, Uint32 regionCount)
++{
+     // Make sure the destination is in the correct resource state
+     VULKAN_RecordPipelineImageBarrier(rendererData,
+         VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+@@ -3471,6 +3482,66 @@
+         VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+         image,
+         imageLayout);
++
++    vkCmdCopyBufferToImage(rendererData->currentCommandBuffer, buffer, image, *imageLayout, regionCount, regions);
++
++    // Transition the texture to be shader accessible
++    VULKAN_RecordPipelineImageBarrier(rendererData,
++        VK_ACCESS_TRANSFER_WRITE_BIT,
++        VK_ACCESS_SHADER_READ_BIT,
++        VK_PIPELINE_STAGE_TRANSFER_BIT,
++        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
++        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
++        image,
++        imageLayout);
++}
++
++#include "sdl_vulkan_video_upload.inc"
++
++static bool VULKAN_UpdateTextureInternal(VULKAN_RenderData *rendererData, VkImage image, VkFormat format, int plane, int x, int y, int w, int h, const void *pixels, int pitch, VkImageLayout *imageLayout)
++{
++    VkDeviceSize pixelSize = VULKAN_GetBytesPerPixel(format, plane);
++    VkDeviceSize length = w * pixelSize;
++    VkDeviceSize uploadBufferSize = length * h;
++    const Uint8 *src;
++    Uint8 *dst;
++    VkResult rc;
++    int planeCount = VULKAN_VkFormatGetNumPlanes(format);
++
++    if (!VULKAN_EnsureCommandBuffer(rendererData)) {
++        return false;
++    }
++
++    int currentUploadBufferIndex = rendererData->currentUploadBuffer[rendererData->currentCommandBufferIndex];
++    VULKAN_Buffer *uploadBuffer = &rendererData->uploadBuffers[rendererData->currentCommandBufferIndex][currentUploadBufferIndex];
++
++    if (uploadBuffer->size < uploadBufferSize) {
++        VULKAN_DestroyBuffer(rendererData, uploadBuffer);
++        rc = VULKAN_AllocateBuffer(rendererData, uploadBufferSize,
++            VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
++            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
++            VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
++            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
++            uploadBuffer);
++        if (rc != VK_SUCCESS) {
++            return false;
++        }
++    }
++
++    src = (const Uint8 *)pixels;
++    dst = (Uint8 *)uploadBuffer->mappedBufferPtr;
++    if (length == (VkDeviceSize)pitch) {
++        SDL_memcpy(dst, src, (size_t)length * h);
++    } else {
++        if (length > (VkDeviceSize)pitch) {
++            length = pitch;
++        }
++        for (VkDeviceSize row = h; row--; ) {
++            SDL_memcpy(dst, src, (size_t)length);
++            src += pitch;
++            dst += length;
++        }
++    }
+ 
+     VkBufferImageCopy region;
+     region.bufferOffset = 0;
+@@ -3491,17 +3562,7 @@
+     region.imageExtent.height = h;
+     region.imageExtent.depth = 1;
+ 
+-    vkCmdCopyBufferToImage(rendererData->currentCommandBuffer, uploadBuffer->buffer, image, *imageLayout, 1, &region);
+-
+-    // Transition the texture to be shader accessible
+-    VULKAN_RecordPipelineImageBarrier(rendererData,
+-        VK_ACCESS_TRANSFER_WRITE_BIT,
+-        VK_ACCESS_SHADER_READ_BIT,
+-        VK_PIPELINE_STAGE_TRANSFER_BIT,
+-        VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+-        image,
+-        imageLayout);
++    VULKAN_CopyUploadToImage(rendererData, uploadBuffer->buffer, image, imageLayout, &region, 1);
+ 
+     rendererData->currentUploadBuffer[rendererData->currentCommandBufferIndex]++;
+ 
+@@ -5514,6 +5575,16 @@
+         SDL_AddSupportedTextureFormat(renderer, SDL_PIXELFORMAT_EXTERNAL_OES);
+     }
+ 
++    rendererData->videoUploadFinished = SDL_CreateCondition();
++    if (rendererData->videoUploadFinished) {
++        rendererData->videoUploadMutex = SDL_CreateMutex();
++        if (rendererData->videoUploadMutex) {
++            rendererData->acceptVideoUploads = true;
++            SDL_SetPointerProperty(SDL_GetRendererProperties(renderer),
++                                   RDNX_PROP_VULKAN_VIDEO_UPLOAD, &vulkanVideoUpload);
++        }
++    }
++
+     return true;
+ }
+ 

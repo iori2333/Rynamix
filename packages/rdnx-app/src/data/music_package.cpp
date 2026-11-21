@@ -24,6 +24,7 @@ T mediaValue(const nlohmann::json &data, const char *field,
   return value.at(count == 1 ? 0 : chartIndex).get<T>();
 }
 } // namespace
+
 SongEntry readSongEntry(const nlohmann::json &data,
                         std::optional<std::size_t> packageIndex) {
   SongEntry song;
@@ -37,6 +38,8 @@ SongEntry readSongEntry(const nlohmann::json &data,
   song.hasBga = data.contains("bga");
   for (const auto &entry : data.at("charts")) {
     const auto index = song.charts.size();
+    auto bga = song.hasBga ? mediaValue<std::string>(data, "bga", index)
+                           : std::string{};
     song.charts.push_back(
         {entry.at("file"),
          entry.at("id"),
@@ -46,9 +49,7 @@ SongEntry readSongEntry(const nlohmann::json &data,
           mediaValue<std::string>(data, "audio", index),
           mediaValue<std::string>(data, "preview", index),
           mediaValue<float>(data, "bpm", index),
-          mediaValue<double>(data, "duration", index),
-          data.contains("bga") ? mediaValue<std::string>(data, "bga", index)
-                               : std::string{}}});
+          mediaValue<double>(data, "duration", index), std::move(bga)}});
   }
   return song;
 }

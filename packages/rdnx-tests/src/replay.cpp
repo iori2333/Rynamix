@@ -207,7 +207,7 @@ int main() try {
          "the Replay icon opens the song's recording list");
   auto *popup = popups.back().Window;
   click(app, popup->InnerRect.GetCenter().x, popup->InnerRect.Min.y + 100);
-  app.runFor(GameplayEnding::successDuration + 1.55);
+  app.runFor(GameplayEnding::successDuration + 2.55);
   expect(app.stage() == 3 && app.state().replay &&
              app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
              app.judgments().track(NoteSide::Center)[0].result == Judgment::Good &&

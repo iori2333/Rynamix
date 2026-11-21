@@ -1,9 +1,7 @@
 #include "dnx/particles.h"
-#include "dnx/bga.h"
 #include "dnx/json.h"
 #include <algorithm>
 #include <cstring>
-#include <filesystem>
 #include <limits>
 #include <print>
 #include <stdexcept>
@@ -88,29 +86,6 @@ int main() try {
                  frame(cold, cold.maxLife * .35f, 17),
              "cached random parameters do not freeze mutable profile settings");
     }
-  }
-  resources().useSource(std::filesystem::path(DNX_VFS_FIXTURES) / "loose");
-  {
-    Bga hot, cold;
-    const ResourceId animation("bga/stars.json");
-    hot.load(renderer, animation);
-    const auto frame = [&](Bga &bga, double seconds) {
-      renderer.beginFrame(Color::rgb(7, 13, 19));
-      bga.draw(renderer, 0, seconds);
-      auto result = pixels(renderer);
-      renderer.endFrame();
-      return result;
-    };
-    for (const double time : {0., .05, .1, 1., 9., 9., 9.05, 1200., .1, 0.}) {
-      cold.load(renderer, animation);
-      expect(frame(hot, time) == frame(cold, time),
-             "Stardust births, pause, eviction, long seek and retry match a "
-             "fresh scene at the same audio time");
-    }
-    hot.clear();
-    hot.load(renderer, animation);
-    expect(frame(hot, .1) == frame(cold, .1),
-           "reloading a background resets the particle cache");
   }
   renderer.shutdown();
   SDL_Quit();

@@ -1,13 +1,30 @@
-# BGA 数据
+# BGA 视频与离线数据
 
-当前已转换并接入 86 首歌曲的动态背景：49 套时间轴、23 套粒子场景、Nanohemu 判定动画、Stardust 粒子、80 频谱和 11 首 Wave Test 隧道背景。运行时只读取 JSON 和图片。现有背景的已转换、待转换和静态分类记录在 [`bga_catalog.json`](../tools/extract/bga_catalog.json)。尚有 13 套未实现，具体能力缺口保存在各项的 `requires` 字段；这些条目仍是待转换状态。
+95 首歌曲已导出动态背景视频。游戏按音频时钟播放 `song.json` 引用的视频，保持原始宽高比并居中裁切铺满 16:9。Windows、Android、HarmonyOS 使用系统视频接口，设备无法解码时显示封面。项目提供的成片导出为 HEVC Main 10 MP4，通常使用 1280×720。WORLDS CONNECT 和 Wave Test 使用 1920×1080，Wave Test 使用 60 fps。背景分类和剩余 4 套素材的具体缺口记录在 [`bga_catalog.json`](../tools/extract/bga_catalog.json)。
 
 已转换曲目的完整名单见 [已转换 BGA 曲目](bga-songs.md)。
 
 选曲第一组的 BGA 分类只检查 `song.json` 是否声明 `bga`；尚未转换的背景使用 `bga: ""`，显示封面并保留分类。原始静态占位背景由外部工具一次性过滤并移除声明，运行时不检查图片或动画内容。
 
-`song.json` 的可选 `bga` 指向歌曲目录内的动画文件；单值由全部难度共享，数组规则与其他媒体字段相同，空字符串表示使用静态封面。
-音乐包和独立单曲 ZIP 都会收集 BGA 引用及图片依赖。
+`song.json` 的可选 `bga` 指向歌曲目录内 `bga/` 下的一份视频。开场和一个完整循环段共用同一条视频轨。播放器从零开始，到循环结束点后跳回循环起点。无循环标记时只播放一次，停在最后一帧。全难度共用时，文件名使用去掉 `_song_` 前缀的曲目 ID，并在元数据里用单个字符串。分难度时，文件名以 `_bga_` 替换谱面 ID 的 `_map_` 前缀，并用数组引用。空字符串表示使用静态封面。曲包的 `bga/` 中平铺存放这些视频。
+
+同一曲包内多首歌可用 `package:bga/<文件名>` 引用包根目录中的一份视频。导出单曲包时将共享视频随曲目打包。
+
+循环标记是 ISO BMFF 视频末尾的顶层 `uuid` box，UUID 为 `514f5346-ada9-47d9-a51b-5e06fafbb567`。载荷为两个大端无符号 64 位整数，分别表示起点和结束点，单位为微秒。区间包含起点，截止于结束点之前。导出器在循环起点放置关键帧，播放器在后台预解码跨越边界的帧。
+
+`tools/bga` 的 C++ 渲染器独立使用 CMake、SDL、GLM、nlohmann JSON 和 stb。三维场景和原始着色器后处理使用同目录的 Python 渲染器及支持 OpenGL 3.3 的 ModernGL。导出需要支持 `libx265` 的 FFmpeg。
+
+```powershell
+cmake -S tools/bga -B build/bga-tool -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/bga-tool
+ctest --test-dir build/bga-tool --output-on-failure
+.venv/Scripts/python.exe tools/bga/export_songs.py --renderer build/bga-tool/rdnx-render-bga.exe --jobs 2
+.venv/Scripts/python.exe tools/assets/install_bga.py --all-ready
+```
+
+加 `--song _song_Nanohemu` 可只导出指定歌曲。工具为能从歌曲起点完整重复的背景导出一个共同周期。出现中途切换、独立粒子、频谱或连击事件的背景按整曲导出。Nanohemu 以谱面 All Perfect 时间轴逐难度出片。`encode.py` 也可显式指定单个片段的起点及长度。
+
+以下 JSON、贴图、动画曲线和着色器是离线渲染器的输入。
 
 ```json
 {
@@ -74,21 +91,20 @@ Stardust 按出生编号缓存固定方向、半径、尺寸和旋转随机参�
 
 Desert Rose 在第 15 小节启动粒子及角色动画；Perspicuus_Aestus 的 `CAnim_PA_particle.Update`（RVA `0x1477170`）在第 67 小节启动粒子。Forget Me Not 的 `CGBA_forgetMeNot.Update`（RVA `0x1476D90`）按 `0.2 × abs(barTime % 2 - 1) + 0.1` 控制发光透明度。CROSSING DELTA 保留动画对重力、出生寿命、发射率以及子发射器启停的修改。
 
-Nanohemu 导出原始 Normal、Combo、Miss 三个 Animator 状态及退出时间和过渡长度。实际判定记录参与背景求值：每 20 连击进入 Combo，MISS 进入 Miss；相同状态的重复 Play 保留播放进度。背景从完整判定记录求值，暂停、定位和重试可恢复对应状态，不依靠逐帧累加事件。
+Nanohemu 的离线场景包含原始 Normal、Combo、Miss 三个 Animator 状态及退出时间和过渡长度。离线渲染使用当前难度的 All Perfect 时间轴，每 20 连击进入 Combo。运行时播放该难度预渲染的视频。
 
 转换与安装：
 
 ```powershell
-uv pip install --python .venv/Scripts/python.exe UnityPy numpy scipy soundfile
+uv pip install --python .venv/Scripts/python.exe UnityPy numpy scipy soundfile pillow moderngl
 .venv/Scripts/python.exe tools/assets/install_bga.py --catalog-only
 .venv/Scripts/python.exe tools/extract/convert_bga.py --timelines
 .venv/Scripts/python.exe tools/extract/convert_bga.py --scenes --report work/bga-scenes-report.json
 .venv/Scripts/python.exe tools/extract/convert_bga.py --song _song_stardust --song _song_80
-.venv/Scripts/python.exe tools/assets/install_bga.py --song _song_16383 --song _song_stardust --song _song_80
+.venv/Scripts/python.exe tools/extract/convert_bga.py --song _song_AnotherWorld --song _song_sandwich --song _song_worldconnect --song _song_sekaiSeifuku --song _song_aiaigasa --song _song_speciallive --song _song_Random20 --song _song_InfiniteLoop --song _song_Invaded
 ```
 
-转换结果写入原始歌曲目录的 `bga/runtime/`。安装工具复制到内建歌曲或重写对应外部 ZIP，原 ZIP 保存在 `work/bundles-before-bga-*`。
-重新运行素材整理工具时，已生成的动画会自动进入歌曲定义。
+转换器将离线输入写入原始歌曲目录的 `bga/runtime/`。视频导出到同一首歌下的 `bga/video/`。安装工具复制视频到内建歌曲或重写对应外部 ZIP，原 ZIP 保存在 `work/bundles-before-bga-*`。
 
 生成前会检查动画曲线、粒子、控制器和材质。单张静态图片跳过；单图带动态曲线、粒子或材质效果仍保留。
 已确认 Hemisphere、Play A Day、夜奏流属于静态背景，转换时不生成动画数据。
@@ -99,28 +115,33 @@ Lotus 的循环 Animator 初始禁用，但 `CMP_BGAnim.play` 会启用它，运
 
 春菊的 `CBGA_ceonguk.updateTime`（RVA `0x14764D4`）在第 2、17.9375 小节启动碎片和闪电，循环分别为 1、0.5 小节；`playAnimation` 使用完整小节时间对动画长度取模，保留启动相位。Gallium Nitride 的 `C4_Animation_Pause.startAnimation`（RVA `0x14749A0`）使用 `barTime / (barPerMin / 60)` 定位，保持动画速度为 1；导出保留五个 Unlit/Transparent 网格、UV 和原始纹理，不加粒子材质的颜色倍率。
 
-`rdnx_bga` 验证关键帧边界、采样信号、常量轨道、父子可见性、混合时钟、启动边界、状态速度、循环和反向定位；`rdnx_bga_profiles` 对照 16383、Rom Corruption、KeepOut、Lotus、Le ciel heureux、春菊、Gallium Nitride 及静态过滤源数据。主程序使用少量代表谱面截图和播放验证。
+独立工程中的 `bga_renderer` 测试验证关键帧边界、采样信号、常量轨道、父子可见性、混合时钟、启动边界、状态速度、循环和反向定位。`rdnx_bga_profiles` 对照 16383、Rom Corruption、KeepOut、Lotus、Le ciel heureux、春菊、Gallium Nitride 及静态过滤源数据。
 
 粒子回归还验证出生变换、局部空间、Shape 缩放、Cone 与 ConeVolume 的区别、Multiply 混合、缓存淘汰和反向定位；源数据回归逐一转换全部 23 套粒子场景并对照原始模块。判定动画验证第 19/20 次命中的边界、MISS 和反向定位。
 
-## 尚未实现的场景
+## 骨骼、网格和后处理场景
+
+Another World 使用三套 Spine 3.2.01 骨骼、加权网格和原始预乘透明图集。所有难度共用一个开场段和一个循环段。
+
+Sandwich 的四组频谱条和 SPECIAL♪LIVE 的 23×16 频谱格由实际音频的声道 0 和 Blackman–Harris 频谱驱动。SPECIAL♪LIVE、愛藍傘和セカイセイフク保留原始分段帧率。セカイセイフク的时钟使用本地 Unity 字体。
+
+WORLDS CONNECT 保留透视相机和压缩 Animator 曲线，按源材质配置混合、深度写入和剔除。原版的背景 Animator 在加载时已启用，音乐在 `CMapPlayer.resume` 等待一秒后开始。导出时从源动画第 1 秒取首帧，随后以原速播放整段动画。歌词字面和白边从原始网格生成两个互斥的遮罩，经一次混合绘制。歌词取原始动画的可见关键帧作为入场时间，在下一句入场前结束。
+
+Sandwich 的预制体根缩放在原版 `CMapPlayer.setMapAsset` 中重置为 1。原版 FMOD 用之前的 2048 个样本计算 FFT，将归一化幅值乘以 2.5 再限制到 1。频谱脚本从局部 Y 缩放插值，用结果驱动频谱条的 Y 缩放或 Y 坐标，同时更新透明度。后处理按 `C4CatGeneralPostProcess.postProcessShaderUniformsUpdate` 将暗角、色差强度和纵向扭曲周期分别乘以 0.4、0.1 和 2π。
+
+Random20 使用原始透视相机、LookAt 目标和五套蒙皮网格。Infinite Loop 使用原始箭头网格参数、圆环和相机插值曲线。曲末 All Perfect 特效按各谱面末尾的判定时刻触发，相同触发时间的难度共用出片。
+
+Invaded 使用原始曲线、碰撞体、导弹预制体和烟迹参数，在 All Perfect 时间轴上分难度出片。碰撞按 50 Hz 采样，烟迹与随机色差使用固定序列。
+
+## 尚未转换的场景
 
 | 场景 | 仍需实现 |
 | --- | --- |
-| Another World | Spine 骨骼与附件动画、专用正交相机 |
-| Azure Snow Land、No Remorse、System Interior、The Truth Never Spoken | Rabi 地形与对象生成、角色与敌人状态机、碰撞、子弹及 BOSS 逻辑 |
-| Infinite Loop | 程序化圆形网格、正交相机插值、后处理 |
-| Invaded | 导弹生成、动画相机、后处理 |
-| Random20 | 蒙皮网格、透视相机、后处理 |
-| Sandwich | 脚本控制的精灵分组和时间轴、后处理 |
-| SPECIAL♪LIVE | 网格形变、分段帧率、音频频谱、材质透明度 |
-| WORLDS CONNECT | 透视相机、材质透明度、文字网格跟随 |
-| セカイセイフク | 分段帧率、材质动画、时钟文字网格 |
-| 愛藍傘 | 网格形变、分段帧率、按世界 Y 坐标柔化透明度 |
+| Azure Snow Land、No Remorse、System Interior、The Truth Never Spoken | 四首共用 `DNX_RabiBGAMainController`，原始逻辑在运行时生成地形、角色行进、敌人、碰撞和 BOSS 状态。出片需要可执行原场景的环境或单独录制的纯 BGA。 |
 
 转换阶段会移除原版常驻、半透明的全屏黑色亮度遮罩，统一使用游戏背景设置控制压暗程度；动态黑场、颜色动画、实心背景和局部图形保留。`bga_dimming.py` 只处理导出数据，运行时不检测素材内容。
 
-BGA 在游玩结束时随页面前景渐隐，露出静态封面；结算页使用静态封面并淡入结算元素。
+BGA 在结束演出期间保持最后显示的一帧。切换到结算页时从该帧过渡到封面，并淡入结算元素。
 
 ## Wave Test
 
@@ -135,22 +156,22 @@ uv pip install --python .venv/Scripts/python.exe trimesh
 
 `BGA_SharedTunnelCameraLoop.Update`（RVA `0x1478C6C`）按秒在起终点间循环；`BGA_SharedTunnelMasterManager.Update`（RVA `0x14795A8`）使用谱面 `barPerMin` 推进发光相位。导出的 `frequency` 使用该值，发光着色器保留 `.15 × sin(相位 + 深度 × .25) + .45` 及材质 GlowBoost。MetalSurface 保留四次方边缘光、距离雾和原始贴图。
 
-原版 Wave Test 的 `SpawnCircle` 生成节点处于禁用状态，不应生成圆环。转换器检查生成脚本的启用状态、生成节点及父节点的 `m_IsActive`，同时检查克隆节点层级和 MeshRenderer 的启用状态；不导出未启用的效果。早期 version-1 导出错误地包含了这些圆环，运行时在 GPU 和 CPU 路径加载前过滤其带 `distanceScale` 的 flat 网格，旧资源包也不会再显示圆环。没有添加替代点光源或其他近似光效。
+原版 Wave Test 的 `SpawnCircle` 生成节点处于禁用状态。转换器检查生成脚本和 MeshRenderer 的启用状态、生成节点及父节点的 `m_IsActive`。离线渲染器也会过滤早期场景数据中带 `distanceScale` 的旧圆环网格。
 
 GlowSurface 的相位使用世界坐标 `Z × .25 + managedTime`，不随相机位置改变。
 
-绘制优先使用 SDL_GPU：顶点、索引和贴图加载时上传一次；每帧只更新相机、时间、亮度和距离缩放参数。顶点着色器负责变换和透视投影，硬件负责裁剪和背面剔除，片元着色器计算贴图、距离雾、边缘光和发光。不透明表面写入深度缓冲，发光表面随后进行深度测试与加法混合，不再由 CPU 逐三角形排序。导出网格中与法线相反的绕序在上传前统一修正。
+Wave Test 有 10 秒开场淡入和 4 秒相机周期。11 首歌曲共用 4 套场景和贴图。每组采用代表曲的发光频率，分组记录在 [BGA 目录](../tools/extract/bga_catalog.json)。提取器选择相机周期的最短整数倍，使循环起止点的发光相位误差最多为 0.25 弧度。离线工具按 1920×1080、60 fps 为每组渲染一份包含开场和一个循环的视频，并写入循环标记。
 
-BGA 与 SDL 的 2D 渲染器共享设备，通过 GPU 纹理进入现有压暗、转场和 UI 合成，不读回 CPU。颜色与深度目标随窗口像素尺寸重建。时钟和固定随机种子保留在 CPU，暂停、定位和重试直接得到对应状态。
+离线绘制优先使用 SDL_GPU，上传顶点、索引和贴图后，每帧更新相机、时间和材质参数。不透明表面写入深度缓冲，发光表面进行深度测试与加法混合。
 
 着色器随程序内嵌 DXIL 和 SPIR-V，普通构建不需要着色器编译器。设备或着色器不受支持、GPU 初始化失败或贴图包含半透明像素时，回退到原有 GLM + SDL 三角形路径；当前未提供 Metal 着色器。SDL 的 `SDL_RENDER_DRIVER` 环境变量仍可指定其他渲染后端。
 
-修改 `packages/rdnx-app/src/render/shaders/bga_mesh.*.hlsl` 后，用支持 SPIR-V 的 DXC 重新生成内嵌数据：
+修改 `tools/bga/shaders/bga_mesh.*.hlsl` 后，用支持 SPIR-V 的 DXC 重新生成内嵌数据。
 
 ```powershell
-.venv/Scripts/python.exe tools/shaders/build_bga.py --dxc PATH/TO/dxc.exe
+.venv/Scripts/python.exe tools/bga/build_shaders.py --dxc PATH/TO/dxc.exe
 ```
 
-`rdnx_bga` 在无窗口环境验证 CPU 回退、Screen 混合保留墙面纹理、旧版场景兼容和定位；直接运行 `build/bin/rdnx-test-bga.exe` 时，如果渲染器提供 GPU 设备，还会直接验证 GPU 后端的遮挡、加法发光、近远裁剪、背面剔除、窗口缩放和转场合成，初始化失败会使测试失败。`rdnx_bga_profiles` 对照 Gleam Stone 源材质，检查原始 SpawnCircle 节点确实禁用，并确保不导出圆环。
+`bga_renderer` 验证 CPU 回退、Screen 混合、旧版场景兼容和定位。在支持 SDL_GPU 的环境中也验证 GPU 后端的遮挡、加法发光、近远裁剪、背面剔除和窗口缩放。`rdnx_bga_profiles` 对照 Gleam Stone 源材质和原始 SpawnCircle 节点。
 
-相机速度和 FOV 使用满血配置，暂不接入 MISS 变红和血量加速。背景在音乐启动前完成加载，避免首次解析网格时音乐先行。
+离线渲染使用满血配置的相机速度和 FOV。
