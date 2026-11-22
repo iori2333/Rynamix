@@ -3,6 +3,7 @@
     "products": [
       {
         "name": "default",
+        "signingConfig": "rynamix",
         "targetSdkVersion": "26.0.0",
         "compatibleSdkVersion": "26.0.0",
         "runtimeOS": "HarmonyOS",
