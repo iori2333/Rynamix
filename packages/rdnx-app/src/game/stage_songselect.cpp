@@ -16,6 +16,12 @@
 namespace dnx {
 namespace {
 constexpr std::array difficultyNames{"BASIC", "NORMAL", "HARD", "MEGA", "GIGA"};
+constexpr float informationGap = 6;
+constexpr float difficultyHeight = 86;
+constexpr float difficultyGap = 18;
+constexpr float optionHeight = 54;
+constexpr float optionRowGap = 8;
+constexpr int optionsPerRow = 4;
 
 int chartForDifficulty(const SongEntry &song, std::string_view difficulty) {
   const auto matching =
@@ -472,17 +478,12 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
   const float infoHeight = titleSize.y + authorSize.y +
                            std::max(timingSize.y, genreSize.y) +
                            textSize(nullptr, 14, "游戏选项").y +
-                           ImGui::GetStyle().ItemSpacing.y * 5 + ui::unit(164);
-  float top = (height - infoHeight) / 2;
-  if (ui::touchScale > 0) {
-    const float contentHeight =
-        infoHeight - ui::unit(164) + ui::target(86) +
-        2 * ui::target(54) + ui::unit(32);
-    const float available = ImGui::GetContentRegionAvail().y;
-    top = std::min((height - contentHeight) / 2, available - contentHeight);
-  }
-  ImGui::SetCursorPos(
-      {ui::unit(32), std::max(ui::unit(12), top)});
+                           ImGui::GetStyle().ItemSpacing.y * 5 +
+                           ui::unit(informationGap + difficultyGap + optionRowGap) +
+                           ui::target(difficultyHeight) +
+                           2 * ui::target(optionHeight);
+  const float top = std::max(ui::unit(12), (height - infoHeight) / 2);
+  ImGui::SetCursorPos({ui::unit(32), ImGui::GetCursorPosY() + top});
   ImGui::PushTextWrapPos(ui::unit(32) + width);
   ImGui::PushFont(nullptr, 42);
   ImGui::TextUnformatted(song.name.c_str());
@@ -502,14 +503,14 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
   ImGui::TextColored({.79f, .85f, .90f, 1}, "%s", song.genre.c_str());
   ImGui::PopTextWrapPos();
   ImGui::PopFont();
-  ImGui::Dummy(ui::size(0, 6));
+  ImGui::Dummy(ui::size(0, informationGap));
 }
 
 bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
   bool changed = false;
   const float difficultyY = ImGui::GetCursorPosY();
   const float cardWidth = (width - ui::unit(40)) / 5;
-  const float cardHeight = ui::target(86);
+  const float cardHeight = ui::target(difficultyHeight);
   for (std::size_t i = 0; i < difficultyNames.size(); ++i) {
     const auto name = difficultyNames[i];
     ImGui::SetCursorPos(
@@ -524,89 +525,80 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
       chart_ = index;
     }
   }
-  ImGui::SetCursorPos({ui::unit(32), difficultyY + cardHeight + ui::unit(18)});
+  ImGui::SetCursorPos(
+      {ui::unit(32), difficultyY + cardHeight + ui::unit(difficultyGap)});
   return changed;
 }
 
 bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
                                       bool hasBga) {
-  bool optionsChanged = false;
   ImGui::PushFont(nullptr, 14);
   ImGui::TextColored({.75f, .83f, .88f, 1}, "游戏选项");
   ImGui::PopFont();
-  const float modeWidth = (width - ui::unit(30)) / 4;
-  const float modeHeight = ui::target(54);
+  const float modeWidth = (width - ui::unit(30)) / optionsPerRow;
+  const float modeHeight = ui::target(optionHeight);
   const float modeY = ImGui::GetCursorPosY();
-  ImGui::SetCursorPos({ui::unit(32), modeY});
-  if (ui::mode("##bleed", "BLEED", ui::Icon::Bleed, options.bleed, false,
-               {modeWidth, modeHeight})) {
-    options.bleed = !options.bleed;
-    optionsChanged = true;
-  }
-  ImGui::SetCursorPos({ui::unit(42) + modeWidth, modeY});
-  if (ui::mode("##mirror", "MIRROR", ui::Icon::Mirror, options.mirror, false,
-               {modeWidth, modeHeight})) {
-    options.mirror = !options.mirror;
-    optionsChanged = true;
-  }
-  ImGui::SetCursorPos({ui::unit(52) + modeWidth * 2, modeY});
-  if (ui::mode(
-          "##narrow", "NARROW", ui::Icon::Narrow,
-          options.narrow != NarrowMode::Off, false, {modeWidth, modeHeight},
-          options.narrow == NarrowMode::Off ? "OFF"
-                                            : narrowName(options.narrow))) {
-    options.narrow = nextNarrow(options.narrow);
-    optionsChanged = true;
-  }
-  ImGui::SetCursorPos({ui::unit(62) + modeWidth * 3, modeY});
-  struct AutoOption {
-    AutoMode mode;
-    const char *label;
+  const auto option = [&](int index, const char *id, const char *title,
+                          ui::Icon icon, auto &value, const auto &choices) {
+    const int row = index / optionsPerRow;
+    const int column = index % optionsPerRow;
+    ImGui::SetCursorPos(
+        {ui::unit(32) + column * (modeWidth + ui::unit(10)),
+         modeY + row * (modeHeight + ui::unit(optionRowGap))});
+    return ui::cycleOption(id, title, icon, {modeWidth, modeHeight}, value,
+                           choices);
+  };
+  constexpr std::array toggles{ui::CycleOption{false, "OFF"},
+                               ui::CycleOption{true, "ON"}};
+  constexpr std::array bleedOptions{
+      toggles.front(), ui::CycleOption{true, "ON", ui::optionWarningAccent}};
+  const std::array judgeOptions{
+      ui::CycleOption{JudgeMode::Default, judgeModeName(JudgeMode::Default)},
+      ui::CycleOption{JudgeMode::Fixed, judgeModeName(JudgeMode::Fixed),
+                      ui::judgeModeAccent(JudgeMode::Fixed)},
+      ui::CycleOption{JudgeMode::Strict, judgeModeName(JudgeMode::Strict),
+                      ui::judgeModeAccent(JudgeMode::Strict)},
+  };
+  const std::array narrowOptions{
+      ui::CycleOption{NarrowMode::Off, narrowName(NarrowMode::Off)},
+      ui::CycleOption{NarrowMode::Percent75, narrowName(NarrowMode::Percent75)},
+      ui::CycleOption{NarrowMode::Percent50, narrowName(NarrowMode::Percent50)},
   };
   constexpr std::array autoOptions{
-      AutoOption{AutoMode::Off, "OFF"},
-      AutoOption{AutoMode::FullAuto, "FULL"},
-      AutoOption{AutoMode::LeftAuto, "L"},
-      AutoOption{AutoMode::RightAuto, "R"},
-      AutoOption{AutoMode::LeftRightAuto, "LR"},
+      ui::CycleOption{AutoMode::Off, "OFF"},
+      ui::CycleOption{AutoMode::FullAuto, "FULL"},
+      ui::CycleOption{AutoMode::LeftAuto, "L"},
+      ui::CycleOption{AutoMode::RightAuto, "R"},
+      ui::CycleOption{AutoMode::LeftRightAuto, "LR"},
   };
-  auto &autoMode = options.autoplay.mode;
-  const auto autoOption =
-      std::ranges::find(autoOptions, autoMode, &AutoOption::mode);
-  if (ui::mode("##auto", "AUTO", ui::Icon::Auto,
-               autoMode != AutoMode::Off, false, {modeWidth, modeHeight},
-               autoOption->label)) {
-    const auto next = autoOption + 1;
-    autoMode = (next == autoOptions.end() ? autoOptions.front() : *next).mode;
-    optionsChanged = true;
+  constexpr auto off = ui::CycleOption{BackgroundDisplay::Off, "OFF"};
+  constexpr auto image = ui::CycleOption{BackgroundDisplay::Image, "IMAGE"};
+  constexpr std::array backgrounds{
+      off, ui::CycleOption{BackgroundDisplay::Bga, "BGA"}, image};
+  constexpr std::array stillBackgrounds{off, image};
+  auto background = !hasBga && options.backgroundDisplay == BackgroundDisplay::Bga
+                        ? BackgroundDisplay::Image
+                        : options.backgroundDisplay;
+  bool optionsChanged =
+      hasBga ? option(0, "##backgroundDisplay", "BACKGROUND",
+                      ui::Icon::Background, background, backgrounds)
+             : option(0, "##backgroundDisplay", "BACKGROUND",
+                      ui::Icon::Background, background, stillBackgrounds);
+  if (optionsChanged) {
+    options.backgroundDisplay = background;
   }
-  const float backgroundWidth = modeWidth;
-  const float backgroundY = modeY + modeHeight + ui::unit(8);
-  const auto &background = options.backgroundDisplay;
-  std::vector<BackgroundDisplay> available;
-  available.reserve(3);
-  if (hasBga) {
-    available.push_back(BackgroundDisplay::Bga);
-  }
-  available.push_back(BackgroundDisplay::Image);
-  available.push_back(BackgroundDisplay::Off);
-  const auto current = background == BackgroundDisplay::Bga && !hasBga
-                           ? BackgroundDisplay::Image
-                           : background;
-  const char *backgroundDetail = current == BackgroundDisplay::Bga     ? "BGA"
-                                 : current == BackgroundDisplay::Image ? "IMAGE"
-                                                                       : "OFF";
-  ImGui::SetCursorPos({ui::unit(32), backgroundY});
-  if (ui::mode("##backgroundDisplay", "BACKGROUND", ui::Icon::Background,
-               current != BackgroundDisplay::Off, false,
-               {backgroundWidth, modeHeight}, backgroundDetail)) {
-    const auto next = std::ranges::find(available, current);
-    options.backgroundDisplay =
-        next == available.end() || next + 1 == available.end()
-            ? available.front()
-            : *(next + 1);
-    optionsChanged = true;
-  }
+  optionsChanged |= option(1, "##mirror", "MIRROR", ui::Icon::Mirror,
+                           options.mirror, toggles);
+  optionsChanged |= option(2, "##narrow", "NARROW", ui::Icon::Narrow,
+                           options.narrow, narrowOptions);
+  optionsChanged |= option(3, "##accel", "ACCEL", ui::Icon::Accel,
+                           options.accel, toggles);
+  optionsChanged |= option(4, "##bleed", "BLEED", ui::Icon::Bleed,
+                           options.bleed, bleedOptions);
+  optionsChanged |= option(5, "##judge", "JUDGE", ui::Icon::Settings,
+                           options.judgeMode, judgeOptions);
+  optionsChanged |= option(6, "##auto", "AUTO", ui::Icon::Auto,
+                           options.autoplay.mode, autoOptions);
   return optionsChanged;
 }
 
@@ -619,11 +611,13 @@ bool SongSelectStage::drawPreview(App &app) {
   const float playHeight = ui::target(60);
   const bool mobile = ui::touchScale > 0;
   const float footerY = height - playHeight - ui::unit(22);
+  const float controlsHeight = std::max(
+      1.f, footerY - ImGui::GetCursorPosY() - ui::unit(8));
   if (mobile) {
-    ImGui::BeginChild("##chartOptions", {0, footerY - ui::unit(8)});
+    ImGui::BeginChild("##chartOptions", {0, controlsHeight});
   }
   const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
-  drawSongInformation(song, width, height);
+  drawSongInformation(song, width, controlsHeight);
   if (drawDifficulties(song, width)) {
     loadSelection(st);
   }
@@ -674,7 +668,8 @@ void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
   if (replays_.empty() || availableWidth <= 0) {
     return;
   }
-  const auto &best = replays_.front().result;
+  const auto &summary = replays_.front();
+  const auto &best = summary.result;
 
   ImGui::SetCursorPos({ui::unit(32), footerY});
   const auto position = ImGui::GetCursorScreenPos();
@@ -726,6 +721,10 @@ void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
       ImGui::SameLine(right - ImGui::CalcTextSize(values[i].c_str()).x);
       ImGui::TextUnformatted(values[i].c_str());
     }
+    if (const auto accent = ui::judgeModeAccent(summary.judgeMode)) {
+      ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(accent), "%s",
+                         judgeModeName(summary.judgeMode));
+    }
     ImGui::PopFont();
     ImGui::EndPopup();
   }
@@ -762,10 +761,18 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
                             date.month, date.day, date.hour, date.minute, date.second)
               : std::string("未知时间");
         const auto label = std::format("{}   {:07d}\n{}", replay.result.grade,
-                                        replay.result.score, when);
+                                       replay.result.score, when);
         ImGui::PushID(static_cast<int>(i));
+        const auto position = ImGui::GetCursorScreenPos();
         const bool pressed = ImGui::Selectable(label.c_str(), false, 0,
                                                {0, ui::target(58)});
+        if (const auto accent = ui::judgeModeAccent(replay.judgeMode)) {
+          const auto *name = judgeModeName(replay.judgeMode);
+          const float x = ImGui::GetItemRectMax().x - ui::unit(12) -
+                          ImGui::CalcTextSize(name).x;
+          ImGui::GetWindowDrawList()->AddText(
+              {x, position.y + ImGui::GetTextLineHeight()}, accent, name);
+        }
         ImGui::PopID();
         if (pressed) {
           try {

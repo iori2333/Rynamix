@@ -46,13 +46,13 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
              app.state().currentChart == chart,
          "title sort preserves selection after reordering");
   app.setStage(0);
-  click(app, 947, 497);
+  click(app, 947, 421);
   expect(app.state().settings.gameOptions.narrow == dnx::NarrowMode::Percent75,
          "Narrow tile enables 75 percent");
-  click(app, 947, 497);
+  click(app, 947, 421);
   expect(app.state().settings.gameOptions.narrow == dnx::NarrowMode::Percent50,
          "Narrow tile selects 50 percent");
-  click(app, 947, 497);
+  click(app, 947, 421);
   expect(app.state().settings.gameOptions.narrow == dnx::NarrowMode::Off,
          "Narrow tile returns to Off");
 
@@ -75,7 +75,7 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
   click(app, 170, 66);
   io.AddInputCharactersUTF8("Difficulty Carry");
   app.runFor(.15);
-  click(app, 1000, 379);
+  click(app, 1000, 303);
   expect(app.state().settings.librarySelection.chartId == "_map_hemisphere_M",
          "the first song selects MEGA");
   click(app, 100, 242, true);

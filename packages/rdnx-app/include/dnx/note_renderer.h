@@ -2,7 +2,6 @@
 #include "dnx/judgment.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
-#include "dnx/settings.h"
 #include <array>
 #include <span>
 
@@ -13,9 +12,9 @@ public:
   void load(Renderer &renderer);
   void draw(Renderer &renderer, std::span<const Note> notes, NoteSide side,
             const Layout &layout, double now, float perfectWindow,
-            const ViewerSettings &settings, float barPerMin,
+            float dropSpeed, float barPerMin,
             std::span<const NoteJudgment> judgments, NoteLayer layer,
-            double playbackRate = 1) const;
+            double playbackRate, bool accel) const;
 
 private:
   std::array<Texture, 3> tap_;

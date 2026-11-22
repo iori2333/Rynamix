@@ -50,14 +50,12 @@ void NoteRenderer::load(Renderer &renderer) {
 }
 void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
                         NoteSide side, const Layout &layout, double now,
-                        float perfectWindow, const ViewerSettings &settings,
-                        float barPerMin,
+                        float perfectWindow, float dropSpeed, float barPerMin,
                         std::span<const NoteJudgment> judgments,
-                        NoteLayer layer, double playbackRate) const {
+                        NoteLayer layer, double playbackRate, bool accel) const {
   if (notes.empty()) {
     return;
   }
-  const float dropSpeed = normalizedDropSpeed(settings.scrollSpeed, barPerMin);
   const bool center = side == NoteSide::Center;
   const bool hold = layer == NoteLayer::Hold;
   const auto prefab =
@@ -66,6 +64,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
   auto movement = layout.movement(prefab);
   // CMP_RegionPad.setNoteList replaces the serialized speeds at runtime.
   movement.enterSpeed = movement.exitSpeed = 2.f * dropSpeed;
+  movement.accel = accel;
   for (const auto &note : notes) {
     if (note.type == NoteType::Sub || note.type == NoteType::Bar) {
       continue;

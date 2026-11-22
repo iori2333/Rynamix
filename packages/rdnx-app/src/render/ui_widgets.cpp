@@ -7,6 +7,16 @@
 #include <format>
 #include <optional>
 namespace dnx::ui {
+ImU32 judgeModeAccent(JudgeMode mode) {
+  switch (mode) {
+  case JudgeMode::Fixed:
+    return optionAccent;
+  case JudgeMode::Strict:
+    return optionWarningAccent;
+  default:
+    return 0;
+  }
+}
 TextBounds textBounds(std::string_view text, float size, ImFont *selectedFont) {
   ImGui::PushFont(selectedFont ? selectedFont : ImGui::GetFont(), size);
   auto &font = *ImGui::GetFontBaked();
@@ -155,27 +165,31 @@ bool difficulty(const char *id, std::string_view name, int level, bool selected,
   }
   return clicked;
 }
-bool mode(const char *id, const char *title, Icon type, bool enabled,
-          bool fixed, ImVec2 dimensions, const char *detail) {
+bool optionButton(const char *id, const char *title, Icon type,
+                  ImVec2 dimensions, const char *label, ImU32 accent) {
   const auto p = ImGui::GetCursorScreenPos();
   const bool clicked = ImGui::InvisibleButton(id, dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
-  draw.AddRectFilled(p, {p.x + dimensions.x, p.y + dimensions.y},
-                     enabled ? IM_COL32(48, 100, 108, 150)
-                             : IM_COL32(9, 17, 28, 165),
-                     unit(4));
-  const auto color =
-      enabled ? IM_COL32(158, 239, 233, 255) : IM_COL32(160, 175, 188, 255);
+  const ImVec2 edge{p.x + dimensions.x, p.y + dimensions.y};
+  auto fill = IM_COL32(9, 17, 28, 165);
+  if (accent) {
+    const auto tint = ImGui::ColorConvertU32ToFloat4(accent);
+    fill = ImGui::ColorConvertFloat4ToU32(
+        {tint.x * .4f, tint.y * .4f, tint.z * .4f, .6f});
+  }
+  draw.AddRectFilled(p, edge, fill, unit(4));
+  if (ImGui::IsItemHovered()) {
+    const auto hover = (accent ? accent : IM_COL32(208, 224, 235, 255)) &
+                       ~IM_COL32_A_MASK;
+    draw.AddRectFilled(p, edge, hover | IM_COL32(0, 0, 0, 32), unit(4));
+  }
+  const auto color = accent ? accent : IM_COL32(160, 175, 188, 255);
   icon(draw, type, {p.x + unit(24), p.y + dimensions.y / 2}, unit(10), color);
-  const char *subtitle = detail    ? detail
-                         : fixed   ? "LOCKED ON"
-                         : enabled ? "ON"
-                                   : "OFF";
-  const auto y = textPairY(title, 16, subtitle, 10, dimensions.y / unit(1), 5);
+  const auto y = textPairY(title, 16, label, 10, dimensions.y / unit(1), 5);
   text(draw, {p.x + unit(44), p.y + unit(y[0])}, 16, color, title);
   text(draw, {p.x + unit(44), p.y + unit(y[1])}, 10,
-       IM_COL32(145, 166, 180, 255), subtitle);
-  return clicked && !fixed;
+       accent ? IM_COL32_WHITE : IM_COL32(145, 166, 180, 255), label);
+  return clicked;
 }
 bool playButton(ImVec2 dimensions) {
   const auto p = ImGui::GetCursorScreenPos();

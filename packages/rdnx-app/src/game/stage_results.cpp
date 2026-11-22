@@ -133,7 +133,7 @@ ResultAction ResultsStage::draw(AppState &st) const {
   std::string options;
   auto appendMode = [&](std::string_view name) {
     if (!options.empty()) {
-      options += "   /   ";
+      options += " / ";
     }
     options += name;
   };
@@ -147,8 +147,22 @@ ResultAction ResultsStage::draw(AppState &st) const {
   if (st.settings.gameOptions.bleed) {
     appendMode("BLEED");
   }
+  constexpr float optionsX = 72;
+  constexpr float optionsY = 640;
+  constexpr float optionsSize = 16;
+  const auto judgeMode = st.settings.gameOptions.judgeMode;
+  const auto judgeAccent = ui::judgeModeAccent(judgeMode);
+  float judgeX = optionsX;
   if (!options.empty()) {
-    label(draw, 72, 640, 16, muted, options, ui::titleFont);
+    if (judgeAccent) {
+      options += " /";
+      judgeX += ui::textBounds(options, optionsSize, ui::titleFont).right + 6;
+    }
+    label(draw, optionsX, optionsY, optionsSize, muted, options, ui::titleFont);
+  }
+  if (judgeAccent) {
+    label(draw, judgeX, optionsY, optionsSize, judgeAccent,
+          judgeModeName(judgeMode), ui::titleFont);
   }
   ResultAction result = ResultAction::None;
   if (action("##retry", "再来一次", ui::Icon::Retry, 808, 188, false)) {

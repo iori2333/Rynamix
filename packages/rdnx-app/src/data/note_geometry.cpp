@@ -15,16 +15,25 @@ std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
 }
 Point NoteMovement::at(double noteTime, double now,
                        double perfectWindow) const {
+  const auto approach = [&](float t) {
+    if (accel) {
+      const float progress = std::clamp(t, 0.f, 1.f);
+      // Accelerate along the approach and continue outside it at the
+      // endpoint speed, so offscreen hold tails keep moving smoothly.
+      t = progress * (.5f + .5f * progress) + (t - progress) * (.5f + progress);
+    }
+    return Point{std::lerp(start.x, end.x, t), std::lerp(start.y, end.y, t)};
+  };
   // CNoteMovement.noteSetTime @ 0x146DE74: the branch is AFTER the note.
   if (now - 0.5 * perfectWindow > noteTime) {
-    const auto t = static_cast<float>(1.0 + 0.5 * perfectWindow * enterSpeed);
+    const auto from =
+        approach(static_cast<float>(1.0 + 0.5 * perfectWindow * enterSpeed));
     const auto exitT =
         std::clamp(static_cast<float>((now - noteTime) * exitSpeed), 0.f, 1.f);
-    return {std::lerp(std::lerp(start.x, end.x, t), exit.x, exitT),
-            std::lerp(std::lerp(start.y, end.y, t), exit.y, exitT)};
+    return {std::lerp(from.x, exit.x, exitT),
+            std::lerp(from.y, exit.y, exitT)};
   }
-  const auto t = static_cast<float>(1.0 - (noteTime - now) * enterSpeed);
-  return {std::lerp(start.x, end.x, t), std::lerp(start.y, end.y, t)};
+  return approach(static_cast<float>(1.0 - (noteTime - now) * enterSpeed));
 }
 float normalizedDropSpeed(float scrollSpeed, float barPerMin) {
   // CMapPlayer.<load>.MoveNext @ 0x145A9E8..0x145AA38.

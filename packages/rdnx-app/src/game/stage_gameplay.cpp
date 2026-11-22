@@ -810,11 +810,12 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
   }
 
   const bool preparing = leadInRemaining > 0;
+  const float dropSpeed =
+      normalizedDropSpeed(st.settings.scrollSpeed, st.chart.barPerMin);
   double visualBars = st.nowBars;
   if (preparing) {
     const double rate = st.chart.barPerMin / 60.0 * st.gameRate();
-    const double travel =
-        .5 / normalizedDropSpeed(st.settings.scrollSpeed, st.chart.barPerMin);
+    const double travel = .5 / dropSpeed;
     const double extra = std::max(0.0, travel - rate * leadInDuration);
     const double fraction = leadInRemaining / leadInDuration;
     visualBars = st.chart.timeOffset - rate * leadInRemaining -
@@ -825,20 +826,20 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
               judgments_.score().worstJudgment(), st.settings.apFcIndicator);
 
   const auto barTime = st.chart.barDurationSeconds();
+  const bool accel = !st.tutorial && st.settings.gameOptions.accel;
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
     notes_.draw(r, st.chart.notes, NoteSide::Center, st.layout, visualBars,
-                st.windows.perfect, st.settings, st.chart.barPerMin,
-                judgments_.track(NoteSide::Center), layer, st.gameRate());
+                st.windows.perfect, dropSpeed, st.chart.barPerMin,
+                judgments_.track(NoteSide::Center), layer, st.gameRate(), accel);
     if (st.chart.leftRegion != RegionType::None) {
       notes_.draw(r, st.chart.notesLeft, NoteSide::Left, st.layout, visualBars,
-                  st.windows.perfect, st.settings, st.chart.barPerMin,
-                  judgments_.track(NoteSide::Left), layer, st.gameRate());
+                  st.windows.perfect, dropSpeed, st.chart.barPerMin,
+                  judgments_.track(NoteSide::Left), layer, st.gameRate(), accel);
     }
     if (st.chart.rightRegion != RegionType::None) {
       notes_.draw(r, st.chart.notesRight, NoteSide::Right, st.layout,
-                  visualBars, st.windows.perfect, st.settings,
-                  st.chart.barPerMin, judgments_.track(NoteSide::Right), layer,
-                  st.gameRate());
+                  visualBars, st.windows.perfect, dropSpeed, st.chart.barPerMin,
+                  judgments_.track(NoteSide::Right), layer, st.gameRate(), accel);
     }
   }
   for (const auto layer : {HitEffectLayer::Flash, HitEffectLayer::Particles}) {

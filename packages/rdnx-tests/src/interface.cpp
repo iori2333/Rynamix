@@ -258,37 +258,45 @@ int main(int argc, char **argv) try {
          "changing selection switches to the new preview from its beginning");
   click(app, 100, 162);
   const double previewPosition = app.state().audio.position();
-  click(app, 850, 379);
+  click(app, 850, 303);
   expect(app.state().audio.position() > previewPosition,
          "selecting difficulty does not restart the preview");
   const float dpi = ImGui::GetStyle().FontScaleDpi;
-  click(app, 760, 497);
+  click(app, 760, 421);
   expect(app.state().settings.gameOptions.mirror,
          "mirror option accepts mouse input");
-  click(app, 580, 497);
+  click(app, 580, 483);
   expect(app.state().settings.gameOptions.bleed,
          "bleed option accepts mouse input");
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
-  click(app, 1130, 497);
+  click(app, 1130, 421);
+  expect(app.state().settings.gameOptions.accel,
+         "Accel occupies the fourth tile on the first row");
+  click(app, 1130, 421);
+  expect(!app.state().settings.gameOptions.accel, "Accel toggles back off");
+  click(app, 947, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::FullAuto,
          "Auto tile selects FULL from OFF");
-  click(app, 1130, 497);
+  click(app, 947, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::LeftAuto,
          "Auto tile switches to L");
-  click(app, 1130, 497);
+  click(app, 947, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::RightAuto,
          "Auto tile switches to R");
-  click(app, 1130, 497);
+  click(app, 947, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::LeftRightAuto,
          "Auto tile switches to LR");
-  click(app, 1130, 497);
+  click(app, 947, 483);
   expect(app.state().settings.gameOptions.autoplay.mode == dnx::AutoMode::Off,
          "Auto tile returns to OFF");
   click(app, 1128, 642);
+  for (int i = 0; i < 20 && app.transitioning(); ++i) {
+    app.runFor(.1);
+  }
   expect(app.stage() == 1 && !app.transitioning() && !app.state().playing &&
              !app.state().audio.isPlaying(),
          "mouse opens the gameplay screen before playback");

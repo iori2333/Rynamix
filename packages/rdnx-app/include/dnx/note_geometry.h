@@ -10,6 +10,7 @@ struct Point {
 struct NoteMovement {
   Point start, end, exit;
   float enterSpeed, exitSpeed;
+  bool accel = false;
   Point at(double noteTime, double now, double perfectWindow) const;
 };
 std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
