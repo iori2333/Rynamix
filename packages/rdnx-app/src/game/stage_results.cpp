@@ -61,8 +61,6 @@ ResultAction ResultsStage::draw(AppState &st) const {
   std::string autoStatus;
   if (st.replay) {
     autoStatus = "REPLAY";
-  } else if (st.developmentResult) {
-    autoStatus = "DEV PREVIEW";
   } else if (st.settings.gameOptions.autoplay.mode != AutoMode::Off) {
     autoStatus = autoModeName(st.settings.gameOptions.autoplay.mode);
   }

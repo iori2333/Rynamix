@@ -8,8 +8,6 @@
 #include <vector>
 
 namespace dnx {
-enum class DevelopmentResult { AllPerfect, FullCombo, Cleared, Failed };
-DevelopmentResult parseDevelopmentResult(std::string_view name);
 enum class AutoMode { Off, LeftAuto, RightAuto, LeftRightAuto, FullAuto };
 const char *autoModeName(AutoMode mode);
 AutoMode parseAutoMode(std::string_view name);
@@ -40,7 +38,6 @@ public:
                                      double bars);
   std::optional<JudgmentEvent> judge(std::size_t side, std::size_t index,
                                      double bars, Judgment result);
-  void preview(DevelopmentResult result);
   std::span<const NoteJudgment> track(NoteSide side) const {
     return tracks_[static_cast<std::size_t>(side)];
   }

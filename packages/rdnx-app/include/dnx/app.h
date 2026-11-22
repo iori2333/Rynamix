@@ -72,7 +72,6 @@ public:
   std::optional<Replay> replayFor(const ReplayChart &chart, std::int64_t id) const;
   void startTutorial();
   void retryResult();
-  void previewResult(DevelopmentResult result, bool skipAnimation = false);
   const ResultsStage &results() const { return *results_; }
   const JudgmentRun &judgments() const;
   // 0 = song select, 1 = gameplay, 2 = settings, 3 = results.

@@ -63,9 +63,6 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
     expect(pixel.r == 0 && pixel.g == 0 && pixel.b == 0,
            "the tutorial background stays black with background opacity off");
   }
-  app.previewResult(DevelopmentResult::Failed, true);
-  expect(app.stage() == 1 && state.tutorial && !state.developmentResult,
-         "development result shortcuts cannot open tutorial results");
   app.seekBars(state.chart.lastNoteTime() + .5);
   app.runFor(.15);
   expect(app.stage() == 1 && state.playing &&

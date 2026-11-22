@@ -447,11 +447,9 @@ BLEED 血量降到 0 时冻结当前得分，播放约 1.8 秒 FAILED 动画后�
 曲绘背景持续绘制，仅前景元素以 0.35 秒淡出、0.45 秒淡入；新页面先准备完整首帧，加载及首次绘制耗时不占用淡入时间。
 ALL PERFECT / FULL COMBO 字形纵向缩小 20%，保持居中，增加横幅上下留白。
 FAILED 淡出结束后立即结算并保持静音，不播放结算 BGM；未判定音符不补算，重试恢复满血。
-命令行 `--result ap|fc|cleared|failed` 也可预览，搭配 `--direct-result` 直接打开结算。
 动画素材通过 `uv pip install --python .venv/Scripts/python.exe numpy scipy` 安装提取依赖后，运行 `tools/extract/extract_endings.py` 导出。
 计分沿用三项权重和原版分项截断，评级按原版严格大于阈值计算；评级采用原 grade 字母、GradeLight 光束贴图及对应粒子参数。
 正常结算循环播放原 `bgm/result.ogg`，共用全局音量；鼠标或触摸可重试、返回选曲。
-`--song 25 --stage 3` 可打开该谱面的结算预览，并可叠加 `--auto` 参数。
 
 手动游玩达到 CLEARED、FULL COMBO 或 ALL PERFECT 后自动保存回放。每首歌的每个难度独立保留分数最高的五条，同分时保留较新的记录。选曲页的开始按钮左侧是当前难度的回放入口，列表按分数排列并显示游玩时间。曲目信息左下角显示有记录难度的评级和最高分，点击可查看 Perfect、Good、Miss 数。回放从头播放原局输入，游玩和结算分别在右下角和右上角显示 REPLAY。
 

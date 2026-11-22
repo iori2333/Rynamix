@@ -155,7 +155,6 @@ bool App::loadSelectedChart() {
 }
 
 bool App::loadChartAt(int songIndex, int chartIndex) {
-  state_.developmentResult = false;
   if (songIndex < 0 ||
       songIndex >= static_cast<int>(state_.library.songs.size())) {
     return false;
@@ -328,7 +327,6 @@ void App::loadTutorial() {
   chartAudio_.clear();
   state_.replayChart = {};
   state_.tutorial = true;
-  state_.developmentResult = false;
   state_.windows = JudgeWindows::forLevel(LevelName::Basic)
                        .scaledForTempo(state_.chart.barPerMin);
 }
@@ -399,7 +397,6 @@ void App::commitStage() {
     pendingStage_ = 0;
   } else if (pendingEntry_ == Entry::Retry) {
     if (state_.chartLoaded) {
-      state_.developmentResult = false;
       attachChartAudio();
     } else {
       if (state_.replay) {
@@ -428,27 +425,6 @@ void App::commitStage() {
 #ifdef SDL_PLATFORM_OPENHARMONY
   reportForegroundGameScene(stage_);
 #endif
-}
-void App::previewResult(DevelopmentResult result, bool skipAnimation) {
-  if (state_.tutorial) {
-    return;
-  }
-  transition_.reset();
-  gameplayLeadIn_ = 0;
-  if (stage_ == 0 || stage_ == 2) {
-    if (!loadSelectedChart()) {
-      return;
-    }
-    setStage(1);
-  } else if (stage_ == 3) {
-    loadChartAt(state_.currentSong, state_.currentChart);
-    setStage(1);
-  }
-  state_.developmentResult = true;
-  gameplay_->preview(state_, result);
-  if (skipAnimation) {
-    setStage(3);
-  }
 }
 void App::setStage(int which) {
   transition_.reset();

@@ -491,29 +491,6 @@ int main(int argc, char **argv) try {
       app.stage() == 3 && !app.results().failed() &&
           app.results().score().miss == 678,
       "ordinary completion uses only a scene fade, without a status animation");
-  for (const auto result :
-       {dnx::DevelopmentResult::AllPerfect, dnx::DevelopmentResult::FullCombo,
-        dnx::DevelopmentResult::Cleared, dnx::DevelopmentResult::Failed}) {
-    app.previewResult(result, true);
-    expect(app.stage() == 3 && app.state().developmentResult,
-           "development preview opens a marked result immediately");
-    const auto &score = app.results().score();
-    if (result == dnx::DevelopmentResult::AllPerfect) {
-      expect(score.perfect == score.total, "All Perfect preview is generated");
-    }
-    if (result == dnx::DevelopmentResult::FullCombo) {
-      expect(score.good == 1 && score.miss == 0,
-             "Full Combo preview is generated");
-    }
-    if (result == dnx::DevelopmentResult::Cleared) {
-      expect(score.miss == 1 && !app.results().failed(),
-             "Cleared preview is generated");
-    }
-    if (result == dnx::DevelopmentResult::Failed) {
-      expect(app.results().failed() && score.perfect == 5 && score.miss == 20,
-             "Failed preview keeps partial points");
-    }
-  }
   app.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("interface checks passed");

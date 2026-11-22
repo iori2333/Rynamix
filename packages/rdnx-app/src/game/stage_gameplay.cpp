@@ -239,8 +239,7 @@ void GameplayStage::restart(AppState &st) {
   mixerPointers_.fill(std::nullopt);
   st.audio.stop();
   seek(st, st.chart.timeOffset);
-  if (!st.tutorial && !st.replay && !st.developmentResult &&
-      !st.replayChart.songKey.empty() &&
+  if (!st.tutorial && !st.replay && !st.replayChart.songKey.empty() &&
       st.effectiveAutoplayOptions().mode == AutoMode::Off) {
     SDL_Time now = 0;
     SDL_GetCurrentTime(&now);
@@ -280,33 +279,6 @@ void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
   if (kind == EndingKind::Failed) {
     st.audio.playFailureSound();
   }
-}
-void GameplayStage::preview(AppState &st, DevelopmentResult result) {
-  recording_.reset();
-  ending_.reset();
-  audioFadeStarted_ = false;
-  judgments_.preview(result);
-  const auto kind =
-      result == DevelopmentResult::AllPerfect  ? EndingKind::AllPerfect
-      : result == DevelopmentResult::FullCombo ? EndingKind::FullCombo
-      : result == DevelopmentResult::Failed    ? EndingKind::Failed
-                                               : EndingKind::Cleared;
-  if (result == DevelopmentResult::Failed) {
-    st.settings.gameOptions.bleed = true;
-  } else {
-    st.nowBars = st.chart.lastNoteTime() + 1;
-  }
-  const double target =
-      result == DevelopmentResult::Failed
-          ? st.audio.position()
-          : std::max(0.0, st.audio.duration() -
-                              (result == DevelopmentResult::Cleared
-                                   ? .6
-                                   : GameplayEnding::successDuration));
-  st.audio.stop();
-  st.audio.seek(target);
-  beginEnding(st, kind);
-  st.audio.play(false, .15);
 }
 void GameplayStage::processInput(AppState &st, const PointerInput &input,
                                  double dt, Uint64 frameTime) {

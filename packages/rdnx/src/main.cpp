@@ -23,8 +23,6 @@ struct Options {
   bool bleed = false;
   bool mirror = false;
   std::optional<dnx::NarrowMode> narrow;
-  std::optional<dnx::DevelopmentResult> result;
-  bool directResult = false;
   std::optional<dnx::AutoMode> autoMode;
   std::optional<std::pair<int, int>> windowSize;
   int song = -1;
@@ -43,13 +41,11 @@ void usage() {
       "packages/index.json)\n"
       "  --assets SOURCE      resource directory or .rpak archive\n"
       "  --packages DIR       external music package directory\n"
-      "  --stage N            0 = song select, 1 = gameplay, 2 = settings, 3 = "
-      "results, 4 = startup\n"
+      "  --stage N            0 = song select, 1 = gameplay, 2 = settings, "
+      "4 = startup\n"
       "  --song N             song index in the library index\n"
       "  --chart N            chart index within that song\n"
       "  --bars T             start gameplay at bar T\n"
-      "  --result MODE        developer ending: ap, fc, cleared, failed\n"
-      "  --direct-result      skip the developer ending animation\n"
       "  --auto MODE          off, l, r, lr or full\n"
       "  --narrow MODE        off, 75 or 50 percent note width\n"
       "  --mirror             enable Mirror mode\n"
@@ -98,6 +94,9 @@ Options parseArgs(int argc, char **argv) {
       o.musicPackages = dnx::pathFromUtf8(next("--packages"));
     } else if (a == "--stage") {
       o.stage = toInt(next("--stage"), "--stage");
+      if (o.stage < 0 || o.stage == 3 || o.stage > 4) {
+        die("--stage expects 0, 1, 2 or 4");
+      }
     } else if (a == "--song") {
       o.song = toInt(next("--song"), "--song");
     } else if (a == "--chart") {
@@ -112,10 +111,6 @@ Options parseArgs(int argc, char **argv) {
       }
       o.windowSize = {{toInt(dimensions.substr(0, separator), "width"),
                        toInt(dimensions.substr(separator + 1), "height")}};
-    } else if (a == "--result") {
-      o.result = dnx::parseDevelopmentResult(next("--result"));
-    } else if (a == "--direct-result") {
-      o.directResult = true;
     } else if (a == "--auto") {
       o.autoMode = dnx::parseAutoMode(next("--auto"));
     } else if (a == "--narrow") {
@@ -153,8 +148,7 @@ int main(int argc, char **argv) try {
     dnx::resources().useSource(dnx::pathFromUtf8(*opt.assetSource));
   }
   dnx::App app;
-  const bool startup =
-      opt.stage == 4 || (opt.stage < 0 && opt.song < 0 && !opt.result);
+  const bool startup = opt.stage == 4 || (opt.stage < 0 && opt.song < 0);
   if (!app.init(opt.libraryIndex, {}, opt.musicPackages,
                 startup ? dnx::StartupMode::Interactive
                         : dnx::StartupMode::Direct)) {
@@ -185,7 +179,7 @@ int main(int argc, char **argv) try {
 
   if (!startup) {
     const int stage = opt.stage >= 0 ? opt.stage : (opt.song >= 0 ? 1 : 0);
-    if (opt.song >= 0 || stage == 1 || stage == 3) {
+    if (opt.song >= 0 || stage == 1) {
       const int song = opt.song >= 0 ? opt.song : 0;
       if (!app.loadChartAt(song, opt.chart)) {
         dnx::println(stderr, "failed to load song {} chart {}", song,
@@ -197,11 +191,6 @@ int main(int argc, char **argv) try {
     if (stage == 2 && opt.song >= 0) {
       app.setStage(0);
     }
-    if (stage == 3) {
-      app.setStage(1);
-      app.seekBars(app.state().chart.lastNoteTime() + app.state().windows.miss +
-                   1);
-    }
     app.setStage(stage);
     if (stage == 1) {
       if (opt.bars) {
@@ -209,10 +198,6 @@ int main(int argc, char **argv) try {
       }
       app.state().playing = true;
       app.state().audio.play();
-    }
-
-    if (opt.result) {
-      app.previewResult(*opt.result, opt.directResult);
     }
   }
 

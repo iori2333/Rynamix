@@ -31,9 +31,15 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(audio.isPlaying() && audio.isLooping() &&
              std::abs(audio.duration() - 70.191) > .01,
          "selecting a song replaces no_event with the song preview");
+  auto &state = app.state();
+  state.settings.gameOptions.bleed = true;
+  state.settings.gameOptions.autoplay.mode = AutoMode::Off;
   expect(app.loadChartAt(sampleSong(app), 0), "failure sample loads");
   app.setStage(1);
-  app.previewResult(DevelopmentResult::Failed);
+  app.seekBars(10);
+  state.playing = true;
+  audio.play();
+  app.runFor(.1);
   expect(audio.isPlaying() && audio.isFailureSoundPlaying(),
          "FAILED starts dead alongside the continuing song");
   const double songPosition = audio.position();

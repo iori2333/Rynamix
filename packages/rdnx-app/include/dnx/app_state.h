@@ -32,7 +32,6 @@ struct AppState {
   double playbackRate = 1.0;
 
   ViewerSettings settings;
-  bool developmentResult = false;
   ReplayChart replayChart;
   std::optional<Replay> replay;
   std::string replayError;

@@ -1,26 +1,9 @@
 #include "dnx/judgment.h"
 #include <algorithm>
-#include <limits>
 #include <stdexcept>
 #include <utility>
 
 namespace dnx {
-DevelopmentResult parseDevelopmentResult(std::string_view name) {
-  if (name == "ap") {
-    return DevelopmentResult::AllPerfect;
-  }
-  if (name == "fc") {
-    return DevelopmentResult::FullCombo;
-  }
-  if (name == "cleared") {
-    return DevelopmentResult::Cleared;
-  }
-  if (name == "failed") {
-    return DevelopmentResult::Failed;
-  }
-  throw std::invalid_argument(
-      "Development result must be ap, fc, cleared or failed");
-}
 const char *autoModeName(AutoMode mode) {
   switch (mode) {
   case AutoMode::Off:
@@ -53,7 +36,7 @@ AutoMode parseAutoMode(std::string_view name) {
     return AutoMode::FullAuto;
   }
   if (name == "test") {
-    // Migrate the removed development mode from older settings files.
+    // Older settings used this value for autoplay.
     return AutoMode::FullAuto;
   }
   throw std::invalid_argument("Auto mode must be off, l, r, lr or full");
@@ -201,28 +184,6 @@ JudgmentRun::judge(std::size_t side, std::size_t index, double bars,
   const JudgmentEvent event{side, index, *result, bars, note.type};
   apply(event);
   return event;
-}
-void JudgmentRun::preview(DevelopmentResult result) {
-  bleed_ = result == DevelopmentResult::Failed;
-  manual_.fill(false);
-  seek(-std::numeric_limits<double>::infinity());
-  for (std::size_t i = 0; i < scheduled_.size(); ++i) {
-    auto &event = scheduled_[i];
-    event.result = Judgment::Perfect;
-    if (result == DevelopmentResult::FullCombo && i == 0) {
-      event.result = Judgment::Good;
-    }
-    if (result == DevelopmentResult::Cleared && i == 0) {
-      event.result = Judgment::Miss;
-    }
-    if (result == DevelopmentResult::Failed && i >= 5) {
-      event.result = Judgment::Miss;
-    }
-  }
-  advance(std::numeric_limits<double>::infinity());
-  if (result == DevelopmentResult::Failed) {
-    health_.current = 0;
-  }
 }
 std::span<const JudgmentEvent> JudgmentRun::advance(double bars) {
   frameEvents_.clear();

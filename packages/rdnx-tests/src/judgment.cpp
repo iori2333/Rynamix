@@ -260,19 +260,6 @@ int main() try {
   expect(oneFrame.score().perfect + oneFrame.score().miss <
              oneFrame.score().total,
          "failure does not complete future judgments");
-  oneFrame.preview(DevelopmentResult::AllPerfect);
-  expect(oneFrame.score().value() == 1000000 && !oneFrame.failed(),
-         "All Perfect developer preset uses the real scoring rules");
-  oneFrame.preview(DevelopmentResult::FullCombo);
-  expect(oneFrame.score().good == 1 && oneFrame.score().comboPeak == 60,
-         "Full Combo preset preserves a complete combo with Good");
-  oneFrame.preview(DevelopmentResult::Cleared);
-  expect(oneFrame.score().miss == 1 && !oneFrame.failed(),
-         "Cleared preset contains a Miss without failure");
-  oneFrame.preview(DevelopmentResult::Failed);
-  expect(oneFrame.failed() && oneFrame.score().perfect == 5 &&
-             oneFrame.score().miss == 20 && oneFrame.score().value() > 0,
-         "Failed preset keeps a partial earned score");
   std::println("AUTO judgment checks passed");
 } catch (const std::exception &error) {
   std::println(stderr, "Judgment check failed: {}", error.what());
