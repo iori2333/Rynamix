@@ -1,6 +1,6 @@
 # BGA 视频与离线数据
 
-95 首歌曲已导出动态背景视频。游戏按音频时钟播放 `song.json` 引用的视频，保持原始宽高比并居中裁切铺满 16:9。Windows、Android、HarmonyOS 使用系统视频接口，设备无法解码时显示封面。项目提供的成片导出为 HEVC Main 10 MP4，通常使用 1280×720。WORLDS CONNECT 和 Wave Test 使用 1920×1080，Wave Test 使用 60 fps。背景分类和剩余 4 套素材的具体缺口记录在 [`bga_catalog.json`](../tools/extract/bga_catalog.json)。
+95 首歌曲已导出动态背景视频。游戏按音频时钟播放 `song.json` 引用的视频，保持原始宽高比并居中裁切铺满 16:9。Windows、Android、HarmonyOS 使用系统视频接口，设备无法解码时显示封面。离线工具默认导出 HEVC Main 10 MP4，使用固定 60 fps，通常为 1280×720。Vocal 曲包和 Wave Test 使用 1920×1080。背景分类和剩余 4 套素材的具体缺口记录在 [`bga_catalog.json`](../tools/extract/bga_catalog.json)。
 
 已转换曲目的完整名单见 [已转换 BGA 曲目](bga-songs.md)。
 
@@ -10,7 +10,7 @@
 
 同一曲包内多首歌可用 `package:bga/<文件名>` 引用包根目录中的一份视频。导出单曲包时将共享视频随曲目打包。
 
-循环标记是 ISO BMFF 视频末尾的顶层 `uuid` box，UUID 为 `514f5346-ada9-47d9-a51b-5e06fafbb567`。载荷为两个大端无符号 64 位整数，分别表示起点和结束点，单位为微秒。区间包含起点，截止于结束点之前。导出器在循环起点放置关键帧，播放器在后台预解码跨越边界的帧。
+循环标记是 ISO BMFF 视频末尾的顶层 `uuid` box，UUID 为 `514f5346-ada9-47d9-a51b-5e06fafbb567`。载荷为两个大端无符号 64 位整数，分别表示起点和结束点，单位为微秒。区间包含起点，截止于结束点之前。导出器将循环起点对齐到最近的视频帧并放置关键帧，随后按原周期写入结束点。播放器在后台预解码跨越边界的帧。
 
 桌面构建开启 `RDNX_BUILD_BGA_TOOL` 后提供 `rdnx-render-bga` 目标，该选项默认关闭。工具使用共享的 SDL、nlohmann JSON 和独立获取的 GLM，也可以从 `tools/bga` 单独配置。三维场景和原始着色器后处理使用同目录的 Python 渲染器及支持 OpenGL 3.3 的 ModernGL。导出需要支持 `libx265` 的 FFmpeg。
 
@@ -124,6 +124,8 @@ Lotus 的循环 Animator 初始禁用，但 `CMP_BGAnim.play` 会启用它，运
 Another World 使用三套 Spine 3.2.01 骨骼、加权网格和原始预乘透明图集。所有难度共用一个开场段和一个循环段。
 
 Sandwich 的四组频谱条和 SPECIAL♪LIVE 的 23×16 频谱格由实际音频的声道 0 和 Blackman–Harris 频谱驱动。SPECIAL♪LIVE、愛藍傘和セカイセイフク保留原始分段帧率。セカイセイフク的时钟使用本地 Unity 字体。
+
+网格材质使用原始渲染队列、混合、深度和剔除状态。贴图使用原始采样设置，SPECIAL♪LIVE 的模糊贴图保留了着色器按 LOD 读取的全部预制 mip 层。
 
 WORLDS CONNECT 保留透视相机和压缩 Animator 曲线，按源材质配置混合、深度写入和剔除。原版的背景 Animator 在加载时已启用，音乐在 `CMapPlayer.resume` 等待一秒后开始。导出时从源动画第 1 秒取首帧，随后以原速播放整段动画。歌词字面和白边从原始网格生成两个互斥的遮罩，经一次混合绘制。歌词取原始动画的可见关键帧作为入场时间，在下一句入场前结束。
 
