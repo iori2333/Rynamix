@@ -147,7 +147,7 @@ struct Health {
   void apply(Judgment judgment) {
     const int delta = judgment == Judgment::Perfect ? 20
                       : judgment == Judgment::Good  ? 10
-                                                    : -1000;
+                                                    : -500;
     current = std::clamp(current + delta, 0, maximum);
   }
   float fraction() const { return static_cast<float>(current) / maximum; }

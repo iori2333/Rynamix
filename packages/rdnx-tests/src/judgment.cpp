@@ -197,18 +197,21 @@ int main() try {
   JudgmentRun bleed, ordinary;
   bleed.reset(failureChart, windows, options, true);
   ordinary.reset(failureChart, windows, options);
+  bleed.advance(19.5);
+  expect(!bleed.failed() && bleed.health().current == 500,
+         "Bleed survives nineteen consecutive misses with 500 health");
   bleed.advance(100);
   ordinary.advance(100);
   expect(bleed.failed() && bleed.health().current == 0 &&
-             bleed.score().miss == 10,
+             bleed.score().miss == 20,
          "Bleed stops on the lethal judgment even in a large frame step");
-  expect(bleed.score().total == 60 && !bleed.track(NoteSide::Center)[10].result,
+  expect(bleed.score().total == 60 && !bleed.track(NoteSide::Center)[20].result,
          "failure preserves the chart denominator and leaves future notes "
          "unjudged");
   expect(!ordinary.failed() && ordinary.score().miss == 60,
          "zero health without Bleed does not stop judgments");
   bleed.advance(200);
-  expect(bleed.score().miss == 10, "failed result remains frozen");
+  expect(bleed.score().miss == 20, "failed result remains frozen");
   bleed.seek(0);
   expect(!bleed.failed() && bleed.health().current == Health::maximum &&
              bleed.score().miss == 0,
@@ -245,7 +248,7 @@ int main() try {
          "Cleared preset contains a Miss without failure");
   oneFrame.preview(DevelopmentResult::Failed);
   expect(oneFrame.failed() && oneFrame.score().perfect == 5 &&
-             oneFrame.score().miss == 10 && oneFrame.score().value() > 0,
+             oneFrame.score().miss == 20 && oneFrame.score().value() > 0,
          "Failed preset keeps a partial earned score");
   std::println("AUTO judgment checks passed");
 } catch (const std::exception &error) {

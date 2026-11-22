@@ -106,15 +106,15 @@ int main(int argc, char **argv) try {
   expect(run.worstJudgment() == dnx::Judgment::Miss,
          "Miss disables the indicator for the rest of the run");
   dnx::Health health;
-  for (int i = 0; i < 5; ++i) {
+  for (int i = 0; i < 10; ++i) {
     health.apply(dnx::Judgment::Miss);
   }
   expect(std::abs(health.fraction() - .5f) < .001f,
-         "Bleed health reports half fill after five misses");
+         "Bleed health reports half fill after ten misses");
   health.apply(dnx::Judgment::Perfect);
+  expect(health.current == 5020, "Bleed restores 20 health on Perfect");
   health.apply(dnx::Judgment::Good);
-  expect(health.current == 5030,
-         "Bleed uses original Perfect and Good healing values");
+  expect(health.current == 5030, "Bleed restores 10 health on Good");
   dnx::App app;
   const auto settingsFile =
       std::filesystem::temp_directory_path() /
@@ -436,7 +436,8 @@ int main(int argc, char **argv) try {
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadChartAt(sampleSong(app), 0), "Bleed failure sample loads");
   app.setStage(1);
-  app.seekBars(5);
+  const int failureTotal = app.judgments().score().total;
+  app.seekBars(10);
   app.state().playing = true;
   app.state().audio.play();
   app.runFor(.1);
@@ -447,6 +448,7 @@ int main(int argc, char **argv) try {
   expect(app.stage() == 1 && !app.state().playing &&
              app.state().audio.isPlaying(),
          "failure animation pauses gameplay while keeping the song playing");
+  app.runFor(.15);
   expect(app.state().nowBars > failureBar &&
              app.state().audio.position() > failureAudio,
          "notes and song audio continue during failure animation");
@@ -456,8 +458,8 @@ int main(int argc, char **argv) try {
   app.runFor(2.7);
   expect(app.stage() == 3 && !app.state().playing && app.results().failed(),
          "failure animation completes directly into FAILED results");
-  expect(app.results().score().miss == 10 &&
-             app.results().score().total == 678 &&
+  expect(app.results().score().miss == 20 &&
+             app.results().score().total == failureTotal &&
              app.results().score().value() == 0,
          "failure settles the current score without judging the rest of the "
          "chart");
@@ -500,7 +502,7 @@ int main(int argc, char **argv) try {
              "Cleared preview is generated");
     }
     if (result == dnx::DevelopmentResult::Failed) {
-      expect(app.results().failed() && score.perfect == 5 && score.miss == 10,
+      expect(app.results().failed() && score.perfect == 5 && score.miss == 20,
              "Failed preview keeps partial points");
     }
   }

@@ -246,42 +246,29 @@ Rynamix 默认按输入事件时间戳分组，每组共享提前命中的限制
 | `_score` | +0x4C | +0x20 (`lockA`) |
 | `_combo_peak` | +0x54 | +0x24 (`lockB`) |
 | `_combo` | +0x58 | +0x24 (`lockB`) |
-| `_hp` | +0x50 | +0x5C (`_not_hpMultiple`) |
+| `_hp` | `CMP_Mode` +0x54 | `CMP_Mode` +0x50 (`_l`) |
 
 读任意一个都要 `ldr` 两处再 `eor`，看反汇编时很容易把 `[+0x20]` 当成真实计数。
 
-血量变动（`padPrefect` / `padGood` / `padMiss`）：
+底部、Pad 和 Mixer 的判定共用下列血量变动。计算结果向零取整。
 
 | 判定 | 血量变化 |
 |---|---|
 | Perfect | `+20 × (1 + HealMultipleP/100)` |
 | Good | `+10 × (1 + HealMultipleG/100)` |
-| Miss | `−1000 × (1 + damageMultiple/100)` |
+| Miss | `−500 × (1 + damageMultiple/100)` |
 
 `get_m_hp_max` @ `0x14548a0`：
 
 ```
-hp_max = round((1 + HpMultiple/100) × 10000)
+hp_max = trunc((1 + HpMultiple/100) × 10000)
 ```
 
-基础血量是 **10000**（rodata `0x785708` 的 float 常量），不是几十几百。
-所以默认配置下满血 10000、一次 Miss 扣 1000 —— **能扛 10 次 Miss**。
-常见倍率下：`HpMultiple=100` → 20000（20 次），`=200` → 30000（30 次）。
-这与 "Miss 10 次判定失败" 的实际手感一致。
+基础血量是 **10000**，Miss 扣血常量 `0x43fa0000` 解析为 **500**。在所有倍率为零且无回血时，第 20 次 Miss 触发失败。原版可以由人物和活动设置增加血量、回血或扣血倍率。Rynamix 的常规游玩采用基础数值。
 
 ### 死亡判定与 Bleed 模式
 
-`get_m_hp` @ `0x14513a4` 和 `set_m_hp` @ `0x1454900` 都先读
-`CMP_Mode.Bleed`（+0x21），分两条完全不同的路径：
-
-| | `Bleed == 0`（普通/新手） | `Bleed == 1`（掉血模式） |
-|---|---|---|
-| `get_m_hp` | 恒返回 **1000** | 返回真实 HP |
-| `set_m_hp` | clamp 到 `[0, hp_max]` | clamp 到 `[1, hp_max]` |
-| HP 归零 | 调用 `gameOver()` | **永远不会到 0** |
-
-也就是说普通模式下 HP 条是装饰（恒显示 1000），真正结束游戏靠 Bleed 模式的
-下限 1 —— 掉到 1 以下就结束。`Easy`（+0x1B）是另一个独立开关。
+原版在关闭 Bleed 时，`get_m_hp` 固定返回 1000，`set_m_hp` 直接返回。开启 Bleed 时，回血上限为 `hp_max`，血量归零会调用 `gameOver()`。
 
 ## 六、计分
 

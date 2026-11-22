@@ -219,14 +219,9 @@ void JudgmentRun::preview(DevelopmentResult result) {
       event.result = Judgment::Miss;
     }
   }
+  advance(std::numeric_limits<double>::infinity());
   if (result == DevelopmentResult::Failed) {
-    const auto count = std::min<std::size_t>(scheduled_.size(), 15);
-    for (std::size_t i = 0; i < count; ++i) {
-      advance(scheduled_[i].time);
-    }
     health_.current = 0;
-  } else {
-    advance(std::numeric_limits<double>::infinity());
   }
 }
 std::span<const JudgmentEvent> JudgmentRun::advance(double bars) {
