@@ -11,13 +11,25 @@ inline constexpr std::array backgroundDisplays{
     BackgroundDisplay::Bga, BackgroundDisplay::Image, BackgroundDisplay::Off};
 std::string_view backgroundDisplayValue(BackgroundDisplay display);
 BackgroundDisplay parseBackgroundDisplay(std::string_view value);
+constexpr const char *judgeModeName(JudgeMode mode) {
+  switch (mode) {
+  case JudgeMode::Fixed:
+    return "FIXED";
+  case JudgeMode::Strict:
+    return "STRICT";
+  default:
+    return "DEFAULT";
+  }
+}
 
 struct GameOptions {
   bool bleed = false;
   bool mirror = false;
   NarrowMode narrow = NarrowMode::Off;
+  bool accel = false;
   BackgroundDisplay backgroundDisplay = BackgroundDisplay::Bga;
   AutoPlayOptions autoplay;
+  JudgeMode judgeMode = JudgeMode::Default;
   bool preferBottomInOverlap = false;
   bool originalFrameJudgment = false;
 };

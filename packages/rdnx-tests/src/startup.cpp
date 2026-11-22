@@ -1,4 +1,5 @@
 #include "dnx/app.h"
+#include "dnx/note_geometry.h"
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -14,15 +15,19 @@ void expect(bool value, const char *message) {
 } // namespace
 
 int main() try {
-  const auto settings =
+  const auto directory =
       std::filesystem::temp_directory_path() /
-      std::format("rdnx-startup-{}.json",
+      std::format("rdnx-startup-{}",
                   std::chrono::steady_clock::now().time_since_epoch().count());
+  expect(std::filesystem::create_directory(directory),
+         "create a fresh startup profile");
+  const auto settings = directory / "settings.json";
+  const auto database = directory / "replays.sqlite3";
   const auto packages = std::filesystem::path(DNX_MUSIC_FIXTURES) / "external";
   dnx::ViewerSettings preferences;
   preferences.librarySelection.filter = dnx::MusicFilter::BuiltIn;
   preferences.save(settings);
-  for (bool earlyClick : {true, false}) {
+  for (bool firstLaunch : {true, false}) {
     dnx::App app;
     expect(app.init(dnx::ResourceId("packages/index.json"), settings, packages,
                     dnx::StartupMode::Interactive),
@@ -31,7 +36,7 @@ int main() try {
            "startup appears before content is published");
     expect(app.state().audio.isPlaying() && app.state().audio.isLooping(),
            "intro loops while loading");
-    if (!earlyClick) {
+    if (!firstLaunch) {
       app.runFor(.8);
       expect(app.stage() == 4 && app.state().libraryLoaded &&
                  !app.transitioning(),
@@ -40,7 +45,7 @@ int main() try {
              "intro keeps playing until the user activates the screen");
     }
     SDL_Event input{};
-    if (earlyClick) {
+    if (firstLaunch) {
       input.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
       input.button.button = SDL_BUTTON_LEFT;
       input.button.down = true;
@@ -54,15 +59,35 @@ int main() try {
           SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
     }
     SDL_PushEvent(&input);
-    app.runFor(1.5);
+    for (int i = 0; i < 20 && (app.stage() == 4 || app.transitioning()); ++i) {
+      app.runFor(.2);
+    }
+    expect(std::filesystem::is_regular_file(database),
+           "entering the game initializes its database");
+    if (firstLaunch) {
+      expect(app.stage() == 1 && !app.transitioning() && app.state().tutorial,
+             "the new database routes the first activation directly to the tutorial");
+      for (int i = 0; i < 10 && !app.state().playing; ++i) {
+        app.runFor(.2);
+      }
+      expect(app.state().playing, "the first-run tutorial starts after the lead-in");
+      app.seekBars(dnx::chartBars(app.state().audio.duration() - .15,
+                                  app.state().chart));
+      for (int i = 0; i < 15 && (app.stage() == 1 || app.transitioning()); ++i) {
+        app.runFor(.2);
+      }
+    }
     expect(
-        app.state().libraryLoaded && app.stage() == 0 && !app.transitioning(),
-        "mouse and touch both enter song selection after loading and fading");
+        app.state().libraryLoaded && app.stage() == 0 && !app.transitioning() &&
+            !app.state().tutorial,
+        "tutorial completion and subsequent startup both enter song selection");
     expect(app.state().audio.isPlaying() && app.state().audio.isLooping(),
            "song preview replaces intro and loops after entering the library");
     app.shutdown();
   }
   std::filesystem::remove(settings);
+  std::filesystem::remove(database);
+  std::filesystem::remove(directory);
   std::println("startup loading, input gates, audio and transitions passed");
   return 0;
 } catch (const std::exception &error) {

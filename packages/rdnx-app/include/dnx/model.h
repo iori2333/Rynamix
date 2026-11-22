@@ -103,9 +103,11 @@ struct Chart {
 // Judgement windows
 //
 // CMapPlayer.<load>d__105::MoveNext writes three static floats based on the
-// chart's CSongList.MapData.LevelName. The values are in BARS, so the real
-// tolerance in seconds shrinks as BPM rises:  window_seconds = bars * 240 / BPM
+// chart's CSongList.MapData.LevelName. CMapPlayer.setMapAsset then rescales
+// those bar windows when the chart tempo is outside 120–160 BPM.
 // ---------------------------------------------------------------------------
+enum class JudgeMode { Default = 0, Fixed = 1, Strict = 2 };
+
 struct JudgeWindows {
   float perfect = 0.0390625f;
   float good = 0.1015625f;
@@ -131,6 +133,28 @@ struct JudgeWindows {
       break;
     }
     return w;
+  }
+  static JudgeWindows forDifficulty(std::string_view difficulty) {
+    difficulty = canonicalDifficulty(difficulty);
+    return forLevel(difficulty == "BASIC"    ? LevelName::Basic
+                    : difficulty == "NORMAL" ? LevelName::Normal
+                                             : LevelName::Hard);
+  }
+  JudgeWindows scaledForTempo(float barPerMin,
+                             JudgeMode mode = JudgeMode::Default) const {
+    if (mode == JudgeMode::Strict) {
+      const float barsPerSecond = barPerMin / 60.f;
+      return {.040f * barsPerSecond, .110f * barsPerSecond,
+              .160f * barsPerSecond};
+    }
+    const float reference = mode == JudgeMode::Fixed
+                                ? 40.f
+                                : std::clamp(barPerMin, 30.f, 40.f);
+    if (barPerMin == reference) {
+      return *this;
+    }
+    return {perfect * barPerMin / reference, good * barPerMin / reference,
+            miss * barPerMin / reference};
   }
   // Seconds for a given bar rate.
   float perfectSec(float barPerMin) const { return perfect * 60.f / barPerMin; }

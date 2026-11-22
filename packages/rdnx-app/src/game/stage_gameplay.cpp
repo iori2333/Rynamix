@@ -246,8 +246,9 @@ void GameplayStage::restart(AppState &st) {
     SDL_GetCurrentTime(&now);
     recording_.emplace();
     recording_->chart = st.replayChart;
-    recording_->chartSignature = replayChartSignature(st.chart, st.windows);
+    recording_->chartSignature = replayChartSignature(st.chart);
     recording_->summary.playedAt = now / static_cast<SDL_Time>(SDL_NS_PER_MS);
+    recording_->summary.judgeMode = st.settings.gameOptions.judgeMode;
     recording_->rate = st.gameRate();
   }
 }

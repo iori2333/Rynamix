@@ -52,7 +52,7 @@ t_seconds = m_time / barPerMin * 60 = m_time * 240 / BPM
 | `GOOD_TIME` | 静态 +0x8 | Good 窗口 |
 | `MISS_TIME` | 静态 +0xC | 超出此值判 Miss |
 
-写入点：`CMapPlayer.<load>d__105::MoveNext` @ `0x145a90c`。
+写入点为 `CMapPlayer.<load>d__105::MoveNext` 的 `0x145a970–0x145a974`。
 它按 `mapID` 查 `CSongList.SongData::get_Item`，取 `MapData.LevelName`（+0x24），
 只分三种情况：
 
@@ -67,32 +67,25 @@ t_seconds = m_time / barPerMin * 60 = m_time * 240 / BPM
 
 ### 窗口和 BPM 的关系（关键）
 
-上述三个值**不是秒，是小节**，和 `CNote.m_time` 同一量纲。也就是说判定窗口是
-按拍子给的固定长度，实际容错时间随曲速线性收缩：
+上述三个值是以小节表示的基础窗口。原版 `CMapPlayer::setMapAsset` 在
+`0x14533ec–0x14535a4` 直接缩放 `PREFECT_TIME`、`GOOD_TIME` 和 `MISS_TIME`。
+`m_barPerMin` 高于 40 时，三个窗口各乘 `m_barPerMin / 40`。低于 30 时，各乘
+`m_barPerMin / 30`。当 `m_barPerMin` 介于 30 和 40 之间时，沿用基础窗口。
+音符时钟仍使用谱面的实际节奏。正常播放速度下，实际容错的等价公式是：
 
 ```
-window_seconds = window_bars / barPerMin * 60 = window_bars * 240 / BPM
+window_seconds = base_window_bars * 240 / clamp(BPM, 120, 160)
 ```
 
-各 BPM 下的实际容错：
+| 曲目 BPM | Perfect（BASIC） | Perfect（NORMAL 及以上） | Good（BASIC／NORMAL） | Good（HARD 及以上） | Miss 外沿 |
+|---|---:|---:|---:|---:|---:|
+| ≤ 120 | 125.0 ms | 78.1 ms | 250.0 ms | 203.1 ms | 312.5 ms |
+| 155 | 96.8 ms | 60.5 ms | 193.5 ms | 157.3 ms | 241.9 ms |
+| ≥ 160 | 93.8 ms | 58.6 ms | 187.5 ms | 152.3 ms | 234.4 ms |
 
-| 曲目 BPM | barPerMin | Perfect (BASIC) | Perfect (N+) | Good (N+) | Miss |
-|---|---|---|---|---|---|
-| 96 | 24.00 | 156.2 ms | 97.7 ms | 253.9 ms | 390.6 ms |
-| 120 | 30.00 | 125.0 ms | 78.1 ms | 203.1 ms | 312.5 ms |
-| 155 | 38.75 | 96.8 ms | 60.5 ms | 157.3 ms | 241.9 ms |
-| 180 | 45.00 | 83.3 ms | 52.1 ms | 135.4 ms | 208.3 ms |
-| 240 | 60.00 | 62.5 ms | 39.1 ms | 101.6 ms | 156.2 ms |
-| 300 | 75.00 | 50.0 ms | 31.2 ms | 81.2 ms | 125.0 ms |
-
-Dynamix 的 BPM 实际范围是 96–300（`barPerMin` 24–75），所以同一难度下，
-一首 300 BPM 的曲子 Perfect 窗口只有一首 96 BPM 曲子的 **三分之一**
-（31 ms vs 98 ms）。这是这个游戏判定最硬的一点。
-
-`setMapAsset` @ `0x14533e4` 里还有两段按 `m_barPerMin` 做的额外缩放：
-`> 40`（BPM > 160）按 `/40` 缩，`< 30`（BPM < 120）按 `/30` 缩。这是谱面自身的
-时间轴归一化（编辑器不同 BPM 下摆谱用），**不改变判定窗口**——判定窗口用的是
-`setMapAsset` 之前、`<load>` 里写好的那三个静态值。
+选曲页的 JUDGE 可切换三种时间窗。DEFAULT 使用上表，FIXED 对所有曲速使用对应难度在
+160 BPM 时的时间窗，STRICT 的 Perfect、Good、Miss 外沿分别为 ±40、±110、±160 ms。
+回放信息显示录制时的 JUDGE 模式，播放时采用当前选择的模式。引入 JUDGE 之前的回放作废。
 
 ## 四、判定流程
 

@@ -55,6 +55,29 @@ int main() try {
              touchRectOverlapsNote(overlapNote, 2.5f, .6f) &&
              !touchRectOverlapsNote(overlapNote, 3.1f, .6f),
          "note matching uses strict touch-rectangle overlap");
+  for (const auto level : {LevelName::Basic, LevelName::Normal, LevelName::Hard}) {
+    const auto base = JudgeWindows::forLevel(level);
+    for (const auto &[barPerMin, bounded] :
+         std::array{std::pair{24.f, 30.f}, std::pair{30.f, 30.f},
+                    std::pair{38.75f, 38.75f}, std::pair{40.f, 40.f},
+                    std::pair{75.f, 40.f}}) {
+      const auto windows = base.scaledForTempo(barPerMin);
+      expect(near(windows.perfectSec(barPerMin), base.perfectSec(bounded)) &&
+                 near(windows.goodSec(barPerMin), base.goodSec(bounded)) &&
+                 near(windows.missSec(barPerMin), base.missSec(bounded)),
+             "real-time judgment windows are bounded at 120 and 160 BPM");
+      const auto fixed = base.scaledForTempo(barPerMin, JudgeMode::Fixed);
+      expect(near(fixed.perfectSec(barPerMin), base.perfectSec(40)) &&
+                 near(fixed.goodSec(barPerMin), base.goodSec(40)) &&
+                 near(fixed.missSec(barPerMin), base.missSec(40)),
+             "Fixed always uses the difficulty's 160 BPM windows");
+      const auto strict = base.scaledForTempo(barPerMin, JudgeMode::Strict);
+      expect(near(strict.perfectSec(barPerMin), .040f) &&
+                 near(strict.goodSec(barPerMin), .110f) &&
+                 near(strict.missSec(barPerMin), .160f),
+             "Strict uses 40, 110 and 160 millisecond windows at every tempo");
+    }
+  }
   Score rounded;
   rounded.total = 7;
   rounded.good = 3;

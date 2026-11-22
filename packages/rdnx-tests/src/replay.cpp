@@ -1,13 +1,11 @@
 #include "dnx/replay.h"
 #include "dnx/app.h"
 #include "dnx/gameplay_ending.h"
-#include "dnx/pathutil.h"
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <imgui_internal.h>
-#include <memory>
 #include <print>
-#include <sqlite3.h>
 #include <stdexcept>
 
 namespace {
@@ -36,44 +34,6 @@ void write(const std::filesystem::path &path, std::string_view contents) {
   std::ofstream output(path);
   output << contents;
   expect(output.good(), "write replay fixture");
-}
-
-void convertToLegacyReplay(const std::filesystem::path &path, std::int64_t id) {
-  sqlite3 *handle = nullptr;
-  const auto status = sqlite3_open(dnx::pathToUtf8(path).c_str(), &handle);
-  const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db(handle,
-                                                            sqlite3_close);
-  expect(status == SQLITE_OK, "open the test replay database");
-  auto prepare = [&](const char *sql) {
-    sqlite3_stmt *statement = nullptr;
-    expect(sqlite3_prepare_v2(db.get(), sql, -1, &statement, nullptr) == SQLITE_OK,
-           "prepare replay fixture statement");
-    return std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>(
-        statement, sqlite3_finalize);
-  };
-  auto read = prepare("SELECT version, payload FROM replay_input WHERE id = ?1");
-  expect(sqlite3_bind_int64(read.get(), 1, id) == SQLITE_OK &&
-             sqlite3_step(read.get()) == SQLITE_ROW,
-         "read the saved replay payload");
-  const auto *bytes =
-      static_cast<const std::uint8_t *>(sqlite3_column_blob(read.get(), 1));
-  auto payload = nlohmann::json::from_cbor(
-      bytes, bytes + sqlite3_column_bytes(read.get(), 1));
-  expect(sqlite3_column_int(read.get(), 0) == 2 && !payload.contains("options"),
-         "new replay payloads omit settings");
-  read.reset();
-
-  payload["options"] = {{"autoMode", "off"}, {"bleed", false}, {"mirror", false},
-                        {"narrow", 100}, {"preferClosestNote", true},
-                        {"originalFrameJudgment", true}};
-  const auto legacy = nlohmann::json::to_cbor(payload);
-  const auto update =
-      prepare("UPDATE replay_input SET version = 1, payload = ?1 WHERE id = ?2");
-  expect(sqlite3_bind_blob64(update.get(), 1, legacy.data(), legacy.size(),
-                             SQLITE_STATIC) == SQLITE_OK &&
-             sqlite3_bind_int64(update.get(), 2, id) == SQLITE_OK &&
-             sqlite3_step(update.get()) == SQLITE_DONE,
-         "write a version-one replay with legacy settings");
 }
 
 void touch(dnx::App &app, SDL_EventType type, SDL_FingerID id, float x, float y,
@@ -134,6 +94,7 @@ int main() try {
   settings.gameOptions.autoplay.mode = AutoMode::Off;
   settings.gameOptions.preferBottomInOverlap = false;
   settings.gameOptions.originalFrameJudgment = true;
+  settings.gameOptions.judgeMode = JudgeMode::Fixed;
   settings.save(settingsPath);
 
   App app;
@@ -142,6 +103,10 @@ int main() try {
          "app initializes");
   expect(app.loadSelectedChart() && app.state().chart.mapId == "replay-map",
          "select the replay fixture");
+  expect(app.state().windows.perfect == .05859375f &&
+             app.state().windows.good == .1875f &&
+             app.state().windows.miss == .234375f,
+         "the loaded 240 BPM chart uses the 160 BPM time windows");
   const auto &selectedSong = app.state().library.songs[app.state().currentSong];
   const auto &selectedChart = selectedSong.charts[app.state().currentChart];
   expect(app.state().replayChart.chartId == chartId &&
@@ -186,20 +151,22 @@ int main() try {
   expect(records.size() == 1 && records.front().result.grade == 'O' &&
              records.front().result.perfect == 3 &&
              records.front().result.good == 0 &&
-             records.front().result.miss == 0,
-         "the best-score query includes grade and judgment counts");
+             records.front().result.miss == 0 &&
+             records.front().judgeMode == JudgeMode::Fixed,
+         "the best-score query includes grade, counts and the saved Judge mode");
   const auto recorded = app.replayFor(chart, records.front().id);
   expect(recorded && recorded->summary.result.score == 1'000'000 &&
+             recorded->summary.judgeMode == JudgeMode::Fixed &&
              recorded->summary.playedAt > 0 &&
              recorded->frames.front().events.size() == 1 &&
              recorded->frames.front().active.size() == 1,
          "manual results persist the score, play time and touch state");
 
   const auto database = directory.path / "replays.sqlite3";
-  convertToLegacyReplay(database, records.front().id);
   app.setStage(0);
   app.state().settings.gameOptions.preferBottomInOverlap = true;
   app.state().settings.gameOptions.originalFrameJudgment = false;
+  app.state().settings.gameOptions.judgeMode = JudgeMode::Strict;
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   app.runFor(.1);
   click(app, 570, 640);
@@ -214,9 +181,11 @@ int main() try {
   app.runFor(GameplayEnding::successDuration + 2.55);
   expect(app.stage() == 3 && app.state().replay &&
              app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
+             app.state().replay->summary.judgeMode == JudgeMode::Fixed &&
+             std::abs(app.state().windows.perfectSec(60) - .040f) < 1e-5f &&
              app.judgments().track(NoteSide::Center)[0].result == Judgment::Good &&
              app.judgments().score().value() < recorded->summary.result.score,
-         "legacy playback uses current judgment settings and the recorded touches");
+         "playback uses current judgment settings and the recorded touches");
   const auto afterPlayback = app.replaysFor(chart);
   expect(afterPlayback.size() == 1 &&
              afterPlayback.front().result.score == recorded->summary.result.score,
@@ -267,7 +236,7 @@ int main() try {
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
   app.state().settings.gameOptions.bleed = true;
   expect(app.loadSelectedChart(), "reload the failed-run fixture");
-  app.state().chart.notes.resize(12, app.state().chart.notes.front());
+  app.state().chart.notes.resize(22, app.state().chart.notes.front());
   app.setStage(1);
   app.state().playing = true;
   app.state().nowBars = .54;

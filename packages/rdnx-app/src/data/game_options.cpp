@@ -4,6 +4,11 @@
 #include <string>
 
 namespace dnx {
+NLOHMANN_JSON_SERIALIZE_ENUM(JudgeMode,
+                             {{JudgeMode::Default, "default"},
+                              {JudgeMode::Fixed, "fixed"},
+                              {JudgeMode::Strict, "strict"}})
+
 std::string_view backgroundDisplayValue(BackgroundDisplay display) {
   switch (display) {
   case BackgroundDisplay::Bga:
@@ -43,8 +48,10 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
       {"bleed", options.bleed},
       {"mirror", options.mirror},
       {"narrow", options.narrow},
+      {"accel", options.accel},
       {"backgroundDisplay", backgroundDisplayValue(options.backgroundDisplay)},
       {"autoMode", autoModeValue(options.autoplay.mode)},
+      {"judgeMode", options.judgeMode},
       {"preferBottomInOverlap", options.preferBottomInOverlap},
       {"originalFrameJudgment", options.originalFrameJudgment}};
 }
@@ -52,10 +59,12 @@ void from_json(const nlohmann::json &data, GameOptions &options) {
   data.at("bleed").get_to(options.bleed);
   data.at("mirror").get_to(options.mirror);
   data.at("narrow").get_to(options.narrow);
+  options.accel = data.value("accel", false);
   options.backgroundDisplay = parseBackgroundDisplay(
       data.value("backgroundDisplay", std::string("bga")));
   options.autoplay.mode =
       parseAutoMode(data.value("autoMode", std::string("full")));
+  options.judgeMode = data.value("judgeMode", JudgeMode::Default);
   options.preferBottomInOverlap =
       data.contains("preferBottomInOverlap")
           ? data.at("preferBottomInOverlap").get<bool>()

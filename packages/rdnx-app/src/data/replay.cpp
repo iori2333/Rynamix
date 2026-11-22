@@ -13,9 +13,7 @@ using nlohmann::json;
 using Database = std::unique_ptr<sqlite3, decltype(&sqlite3_close)>;
 using Statement = std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)>;
 
-constexpr int schemaVersion = 1;
-constexpr int legacyPayloadVersion = 1;
-constexpr int payloadVersion = 2;
+constexpr int payloadVersion = 3;
 
 void require(sqlite3 *db, int status, int expected = SQLITE_OK) {
   if (status != expected) {
@@ -67,16 +65,8 @@ Database openDatabase(const std::filesystem::path &path, bool write) {
   if (write) {
     exec(db, "PRAGMA foreign_keys = ON");
     exec(db, "BEGIN IMMEDIATE");
-  }
-  int version = 0;
-  {
-    const auto query = prepare(db, "PRAGMA user_version");
-    require(db, sqlite3_step(query.get()), SQLITE_ROW);
-    version = sqlite3_column_int(query.get(), 0);
-  }
-  if (write && version == 0) {
     exec(db, R"sql(
-      CREATE TABLE replay (
+      CREATE TABLE IF NOT EXISTS replay (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         song_key TEXT NOT NULL,
         song_id TEXT NOT NULL,
@@ -89,20 +79,18 @@ Database openDatabase(const std::filesystem::path &path, bool write) {
         perfect INTEGER NOT NULL CHECK(perfect >= 0),
         good INTEGER NOT NULL CHECK(good >= 0),
         miss INTEGER NOT NULL CHECK(miss >= 0),
-        judgment_signature INTEGER NOT NULL
+        judgment_signature INTEGER NOT NULL,
+        judge_mode INTEGER NOT NULL CHECK(judge_mode BETWEEN 0 AND 2)
       );
-      CREATE INDEX replay_rank ON replay
+      CREATE INDEX IF NOT EXISTS replay_rank ON replay
         (song_key, chart_id, chart_sha256, difficulty, score DESC,
          played_at_ms DESC, id DESC);
-      CREATE TABLE replay_input (
+      CREATE TABLE IF NOT EXISTS replay_input (
         id INTEGER PRIMARY KEY REFERENCES replay(id) ON DELETE CASCADE,
         version INTEGER NOT NULL,
         payload BLOB NOT NULL
       );
-      PRAGMA user_version = 1;
     )sql");
-  } else if (version != schemaVersion) {
-    throw std::runtime_error("Unsupported replay database schema");
   }
   // The caller commits writes after both ranking metadata and input are
   // updated.
@@ -118,7 +106,8 @@ ReplaySummary readSummary(sqlite3_stmt *row) {
           sqlite3_column_int64(row, 1),
           {sqlite3_column_int(row, 2), sqlite3_column_int(row, 4),
            sqlite3_column_int(row, 5), sqlite3_column_int(row, 6),
-           static_cast<char>(grade[0])}};
+           static_cast<char>(grade[0])},
+          static_cast<JudgeMode>(sqlite3_column_int(row, 7))};
 }
 
 json writePayload(const Replay &replay) {
@@ -186,11 +175,9 @@ void readPayload(Replay &result, const json &data) {
 
 } // namespace
 
-std::uint32_t replayChartSignature(const Chart &chart,
-                                   const JudgeWindows &windows) {
-  json data = {chart.barPerMin,   chart.timeOffset, chart.leftRegion,
-               chart.rightRegion, windows.perfect,  windows.good,
-               windows.miss};
+std::uint32_t replayChartSignature(const Chart &chart) {
+  json data = {chart.barPerMin, chart.timeOffset, chart.leftRegion,
+               chart.rightRegion};
   for (const auto *lane : {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
     auto notes = json::array();
     for (const auto &n : *lane) {
@@ -204,6 +191,15 @@ std::uint32_t replayChartSignature(const Chart &chart,
 
 std::string replayChartHash(std::span<const std::uint8_t> chartBytes) {
   return picosha2::hash256_hex_string(chartBytes.begin(), chartBytes.end());
+}
+
+bool createReplayDatabaseIfMissing(const std::filesystem::path &database) {
+  if (std::filesystem::exists(database)) {
+    return false;
+  }
+  const auto db = openDatabase(database, true);
+  exec(db.get(), "COMMIT");
+  return true;
 }
 
 bool hasReplayCandidates(const std::filesystem::path &database,
@@ -235,7 +231,7 @@ std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
     return {};
   }
   const auto query = prepare(db.get(), R"sql(
-    SELECT id, played_at_ms, score, grade, perfect, good, miss
+    SELECT id, played_at_ms, score, grade, perfect, good, miss, judge_mode
       FROM replay
      WHERE song_key = ?1 AND chart_id = ?2 AND chart_sha256 = ?3 AND difficulty = ?4
      ORDER BY score DESC, played_at_ms DESC, id DESC LIMIT 5
@@ -258,7 +254,7 @@ std::optional<Replay> loadReplay(const std::filesystem::path &database,
   }
   const auto query = prepare(db.get(), R"sql(
     SELECT r.id, r.played_at_ms, r.score, r.grade, r.perfect, r.good,
-           r.miss, r.judgment_signature, i.version, i.payload
+           r.miss, r.judge_mode, r.judgment_signature, i.version, i.payload
       FROM replay r JOIN replay_input i ON i.id = r.id
      WHERE r.song_key = ?1 AND r.chart_id = ?2 AND r.chart_sha256 = ?3
        AND r.difficulty = ?4 AND r.id = ?5
@@ -270,13 +266,13 @@ std::optional<Replay> loadReplay(const std::filesystem::path &database,
     return std::nullopt;
   }
   require(db.get(), status, SQLITE_ROW);
-  const int version = sqlite3_column_int(query.get(), 8);
-  if (version != legacyPayloadVersion && version != payloadVersion) {
+  const int version = sqlite3_column_int(query.get(), 9);
+  if (version != payloadVersion) {
     throw std::runtime_error("Unsupported replay input version");
   }
   const auto *data =
-      static_cast<const std::uint8_t *>(sqlite3_column_blob(query.get(), 9));
-  const auto size = sqlite3_column_bytes(query.get(), 9);
+      static_cast<const std::uint8_t *>(sqlite3_column_blob(query.get(), 10));
+  const auto size = sqlite3_column_bytes(query.get(), 10);
   if (!data || size <= 0) {
     throw std::runtime_error("Missing replay input");
   }
@@ -284,7 +280,7 @@ std::optional<Replay> loadReplay(const std::filesystem::path &database,
   replay.chart = chart;
   replay.summary = readSummary(query.get());
   replay.chartSignature =
-      static_cast<std::uint32_t>(sqlite3_column_int64(query.get(), 7));
+      static_cast<std::uint32_t>(sqlite3_column_int64(query.get(), 8));
   readPayload(replay, json::from_cbor(data, data + size));
   return replay;
 }
@@ -297,8 +293,9 @@ void saveReplay(const std::filesystem::path &database, const Replay &replay) {
   const auto db = openDatabase(database, true);
   const auto insert = prepare(db.get(), R"sql(
     INSERT INTO replay(song_key, chart_id, chart_sha256, difficulty, song_id,
-                       played_at_ms, score, grade, perfect, good, miss, judgment_signature)
-    VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                       played_at_ms, score, grade, perfect, good, miss,
+                       judgment_signature, judge_mode)
+    VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
   )sql");
   bindChart(insert.get(), replay.chart);
   bindText(insert.get(), 5, replay.chart.songId);
@@ -311,6 +308,8 @@ void saveReplay(const std::filesystem::path &database, const Replay &replay) {
   require(db.get(), sqlite3_bind_int(insert.get(), 11, summary.result.miss));
   require(db.get(),
           sqlite3_bind_int64(insert.get(), 12, replay.chartSignature));
+  require(db.get(),
+          sqlite3_bind_int(insert.get(), 13, static_cast<int>(summary.judgeMode)));
   require(db.get(), sqlite3_step(insert.get()), SQLITE_DONE);
 
   const auto input =

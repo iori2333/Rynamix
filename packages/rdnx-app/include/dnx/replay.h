@@ -41,6 +41,7 @@ struct ReplaySummary {
   std::int64_t id = 0;
   std::int64_t playedAt = 0; // Unix milliseconds.
   ReplayScore result;
+  JudgeMode judgeMode = JudgeMode::Default;
 };
 
 struct Replay {
@@ -51,9 +52,9 @@ struct Replay {
   std::vector<ReplayFrame> frames;
 };
 
-std::uint32_t replayChartSignature(const Chart &chart,
-                                   const JudgeWindows &windows);
+std::uint32_t replayChartSignature(const Chart &chart);
 std::string replayChartHash(std::span<const std::uint8_t> chartBytes);
+bool createReplayDatabaseIfMissing(const std::filesystem::path &database);
 bool hasReplayCandidates(const std::filesystem::path &database,
                          const ReplayChart &chart);
 std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,

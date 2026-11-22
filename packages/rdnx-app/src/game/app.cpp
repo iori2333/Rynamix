@@ -188,23 +188,11 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   }
   applyNarrow(chart, state_.settings.gameOptions.narrow);
 
-  // Judge windows follow the chart's own LevelName, exactly as
-  // CMapPlayer.<load>d__105::MoveNext does.
-  LevelName lv = LevelName::Hard;
-  if (ref.difficulty == "BASIC") {
-    lv = LevelName::Basic;
-  } else if (ref.difficulty == "NORMAL") {
-    lv = LevelName::Normal;
-  } else if (ref.difficulty == "MEGA") {
-    lv = LevelName::Mega;
-  } else if (ref.difficulty == "GIGA") {
-    lv = LevelName::Giga;
-  }
-  const auto windows = JudgeWindows::forLevel(lv);
+  chart.difficulty = ref.difficulty;
   if (state_.replay) {
     replayChart.sha256 = state_.replay->chart.sha256;
     if (state_.replay->chart != replayChart ||
-        replayChartSignature(chart, windows) != state_.replay->chartSignature ||
+        replayChartSignature(chart) != state_.replay->chartSignature ||
         replayChartHash(bytes) != replayChart.sha256) {
       return false;
     }
@@ -212,10 +200,11 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   state_.chart = std::move(chart);
   state_.chart.mapId = ref.mapId;
   state_.chart.songName = song.name;
-  state_.chart.difficulty = ref.difficulty;
   state_.chart.level = ref.level;
   state_.chart.bpm = ref.media.bpm;
-  state_.windows = windows;
+  state_.windows = JudgeWindows::forDifficulty(ref.difficulty)
+                       .scaledForTempo(state_.chart.barPerMin,
+                                       state_.settings.gameOptions.judgeMode);
   state_.replayChart = std::move(replayChart);
   // Hash the exact chart that was played if this run produces a saved replay.
   chartBytes_ = std::move(bytes);
@@ -329,6 +318,7 @@ void App::startTutorial() {
 void App::loadTutorial() {
   auto chart = loadChart(gameAssets / "data/tutorial.json");
   state_.audio.loadSong(tutorialAudio);
+  tutorialReturnStage_ = stage_ == 2 ? 2 : 0;
   tutorialPlaybackRate_ = state_.playbackRate;
   state_.playbackRate = 1;
   state_.audio.setRate(1);
@@ -339,7 +329,8 @@ void App::loadTutorial() {
   state_.replayChart = {};
   state_.tutorial = true;
   state_.developmentResult = false;
-  state_.windows = JudgeWindows::forLevel(LevelName::Basic);
+  state_.windows = JudgeWindows::forLevel(LevelName::Basic)
+                       .scaledForTempo(state_.chart.barPerMin);
 }
 void App::leaveTutorial() {
   state_.tutorial = false;
@@ -419,11 +410,14 @@ void App::commitStage() {
   } else if (pendingEntry_ == Entry::Tutorial) {
     loadTutorial();
   }
-  if (stage_ == 4) {
+  const bool leavingStartup = stage_ == 4;
+  if (leavingStartup) {
+    startup_.reset();
+  }
+  if (leavingStartup && pendingStage_ == 0) {
     stage_ = 0;
     state_.audio.stop();
     select_->restoreSelection(state_);
-    startup_.reset();
   } else {
     applyStage(pendingStage_);
   }
@@ -467,9 +461,10 @@ const JudgmentRun &App::judgments() const {
 void App::applyStage(int which) {
   touchUi().cancel();
   gameplayLeadIn_ = 0;
-  if (state_.tutorial && which != 1) {
+  const bool leavingTutorial = state_.tutorial && which != 1;
+  if (leavingTutorial) {
     if (which == 3) {
-      which = 2;
+      which = tutorialReturnStage_;
     }
     leaveTutorial();
     stage_ = 0;
@@ -482,8 +477,10 @@ void App::applyStage(int which) {
   if (stage_ == 0) {
     state_.replay.reset();
     state_.playing = false;
-    state_.audio.pause();
-    select_->enter(state_);
+    if (!leavingTutorial) {
+      state_.audio.pause();
+      select_->enter(state_);
+    }
   } else if (stage_ == 3) {
     if (auto replay = gameplay_->takeReplay()) {
       try {
@@ -516,7 +513,17 @@ void App::step(double dt) {
     if (state_.libraryLoaded && startup_->activated() &&
         !transition_.active()) {
       startupReveal_ = true;
-      requestStage(0);
+      bool firstRun = false;
+      try {
+        firstRun = createReplayDatabaseIfMissing(replayDatabase());
+      } catch (const std::exception &error) {
+        dnx::println(stderr, "initialize replay database: {}", error.what());
+      }
+      if (firstRun) {
+        requestStage(1, Entry::Tutorial);
+      } else {
+        requestStage(0);
+      }
     }
   }
   const bool wasTransitioning = transition_.active();
@@ -542,7 +549,7 @@ void App::step(double dt) {
     }
     if (gameplay_->update(state_, input_, !transition_.active(), dt) &&
         !transition_.active()) {
-      requestStage(state_.tutorial ? 2 : 3);
+      requestStage(state_.tutorial ? tutorialReturnStage_ : 3);
     }
   } else if (stage_ == 3) {
     results_->update(dt);
@@ -627,7 +634,7 @@ void App::drawFrame() {
   if (gameAction == GameplayAction::TogglePlayback) {
     togglePlayback();
   } else if (gameAction == GameplayAction::Library) {
-    requestStage(state_.tutorial ? 2 : 0);
+    requestStage(state_.tutorial ? tutorialReturnStage_ : 0);
   } else if (gameAction == GameplayAction::Restart) {
     retryResult();
   }

@@ -16,7 +16,6 @@ set_tests_properties(viewer_pointer_input
   PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
 )
 rdnx_add_native_test(rdnx-test-replay src/replay.cpp rdnx-app rdnx_replay)
-target_link_libraries(rdnx-test-replay PRIVATE rdnx_sqlite)
 set_tests_properties(rdnx_replay
   PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
 )

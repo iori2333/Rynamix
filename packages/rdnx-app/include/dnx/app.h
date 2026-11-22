@@ -122,6 +122,7 @@ private:
   bool resumeAudio_ = false;
   bool resetClock_ = false;
   double tutorialPlaybackRate_ = 1;
+  int tutorialReturnStage_ = 0;
   std::unique_ptr<platform::LifecycleMonitor> lifecycle_;
 };
 
