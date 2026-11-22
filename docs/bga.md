@@ -12,13 +12,13 @@
 
 循环标记是 ISO BMFF 视频末尾的顶层 `uuid` box，UUID 为 `514f5346-ada9-47d9-a51b-5e06fafbb567`。载荷为两个大端无符号 64 位整数，分别表示起点和结束点，单位为微秒。区间包含起点，截止于结束点之前。导出器在循环起点放置关键帧，播放器在后台预解码跨越边界的帧。
 
-`tools/bga` 的 C++ 渲染器独立使用 CMake、SDL、GLM、nlohmann JSON 和 stb。三维场景和原始着色器后处理使用同目录的 Python 渲染器及支持 OpenGL 3.3 的 ModernGL。导出需要支持 `libx265` 的 FFmpeg。
+桌面构建开启 `RDNX_BUILD_BGA_TOOL` 后提供 `rdnx-render-bga` 目标，该选项默认关闭。工具使用共享的 SDL、nlohmann JSON 和独立获取的 GLM，也可以从 `tools/bga` 单独配置。三维场景和原始着色器后处理使用同目录的 Python 渲染器及支持 OpenGL 3.3 的 ModernGL。导出需要支持 `libx265` 的 FFmpeg。
 
 ```powershell
-cmake -S tools/bga -B build/bga-tool -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build/bga-tool
-ctest --test-dir build/bga-tool --output-on-failure
-.venv/Scripts/python.exe tools/bga/export_songs.py --renderer build/bga-tool/rdnx-render-bga.exe --jobs 2
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRDNX_BUILD_BGA_TOOL=ON
+cmake --build build --target rdnx-render-bga test-bga-renderer
+ctest --test-dir build -R '^bga_renderer$' --output-on-failure
+.venv/Scripts/python.exe tools/bga/export_songs.py --renderer build/bin/rdnx-render-bga.exe --jobs 2
 .venv/Scripts/python.exe tools/assets/install_bga.py --all-ready
 ```
 

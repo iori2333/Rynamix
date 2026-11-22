@@ -29,13 +29,6 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.openSettings();
   app.runFor(.1);
 
-  const char *output = SDL_getenv("RDNX_TEST_SHOTS");
-  const auto shots =
-      output ? std::filesystem::path(output) : settingsFile.parent_path();
-  std::filesystem::create_directories(shots);
-  const auto settingsShot = shots / "tutorial-settings.png";
-  const auto gameplayShot = shots / "tutorial-gameplay.png";
-  expect(app.screenshot(settingsShot.string(), 1), "settings capture succeeds");
   // This footer button stays outside the settings scroll area.
   click(app, 140, 654, true);
   waitForGameplayPlayback(app);
@@ -57,7 +50,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(std::abs(audioSeconds(5, state.chart) - 10.49324) < .002 &&
              std::abs(audioSeconds(24, state.chart) - 50.14494) < .002,
          "the first and later tutorial taps align with tutorial6 transients");
-  expect(app.screenshot(gameplayShot.string(), 1), "tutorial capture succeeds");
+  app.runFor(0);
   for (const auto point :
        {SDL_Point{320, 180}, SDL_Point{640, 180}, SDL_Point{960, 180}}) {
     const SDL_Rect area{point.x, point.y, 1, 1};
@@ -129,10 +122,6 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
          "repeated tutorial sessions preserve the user's settings");
   app.shutdown();
   std::filesystem::remove(settingsFile);
-  if (!output) {
-    std::filesystem::remove(settingsShot);
-    std::filesystem::remove(gameplayShot);
-  }
   std::println("tutorial entry, black background, music, retry and direct "
                "settings return checks passed");
 }

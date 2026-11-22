@@ -41,7 +41,6 @@ public:
 
   // Runs a few frames, writes one PNG via SDL_RenderReadPixels, then exits.
   // Used to verify layout without a display capture.
-  bool screenshot(const std::string &outPath, int frames = 3);
 
   // Run the real frame loop for `seconds`, printing the audio position and
   // bar clock, then return. Used to verify playback without a human.

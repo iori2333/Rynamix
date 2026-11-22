@@ -2,9 +2,12 @@
 
 ## 构建与格式
 
-从仓库根目录运行：
+首次检出后，从仓库根目录初始化子模块和构建所用的编解码库。
 
 ```sh
+git submodule update --init
+git -C third_party/sdl3_mixer submodule update --init --depth 1 -- external/ogg external/vorbis
+git -C third_party/sdl3_image submodule update --init --depth 1 -- external/jpeg external/libwebp
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j 8
 cmake --build build --target format
@@ -80,11 +83,11 @@ Android 的 Activity 和 APK 打包位于 `android/`，HarmonyOS 的 UIAbility �
 
 菜单由 `TouchUi` 统一处理 SDL 触摸事件。可滚动的 ImGui 子窗口和弹层自动支持拖动与惯性，应用不需要在每页实现滚动手势。滑块在绘制后登记其命中区域，手指横拖调值，纵拖滚动所在窗口。新控件应沿用 16:9 画布坐标与共用的触控尺寸。曲目详情和设置的主要操作留在滚动区外。
 
-回放数据库 `replays.sqlite3` 位于设置文件旁。SQLite 3.54.1 使用官方公共领域 amalgamation，谱面原始文件的 SHA-256 由 PicoSHA2（MIT，版本 `161cb3fc`）计算。索引按包限定的曲目 ID、谱面 ID、SHA-256 和难度查分数。每个匹配组合独立保留五条，旧版谱面和发生 ID 冲突的第三方谱面记录仍可留在库中。元数据查询无需加载输入，选中某一条后才读取版本化输入数据。
+回放数据库 `replays.sqlite3` 位于设置文件旁。SQLite 3.54.1 使用官方公共领域 amalgamation，谱面原始文件的 SHA-256 由 PicoSHA2 1.0.1 计算。索引按包限定的曲目 ID、谱面 ID、SHA-256 和难度查分数。每个匹配组合独立保留五条，旧版谱面和发生 ID 冲突的第三方谱面记录仍可留在库中。元数据查询无需加载输入，选中某一条后才读取版本化输入数据。
 
-CMake 在首次配置时通过 `FetchContent` 下载 SQLite 与 PicoSHA2，并校验源码归档的 SHA-256。同一个构建目录会复用下载缓存。离线构建可通过 `FETCHCONTENT_SOURCE_DIR_RDNX_SQLITE_SOURCE` 和 `FETCHCONTENT_SOURCE_DIR_RDNX_PICOSHA2_SOURCE` 指定已解压的源码目录。
+CMake 通过 `FetchContent` 获取 SQLite、PicoSHA2 和 nlohmann/json 单头文件，并校验 SHA-256。开启 BGA 工具时还会获取 GLM。同一个构建目录会复用下载缓存。离线构建可通过对应的 `FETCHCONTENT_SOURCE_DIR_*` 指向准备好的源码。
 
-各平台共用含 HarmonyOS 后端的 SDL 提交 `aa60500`，SDL_mixer 固定在 `release-3.2.4`。启用 SDL 的 Vulkan 2D 后端时，CMake 用 Git 将顶点缓冲区 workaround 应用到构建目录中的源码副本。更新 SDL 时应重新运行最小复现，确认上游已修复后即可移除补丁。
+各平台共用含 HarmonyOS 后端的 SDL 提交 `aa605000a71b68609442413f05cecde7b901c64c`，SDL_image 和 SDL_mixer 分别固定在 `release-3.4.8` 和 `release-3.2.4`。主仓的 gitlink 记录所有子模块的确切提交，`.gitmodules` 为新检出启用浅克隆。CMake 把 SDL 渲染补丁应用到构建目录中的源码副本。更新 SDL 时应重新运行最小复现，确认上游已修复后即可移除补丁。
 
 ## 资源与验证
 
@@ -104,7 +107,7 @@ CMake 在首次配置时通过 `FetchContent` 下载 SQLite 与 PicoSHA2，并�
 正常启动先显示白底 Dynamix 标志，循环播放 `audio/intro_loop.ogg`。
 `StartupStage` 使用 `std::async` 加载曲库、外部包元数据、布局和校准数据，主线程负责窗口、绘制和音频。
 鼠标点击或触摸激活启动页；加载完成后，沿用场景淡入淡出时序进入选曲页，并将 intro 切换为曲目试听。
-`--stage 4` 可查看启动页；开发用的其他 `--stage`、谱面截图和测试入口直接加载对应场景。
+`--stage 4` 可查看启动页。其他 `--stage` 选项和测试入口直接加载对应场景。
 `rdnx_startup` 定向验证加载与点击的双重条件、鼠标/触摸输入和音乐切换。
 
 设置页底部的“基础教程”按钮独立加载 `data/tutorial.json` 和 `audio/tutorial6.ogg`，不向曲库注册歌曲。

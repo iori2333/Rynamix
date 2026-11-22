@@ -1,7 +1,22 @@
+include(FetchContent)
+FetchContent_Declare(
+  rdnx_nlohmann_json_source
+  URL https://raw.githubusercontent.com/nlohmann/json/v3.12.0/single_include/nlohmann/json.hpp
+  URL_HASH SHA256=aaf127c04cb31c406e5b04a63f1ae89369fccde6d8fa7cdda1ed4f32dfc5de63
+  TLS_VERIFY TRUE
+  DOWNLOAD_NO_EXTRACT TRUE
+  SOURCE_DIR "${FETCHCONTENT_BASE_DIR}/rdnx_nlohmann_json_source-src/nlohmann"
+)
+FetchContent_MakeAvailable(rdnx_nlohmann_json_source)
+add_library(nlohmann_json INTERFACE)
+target_include_directories(nlohmann_json SYSTEM INTERFACE "${rdnx_nlohmann_json_source_SOURCE_DIR}/..")
+add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
+
+if(RDNX_THIRD_PARTY_JSON_ONLY)
+  return()
+endif()
 set(BUILD_TESTING OFF)
 
-# Replay dependencies, shared by the desktop and Android builds.
-include(FetchContent)
 FetchContent_Declare(
   rdnx_sqlite_source
   URL https://sqlite.org/2026/sqlite-amalgamation-3540100.zip
@@ -11,8 +26,8 @@ FetchContent_Declare(
 )
 FetchContent_Declare(
   rdnx_picosha2_source
-  URL https://codeload.github.com/okdshin/PicoSHA2/tar.gz/161cb3fc4170fa7a3eca9e582cebd27cc4d1fe29
-  URL_HASH SHA256=6cf473a00c98298d3ddee0aed853e3c799791f49dbc01c996ea46cb248e85802
+  URL https://codeload.github.com/okdshin/PicoSHA2/tar.gz/refs/tags/v1.0.1
+  URL_HASH SHA256=9983136544234e573fe07cc1a22fdf978ad7979043e7be2e9082f6d4991ff8a8
   TLS_VERIFY TRUE
   DOWNLOAD_EXTRACT_TIMESTAMP FALSE
   # PicoSHA2 is header-only; skip the upstream examples and tests.
@@ -49,6 +64,27 @@ set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
 add_subdirectory(sdl3 EXCLUDE_FROM_ALL)
 include(cmake/SdlVulkanWorkaround.cmake)
 
+# SDL_image decodes cover art and rasterizes the UI's SVG icons.
+set(SDLIMAGE_VENDORED ON)
+set(SDLIMAGE_STRICT ON)
+set(SDLIMAGE_DEPS_SHARED OFF)
+set(SDLIMAGE_INSTALL OFF)
+set(SDLIMAGE_SAMPLES OFF)
+set(SDLIMAGE_TESTS OFF)
+set(SDLIMAGE_BACKEND_STB OFF)
+set(SDLIMAGE_BACKEND_WIC OFF)
+set(SDLIMAGE_BACKEND_IMAGEIO OFF)
+foreach(format ANI AVIF BMP GIF JXL LBM PCX PNM QOI TGA TIF XCF XPM XV)
+  set(SDLIMAGE_${format} OFF)
+endforeach()
+foreach(format JPG PNG WEBP)
+  set(SDLIMAGE_${format} ON)
+  set(SDLIMAGE_${format}_SAVE OFF)
+endforeach()
+set(SDLIMAGE_PNG_LIBPNG OFF)
+set(SDLIMAGE_SVG ON)
+add_subdirectory(sdl3_image EXCLUDE_FROM_ALL)
+
 # ---------------------------------------------------------------- SDL3_mixer
 # Audio playback. Same SDL3 family as the rest of the program, and vendored so
 # its ogg/vorbis path needs nothing installed. Songs use OGG and hit sounds use WAV; the
@@ -68,14 +104,6 @@ if(OHOS)
   set(SDLMIXER_VORBIS_VORBISFILE_SHARED OFF CACHE BOOL "" FORCE)
 endif()
 add_subdirectory(sdl3_mixer EXCLUDE_FROM_ALL)
-
-add_library(nlohmann_json INTERFACE)
-target_include_directories(nlohmann_json INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/nlohmann/include)
-add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
-
-add_library(glm INTERFACE)
-target_include_directories(glm SYSTEM INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/glm)
-add_library(glm::glm ALIAS glm)
 
 add_library(imgui STATIC
   ${CMAKE_CURRENT_SOURCE_DIR}/imgui/imgui.cpp

@@ -31,18 +31,11 @@ void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
                          &value.a);
     return value;
   };
-  app.screenshot(
-      (std::filesystem::temp_directory_path() / "rynamix-pause-playing.png")
-          .string(),
-      1);
   const auto bright = pixel(800, 690);
   click(app, 640, 48);
   expect(!app.state().playing, "pause button pauses playback");
   const double paused = app.state().audio.position();
-  app.screenshot(
-      (std::filesystem::temp_directory_path() / "rynamix-pause-paused.png")
-          .string(),
-      1);
+  app.runFor(0);
   const auto dim = pixel(800, 690);
   expect(dim.r + dim.g + dim.b < bright.r + bright.g + bright.b,
          "pause dims the whole picture");
@@ -84,10 +77,6 @@ void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
   }
   app.shutdown();
   std::filesystem::remove(settingsFile);
-  std::filesystem::remove(std::filesystem::temp_directory_path() /
-                          "rynamix-pause-playing.png");
-  std::filesystem::remove(std::filesystem::temp_directory_path() /
-                          "rynamix-pause-paused.png");
   std::println("pause controls, dimming and clean ending checks passed");
   return;
 }

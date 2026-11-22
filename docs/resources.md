@@ -10,7 +10,7 @@ auto stream = resources().open(gameAssets / "audio" / "result.ogg");
 
 `read()` 读取一个资源的字节，`open()` 返回拥有句柄的 `ResourceStream`，支持读取、长度查询和定位。
 图片、字体与 JSON 使用字节接口；音乐及打击音使用 `MIX_LoadAudio_IO`。
-设置文件和截图使用平台文件接口，存储在资源命名空间之外。
+设置文件使用平台文件接口，存储在资源命名空间之外。
 
 ## 挂载
 

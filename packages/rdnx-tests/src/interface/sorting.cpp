@@ -31,7 +31,6 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
   click(app, 412, 66);
   expect(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId),
          "sort button opens the four-choice popup");
-  app.screenshot("menu-sort-popup.png", 1);
   click(app, 470, 213, true);
   expect(app.stage() == 0 && app.state().audio.isLooping() &&
              app.state().audio.position() > position,

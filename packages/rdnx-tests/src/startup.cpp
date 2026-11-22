@@ -38,7 +38,6 @@ int main() try {
              "loaded content waits for user input");
       expect(app.state().audio.position() > .2 && app.state().audio.isLooping(),
              "intro keeps playing until the user activates the screen");
-      expect(app.screenshot("startup-ready.png"), "startup image is captured");
     }
     SDL_Event input{};
     if (earlyClick) {

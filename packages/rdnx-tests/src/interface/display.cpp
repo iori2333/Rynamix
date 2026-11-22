@@ -125,7 +125,6 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   wheel.wheel.y = -16;
   SDL_PushEvent(&wheel);
   app.runFor(.2);
-  app.screenshot("settings-audio-titles.png", 1);
   click(app, 300, 492, true);
   const float hitVolume = app.state().settings.hitSoundVolume;
   expect(hitVolume > .15f && hitVolume < .3f,

@@ -451,7 +451,7 @@ FAILED 淡出结束后立即结算并保持静音，不播放结算 BGM；未判
 动画素材通过 `uv pip install --python .venv/Scripts/python.exe numpy scipy` 安装提取依赖后，运行 `tools/extract/extract_endings.py` 导出。
 计分沿用三项权重和原版分项截断，评级按原版严格大于阈值计算；评级采用原 grade 字母、GradeLight 光束贴图及对应粒子参数。
 正常结算循环播放原 `bgm/result.ogg`，共用全局音量；鼠标或触摸可重试、返回选曲。
-`--song 25 --stage 3 --shot result.png --frames 50` 可生成该谱面的完整结算预览，并可叠加 `--auto` 参数。
+`--song 25 --stage 3` 可打开该谱面的结算预览，并可叠加 `--auto` 参数。
 
 手动游玩达到 CLEARED、FULL COMBO 或 ALL PERFECT 后自动保存回放。每首歌的每个难度独立保留分数最高的五条，同分时保留较新的记录。选曲页的开始按钮左侧是当前难度的回放入口，列表按分数排列并显示游玩时间。曲目信息左下角显示有记录难度的评级和最高分，点击可查看 Perfect、Good、Miss 数。回放从头播放原局输入，游玩和结算分别在右下角和右上角显示 REPLAY。
 
@@ -472,8 +472,8 @@ GUI 使用由 submodule 管理的 [Dear ImGui](https://github.com/ocornut/imgui)
 可用 `--size 960x540` 设置窗口大小，`--fps 120` 临时指定帧率。
 移动端构建工程位于 `android/` 和 `harmonyos/`。HarmonyOS 面向 API 26.0.0 的 ARM64 手机和平板，构建与真机调试步骤见 [开发文档](docs/development.md#harmonyos-手机和平板)。
 
-实现与反编译对应关系见 [docs/layout.md](docs/layout.md)。JSON 使用由 submodule 管理的
-[nlohmann/json](https://github.com/nlohmann/json)，
+实现与反编译对应关系见 [docs/layout.md](docs/layout.md)。JSON 使用由 CMake 获取的
+[nlohmann/json 单头文件](https://github.com/nlohmann/json)，
 音频使用 SDL3_mixer，文字与控件统一使用 Dear ImGui，绘制使用 SDL3。
 
 少量代表谱面与音频功能验证：

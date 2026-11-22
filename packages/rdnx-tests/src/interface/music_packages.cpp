@@ -54,7 +54,6 @@ void runMusicPackages(dnx::App &app,
   click(app, 200, 120);
   expect(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId),
          "package control opens the grouped package popup");
-  app.screenshot("music-package-menu.png", 1);
   click(app, 200, 214);
   expect(app.state().settings.librarySelection.filter == MusicFilter::BuiltIn,
          "the general built-in option selects all built-in packages");
@@ -137,7 +136,6 @@ void runStandaloneSongs(dnx::App &app,
              app.state().library.songKey(song) == "same-song-id",
          "standalone selection retains the unqualified song ID");
   app.setStage(0);
-  app.screenshot("standalone-songs.png");
   const auto selected = app.state().settings.librarySelection;
   app.shutdown();
   App reopened;

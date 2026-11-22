@@ -50,6 +50,7 @@ bundles/
 ## song.json
 
 歌曲定义包括 `id`、`name`、`author`、`genre`、`defaultOrder`、`charts`，以及 `cover`、`audio`、`preview`、`bpm`、`duration`。
+`cover` 可引用 PNG、JPEG 和 WebP 文件。
 媒体路径相对于歌曲目录；`charts` 中每项保留 `file`、`id`、`difficulty` 和 `level`。
 
 五个媒体字段可以分别使用单值或数组。单值及单元素数组由全部谱面共用；多个值必须与 `charts` 等长，按下标对应。

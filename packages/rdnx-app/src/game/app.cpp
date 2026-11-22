@@ -737,20 +737,6 @@ void App::runLoop(std::optional<double> seconds) {
 void App::run() { runLoop(std::nullopt); }
 void App::runFor(double seconds) { runLoop(seconds); }
 
-bool App::screenshot(const std::string &outPath,
-                     int frames) { // Let the stage settle (covers decode, lists
-                                   // lay out) before grabbing.
-  for (int i = 0; i < frames; ++i) {
-    SDL_PumpEvents();
-    step(1.0 / 60.0);
-    drawFrame();
-    // No endFrame(): the backbuffer must still hold the frame for reading.
-  }
-  bool ok = state_.render.saveScreenshot(outPath);
-  state_.render.endFrame();
-  return ok;
-}
-
 void App::shutdown() {
   if (select_ && state_.libraryLoaded && stage_ != 4) {
     auto saved = ViewerSettings::load(settingsPath_);

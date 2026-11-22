@@ -1,25 +1,16 @@
 #include "dnx/render.h"
 
-#include "dnx/pathutil.h"
-#include "dnx/platform.h"
 #include "dnx/print.h"
 
+#include <SDL3_image/SDL_image.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdlib>
 #include <memory>
 #include <numbers>
 #include <stdexcept>
 #include <string>
 #include <vector>
-
-#define STB_IMAGE_IMPLEMENTATION
-#define STBI_ONLY_PNG
-#include "stb_image.h"
-
-#define STB_IMAGE_WRITE_IMPLEMENTATION
-#include "stb_image_write.h"
 
 namespace dnx {
 
@@ -202,44 +193,6 @@ void Renderer::fillRect(float x, float y, float w, float h, Color c) {
   SDL_RenderFillRect(ren_, &r);
 }
 
-bool Renderer::saveScreenshot(const std::string &path) {
-  int w = 0, h = 0;
-  if (!SDL_GetRenderOutputSize(ren_, &w, &h) || w <= 0 || h <= 0) {
-    return false;
-  }
-
-  // The renderer's backbuffer is the real pixel grid, which may differ from the
-  // logical 1280x720 when the window has been resized or letterboxed.
-  SDL_SetRenderLogicalPresentation(ren_, 0, 0,
-                                   SDL_LOGICAL_PRESENTATION_DISABLED);
-  SDL_Surface *surf = SDL_RenderReadPixels(ren_, nullptr);
-  SDL_SetRenderLogicalPresentation(ren_, lw_, lh_,
-                                   SDL_LOGICAL_PRESENTATION_LETTERBOX);
-  if (!surf) {
-    dnx::println(stderr, "SDL_RenderReadPixels: {}", SDL_GetError());
-    return false;
-  }
-
-  SDL_Surface *rgba = SDL_ConvertSurface(surf, SDL_PIXELFORMAT_RGBA32);
-  SDL_DestroySurface(surf);
-  if (!rgba) {
-    return false;
-  }
-
-  int pngSize = 0;
-  const std::unique_ptr<unsigned char, decltype(&std::free)> png(
-      stbi_write_png_to_mem(static_cast<const unsigned char *>(rgba->pixels),
-                            rgba->pitch, rgba->w, rgba->h, 4, &pngSize),
-      std::free);
-  SDL_DestroySurface(rgba);
-  if (!png) {
-    return false;
-  }
-  platform::writeFile(pathFromUtf8(path),
-                      {png.get(), static_cast<std::size_t>(pngSize)});
-  return true;
-}
-
 Texture Renderer::loadImage(const ResourceId &file) {
   // Cache identity is the resource URI, independent of its mounted source.
   const std::string key = file.uri();
@@ -261,24 +214,23 @@ Texture Renderer::loadImage(const ResourceId &file) {
 }
 
 Texture Renderer::createImage(const ResourceId &file) {
-  const auto bytes = resources().read(file);
-  Texture texture;
-  int channels = 0;
-  const std::unique_ptr<stbi_uc, decltype(&stbi_image_free)> pixels(
-      stbi_load_from_memory(reinterpret_cast<const stbi_uc *>(bytes.data()),
-                            static_cast<int>(bytes.size()), &texture.w,
-                            &texture.h, &channels, 4),
-      stbi_image_free);
-  if (!pixels) {
-    throw std::runtime_error(file.uri() + ": " + stbi_failure_reason());
+  auto stream = resources().open(file);
+  const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
+      IMG_Load_IO(stream.get(), false), SDL_DestroySurface);
+  if (!surface) {
+    throw std::runtime_error(file.uri() + ": " + SDL_GetError());
   }
-  texture.tex =
-      SDL_CreateTexture(ren_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC,
-                        texture.w, texture.h);
-  if (!texture.tex) {
+  return createTexture(*surface);
+}
+
+Texture Renderer::createTexture(SDL_Surface &surface) {
+  Texture texture;
+  texture.tex = SDL_CreateTextureFromSurface(ren_, &surface);
+  if (!texture.valid()) {
     throw std::runtime_error(SDL_GetError());
   }
-  SDL_UpdateTexture(texture.tex, nullptr, pixels.get(), texture.w * 4);
+  texture.w = surface.w;
+  texture.h = surface.h;
   SDL_SetTextureBlendMode(texture.tex, SDL_BLENDMODE_BLEND);
   SDL_SetTextureScaleMode(texture.tex, SDL_SCALEMODE_LINEAR);
   return texture;

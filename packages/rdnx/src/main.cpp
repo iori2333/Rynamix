@@ -19,7 +19,6 @@ struct Options {
   dnx::ResourceId libraryIndex{"packages/index.json"};
   std::optional<std::string> assetSource;
   std::optional<std::filesystem::path> musicPackages;
-  std::string shot;
   int stage = -1;
   bool bleed = false;
   bool mirror = false;
@@ -32,7 +31,6 @@ struct Options {
   int chart = 0;
   std::optional<dnx::FrameMode> frameMode;
   std::optional<double> bars;
-  int frames = 3;
   std::optional<double> runSeconds; // headless: run the real loop for N s
 };
 
@@ -45,19 +43,17 @@ void usage() {
       "packages/index.json)\n"
       "  --assets SOURCE      resource directory or .rpak archive\n"
       "  --packages DIR       external music package directory\n"
-      "  --shot FILE          render one frame to PNG and exit\n"
       "  --stage N            0 = song select, 1 = gameplay, 2 = settings, 3 = "
       "results, 4 = startup\n"
       "  --song N             song index in the library index\n"
       "  --chart N            chart index within that song\n"
-      "  --bars T             seek gameplay to bar T before the screenshot\n"
+      "  --bars T             start gameplay at bar T\n"
       "  --result MODE        developer ending: ap, fc, cleared, failed\n"
       "  --direct-result      skip the developer ending animation\n"
       "  --auto MODE          off, l, r, lr or full\n"
       "  --narrow MODE        off, 75 or 50 percent note width\n"
       "  --mirror             enable Mirror mode\n"
       "  --bleed              enable Bleed mode\n"
-      "  --frames N           frames to settle before the shot (default 3)\n"
       "  --size WIDTHxHEIGHT   window dimensions\n"
       "  --fps MODE           unlimited, 120, 60, vsync\n"
       "  --run SECONDS        run the real loop for N seconds, printing the\n"
@@ -100,8 +96,6 @@ Options parseArgs(int argc, char **argv) {
       o.assetSource = next("--assets");
     } else if (a == "--packages") {
       o.musicPackages = dnx::pathFromUtf8(next("--packages"));
-    } else if (a == "--shot") {
-      o.shot = next("--shot");
     } else if (a == "--stage") {
       o.stage = toInt(next("--stage"), "--stage");
     } else if (a == "--song") {
@@ -110,8 +104,6 @@ Options parseArgs(int argc, char **argv) {
       o.chart = toInt(next("--chart"), "--chart");
     } else if (a == "--bars") {
       o.bars = toDouble(next("--bars"), "--bars");
-    } else if (a == "--frames") {
-      o.frames = toInt(next("--frames"), "--frames");
     } else if (a == "--size") {
       const auto dimensions = next("--size");
       const auto separator = dimensions.find('x');
@@ -161,8 +153,8 @@ int main(int argc, char **argv) try {
     dnx::resources().useSource(dnx::pathFromUtf8(*opt.assetSource));
   }
   dnx::App app;
-  const bool startup = opt.stage == 4 || (opt.stage < 0 && opt.song < 0 &&
-                                          opt.shot.empty() && !opt.result);
+  const bool startup =
+      opt.stage == 4 || (opt.stage < 0 && opt.song < 0 && !opt.result);
   if (!app.init(opt.libraryIndex, {}, opt.musicPackages,
                 startup ? dnx::StartupMode::Interactive
                         : dnx::StartupMode::Direct)) {
@@ -191,50 +183,12 @@ int main(int argc, char **argv) try {
     app.setFrameMode(*opt.frameMode, false);
   }
 
-  if (opt.runSeconds) {
-    if (opt.song < 0) {
-      if (!startup) {
-        app.setStage(opt.stage >= 0 ? opt.stage : 0);
-      }
-      if (opt.result) {
-        app.previewResult(*opt.result, opt.directResult);
-      }
-      app.runFor(*opt.runSeconds);
-      if (!opt.shot.empty()) {
-        app.screenshot(opt.shot, opt.frames);
-      }
-      app.shutdown();
-      return 0;
-    }
-    app.state().currentSong = opt.song;
-    app.state().currentChart = opt.chart;
-    if (!app.loadChartAt(opt.song, opt.chart)) {
-      die(std::format("failed to load song {} chart {}", opt.song, opt.chart));
-    }
-    app.setStage(1);
-    app.state().playing = true;
-    if (opt.bars) {
-      app.seekBars(*opt.bars);
-    }
-    app.state().audio.play();
-    if (opt.result) {
-      app.previewResult(*opt.result, opt.directResult);
-    }
-    app.runFor(*opt.runSeconds);
-    if (!opt.shot.empty()) {
-      app.screenshot(opt.shot, opt.frames);
-    }
-    app.shutdown();
-    return 0;
-  }
-
-  if (!opt.shot.empty()) {
+  if (!startup) {
     const int stage = opt.stage >= 0 ? opt.stage : (opt.song >= 0 ? 1 : 0);
-    if (opt.song >= 0) {
-      app.state().currentSong = opt.song;
-      app.state().currentChart = opt.chart;
-      if (!app.loadChartAt(opt.song, opt.chart)) {
-        dnx::println(stderr, "failed to load song {} chart {}", opt.song,
+    if (opt.song >= 0 || stage == 1 || stage == 3) {
+      const int song = opt.song >= 0 ? opt.song : 0;
+      if (!app.loadChartAt(song, opt.chart)) {
+        dnx::println(stderr, "failed to load song {} chart {}", song,
                      opt.chart);
         app.shutdown();
         return 1;
@@ -248,27 +202,25 @@ int main(int argc, char **argv) try {
       app.seekBars(app.state().chart.lastNoteTime() + app.state().windows.miss +
                    1);
     }
-    if (stage != 4) {
-      app.setStage(stage);
-    }
-    if (opt.bars) {
-      app.seekBars(*opt.bars);
+    app.setStage(stage);
+    if (stage == 1) {
+      if (opt.bars) {
+        app.seekBars(*opt.bars);
+      }
+      app.state().playing = true;
+      app.state().audio.play();
     }
 
     if (opt.result) {
       app.previewResult(*opt.result, opt.directResult);
     }
-    const bool ok = app.screenshot(opt.shot, opt.frames);
-    if (ok) {
-      dnx::println(stderr, "wrote {}", opt.shot);
-    } else {
-      dnx::println(stderr, "screenshot failed: {}", opt.shot);
-    }
-    app.shutdown();
-    return ok ? 0 : 1;
   }
 
-  app.run();
+  if (opt.runSeconds) {
+    app.runFor(*opt.runSeconds);
+  } else {
+    app.run();
+  }
   app.shutdown();
   return 0;
 }

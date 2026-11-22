@@ -40,7 +40,6 @@ add_library(rdnx-app STATIC
   src/render/ui_widgets.cpp
 )
 target_include_directories(rdnx-app PUBLIC include)
-target_include_directories(rdnx-app PRIVATE "${PROJECT_SOURCE_DIR}/third_party/stb")
 target_link_libraries(rdnx-app PUBLIC
   Threads::Threads
   rdnx-platform
@@ -48,5 +47,5 @@ target_link_libraries(rdnx-app PUBLIC
   SDL3_mixer::SDL3_mixer
   imgui
 )
-target_link_libraries(rdnx-app PRIVATE rdnx_sqlite rdnx_picosha2)
+target_link_libraries(rdnx-app PRIVATE rdnx_sqlite rdnx_picosha2 SDL3_image::SDL3_image)
 rdnx_target_defaults(rdnx-app)

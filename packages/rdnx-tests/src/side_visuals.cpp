@@ -111,9 +111,6 @@ int main() try {
              "a missed hold release remains visible while its fade runs");
       judgments = {};
     }
-    judgments[0] = {Judgment::Miss, 2.3125};
-    energy(NoteSide::Right, 2.5);
-    renderer.saveScreenshot("side-hold-miss-half.png");
     FieldRenderer field;
     field.load(renderer);
     Chart chart;
@@ -143,7 +140,6 @@ int main() try {
            "Mixer warning toggles both the line tint and outside shade");
     expect(pixel(73) < lit && pixel(20) < outside,
            "Pad warning mirrors the same line and shade animation");
-    renderer.saveScreenshot("side-warning-dark-step.png");
   }
   renderer.shutdown();
   SDL_Quit();
