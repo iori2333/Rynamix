@@ -155,9 +155,7 @@ Invaded 使用原始曲线、碰撞体、导弹预制体和烟迹参数，在 Al
 
 | 场景 | 仍需实现 |
 | --- | --- |
-| Azure Snow Land、No Remorse、System Interior、The Truth Never Spoken | 四首共用 `DNX_RabiBGAMainController`，原始逻辑在运行时生成地形、角色行进、敌人、碰撞和 BOSS 状态。出片需要可执行原场景的环境或单独录制的纯 BGA。 |
-
-已有纯 BGA 录像可用 `tools/bga/import_video.py --song <曲目ID> --input <录像> --start <音乐起点秒数>` 导入。工具按歌曲时长截取并导出 720p60 HEVC Main 10，同一首歌的各难度共享一份视频。再用 `tools/assets/install_bga.py --song <曲目ID>` 更新曲包。
+| Azure Snow Land、No Remorse、System Interior、The Truth Never Spoken | 四首共用 `DNX_RabiBGAMainController`。离线渲染需要推进行进、地形生成、碰撞、敌人和 BOSS 状态。 |
 
 转换阶段会移除原版常驻、半透明的全屏黑色亮度遮罩，统一使用游戏背景设置控制压暗程度；动态黑场、颜色动画、实心背景和局部图形保留。`bga_dimming.py` 只处理导出数据，运行时不检测素材内容。
 
