@@ -27,6 +27,29 @@ void near(double actual, double expected, double tolerance,
           const char *message) {
   check(std::abs(actual - expected) < tolerance, message);
 }
+void chordHighlights() {
+  using enum dnx::NoteType;
+  dnx::Chart chart;
+  chart.leftRegion = chart.rightRegion = dnx::RegionType::Pad;
+  chart.notes = {{0, Tap, 1, 0, 1},     {1, Tap, 1, 4, 1},
+                 {2, Tap, 1, 2, 1},     {3, Chain, 4, 3, 1},
+                 {4, Tap, 5.001f, 1, 1}, {5, Sub, 6, 0, 1}};
+  chart.notesLeft = {{0, Tap, 1, 4},   {1, Hold, 2, 0}, {2, Chain, 3},
+                     {3, Tap, 4},      {4, Tap, 5},     {5, Tap, 6},
+                     {6, Hold, 1, 1},  {7, Tap, 2, 3}};
+  chart.notesRight = {{0, Tap, 1, 1}, {1, Tap, 2, 3, .5f}, {2, Tap, 3},
+                      {3, Chain, 4},  {4, Sub, 5},         {5, Tap, 2, 2, 2}};
+  const auto [bottom, left, right] = dnx::chordHighlights(chart);
+  check(bottom == std::vector<std::uint8_t>{1, 1, 0, 0, 0, 0},
+        "Each side highlights only the nearest simultaneous bottom head");
+  check(left == std::vector<std::uint8_t>{1, 0, 0, 0, 0, 0, 0, 1} &&
+            right == std::vector<std::uint8_t>{1, 0, 0, 0, 0, 1},
+        "Each side chooses the head whose upper edge is highest");
+  chart.rightRegion = dnx::RegionType::None;
+  const auto oneSide = dnx::chordHighlights(chart);
+  check(!oneSide[0][1] && !oneSide[1][7] && oneSide[1][0] && oneSide[2].empty(),
+        "One active side still chooses its highest head for a bottom chord");
+}
 void geometry() {
   dnx::Layout layout;
   layout.load(dnx::gameAssets / "data" / "layout.json");
@@ -258,6 +281,10 @@ void corpus() {
 }
 } // namespace
 int main(int argc, char **argv) try {
+  if (argc == 2 && std::string_view(argv[1]) == "--chords") {
+    chordHighlights();
+    return 0;
+  }
   if (argc == 2 && std::string_view(argv[1]) == "--preview") {
     previewAudio();
     return 0;

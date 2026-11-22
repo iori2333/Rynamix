@@ -160,6 +160,10 @@ void SettingsStage::drawDisplaySettings(App &app) {
     }
     ImGui::PopID();
   }
+  ImGui::TextUnformatted("异侧多押提示");
+  toggle(app, "chordHighlight", st.settings.chordHighlight);
+  ImGui::TextUnformatted("CHAIN 中间图案");
+  toggle(app, "chainCenterPattern", st.settings.chainCenterPattern);
   ImGui::TextUnformatted("渲染后端");
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   const bool automaticBackend = st.settings.rendererBackend == "auto";

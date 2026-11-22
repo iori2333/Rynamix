@@ -40,7 +40,9 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("gameplayBackgroundTransparency", 169.f / 255),
           data.value("hitSoundVolume", .5f),
           data.value("gameOptions", GameOptions{}),
-          data.value("librarySelection", LibrarySelection{})};
+          data.value("librarySelection", LibrarySelection{}),
+          data.value("chordHighlight", false),
+          data.value("chainCenterPattern", true)};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
@@ -53,7 +55,9 @@ void ViewerSettings::save(const std::filesystem::path &file) const {
                                     gameplayBackgroundTransparency},
                                    {"hitSoundVolume", hitSoundVolume},
                                    {"gameOptions", gameOptions},
-                                   {"librarySelection", librarySelection}}
+                                   {"librarySelection", librarySelection},
+                                   {"chordHighlight", chordHighlight},
+                                   {"chainCenterPattern", chainCenterPattern}}
                         .dump(2) +
                     '\n';
   platform::writeFile(

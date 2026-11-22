@@ -1,9 +1,12 @@
 #pragma once
 #include "dnx/model.h"
+#include <array>
 #include <span>
 
 namespace dnx {
 enum class NoteSide { Center, Left, Right };
+using ChordHighlights = std::array<std::vector<std::uint8_t>, 3>;
+ChordHighlights chordHighlights(const Chart &chart);
 struct Point {
   float x, y;
 };

@@ -53,6 +53,7 @@ target_compile_definitions(rdnx-test-regression PRIVATE
 add_test(NAME viewer_preview_audio COMMAND rdnx-test-regression --preview)
 add_test(NAME viewer_timing COMMAND rdnx-test-regression --timing)
 add_test(NAME viewer_scroll COMMAND rdnx-test-regression --scroll)
+add_test(NAME rdnx_chord_highlights COMMAND rdnx-test-regression --chords)
 
 set_tests_properties(
   viewer_side_visuals viewer_scene_transition

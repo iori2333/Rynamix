@@ -44,6 +44,7 @@ private:
   GameplayHud hud_;
   GameplayEnding ending_;
   JudgmentRun judgments_;
+  ChordHighlights chordHighlights_;
   std::vector<HoldState> holds_;
   std::array<std::optional<PointerInput::Id>, 2> mixerPointers_;
   bool hudLoaded_ = false;

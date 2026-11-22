@@ -1,23 +1,29 @@
 #include "dnx/note_renderer.h"
 #include "dnx/resources.h"
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 namespace dnx {
 namespace {
 // Coordinates here are note-local: X spans the note, Y follows its travel axis.
+SDL_FPoint screenNotePoint(Point origin, NoteSide side, float scale, float x,
+                           float y) {
+  Point p = side == NoteSide::Center ? Point{origin.x + x, origin.y + y}
+                                     : Point{origin.x - y, origin.y + x};
+  if (side == NoteSide::Left) {
+    p.x = -p.x;
+  }
+  return {(p.x + 960.f) * scale, (540.f - p.y) * scale};
+}
+
 void sprite(Renderer &renderer, const Texture &texture, Point origin,
             NoteSide side, float x, float y, float width, float height,
             float pivotY = .5f, SDL_FRect uv = {0, 0, 1, 1},
             SDL_FColor tint = {1, 1, 1, 1}) {
   const float scale = static_cast<float>(renderer.logicalH()) / 1080.f;
   auto screen = [&](float dx, float dy) {
-    Point p = side == NoteSide::Center ? Point{origin.x + dx, origin.y + dy}
-                                       : Point{origin.x - dy, origin.y + dx};
-    if (side == NoteSide::Left) {
-      p.x = -p.x;
-    }
-    return SDL_FPoint{(p.x + 960.f) * scale, (540.f - p.y) * scale};
+    return screenNotePoint(origin, side, scale, dx, dy);
   };
   const float top = y + height * (1.f - pivotY);
   const float bottom = y - height * pivotY;
@@ -32,27 +38,42 @@ void sprite(Renderer &renderer, const Texture &texture, Point origin,
                      vertices.size(), indices.data(), indices.size());
 }
 } // namespace
-void NoteRenderer::load(Renderer &renderer) {
-  auto load = [&](std::string_view name) {
-    return renderer.loadImage((gameAssets / "images/hud") / name);
+void NoteRenderer::load(Renderer &renderer, bool chordCue) {
+  const auto root = gameAssets / "images/hud";
+  const auto load = [&](std::string_view name) {
+    return renderer.loadImage(root / name);
   };
-  holdPattern_ = load("_mp_notes_hold_pattern.png");
-  tap_[0] = load("_mp_noteN_l.png");
-  tap_[1] = load("_mp_noteN_m.png");
-  tap_[2] = load("_mp_noteN_r.png");
-  chain_[0] = load("_mp_noteC_l.png");
-  chain_[1] = load("_mp_noteC_lm.png");
-  chain_[2] = load("_mp_noteC_c.png");
-  chain_[3] = load("_mp_noteC_r.png");
-  for (int i : {0, 1, 2, 3, 5, 6, 7, 8}) {
-    hold_[i] = load(std::format("_mp_noteH_{}.png", i + 1));
+  if (!holdPattern_.valid()) {
+    holdPattern_ = load("_mp_notes_hold_pattern.png");
+    tap_[0] = load("_mp_noteN_l.png");
+    tap_[1] = load("_mp_noteN_m.png");
+    tap_[2] = load("_mp_noteN_r.png");
+    chain_[0] = load("_mp_noteC_l.png");
+    chain_[1] = load("_mp_noteC_lm.png");
+    chain_[2] = load("_mp_noteC_c.png");
+    chain_[3] = load("_mp_noteC_r.png");
+    for (int i : {0, 1, 2, 3, 5, 6, 7, 8}) {
+      hold_[i] = load(std::format("_mp_noteH_{}.png", i + 1));
+    }
+  }
+  if (chordCue && !holdChordFill_.valid()) {
+    tapChord_[0] = load("_mp_noteN_l_chord.png");
+    tapChord_[1] = load("_mp_noteN_m_chord.png");
+    tapChord_[2] = load("_mp_noteN_r_chord.png");
+    constexpr std::array chordParts{1, 2, 3, 4, 6};
+    for (std::size_t i = 0; i < chordParts.size(); ++i) {
+      holdChord_[i] = load(std::format("_mp_noteH_{}_chord.png", chordParts[i]));
+    }
+    holdChordFill_ = load("_mp_notes_hold_chord_fill.png");
   }
 }
 void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
                         NoteSide side, const Layout &layout, double now,
                         float perfectWindow, float dropSpeed, float barPerMin,
                         std::span<const NoteJudgment> judgments,
-                        NoteLayer layer, double playbackRate, bool accel) const {
+                        NoteLayer layer, double playbackRate, bool accel,
+                        bool chainCenterPattern,
+                        std::span<const std::uint8_t> highlights) const {
   if (notes.empty()) {
     return;
   }
@@ -69,7 +90,8 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
     if (note.type == NoteType::Sub || note.type == NoteType::Bar) {
       continue;
     }
-    const auto result = judgments[&note - notes.data()].result;
+    const auto index = static_cast<std::size_t>(&note - notes.data());
+    const auto result = judgments[index].result;
     const bool hit = result && *result != Judgment::Miss;
     if ((note.type == NoteType::Hold) != hold) {
       continue;
@@ -88,7 +110,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
     if (hold) {
       const auto &tailState = judgments[tail - notes.begin()];
       if (result == Judgment::Miss) {
-        holdMiss = &judgments[&note - notes.data()];
+        holdMiss = &judgments[index];
       } else if (tailState.result == Judgment::Miss) {
         holdMiss = &tailState;
       }
@@ -139,6 +161,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
       sprite(renderer, tex, origin, side, x, y, w, h, pivot, {0, 0, 1, 1},
              {1, 1, 1, opacity});
     };
+    const bool highlighted = !highlights.empty() && highlights[index] && !result;
     if (hold) {
       const auto back = movement.at(tail->time, now, perfectWindow);
       const bool holding = hit;
@@ -154,25 +177,53 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
       SDL_SetRenderTextureAddressMode(renderer.handle(),
                                       SDL_TEXTURE_ADDRESS_CLAMP,
                                       SDL_TEXTURE_ADDRESS_CLAMP);
-      draw(hold_[3], 0, 28.f + frameHeight / 2.f, 37, frameHeight);
-      draw(hold_[5], width - 37.f, 28.f + frameHeight / 2.f, 37, frameHeight);
+      constexpr float railStart = 28.f;
+      constexpr float chordLength = 180.f;
+      if (highlighted && width > 37.f) {
+        const float fillHeight = std::min(distance, chordLength);
+        draw(holdChordFill_, 18.5f, fillHeight * .5f, width - 37.f,
+             fillHeight);
+      }
+      const float accentHeight =
+          highlighted ? std::min(frameHeight, chordLength - railStart) : 0.f;
+      const float remaining = frameHeight - accentHeight;
+      const auto drawRail = [&](const Texture &base, const Texture &accent,
+                                float x) {
+        if (accentHeight > 0) {
+          draw(accent, x, railStart + accentHeight * .5f, 37, accentHeight);
+        }
+        if (remaining > 0) {
+          draw(base, x, railStart + accentHeight + remaining * .5f, 37,
+               remaining);
+        }
+      };
+      drawRail(hold_[3], holdChord_[3], 0);
+      drawRail(hold_[5], holdChord_[4], width - 37.f);
       draw(hold_[6], 0, distance, 37, 57, .7f);
       draw(hold_[7], 37, distance, width - 74.f, 57, .7f);
       draw(hold_[8], width - 37.f, distance, 37, 57, .7f);
-      draw(hold_[0], 0, 0, 37, 56);
-      draw(hold_[1], 37, 0, width - 74.f, 56);
-      draw(hold_[2], width - 37.f, 0, 37, 56);
+      draw(highlighted ? holdChord_[0] : hold_[0], 0, 0, 37, 56);
+      draw(highlighted ? holdChord_[1] : hold_[1], 37, 0, width - 74.f, 56);
+      draw(highlighted ? holdChord_[2] : hold_[2], width - 37.f, 0, 37, 56);
     } else if (note.type == NoteType::Chain) {
-      const float half = width / 2.f;
-      draw(chain_[0], 0, 0, 20, 33);
-      draw(chain_[1], 20, 0, half - 60.f, 33);
-      draw(chain_[1], half + 40.f, 0, half - 60.f, 33);
-      draw(chain_[3], width - 20.f, 0, 20, 33);
-      draw(chain_[2], half - 40.f, 0, 80, 78);
+      const float cap = chainCenterPattern ? 20.f : std::min(20.f, width * .5f);
+      draw(chain_[0], 0, 0, cap, 33);
+      if (chainCenterPattern) {
+        const float half = width * .5f;
+        draw(chain_[1], cap, 0, half - 60.f, 33);
+        draw(chain_[1], half + 40.f, 0, half - 60.f, 33);
+      } else if (width > 2 * cap) {
+        draw(chain_[1], cap, 0, width - 2 * cap, 33);
+      }
+      draw(chain_[3], width - cap, 0, cap, 33);
+      if (chainCenterPattern) {
+        draw(chain_[2], width * .5f - 40.f, 0, 80, 78);
+      }
     } else {
-      draw(tap_[0], 0, 0, 40, 48);
-      draw(tap_[1], 40, 0, width - 80.f, 48);
-      draw(tap_[2], width - 40.f, 0, 40, 48);
+      const auto &tap = highlighted ? tapChord_ : tap_;
+      draw(tap[0], 0, 0, 40, 48);
+      draw(tap[1], 40, 0, width - 80.f, 48);
+      draw(tap[2], width - 40.f, 0, 40, 48);
     }
   }
 }

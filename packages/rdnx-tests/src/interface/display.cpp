@@ -2,6 +2,7 @@
 #include "dnx/field_renderer.h"
 #include "dnx/gameplay_ending.h"
 #include "dnx/hit_effects.h"
+#include "dnx/note_renderer.h"
 #include "dnx/stage_results.h"
 #include "dnx/ui.h"
 #include "scenarios.h"
@@ -110,6 +111,7 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   saved = ViewerSettings::load(settingsFile);
   expect(saved.apFcIndicator && saved.particleDetail == ParticleDetail::More,
          "restore defaults resets both display options");
+  expect(saved.chainCenterPattern, "Chain center artwork is enabled by default");
   SDL_Event motion{};
   motion.type = SDL_EVENT_MOUSE_MOTION;
   motion.motion.windowID =
@@ -171,6 +173,60 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(good[1] > 0 && good[0] == 0 && good[2] == 0 &&
              miss == std::array<Uint8, 3>{0, 0, 0},
          "enabled indicator colors Good and suppresses Miss");
+
+  NoteRenderer noteRenderer;
+  noteRenderer.load(state.render, true);
+  const std::array hold{Note{0, NoteType::Hold, 2, 2, 1, 1},
+                        Note{1, NoteType::Sub, 3, 2, 1, -1}};
+  const std::array<NoteJudgment, 2> pending{};
+  const std::array<std::uint8_t, 2> highlight{1, 0};
+  using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
+  const auto renderNotes = [&](std::span<const Note> notes, NoteLayer layer,
+                               bool chainCenterPattern,
+                               std::span<const std::uint8_t> hints = {}) {
+    state.render.beginFrame(Color::rgb(0, 0, 0));
+    noteRenderer.draw(state.render, notes, NoteSide::Center, state.layout, 2,
+                      .04f, .75f, 45, std::span(pending).first(notes.size()),
+                      layer, 1, false, chainCenterPattern, hints);
+    return Surface(SDL_RenderReadPixels(state.render.handle(), nullptr),
+                   SDL_DestroySurface);
+  };
+  const auto regularHold = renderNotes(hold, NoteLayer::Hold, true);
+  const auto chordHold = renderNotes(hold, NoteLayer::Hold, true, highlight);
+  expect(bool(regularHold) && bool(chordHold), "Both Hold materials render");
+  const float x =
+      noteStart(hold.front(), NoteSide::Center, state.layout.pianoWidth());
+  const float y = state.layout.movement("PianoNoteHold/FrontNote").end.y;
+  const float scale = state.render.logicalH() / 1080.f;
+  const auto blueAt = [&](SDL_Surface *surface, float dx, float worldY) {
+    SDL_Color color{};
+    SDL_ReadSurfacePixel(surface, static_cast<int>((960 + x + dx) * scale),
+                         static_cast<int>((540 - worldY) * scale), &color.r,
+                         &color.g, &color.b, &color.a);
+    return color.b;
+  };
+  const auto change = [&](float dx, float dy) {
+    return blueAt(chordHold.get(), dx, y + dy) -
+           blueAt(regularHold.get(), dx, y + dy);
+  };
+  const float width = noteWidth(hold.front(), NoteSide::Center,
+                                state.layout.pianoWidth());
+  expect(change(80, -15) > 0 && change(14, 38) > change(14, 152) &&
+             change(14, 152) > 0 && change(width - 14, 38) > 0 &&
+             change(14, 190) == 0 && change(80, 38) > change(80, 152) &&
+             change(80, 152) > 0 && change(80, 190) == 0,
+         "The Hold head, rails and fill whiten and fade along the start");
+
+  const std::array chain{Note{0, NoteType::Chain, 2, 2, 1, -1}};
+  const auto decorated = renderNotes(chain, NoteLayer::Regular, true);
+  const auto flat = renderNotes(chain, NoteLayer::Regular, false);
+  expect(bool(decorated) && bool(flat), "Both Chain styles render");
+  const float chainY = state.layout.movement("PianoNoteNormal").end.y;
+  expect(blueAt(decorated.get(), width * .5f, chainY + 26) > 0 &&
+             blueAt(flat.get(), width * .5f, chainY + 26) == 0 &&
+             blueAt(flat.get(), width * .5f, chainY) > 0,
+         "Plain Chain joins the center of the bar and omits the tall artwork");
+
   HitEffects effects;
   effects.load(state.render);
   const std::array notes{Note{7, NoteType::Hold, 1, 2, 2, 8},

@@ -18,6 +18,8 @@ struct ViewerSettings {
   float hitSoundVolume = .5f;
   GameOptions gameOptions;
   LibrarySelection librarySelection;
+  bool chordHighlight = false;
+  bool chainCenterPattern = true;
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;
 };

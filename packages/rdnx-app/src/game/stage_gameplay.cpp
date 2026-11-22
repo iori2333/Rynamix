@@ -212,7 +212,6 @@ void GameplayStage::loadHud(AppState &st) {
   if (hudLoaded_) {
     return;
   }
-  notes_.load(st.render);
   effects_.load(st.render);
   hud_.load(st.render);
   ending_.load(st.render);
@@ -223,6 +222,12 @@ void GameplayStage::enter(AppState &st) {
   field_.load(st.render);
   judgments_.reset(st.chart, st.windows, st.effectiveAutoplayOptions(),
                    !st.tutorial && st.settings.gameOptions.bleed);
+  chordHighlights_ = st.settings.chordHighlight && !st.tutorial
+                         ? chordHighlights(st.chart)
+                         : ChordHighlights{};
+  notes_.load(st.render, !chordHighlights_[0].empty() ||
+                             !chordHighlights_[1].empty() ||
+                             !chordHighlights_[2].empty());
   restart(st);
   const auto title =
       st.tutorial ? std::string("Rynamix - 基础教程")
@@ -799,19 +804,20 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
 
   const auto barTime = st.chart.barDurationSeconds();
   const bool accel = !st.tutorial && st.settings.gameOptions.accel;
-  for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
-    notes_.draw(r, st.chart.notes, NoteSide::Center, st.layout, visualBars,
+  const auto drawNotes = [&](NoteSide side, NoteLayer layer) {
+    notes_.draw(r, notesFor(st.chart, side), side, st.layout, visualBars,
                 st.windows.perfect, dropSpeed, st.chart.barPerMin,
-                judgments_.track(NoteSide::Center), layer, st.gameRate(), accel);
+                judgments_.track(side), layer, st.gameRate(), accel,
+                st.settings.chainCenterPattern,
+                chordHighlights_[static_cast<std::size_t>(side)]);
+  };
+  for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
+    drawNotes(NoteSide::Center, layer);
     if (st.chart.leftRegion != RegionType::None) {
-      notes_.draw(r, st.chart.notesLeft, NoteSide::Left, st.layout, visualBars,
-                  st.windows.perfect, dropSpeed, st.chart.barPerMin,
-                  judgments_.track(NoteSide::Left), layer, st.gameRate(), accel);
+      drawNotes(NoteSide::Left, layer);
     }
     if (st.chart.rightRegion != RegionType::None) {
-      notes_.draw(r, st.chart.notesRight, NoteSide::Right, st.layout,
-                  visualBars, st.windows.perfect, dropSpeed, st.chart.barPerMin,
-                  judgments_.track(NoteSide::Right), layer, st.gameRate(), accel);
+      drawNotes(NoteSide::Right, layer);
     }
   }
   for (const auto layer : {HitEffectLayer::Flash, HitEffectLayer::Particles}) {
