@@ -239,12 +239,9 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
           IM_COL32(225, 241, 247, 255), songOrderName(order));
       if (order_ == order) {
         const ImVec2 center{row.x + ui::unit(128), centerY};
-        const float sign = ascending_ ? 1.f : -1.f;
-        ImGui::GetWindowDrawList()->AddTriangleFilled(
-            {center.x - ui::unit(4), center.y + ui::unit(3) * sign},
-            {center.x + ui::unit(4), center.y + ui::unit(3) * sign},
-            {center.x, center.y - ui::unit(4) * sign},
-            IM_COL32(146, 236, 235, 255));
+        ui::icon(*ImGui::GetWindowDrawList(),
+                 ascending_ ? ui::Icon::ChevronUp : ui::Icon::ChevronDown,
+                 center, ui::unit(6), IM_COL32(146, 236, 235, 255));
       }
       ImGui::PopID();
     }
@@ -321,12 +318,8 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
                     count.c_str(), 12, IM_COL32(164, 192, 204, 255));
   const auto center =
       ImVec2{p.x + dimensions.x - ui::unit(16), p.y + dimensions.y / 2};
-  draw.AddLine({center.x - ui::unit(4), center.y - ui::unit(2)},
-               {center.x, center.y + ui::unit(2)}, IM_COL32(219, 242, 245, 255),
-               ui::unit(1.5f));
-  draw.AddLine({center.x, center.y + ui::unit(2)},
-               {center.x + ui::unit(4), center.y - ui::unit(2)},
-               IM_COL32(219, 242, 245, 255), ui::unit(1.5f));
+  ui::icon(draw, ui::Icon::ChevronDown, center, ui::unit(6),
+           IM_COL32(219, 242, 245, 255));
   if (pressed) {
     ImGui::OpenPopup("##musicPackages");
   }

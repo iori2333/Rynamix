@@ -22,7 +22,6 @@ private:
   void number(ImDrawList &draw, const Layout &layout, std::string_view root,
               const std::string &value, float edgeX, Alignment alignment) const;
   std::array<Texture, 10> digits_;
-  Texture pause_;
   float pauseProgress_ = 0;
 };
 } // namespace dnx

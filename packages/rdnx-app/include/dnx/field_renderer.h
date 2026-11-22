@@ -4,7 +4,6 @@
 #include "dnx/settings.h"
 #include "dnx/side_cue.h"
 #include <array>
-#include <unordered_map>
 
 namespace dnx {
 enum class SliderLayer { Glow, Body };
@@ -27,9 +26,6 @@ private:
   std::array<float, 2> sliderY_{};
   SideCueAnimation cueAnimation_;
   std::array<SideCue, 2> cues_;
-  std::unordered_map<std::string, Texture> textures_;
-  void node(Renderer &renderer, const Layout &layout, std::string_view path,
-            bool mirror = false, float alpha = 1.f,
-            SDL_FColor tint = {1, 1, 1, 1}) const;
+  Texture mixerSlider_;
 };
 } // namespace dnx

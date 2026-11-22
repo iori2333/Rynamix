@@ -1,16 +1,71 @@
 #include "dnx/field_renderer.h"
+#include "dnx/judgment_line.h"
 #include "dnx/resources.h"
+#include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace dnx {
+namespace {
+enum class Axis { X, Y };
+
+using judgment_line::ColorStop;
+
+template <std::size_t Count>
+void drawStrip(Renderer &renderer, const LayoutNode &node, Axis axis,
+               const std::array<ColorStop, Count> &stops, bool mirror = false,
+               float brightness = 1, float bottomInset = 0) {
+  const auto &style = node.sprite.value();
+  const float direction = mirror ? -1.f : 1.f;
+  const float angle = direction * node.rot * std::numbers::pi_v<float> / 180.f;
+  const float cosine = std::cos(angle), sine = std::sin(angle);
+  const float scale = renderer.logicalH() / 1080.f;
+  auto position = [&](float x, float y) {
+    x = (x - style.pivot.x) * style.size.x * node.scaleX * direction;
+    y = (y - style.pivot.y) * style.size.y * node.scaleY +
+        (1 - y) * bottomInset;
+    return SDL_FPoint{
+        (960.f + direction * node.worldX + x * cosine - y * sine) * scale,
+        (540.f - node.worldY - x * sine - y * cosine) * scale};
+  };
+  std::array<SDL_Vertex, 2 * Count> vertices;
+  std::array<int, 6 * (Count - 1)> indices;
+  for (std::size_t i = 0; i < Count; ++i) {
+    const auto &[at, tint] = stops[i];
+    const SDL_FColor color{style.color[0] * tint.r * brightness,
+                           style.color[1] * tint.g * brightness,
+                           style.color[2] * tint.b * brightness,
+                           style.color[3] * tint.a};
+    const auto first = axis == Axis::X ? position(at, 0) : position(0, at);
+    const auto second = axis == Axis::X ? position(at, 1) : position(1, at);
+    vertices[2 * i] = {first, color, {}};
+    vertices[2 * i + 1] = {second, color, {}};
+  }
+  for (std::size_t i = 0; i + 1 < Count; ++i) {
+    const int first = static_cast<int>(2 * i);
+    const std::array quad{first,     first + 1, first + 2,
+                          first + 1, first + 3, first + 2};
+    std::ranges::copy(quad, indices.begin() + 6 * i);
+  }
+  SDL_RenderGeometry(renderer.handle(), nullptr, vertices.data(),
+                     vertices.size(), indices.data(), indices.size());
+}
+
+constexpr std::array solid{ColorStop{0, judgment_line::white},
+                           ColorStop{1, judgment_line::white}};
+
+float bottomInsetTo(const LayoutNode &node, float worldY) {
+  const auto &style = node.sprite.value();
+  const float height = style.size.y * node.scaleY;
+  const float bottom = node.worldY - height * style.pivot.y;
+  return std::clamp(worldY - bottom, 0.f, height);
+}
+
+} // namespace
+
 void FieldRenderer::load(Renderer &renderer) {
   cueAnimation_.load(gameAssets / "data/hud" / "side_cue.json");
-  for (const auto name :
-       {"down", "side", "white1px_0", "_mp_background_1", "_mp_ui_1"}) {
-    textures_.insert_or_assign(
-        name, renderer.loadImage(gameAssets / "images/hud" /
-                                 (std::string(name) + ".png")));
-  }
+  mixerSlider_ = renderer.loadImage(gameAssets / "images/hud" / "_mp_ui_1.png");
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,
                            const ViewerSettings &settings,
@@ -51,18 +106,6 @@ void FieldRenderer::seek(const Chart &chart, double now,
 void FieldRenderer::setSliderY(bool left, float worldY) {
   sliderY_[left ? 0 : 1] = clampMixerSliderY(worldY);
 }
-void FieldRenderer::node(Renderer &renderer, const Layout &layout,
-                         std::string_view path, bool mirror, float alpha,
-                         SDL_FColor tint) const {
-  const auto &n = layout.node(path);
-  const auto &s = n.sprite.value();
-  renderer.drawWorldTexture(
-      textures_.at(s.name), {mirror ? -n.worldX : n.worldX, n.worldY},
-      {s.size.x * n.scaleX * (mirror ? -1 : 1), s.size.y * n.scaleY}, s.pivot,
-      mirror ? -n.rot : n.rot,
-      {s.color[0] * tint.r, s.color[1] * tint.g, s.color[2] * tint.b,
-       s.color[3] * alpha * tint.a});
-}
 void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
                          const Chart &chart, double now, Judgment judgment,
                          bool apFcIndicator) const {
@@ -73,13 +116,24 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   // CMapPlayer.playUpdate @ 0x1455A78 pulses alpha on the fractional bar.
   const auto beat = now - std::floor(now);
   const auto pulse = static_cast<float>(std::abs(beat - .5) + .5);
-  if (judgment != Judgment::Miss) {
-    node(renderer, layout, "MapPlayer/Center/PianoUnder/Flick", false, pulse,
-         judgment == Judgment::Good ? SDL_FColor{0, 1, 0, 1}
-                                    : SDL_FColor{1, 1, 1, 1});
-  }
-  node(renderer, layout, "MapPlayer/Center/PianoUnder/white1px");
-  node(renderer, layout, "MapPlayer/Center/Region_Piano/_mp_region_line");
+  const float green = judgment == Judgment::Miss ? 0.f : 1.f;
+  const float blue = judgment == Judgment::Perfect ? 1.f : 0.f;
+  const auto color = [&](float alpha) {
+    return SDL_FColor{0, green, blue, alpha * pulse};
+  };
+  drawStrip(renderer, layout.node("MapPlayer/Center/PianoUnder/Flick"), Axis::Y,
+            std::array{ColorStop{0, color(.30f)}, ColorStop{.45f, color(.15f)},
+                       ColorStop{1, color(0)}});
+  drawStrip(renderer, layout.node("MapPlayer/Center/PianoUnder/white1px"),
+            Axis::Y, solid);
+  const auto &pianoLine =
+      layout.node("MapPlayer/Center/Region_Piano/_mp_region_line");
+  const auto &pianoStyle = pianoLine.sprite.value();
+  const float pianoCoreTop =
+      pianoLine.worldY +
+      (.5f + judgment_line::pianoHalfWidth - pianoStyle.pivot.y) *
+          pianoStyle.size.y * pianoLine.scaleY;
+  drawStrip(renderer, pianoLine, Axis::Y, judgment_line::piano);
   for (bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::None) {
@@ -89,10 +143,13 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
         region == RegionType::Mixer ? "Region_Mixer/" : "Region_Pad/";
     const auto cue = cues_[left ? 0 : 1].frame(cueAnimation_);
     if (cue.black) {
-      node(renderer, layout, std::string(root) + "Black", left);
+      const auto &shade = layout.node(std::string(root) + "Black");
+      drawStrip(renderer, shade, Axis::X, solid, left, 1,
+                bottomInsetTo(shade, pianoCoreTop));
     }
-    node(renderer, layout, std::string(root) + "_mp_region_line", left, 1,
-         {cue.line, cue.line, cue.line, 1});
+    const auto &sideLine = layout.node(std::string(root) + "_mp_region_line");
+    drawStrip(renderer, sideLine, Axis::X, judgment_line::side, left, cue.line,
+              bottomInsetTo(sideLine, pianoCoreTop));
   }
 }
 void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
@@ -113,7 +170,7 @@ void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
         const Point center{
             origin.x + (uv.x + uv.w / 2 - style.pivot.x) * size.x,
             origin.y + (1 - uv.y - uv.h / 2 - style.pivot.y) * size.y};
-        renderer.drawWorldTexture(textures_.at(style.name), center,
+        renderer.drawWorldTexture(mixerSlider_, center,
                                   {size.x * uv.w, size.y * uv.h}, {.5f, .5f}, 0,
                                   {1, 1, 1, 1}, uv);
       };

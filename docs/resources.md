@@ -47,6 +47,7 @@ python tools/assets/prepare.py
 ```text
 assets/v1/
   images/hud/       当前使用的 HUD、音符、光效和评级图像
+  images/icons/     可以直接编辑的 SVG 界面图标
   images/endings/   结束动画图像
   audio/            hit.ogg、dead.ogg、no_event.ogg、intro_loop.ogg、result.ogg
   fonts/            当前使用的两套字体
@@ -57,6 +58,8 @@ assets/v1/
 
 原有素材文件保持原位。整理脚本按音乐包和歌曲 ID 复制歌曲目录，按运行时清单复制公共素材，并在生成的动画 JSON 中写入图像资源 URI。
 `v1` 是挂载源的版本目录，游戏内的资源 URI 不包含版本号。
+
+界面图标的 SVG 源文件位于本地素材目录。更新时保留文件名，使用 `viewBox`、白色填充或描边和透明背景。应用读入后按显示尺寸生成纹理并缓存，界面状态通过绘制颜色控制。替换后重新启动应用，归档发行版需重新打包资源。
 
 ## 按需打包
 

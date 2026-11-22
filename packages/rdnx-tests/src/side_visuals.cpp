@@ -120,8 +120,8 @@ int main() try {
     chart.notesLeft = {notes[0]};
     chart.notesRight = {{2, NoteType::Chain, 4, 2, 2, -1}};
     field.seek(chart, 0, settings);
-    auto pixel = [&](int x) {
-      const SDL_Rect area{x, 300, 1, 1};
+    auto pixel = [&](int x, int y = 300) {
+      const SDL_Rect area{x, y, 1, 1};
       std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
           SDL_RenderReadPixels(renderer.handle(), &area), SDL_DestroySurface);
       SDL_Color value;
@@ -129,10 +129,28 @@ int main() try {
                            &value.a);
       return value.r + value.g + value.b;
     };
+    Chart centerOnly = chart;
+    centerOnly.leftRegion = centerOnly.rightRegion = RegionType::None;
+    auto junctionRow = [&](int y) {
+      return std::array{pixel(20, y),   pixel(67, y),   pixel(73, y),
+                        pixel(1206, y), pixel(1213, y), pixel(1240, y)};
+    };
+    auto checkJunctions = [&](double now) {
+      // The piano core starts at y=624.34 on the 1280x720 canvas.
+      const auto above = junctionRow(623);
+      const auto edge = junctionRow(624);
+      const auto below = junctionRow(626);
+      renderer.beginFrame({80, 80, 80, 255});
+      field.draw(renderer, layout, centerOnly, now, Judgment::Perfect);
+      expect(above != junctionRow(623), "side visuals reach the piano line");
+      expect(edge == junctionRow(624) && below == junctionRow(626),
+             "side line glow and cue shade stop at the piano core's top edge");
+    };
     field.update(chart, 2.6, 0, settings);
     renderer.beginFrame({80, 80, 80, 255});
     field.draw(renderer, layout, chart, 2.6, Judgment::Perfect);
     const auto lit = pixel(1207), outside = pixel(1240);
+    checkJunctions(2.6);
     field.update(chart, 2.72, .12, settings);
     renderer.beginFrame({80, 80, 80, 255});
     field.draw(renderer, layout, chart, 2.72, Judgment::Perfect);
@@ -140,6 +158,7 @@ int main() try {
            "Mixer warning toggles both the line tint and outside shade");
     expect(pixel(73) < lit && pixel(20) < outside,
            "Pad warning mirrors the same line and shade animation");
+    checkJunctions(2.72);
   }
   renderer.shutdown();
   SDL_Quit();

@@ -3,6 +3,9 @@
 #include <array>
 #include <optional>
 #include <string_view>
+namespace dnx {
+class Renderer;
+}
 namespace dnx::ui {
 enum class Icon {
   Settings,
@@ -12,12 +15,16 @@ enum class Icon {
   Retry,
   Replay,
   Play,
+  Pause,
   Sort,
   Narrow,
   Mirror,
   Bleed,
   Auto,
-  Background
+  Background,
+  ChevronUp,
+  ChevronDown,
+  Count
 };
 struct JudgmentStyle {
   const char *label;
@@ -47,6 +54,8 @@ bool actionButton(const char *id, const char *label, Icon icon,
 ImU32 difficultyColor(std::string_view name);
 void selectionSurface(ImDrawList &draw, ImVec2 p, ImVec2 edge, ImU32 color,
                       bool selected, bool hovered);
+void loadIcons(Renderer &renderer);
+void unloadIcons();
 void icon(ImDrawList &draw, Icon type, ImVec2 center, float radius,
           ImU32 color);
 bool iconButton(const char *id, Icon type, ImVec2 dimensions);

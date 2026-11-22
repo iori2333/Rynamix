@@ -72,11 +72,13 @@ void Interface::init(Renderer &renderer) {
   ImGui_ImplSDL3_InitForSDLRenderer(SDL_GetRenderWindow(renderer.handle()),
                                     renderer.handle());
   ImGui_ImplSDLRenderer3_Init(renderer.handle());
+  ui::loadIcons(renderer);
 }
 void Interface::shutdown() {
   if (!context_) {
     return;
   }
+  ui::unloadIcons();
   ImGui_ImplSDLRenderer3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext(context_);

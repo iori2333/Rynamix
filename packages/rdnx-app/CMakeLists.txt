@@ -37,6 +37,7 @@ add_library(rdnx-app STATIC
   src/render/render.cpp
   src/render/scene_presentation.cpp
   src/render/side_cue.cpp
+  src/render/ui_icons.cpp
   src/render/ui_widgets.cpp
 )
 target_include_directories(rdnx-app PUBLIC include)
