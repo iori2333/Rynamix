@@ -5,6 +5,7 @@
 #include "dnx/note_renderer.h"
 #include "dnx/stage_results.h"
 #include "dnx/ui.h"
+#include "dnx/ui_text.h"
 #include "scenarios.h"
 #include <chrono>
 #include <cmath>
@@ -150,6 +151,13 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
              !saved.gameOptions.preferBottomInOverlap,
          "restore defaults turns both judgment options off");
   auto &state = app.state();
+  ImGui::NewFrame();
+  const auto plain = ui::textPairY("An", 28, "Casual 3", 18, 650, 10,
+                                   nullptr, ui::titleFont);
+  const auto descender = ui::textPairY("Ag", 28, "Casual 3", 18, 650, 10,
+                                       nullptr, ui::titleFont);
+  ImGui::EndFrame();
+  expect(plain == descender, "A descender leaves both text rows in place");
   FieldRenderer field;
   field.load(state.render);
   Chart chart;

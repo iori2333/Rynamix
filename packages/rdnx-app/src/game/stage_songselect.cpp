@@ -3,6 +3,7 @@
 #include "dnx/music_package.h"
 #include "dnx/print.h"
 #include "dnx/scene_transition.h"
+#include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <array>
 #include <cstdint>
@@ -265,7 +266,7 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
       const auto bounds = ui::textBounds(songOrderName(order), 16);
       ImGui::GetWindowDrawList()->AddText(
           ImGui::GetFont(), ui::unit(16),
-          {row.x, centerY - ui::unit((bounds.top + bounds.bottom) / 2)},
+          {row.x, centerY + ui::unit(bounds.centeredY(0))},
           IM_COL32(225, 241, 247, 255), songOrderName(order));
       if (order_ == order) {
         const ImVec2 center{row.x + ui::unit(128), centerY};
@@ -445,7 +446,8 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   const auto detail =
       std::format("{}  /  {:.0f} BPM", song.author,
                   song.charts[i == song_ ? chart_ : 0].media.bpm);
-  const auto y = ui::textPairY(song.name, 20, detail, 14, height / ui::unit(1), 8);
+  const auto y =
+      ui::textPairY(song.name, 20, detail, 14, height / (2 * ui::unit(1)), 8);
   draw.AddText(ImGui::GetFont(), ui::unit(20),
                {pos.x + ui::unit(16), pos.y + ui::unit(y[0])},
                IM_COL32(238, 244, 249, 255), song.name.c_str());

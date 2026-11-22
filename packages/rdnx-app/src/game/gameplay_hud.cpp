@@ -2,6 +2,7 @@
 #include "dnx/app_state.h"
 #include "dnx/judgment_line.h"
 #include "dnx/resources.h"
+#include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <array>
@@ -9,7 +10,6 @@
 #include <cstdint>
 #include <format>
 #include <span>
-#include <utility>
 
 namespace dnx {
 namespace {
@@ -130,11 +130,6 @@ void drawSongProgress(ImDrawList &draw, const Canvas &canvas, float progress,
   }
   draw.PopClipRect();
 }
-using ui::TextBounds;
-TextBounds textBounds(const std::string &text, float size,
-                      ImFont *font = ImGui::GetFont()) {
-  return ui::textBounds(text, size, font);
-}
 const char *tutorialHint(double bars) {
   if (bars < 4) {
     return "跟随演示，认识三面轨道";
@@ -240,72 +235,8 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   const float footerCenter = (footerTop + 720) / 2;
   constexpr float footerMargin = 24;
   constexpr float rightEdge = 1280 - footerMargin;
-  constexpr float statusSize = 20;
-  constexpr float rowGap = 8;
-  constexpr float modifierGap = 6;
-  struct StatusLabel {
-    std::string text;
-    ImU32 color = 0;
-    TextBounds bounds{};
-  };
-  const auto status = [](std::string text, ImU32 color) {
-    const auto bounds = text.empty() ? TextBounds{}
-                                    : textBounds(text, statusSize, ui::titleFont);
-    return StatusLabel{std::move(text), color, bounds};
-  };
-  const auto &options = st.settings.gameOptions;
-  constexpr auto autoColor = IM_COL32(255, 211, 112, 255);
-  StatusLabel playMode;
-  if (st.tutorial) {
-    playMode = status("TUTORIAL", muted);
-  } else if (st.replay) {
-    playMode = status("REPLAY", autoColor);
-  } else if (options.autoplay.mode != AutoMode::Off) {
-    playMode = status(autoModeName(options.autoplay.mode), autoColor);
-  }
-
-  const auto judgeAccent =
-      st.tutorial ? 0 : ui::judgeModeAccent(options.judgeMode);
-  std::string modifiers;
-  auto appendModifier = [&](std::string_view name) {
-    if (!modifiers.empty()) {
-      modifiers += " / ";
-    }
-    modifiers += name;
-  };
-  if (!st.tutorial) {
-    if (options.mirror) {
-      appendModifier("MIRROR");
-    }
-    if (options.narrow != NarrowMode::Off) {
-      appendModifier("NARROW");
-    }
-  }
-  if (!modifiers.empty() && judgeAccent) {
-    modifiers += " /";
-  }
-  const std::array statusRows{
-      std::array{std::move(playMode), StatusLabel{}},
-      std::array{status(std::move(modifiers), white),
-                 status(judgeAccent ? judgeModeName(options.judgeMode) : "",
-                        judgeAccent)},
-      std::array{status(std::format("SPEED {:.2f}x", st.settings.scrollSpeed),
-                        white),
-                 StatusLabel{}},
-  };
-  float statusHeight = 0;
-  float statusWidth = 0;
-  for (const auto &[first, second] : statusRows) {
-    const float rowHeight =
-        std::max(first.bounds.height(), second.bounds.height());
-    if (rowHeight > 0) {
-      statusHeight += (statusHeight > 0 ? rowGap : 0) + rowHeight;
-      const float gap =
-          first.text.empty() || second.text.empty() ? 0 : modifierGap;
-      statusWidth = std::max(statusWidth, first.bounds.width() + gap +
-                                              second.bounds.width());
-    }
-  }
+  const float statusWidth = ui::drawGameModeSummary(
+      draw, st, rightEdge, footerCenter, ui::TextAlignment::Right);
 
   const float titleWidth =
       ImGui::GetFont()
@@ -320,39 +251,14 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
           ? std::string(tutorialHint(st.nowBars))
           : std::format("{} {}", difficultyDisplayName(st.chart.difficulty),
                         st.chart.level);
-  const auto titleBounds = textBounds(st.chart.songName, titleSize, nullptr);
-  const auto difficultyBounds = textBounds(difficulty, 18, ui::titleFont);
-  const float infoTop =
-      footerCenter -
-      (titleBounds.height() + 10 + difficultyBounds.height()) / 2;
-  label(draw, footerMargin, infoTop - titleBounds.top, titleSize, white,
-        st.chart.songName, nullptr);
-  label(draw, footerMargin,
-        infoTop + titleBounds.height() + 10 - difficultyBounds.top, 18,
-        st.tutorial ? muted : ui::difficultyColor(st.chart.difficulty), difficulty,
-        ui::titleFont);
+  const auto infoY =
+      ui::textPairY(st.chart.songName, titleSize, difficulty, 18, footerCenter,
+                    10, nullptr, ui::titleFont);
+  label(draw, footerMargin, infoY[0], titleSize, white, st.chart.songName);
+  label(draw, footerMargin, infoY[1], 18,
+        st.tutorial ? muted : ui::difficultyColor(st.chart.difficulty),
+        difficulty, ui::titleFont);
 
-  float statusY = footerCenter - statusHeight / 2;
-  for (const auto &[first, second] : statusRows) {
-    const float rowHeight =
-        std::max(first.bounds.height(), second.bounds.height());
-    if (rowHeight == 0) {
-      continue;
-    }
-    const float center = statusY + rowHeight / 2;
-    const auto drawStatus = [&](const StatusLabel &item, float edge) {
-      if (!item.text.empty()) {
-        label(draw, edge - item.bounds.right,
-              center - (item.bounds.top + item.bounds.bottom) / 2,
-              statusSize, item.color, item.text, ui::titleFont);
-      }
-    };
-    drawStatus(second, rightEdge);
-    drawStatus(first, second.text.empty()
-                          ? rightEdge
-                          : rightEdge - second.bounds.width() - modifierGap);
-    statusY += rowHeight + rowGap;
-  }
   const float pauseOpacity =
       pauseProgress_ * pauseProgress_ * (3 - 2 * pauseProgress_);
   if (interactive) {

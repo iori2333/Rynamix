@@ -1,12 +1,14 @@
 #include "dnx/replay.h"
 #include "dnx/app.h"
 #include "dnx/gameplay_ending.h"
+#include "dnx/ui_widgets.h"
 #include <chrono>
 #include <cmath>
 #include <fstream>
 #include <imgui_internal.h>
 #include <print>
 #include <stdexcept>
+#include <tuple>
 
 namespace {
 void expect(bool condition, const char *message) {
@@ -178,6 +180,27 @@ int main() try {
          "the Replay icon opens the song's recording list");
   auto *popup = popups.back().Window;
   click(app, popup->InnerRect.GetCenter().x, popup->InnerRect.Min.y + 100);
+  const auto modeGlyphs = [](float left, float top, float right, float bottom) {
+    const auto min = ui::position(left, top);
+    const auto max = ui::position(right, bottom);
+    std::vector<std::tuple<ImU32, float, float>> glyphs;
+    for (const auto *list : ImGui::GetDrawData()->CmdLists) {
+      for (const auto &vertex : list->VtxBuffer) {
+        if (vertex.pos.x >= min.x && vertex.pos.y >= min.y &&
+            vertex.pos.x < max.x && vertex.pos.y < max.y &&
+            (vertex.col == IM_COL32(255, 220, 145, 255) ||
+             vertex.col == ui::optionWarningAccent)) {
+          glyphs.emplace_back(vertex.col, vertex.uv.x, vertex.uv.y);
+        }
+      }
+    }
+    return glyphs;
+  };
+  app.runFor(.9);
+  expect(app.stage() == 1 && app.state().replay, "the replay HUD is visible");
+  const auto hudModes = modeGlyphs(900, 610, 1280, 720);
+  expect(hudModes.size() == 48,
+         "the HUD draws six gold Replay and six red Strict glyphs");
   app.runFor(GameplayEnding::successDuration + 2.55);
   expect(app.stage() == 3 && app.state().replay &&
              app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
@@ -186,6 +209,9 @@ int main() try {
              app.judgments().track(NoteSide::Center)[0].result == Judgment::Good &&
              app.judgments().score().value() < recorded->summary.result.score,
          "playback uses current judgment settings and the recorded touches");
+  expect(hudModes == modeGlyphs(64, 610, 450, 690) &&
+             modeGlyphs(900, 0, 1280, 100).empty(),
+         "the results footer draws the same mode glyphs and colors as the HUD");
   const auto afterPlayback = app.replaysFor(chart);
   expect(afterPlayback.size() == 1 &&
              afterPlayback.front().result.score == recorded->summary.result.score,

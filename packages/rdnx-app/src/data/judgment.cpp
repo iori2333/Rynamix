@@ -7,15 +7,15 @@ namespace dnx {
 const char *autoModeName(AutoMode mode) {
   switch (mode) {
   case AutoMode::Off:
-    return "OFF";
+    return "Off";
   case AutoMode::LeftAuto:
-    return "L AUTO";
+    return "L Auto";
   case AutoMode::RightAuto:
-    return "R AUTO";
+    return "R Auto";
   case AutoMode::LeftRightAuto:
-    return "LR AUTO";
+    return "LR Auto";
   case AutoMode::FullAuto:
-    return "FULL AUTO";
+    return "Full Auto";
   }
   std::unreachable();
 }

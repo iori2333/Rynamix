@@ -6,6 +6,7 @@
 #include <string_view>
 namespace dnx {
 class Renderer;
+struct AppState;
 enum class JudgeMode;
 }
 namespace dnx::ui {
@@ -38,20 +39,9 @@ inline constexpr std::array judgmentStyles{
     JudgmentStyle{"GOOD", IM_COL32(143, 237, 172, 255)},
     JudgmentStyle{"MISS", IM_COL32(255, 133, 150, 255)},
 };
-struct TextBounds {
-  float left, top, right, bottom;
-  float width() const { return right - left; }
-  float height() const { return bottom - top; }
-};
-TextBounds textBounds(std::string_view text, float size,
-                      ImFont *font = nullptr);
 void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    const char *label, float fontSize, ImU32 color,
                    std::optional<Icon> type = std::nullopt);
-std::array<float, 2> textPairY(std::string_view title, float titleSize,
-                               std::string_view detail, float detailSize,
-                               float height, float gap,
-                               ImFont *font = nullptr);
 bool actionButton(const char *id, const char *label, Icon icon,
                   ImVec2 dimensions, bool primary = false, float fontSize = 24);
 ImU32 difficultyColor(std::string_view name);
@@ -69,6 +59,10 @@ bool optionButton(const char *id, const char *title, Icon type,
 inline constexpr ImU32 optionAccent = IM_COL32(158, 239, 233, 255);
 inline constexpr ImU32 optionWarningAccent = IM_COL32(255, 130, 139, 255);
 ImU32 judgeModeAccent(JudgeMode mode);
+
+enum class TextAlignment { Left, Right };
+float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
+                          float centerY, TextAlignment alignment);
 
 template <typename T> struct CycleOption {
   T value;

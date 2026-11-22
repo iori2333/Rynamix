@@ -4,6 +4,7 @@
 #include "dnx/hit_effects.h"
 #include "dnx/stage_results.h"
 #include "dnx/ui.h"
+#include "dnx/ui_widgets.h"
 #include "interface/scenarios.h"
 #include <chrono>
 #include <cmath>
@@ -421,6 +422,26 @@ int main(int argc, char **argv) try {
   app.runFor(.05);
   expect(app.results().score().value() == finalScore.value(),
          "result BGM does not advance the completed score");
+  const auto footerTop = dnx::ui::position(64, 600);
+  const auto footerBottom = dnx::ui::position(460, 690);
+  float autoBottom = footerTop.y;
+  float bleedTop = footerBottom.y;
+  for (const auto *list : ImGui::GetDrawData()->CmdLists) {
+    for (const auto &vertex : list->VtxBuffer) {
+      if (vertex.pos.x < footerTop.x || vertex.pos.x >= footerBottom.x ||
+          vertex.pos.y < footerTop.y || vertex.pos.y >= footerBottom.y) {
+        continue;
+      }
+      if (vertex.col == IM_COL32(255, 220, 145, 255)) {
+        autoBottom = std::max(autoBottom, vertex.pos.y);
+      } else if (vertex.col == dnx::ui::optionWarningAccent) {
+        bleedTop = std::min(bleedTop, vertex.pos.y);
+      }
+    }
+  }
+  expect(autoBottom > footerTop.y && bleedTop < footerBottom.y &&
+             autoBottom < bleedTop,
+         "The gold auto mode sits above the red Bleed label in results");
   click(app, 900, 650, true);
   expect(app.stage() == 1 && !app.state().playing &&
              !app.state().audio.isPlaying() &&

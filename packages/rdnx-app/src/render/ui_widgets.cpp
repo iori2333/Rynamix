@@ -1,9 +1,9 @@
 #include "dnx/ui_widgets.h"
+#include "dnx/app_state.h"
 #include "dnx/model.h"
-#include <SDL3/SDL.h>
+#include "dnx/ui_text.h"
 #include <algorithm>
 #include <array>
-#include <cfloat>
 #include <format>
 #include <optional>
 namespace dnx::ui {
@@ -17,35 +17,46 @@ ImU32 judgeModeAccent(JudgeMode mode) {
     return 0;
   }
 }
-TextBounds textBounds(std::string_view text, float size, ImFont *selectedFont) {
-  ImGui::PushFont(selectedFont ? selectedFont : ImGui::GetFont(), size);
-  auto &font = *ImGui::GetFontBaked();
-  TextBounds bounds{FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX};
-  const char *cursor = text.data();
-  const char *end = cursor + text.size();
-  float x = 0;
-  while (cursor < end) {
-    const auto &glyph = *font.FindGlyph(SDL_StepUTF8(&cursor, nullptr));
-    if (glyph.Visible) {
-      bounds.left = std::min(bounds.left, x + glyph.X0);
-      bounds.right = std::max(bounds.right, x + glyph.X1);
-      bounds.top = std::min(bounds.top, glyph.Y0);
-      bounds.bottom = std::max(bounds.bottom, glyph.Y1);
-    }
-    x += glyph.AdvanceX;
+float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
+                          float centerY, TextAlignment alignment) {
+  constexpr auto muted = IM_COL32(151, 178, 192, 255);
+  constexpr auto gold = IM_COL32(255, 220, 145, 255);
+  constexpr float fontSize = 16;
+  constexpr float rowGap = 8;
+  const auto &options = state.settings.gameOptions;
+  const auto autoMode = state.effectiveAutoplayOptions().mode;
+  const char *status = autoMode == AutoMode::Off ? "" : autoModeName(autoMode);
+  if (state.tutorial) {
+    status = "Tutorial";
+  } else if (state.replay) {
+    status = "Replay";
   }
-  ImGui::PopFont();
-  const float scale = unit(1);
-  return {bounds.left / scale, bounds.top / scale, bounds.right / scale,
-          bounds.bottom / scale};
-}
-std::array<float, 2> textPairY(std::string_view title, float titleSize,
-                               std::string_view detail, float detailSize,
-                               float height, float gap, ImFont *font) {
-  const auto first = textBounds(title, titleSize, font);
-  const auto second = textBounds(detail, detailSize, font);
-  const float top = (height - first.height() - gap - second.height()) / 2;
-  return {top - first.top, top + first.height() + gap - second.top};
+  std::array statusLabels{TextLabel{status, state.tutorial ? muted : gold}};
+  const auto narrow = !state.tutorial && options.narrow != NarrowMode::Off
+                          ? std::format("Narrow {}", narrowName(options.narrow))
+                          : std::string{};
+  const auto judgeMode = state.tutorial ? JudgeMode::Default : options.judgeMode;
+  const char *judgeLabel = judgeMode == JudgeMode::Fixed   ? "Fixed"
+                           : judgeMode == JudgeMode::Strict ? "Strict"
+                                                           : "";
+  std::array optionLabels{
+      TextLabel{!state.tutorial && options.mirror ? "Mirror" : "", muted},
+      TextLabel{narrow, muted},
+      TextLabel{!state.tutorial && options.bleed ? "Bleed" : "",
+                optionWarningAccent},
+      TextLabel{judgeLabel, judgeModeAccent(judgeMode)},
+  };
+  const SeparatedTextLine statusLine(statusLabels, fontSize, titleFont);
+  const SeparatedTextLine optionLine(optionLabels, fontSize, titleFont);
+  const float gap = statusLine.height() > 0 && optionLine.height() > 0 ? rowGap : 0;
+  const auto left = [&](const SeparatedTextLine &line) {
+    return alignment == TextAlignment::Right ? edgeX - line.width() : edgeX;
+  };
+  statusLine.draw(draw, left(statusLine),
+                  centerY - (optionLine.height() + gap) / 2, muted);
+  optionLine.draw(draw, left(optionLine),
+                  centerY + (statusLine.height() + gap) / 2, muted);
+  return std::max(statusLine.width(), optionLine.width());
 }
 void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    const char *label, float fontSize, ImU32 color,
@@ -60,7 +71,7 @@ void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
   draw.AddText(
       ImGui::GetFont(), unit(fontSize),
       {p.x + left + unit(iconSpace - bounds.left),
-       p.y + dimensions.y / 2 - unit((bounds.top + bounds.bottom) / 2)},
+       p.y + dimensions.y / 2 + unit(bounds.centeredY(0))},
       color, label);
 }
 bool actionButton(const char *id, const char *label, Icon type,
@@ -185,7 +196,7 @@ bool optionButton(const char *id, const char *title, Icon type,
   }
   const auto color = accent ? accent : IM_COL32(160, 175, 188, 255);
   icon(draw, type, {p.x + unit(24), p.y + dimensions.y / 2}, unit(10), color);
-  const auto y = textPairY(title, 16, label, 10, dimensions.y / unit(1), 5);
+  const auto y = textPairY(title, 16, label, 10, dimensions.y / (2 * unit(1)), 5);
   text(draw, {p.x + unit(44), p.y + unit(y[0])}, 16, color, title);
   text(draw, {p.x + unit(44), p.y + unit(y[1])}, 10,
        accent ? IM_COL32_WHITE : IM_COL32(145, 166, 180, 255), label);

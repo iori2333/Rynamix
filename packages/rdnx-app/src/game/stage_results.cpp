@@ -1,5 +1,6 @@
 #include "dnx/stage_results.h"
 #include "dnx/app_state.h"
+#include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <cfloat>
@@ -23,8 +24,7 @@ void label(ImDrawList &draw, float x, float y, float size, ImU32 color,
 }
 float centeredTop(const std::string &value, float size, float center,
                   ImFont *font = nullptr) {
-  const auto bounds = ui::textBounds(value, size, font);
-  return center - (bounds.top + bounds.bottom) / 2;
+  return ui::textBounds(value, size, font).centeredY(center);
 }
 bool action(const char *id, const char *title, ui::Icon icon, float x,
             float width, bool primary) {
@@ -58,19 +58,9 @@ ResultAction ResultsStage::draw(AppState &st) const {
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
   auto &draw = *ImGui::GetWindowDrawList();
-  std::string autoStatus;
-  if (st.replay) {
-    autoStatus = "REPLAY";
-  } else if (st.settings.gameOptions.autoplay.mode != AutoMode::Off) {
-    autoStatus = autoModeName(st.settings.gameOptions.autoplay.mode);
-  }
   constexpr float headerCenter = 56;
   label(draw, 72, centeredTop("演奏结算", 24, headerCenter), 24, white,
         "演奏结算");
-  if (!autoStatus.empty()) {
-    rightLabel(draw, 1208, centeredTop(autoStatus, 16, headerCenter), 16,
-               IM_COL32(255, 220, 145, 255), autoStatus);
-  }
   draw.AddLine(ui::position(72, 88), ui::position(1208, 88),
                IM_COL32(204, 235, 247, 45));
   const auto &song = st.library.songs[st.currentSong];
@@ -128,40 +118,7 @@ ResultAction ResultsStage::draw(AppState &st) const {
   label(draw, 800 + comboBounds.right + 12, 522, 14, muted,
         std::format("/ {}", score_.total), ui::titleFont);
 
-  std::string options;
-  auto appendMode = [&](std::string_view name) {
-    if (!options.empty()) {
-      options += " / ";
-    }
-    options += name;
-  };
-  if (st.settings.gameOptions.mirror) {
-    appendMode("MIRROR");
-  }
-  if (st.settings.gameOptions.narrow != NarrowMode::Off) {
-    appendMode(
-        std::format("NARROW {}", narrowName(st.settings.gameOptions.narrow)));
-  }
-  if (st.settings.gameOptions.bleed) {
-    appendMode("BLEED");
-  }
-  constexpr float optionsX = 72;
-  constexpr float optionsY = 640;
-  constexpr float optionsSize = 16;
-  const auto judgeMode = st.settings.gameOptions.judgeMode;
-  const auto judgeAccent = ui::judgeModeAccent(judgeMode);
-  float judgeX = optionsX;
-  if (!options.empty()) {
-    if (judgeAccent) {
-      options += " /";
-      judgeX += ui::textBounds(options, optionsSize, ui::titleFont).right + 6;
-    }
-    label(draw, optionsX, optionsY, optionsSize, muted, options, ui::titleFont);
-  }
-  if (judgeAccent) {
-    label(draw, judgeX, optionsY, optionsSize, judgeAccent,
-          judgeModeName(judgeMode), ui::titleFont);
-  }
+  ui::drawGameModeSummary(draw, st, 72, 650, ui::TextAlignment::Left);
   ResultAction result = ResultAction::None;
   if (action("##retry", "再来一次", ui::Icon::Retry, 808, 188, false)) {
     result = ResultAction::Retry;
