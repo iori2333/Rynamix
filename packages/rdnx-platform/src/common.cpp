@@ -65,7 +65,7 @@ std::filesystem::path desktopResourceSource() {
 
 std::filesystem::path settingsFile() {
   const std::unique_ptr<char, decltype(&SDL_free)> directory(
-      SDL_GetPrefPath("rynamix", "viewer"), SDL_free);
+      SDL_GetPrefPath(nullptr, "rynamix"), SDL_free);
   if (!directory) {
     throw std::runtime_error(SDL_GetError());
   }

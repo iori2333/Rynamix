@@ -81,6 +81,8 @@ CMake 按目标平台选择一个实现文件：
 进入后台时冻结游戏时间并暂停音频；回到前台后恢复选曲试听和结算音乐，游玩保持暂停，等待玩家继续。
 Android 的 Activity 和 APK 打包位于 `android/`，HarmonyOS 的 UIAbility 和 HAP 打包位于 `harmonyos/`。Linux 已提供条件编译实现。
 
+设置和回放使用 SDL 的应用存储目录。Windows 通常为 `%APPDATA%\rynamix\`，Linux 为 `$XDG_DATA_HOME/rynamix/`，未设置时为 `~/.local/share/rynamix/`。HarmonyOS 使用应用沙箱下的 `files/rynamix/`。Android 的 SDL 后端直接返回 `Context.getFilesDir()`，主用户通常为 `/data/user/0/dev.rynamix/files/`。两种移动平台的外部曲包都放在各自应用存储目录下的 `music-packages/`。
+
 菜单由 `TouchUi` 统一处理 SDL 触摸事件。可滚动的 ImGui 子窗口和弹层自动支持拖动与惯性，应用不需要在每页实现滚动手势。滑块在绘制后登记其命中区域，手指横拖调值，纵拖滚动所在窗口。新控件应沿用 16:9 画布坐标与共用的触控尺寸。曲目详情和设置的主要操作留在滚动区外。
 
 回放数据库 `replays.sqlite3` 位于设置文件旁。SQLite 3.54.1 使用官方公共领域 amalgamation，谱面原始文件的 SHA-256 由 PicoSHA2 1.0.1 计算。索引按包限定的曲目 ID、谱面 ID、SHA-256 和难度查分数。每个匹配组合独立保留五条，旧版谱面和发生 ID 冲突的第三方谱面记录仍可留在库中。元数据查询无需加载输入，选中某一条后才读取版本化输入数据。
