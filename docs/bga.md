@@ -1,6 +1,6 @@
 # BGA 视频与离线数据
 
-95 首歌曲已导出动态背景视频。游戏按音频时钟播放 `song.json` 引用的视频，保持原始宽高比并居中裁切铺满 16:9。Windows、Android、HarmonyOS 使用系统视频接口，设备无法解码时显示封面。离线工具默认导出 HEVC Main 10 MP4，使用固定 60 fps，通常为 1280×720。Vocal 曲包和 Wave Test 使用 1920×1080。背景分类和剩余 4 套素材的具体缺口记录在 [`bga_catalog.json`](../tools/extract/bga_catalog.json)。
+99 首歌曲已导出动态背景视频。游戏按音频时钟播放 `song.json` 引用的视频，保持原始宽高比并居中裁切铺满 16:9。Windows、Android、HarmonyOS 使用系统视频接口，设备无法解码时显示封面。离线工具默认导出 HEVC Main 10 MP4，使用固定 60 fps，通常为 1280×720。Vocal 曲包和 Wave Test 使用 1920×1080。背景分类记录在 [`bga_catalog.json`](../tools/extract/bga_catalog.json)。
 
 已转换曲目的完整名单见 [已转换 BGA 曲目](bga-songs.md)。
 
@@ -151,11 +151,7 @@ Invaded 使用原始曲线、碰撞体、导弹预制体和烟迹参数，在 Al
 
 位置和大小沿用 1920×1080 逻辑坐标，速度以每秒的逻辑单位计。图片路径相对于输出的 `animation.json`。角色接近平台边缘时起跳，下降时检测平台顶面并切换落地状态。`air` 可省略，`background` 可传入已有格式的静态 BGA 图层。
 
-## 尚未转换的场景
-
-| 场景 | 仍需实现 |
-| --- | --- |
-| Azure Snow Land、No Remorse、System Interior、The Truth Never Spoken | 四首共用 `DNX_RabiBGAMainController`。离线渲染需要推进行进、地形生成、碰撞、敌人和 BOSS 状态。 |
+Azure Snow Land、System Interior、The Truth Never Spoken 和 No Remorse 使用 `bga_scroll.py`。工具读取本地 Unity 场景的背景、地块、精灵动画和控制器参数，以固定种子模拟整首曲的行进。Erina 等待两秒后向右跑，镜头跟随她的横坐标并保持原始高度。地形按原脚本的地块相邻关系选择地面、左右边缘或独柱，装饰遵照各场景的启用状态。道具按原脚本每隔六格检查一次生成位置。跑步、起跳和落下按原始精灵关键帧切换，Ribbon 按原脚本的偏移、跟随系数和浮动参数移动。地形模拟以 120 Hz 检测起跳和落地。敌人接近、同伴射击和命中使用确定性的离线调度。两首 Boss 曲使用各自的浮动、发射动作和弹幕参数。每首曲的所有难度共用一份 720p60 视频。
 
 转换阶段会移除原版常驻、半透明的全屏黑色亮度遮罩，统一使用游戏背景设置控制压暗程度；动态黑场、颜色动画、实心背景和局部图形保留。`bga_dimming.py` 只处理导出数据，运行时不检测素材内容。
 

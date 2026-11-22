@@ -1,6 +1,6 @@
 # 已转换 BGA 曲目
 
-当前共 95 首。分类目录及剩余 4 套的具体缺口见 [BGA 数据](bga.md)。
+当前共 99 首。分类目录见 [BGA 数据](bga.md)。
 
 | 曲目 | 作者 |
 | --- | --- |
@@ -15,6 +15,7 @@
 | Another World | Lunatic Sounds |
 | Ashes | Zekk |
 | Axis | mmry and DCWH |
+| Azure Snow Land | 3R2 |
 | Bewitched | Cashew |
 | Black Horse Famine | MIssionary |
 | Caelus | Woof |
@@ -52,6 +53,7 @@
 | Midnight Party | BEN |
 | Moonlight of Sand Castle | 旅人E |
 | Nanohemu | Kplecraft |
+| No Remorse | 3R2 |
 | Okesuchi | Kplecraft |
 | Oracle | TQ2501 |
 | Ornament | SLT |
@@ -74,6 +76,8 @@
 | SPECIAL♪LIVE | P4koo |
 | Stardust | mmry |
 | Surrealism | Mimi feat. ZAT |
+| System Interior | 3R2 |
+| The Truth Never Spoken | 3R2 |
 | Utopia | typeMARS |
 | Variance | mmry |
 | Vengeance | ChouYawa |
