@@ -11,8 +11,27 @@
 #include <cmath>
 #include <format>
 #include <string>
+#include <string_view>
 
 namespace dnx {
+namespace {
+constexpr std::array difficultyNames{"BASIC", "NORMAL", "HARD", "MEGA", "GIGA"};
+
+int chartForDifficulty(const SongEntry &song, std::string_view difficulty) {
+  const auto matching =
+      std::ranges::find(song.charts, difficulty, &ChartRef::difficulty);
+  if (matching != song.charts.end()) {
+    return static_cast<int>(matching - song.charts.begin());
+  }
+  for (const auto name : difficultyNames) {
+    const auto chart = std::ranges::find(song.charts, name, &ChartRef::difficulty);
+    if (chart != song.charts.end()) {
+      return static_cast<int>(chart - song.charts.begin());
+    }
+  }
+  return 0;
+}
+} // namespace
 
 void SongSelectStage::restoreSelection(AppState &st) {
   const auto saved = st.settings.librarySelection;
@@ -82,7 +101,10 @@ void SongSelectStage::rebuildFilter(AppState &st) {
     song_ = static_cast<int>(current - visible_.begin());
   } else {
     song_ = 0;
-    chart_ = 0;
+    chart_ = visible_.empty() || selectedDifficulty_.empty()
+                 ? 0
+                 : chartForDifficulty(st.library.songs[visible_.front()],
+                                      selectedDifficulty_);
   }
 }
 void SongSelectStage::reorder(AppState &st) {
@@ -100,9 +122,11 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
   ResourceId preview = gameAssets / "audio" / "no_event.ogg";
   if (!visible_.empty()) {
     const auto &song = st.library.songs[visible_[song_]];
+    const auto &chart = song.charts[chart_];
     saved.songKey = st.library.songKey(song);
-    saved.chartId = song.charts[chart_].mapId;
-    const auto &media = song.charts[chart_].media;
+    saved.chartId = chart.mapId;
+    selectedDifficulty_ = chart.difficulty;
+    const auto &media = chart.media;
     preview = media.preview.empty() ? ResourceId{}
                                     : st.library.resolve(song, media.preview);
   }
@@ -388,9 +412,9 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   const auto pos = ImGui::GetCursorScreenPos();
   const float width = ImGui::GetContentRegionAvail().x;
   const float height = ui::target(74);
-  if (ImGui::InvisibleButton("##song", {width, height})) {
+  if (ImGui::InvisibleButton("##song", {width, height}) && song_ != i) {
     song_ = i;
-    chart_ = 0;
+    chart_ = chartForDifficulty(song, selectedDifficulty_);
     loadSelection(st);
   }
   if (scrollToSelection_ && i == song_) {
@@ -484,17 +508,17 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
 bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
   bool changed = false;
   const float difficultyY = ImGui::GetCursorPosY();
-  constexpr std::array names{"BASIC", "NORMAL", "HARD", "MEGA", "GIGA"};
   const float cardWidth = (width - ui::unit(40)) / 5;
   const float cardHeight = ui::target(86);
-  for (std::size_t i = 0; i < names.size(); ++i) {
+  for (std::size_t i = 0; i < difficultyNames.size(); ++i) {
+    const auto name = difficultyNames[i];
     ImGui::SetCursorPos(
         {ui::unit(32) + i * (cardWidth + ui::unit(10)), difficultyY});
     const auto chart =
-        std::ranges::find(song.charts, names[i], &ChartRef::difficulty);
+        std::ranges::find(song.charts, name, &ChartRef::difficulty);
     const int index = static_cast<int>(chart - song.charts.begin());
     const int level = chart != song.charts.end() ? chart->level : -1;
-    if (ui::difficulty(names[i], names[i], level, index == chart_,
+    if (ui::difficulty(name, name, level, index == chart_,
                        {cardWidth, cardHeight})) {
       changed = chart_ != index;
       chart_ = index;
@@ -535,21 +559,25 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
     optionsChanged = true;
   }
   ImGui::SetCursorPos({ui::unit(62) + modeWidth * 3, modeY});
+  struct AutoOption {
+    AutoMode mode;
+    const char *label;
+  };
+  constexpr std::array autoOptions{
+      AutoOption{AutoMode::Off, "OFF"},
+      AutoOption{AutoMode::FullAuto, "FULL"},
+      AutoOption{AutoMode::LeftAuto, "L"},
+      AutoOption{AutoMode::RightAuto, "R"},
+      AutoOption{AutoMode::LeftRightAuto, "LR"},
+  };
   auto &autoMode = options.autoplay.mode;
-  const auto detail =
-      autoMode == AutoMode::Off             ? std::string("MANUAL")
-      : autoMode == AutoMode::LeftAuto      ? std::string("LEFT LANE")
-      : autoMode == AutoMode::RightAuto     ? std::string("RIGHT LANE")
-      : autoMode == AutoMode::LeftRightAuto ? std::string("BOTH SIDE LANES")
-                                            : std::string("ALL PERFECT");
-  if (ui::mode("##auto", autoModeName(autoMode), ui::Icon::Auto,
+  const auto autoOption =
+      std::ranges::find(autoOptions, autoMode, &AutoOption::mode);
+  if (ui::mode("##auto", "AUTO", ui::Icon::Auto,
                autoMode != AutoMode::Off, false, {modeWidth, modeHeight},
-               detail.c_str())) {
-    autoMode = autoMode == AutoMode::Off             ? AutoMode::LeftAuto
-               : autoMode == AutoMode::LeftAuto      ? AutoMode::RightAuto
-               : autoMode == AutoMode::RightAuto     ? AutoMode::LeftRightAuto
-               : autoMode == AutoMode::LeftRightAuto ? AutoMode::FullAuto
-                                                     : AutoMode::Off;
+               autoOption->label)) {
+    const auto next = autoOption + 1;
+    autoMode = (next == autoOptions.end() ? autoOptions.front() : *next).mode;
     optionsChanged = true;
   }
   const float backgroundWidth = modeWidth;

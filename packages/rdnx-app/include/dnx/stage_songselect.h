@@ -60,6 +60,7 @@ private:
 
   int song_ = 0;  // index into visible_
   int chart_ = 0; // index into the song's charts
+  std::string selectedDifficulty_; // Retained while no songs match the filter.
   double elapsed_ = 0;
 
   SongOrder order_ = SongOrder::Dynamix;

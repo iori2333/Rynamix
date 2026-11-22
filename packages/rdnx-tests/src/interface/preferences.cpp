@@ -37,8 +37,8 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(saved.gameOptions.bleed && saved.gameOptions.mirror,
          "Bleed and Mirror save immediately after selection");
   expect(saved.gameOptions.narrow == NarrowMode::Percent75 &&
-             saved.gameOptions.autoplay.mode == AutoMode::LeftAuto,
-         "Narrow and AUTO mode save immediately after selection");
+             saved.gameOptions.autoplay.mode == AutoMode::FullAuto,
+         "Selecting Narrow and FULL saves both options immediately");
   app.state().settings.volume = .37f;
   app.applySettings(true);
   expect(ViewerSettings::load(settingsFile).gameOptions.mirror,
@@ -50,10 +50,8 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   const auto &options = reopened.state().settings.gameOptions;
   expect(options.bleed && options.mirror &&
              options.narrow == NarrowMode::Percent75 &&
-             options.autoplay.mode == AutoMode::LeftAuto,
+             options.autoplay.mode == AutoMode::FullAuto,
          "all game options restore at application startup");
-  expect(options.autoplay.mode == AutoMode::LeftAuto,
-         "L AUTO restores with the other game options");
   expect(std::abs(reopened.state().settings.volume - .37f) < .001f,
          "game option loading preserves the audio settings");
   reopened.setFrameMode(FrameMode::Fps60, false);

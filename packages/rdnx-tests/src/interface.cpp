@@ -271,20 +271,20 @@ int main(int argc, char **argv) try {
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   click(app, 1130, 497);
   expect(app.state().settings.gameOptions.autoplay.mode ==
+             dnx::AutoMode::FullAuto,
+         "Auto tile selects FULL from OFF");
+  click(app, 1130, 497);
+  expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::LeftAuto,
-         "Auto tile selects L AUTO");
+         "Auto tile switches to L");
   click(app, 1130, 497);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::RightAuto,
-         "Auto tile switches to R AUTO");
+         "Auto tile switches to R");
   click(app, 1130, 497);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::LeftRightAuto,
-         "Auto tile switches to LR AUTO");
-  click(app, 1130, 497);
-  expect(app.state().settings.gameOptions.autoplay.mode ==
-             dnx::AutoMode::FullAuto,
-         "Auto tile switches to FULL AUTO");
+         "Auto tile switches to LR");
   click(app, 1130, 497);
   expect(app.state().settings.gameOptions.autoplay.mode == dnx::AutoMode::Off,
          "Auto tile returns to OFF");
