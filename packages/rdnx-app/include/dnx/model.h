@@ -46,6 +46,10 @@ enum class LevelName : int {
 
 const char *levelNameStr(LevelName l);
 std::string difficultyDisplayName(std::string_view name);
+constexpr std::string_view canonicalDifficulty(std::string_view name) {
+  // The replay database and existing song files use BASIC for this level.
+  return name == "CASUAL" ? "BASIC" : name;
+}
 
 // One note, mirroring CMapNoteAsset.
 struct Note {

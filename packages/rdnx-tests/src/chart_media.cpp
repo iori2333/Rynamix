@@ -36,6 +36,12 @@ int main() try {
                          {"level", 3}}}}};
   auto song = readSongEntry(data, 0);
   expect(!song.hasBga, "a song without a BGA declaration is excluded");
+  const auto basic = song.charts.front().difficulty;
+  data["charts"][0]["difficulty"] = "CASUAL";
+  expect(readSongEntry(data, 0).charts.front().difficulty == basic &&
+             difficultyDisplayName(basic) == "Casual" &&
+             difficultyDisplayName("CASUAL") == "Casual",
+         "Basic and Casual share the same difficulty and display name");
   data["bga"] = "";
   song = readSongEntry(data, 0);
   expect(song.hasBga && song.charts[0].media.bga.empty() &&

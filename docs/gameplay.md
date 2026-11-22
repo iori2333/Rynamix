@@ -39,6 +39,8 @@ t_seconds = m_time / barPerMin * 60 = m_time * 240 / BPM
 | TERA | 5 | — | 0（未启用） |
 | WAVE_TEST | 6 | — | 教学关专用（Stardust） |
 
+界面将 `BASIC` 显示为 `Casual`，谱面和曲包可使用 `BASIC` 或 `CASUAL`。
+
 ## 三、判定窗口
 
 三个窗口是 `CMapPlayer` 的**静态字段**，每次载入谱面时按这首曲子所选难度的

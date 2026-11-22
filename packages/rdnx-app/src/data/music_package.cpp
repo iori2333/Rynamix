@@ -43,7 +43,8 @@ SongEntry readSongEntry(const nlohmann::json &data,
     song.charts.push_back(
         {entry.at("file"),
          entry.at("id"),
-         entry.at("difficulty"),
+         std::string(canonicalDifficulty(
+             entry.at("difficulty").get_ref<const std::string &>())),
          entry.at("level"),
          {mediaValue<std::string>(data, "cover", index),
           mediaValue<std::string>(data, "audio", index),

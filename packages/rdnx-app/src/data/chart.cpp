@@ -13,7 +13,7 @@ namespace dnx {
 const char *levelNameStr(LevelName l) {
   switch (l) {
   case LevelName::Basic:
-    return "Basic";
+    return "Casual";
   case LevelName::Normal:
     return "Normal";
   case LevelName::Hard:
@@ -31,6 +31,9 @@ const char *levelNameStr(LevelName l) {
 }
 
 std::string difficultyDisplayName(std::string_view name) {
+  if (name == "BASIC") {
+    return levelNameStr(LevelName::Basic);
+  }
   std::string label(name);
   bool first = true;
   for (auto &letter : label) {
@@ -104,7 +107,8 @@ Chart parseChart(std::span<const std::uint8_t> bytes) {
   data.at("song").get_to(chart.songName);
   data.at("songId").get_to(chart.songId);
   data.at("mapId").get_to(chart.mapId);
-  data.at("difficulty").get_to(chart.difficulty);
+  chart.difficulty = canonicalDifficulty(
+      data.at("difficulty").get_ref<const std::string &>());
   data.at("level").get_to(chart.level);
   data.at("barPerMin").get_to(chart.barPerMin);
   data.at("timeOffset").get_to(chart.timeOffset);
