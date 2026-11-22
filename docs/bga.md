@@ -135,11 +135,27 @@ Random20 使用原始透视相机、LookAt 目标和五套蒙皮网格。Infinit
 
 Invaded 使用原始曲线、碰撞体、导弹预制体和烟迹参数，在 All Perfect 时间轴上分难度出片。碰撞按 50 Hz 采样，烟迹与随机色差使用固定序列。
 
+## 离线横向场景
+
+`tools/bga/scroll_scene.py --input <配置.json> --duration <秒数> --output <animation.json>` 将通用横向场景烘焙为现有 BGA 时间轴。模拟按 120 Hz 推进，按 60 Hz 记录物体和相机位置，生成的 JSON 可直接交给 `tools/bga/encode.py`。
+
+```json
+{
+  "terrain": {"seed": 89, "width": [440, 690], "gap": [100, 175], "elevation": 38, "depth": 118, "image": "platform.png"},
+  "runner": {"speed": 405, "jumpSpeed": 850, "gravity": 2400, "size": [76, 76], "ground": {"image": "ground.png"}, "air": {"image": "air.png"}},
+  "cameraLead": 315
+}
+```
+
+位置和大小沿用 1920×1080 逻辑坐标，速度以每秒的逻辑单位计。图片路径相对于输出的 `animation.json`。角色接近平台边缘时起跳，下降时检测平台顶面并切换落地状态。`air` 可省略，`background` 可传入已有格式的静态 BGA 图层。
+
 ## 尚未转换的场景
 
 | 场景 | 仍需实现 |
 | --- | --- |
 | Azure Snow Land、No Remorse、System Interior、The Truth Never Spoken | 四首共用 `DNX_RabiBGAMainController`，原始逻辑在运行时生成地形、角色行进、敌人、碰撞和 BOSS 状态。出片需要可执行原场景的环境或单独录制的纯 BGA。 |
+
+已有纯 BGA 录像可用 `tools/bga/import_video.py --song <曲目ID> --input <录像> --start <音乐起点秒数>` 导入。工具按歌曲时长截取并导出 720p60 HEVC Main 10，同一首歌的各难度共享一份视频。再用 `tools/assets/install_bga.py --song <曲目ID>` 更新曲包。
 
 转换阶段会移除原版常驻、半透明的全屏黑色亮度遮罩，统一使用游戏背景设置控制压暗程度；动态黑场、颜色动画、实心背景和局部图形保留。`bga_dimming.py` 只处理导出数据，运行时不检测素材内容。
 
