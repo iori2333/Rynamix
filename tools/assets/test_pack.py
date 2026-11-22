@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -6,7 +7,8 @@ import zipfile
 from contextlib import ExitStack
 
 from install_bga import rewrite_archives, write_bga_directory
-from pack import build, build_music_package, read_library
+from install_song_decorations import install as install_song_decorations
+from pack import build, build_music_package, read_library, write_archive
 from prepare import prepare, prepare_library
 from song_pack import build_song
 from song_metadata import bga_assets
@@ -18,6 +20,60 @@ def write_json(path, value):
 
 
 class PackTests(unittest.TestCase):
+    def test_install_song_decorations_preserves_existing_song_metadata_and_index(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "assets"
+            builtin = root / "builtin"
+            bundles = root / "bundles"
+            work = root / "work"
+            entries = [("Phase1Free", "dynamix", "One"), ("Package1", "dynamix.package-001", "Two")]
+            write_json(source / "library.json", {"songs": [
+                {"dir": id, "defaultOrder": order} for order, (_, _, id) in enumerate(entries)
+            ]})
+            decoration = {"id": "item", "name": "Item", "preview": "image.png"}
+            decorations = {"characters": ["item"]}
+            for original, package, song_id in entries:
+                song = source / "songs" / song_id
+                write_json(song / "song.json", {"id": song_id, "package": original, "decorations": decorations})
+                descriptor = song / "decorations/characters/item/decoration.json"
+                write_json(descriptor, decoration)
+                descriptor.with_name("image.png").write_bytes(b"image")
+            base = {"charts": [{"file": "hidden.json"}], "bga": "bga/loop.webm"}
+            package = {"id": "dynamix", "songs": ["one", "hidden"]}
+            write_json(builtin / "dynamix/package.json", package)
+            loose_song = builtin / "dynamix/songs/one/song.json"
+            write_json(loose_song, {"id": "one", **base})
+            hidden = builtin / "dynamix/songs/hidden/song.json"
+            write_json(hidden, {"id": "hidden", **base})
+            archive = bundles / "dynamix.package-001.zip"
+            prefix = "songs/Two/"
+            write_archive(archive, {}, {"package.json": {"id": "dynamix.package-001", "songs": ["Two"]},
+                                       prefix + "song.json": {"id": "Two", **base},
+                                       prefix + "hidden.json": {"existing": True}})
+            before = archive.read_bytes()
+            install_song_decorations(source, builtin, bundles, work)
+
+            self.assertEqual(json.loads(loose_song.read_bytes()), {"id": "one", **base, "decorations": decorations})
+            self.assertEqual(json.loads(hidden.read_bytes()), {"id": "hidden", **base})
+            self.assertEqual((loose_song.parent / "decorations/characters/item/image.png").read_bytes(), b"image")
+            with zipfile.ZipFile(archive) as installed:
+                index = json.loads(installed.read("resource-index.json"))
+                records = {entry["id"]: entry["sha256"] for entry in index["resources"]}
+                self.assertEqual(json.loads(installed.read(prefix + "song.json")),
+                                 {"id": "Two", **base, "decorations": decorations})
+                self.assertEqual(json.loads(installed.read(prefix + "hidden.json")), {"existing": True})
+                self.assertEqual(json.loads(installed.read(prefix + "decorations/characters/item/decoration.json")),
+                                 decoration)
+                self.assertEqual(records, {"res://" + name: hashlib.sha256(installed.read(name)).hexdigest()
+                                           for name in installed.namelist() if name != "resource-index.json"})
+            backups = list(work.glob("*/*.zip"))
+            self.assertEqual([path.read_bytes() for path in backups], [before])
+            after = archive.read_bytes()
+            install_song_decorations(source, builtin, bundles, work)
+            self.assertEqual(list(work.glob("*/*.zip")), backups)
+            self.assertEqual(archive.read_bytes(), after)
+
     def test_standalone_song_zip(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -122,6 +178,76 @@ class PackTests(unittest.TestCase):
             with zipfile.ZipFile(standalone) as archive:
                 self.assertEqual(json.loads(archive.read("song.json"))["bga"], video)
                 self.assertEqual(archive.read(video), shared.read_bytes())
+
+    def test_package_and_song_decoration_exports(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "assets"
+            bundles = root / "bundles"
+            bundles.mkdir()
+            for package_id, kind, song_id in (("first", "titles", "one"), ("second", "characters", "two")):
+                package = source / "packages" / package_id
+                decoration = package / "decorations" / kind / "item"
+                metadata = {"id": package_id, "name": package_id, "author": "", "version": "1",
+                            "songs": [song_id], "decorations": {kind: ["item"]}}
+                write_json(package / "package.json", metadata)
+                write_json(decoration / "decoration.json", {"id": "item", "name": "Item",
+                                                           "preview": "thumb.png", "images": ["frame.png"],
+                                                           "clips": [{"name": "idle", "sampleRate": 12,
+                                                                      "images": ["idle.png"]}],
+                                                           "events": ["edge"], "start": "rest",
+                                                           "actions": {"rest": {"clip": "idle",
+                                                                                "transitions": [{"to": "rest", "at": 1}]}}})
+                for name in ("thumb.png", "frame.png", "idle.png", "unused.png"):
+                    (decoration / name).write_bytes(package_id.encode())
+                song = package / "songs" / song_id
+                write_json(song / "song.json", {"id": song_id, "name": song_id, "cover": "cover.png",
+                                                "audio": "music.ogg", "preview": "music.ogg",
+                                                "charts": [{"file": "map.json"}],
+                                                "decorations": {"characters": ["other"]}})
+                write_json(song / "map.json", {})
+                decoration = song / "decorations/characters/other"
+                write_json(decoration / "decoration.json", {"id": "other", "name": "Other",
+                                                           "preview": "preview.png", "layers": [
+                    {"image": "body.png"}, {"actions": {"idle": {"frames": [["frame.png", 0.5]]}}}]})
+                for file in (song / "cover.png", song / "music.ogg", decoration / "preview.png",
+                             decoration / "body.png", decoration / "frame.png"):
+                    file.write_bytes(b"data")
+                if package_id == "second":
+                    with zipfile.ZipFile(bundles / "second.zip", "w") as archive:
+                        for file in package.rglob("*"):
+                            if file.is_file():
+                                archive.write(file, file.relative_to(package).as_posix())
+                    (package / "package.json").unlink()
+            manifest = root / "roots.json"
+            write_json(manifest, {"resources": []})
+            output = root / "resources.rpak"
+            build(source, manifest, output, [], package_ids=["first"])
+            with zipfile.ZipFile(output) as archive:
+                descriptor = json.loads(archive.read("packages/first/package.json"))
+                self.assertEqual(descriptor["decorations"], {"titles": ["item"]})
+                self.assertEqual(archive.read("packages/first/decorations/titles/item/frame.png"), b"first")
+                self.assertEqual(archive.read("packages/first/decorations/titles/item/idle.png"), b"first")
+                self.assertNotIn("packages/first/decorations/titles/item/unused.png", archive.namelist())
+            build_music_package(source, output, "merged", "Merged", "Author", "1",
+                                package_ids=["first", "second"], bundles=bundles)
+            with zipfile.ZipFile(output) as archive:
+                descriptor = json.loads(archive.read("package.json"))
+                self.assertEqual(descriptor["decorations"], {"titles": ["item"], "characters": ["item"]})
+                self.assertEqual(archive.read("decorations/titles/item/frame.png"), b"first")
+                self.assertEqual(archive.read("decorations/characters/item/frame.png"), b"second")
+                self.assertEqual(archive.read("decorations/characters/item/idle.png"), b"second")
+                self.assertIn("songs/two/decorations/characters/other/frame.png", archive.namelist())
+            build_music_package(source, output, "one", "One", "Author", "1", selectors=["one"])
+            with zipfile.ZipFile(output) as archive:
+                self.assertNotIn("decorations", json.loads(archive.read("package.json")))
+                self.assertIn("songs/one/decorations/characters/other/preview.png", archive.namelist())
+            build_song(source / "packages/first/songs/one", output)
+            with zipfile.ZipFile(output) as archive:
+                self.assertIn("decorations/characters/other/frame.png", archive.namelist())
+            write_json(source / "packages/first/decorations/titles/item/decoration.json", {"id": "wrong"})
+            with self.assertRaisesRegex(ValueError, "decoration ID must match item"):
+                build(source, manifest, output, [], package_ids=["first"])
 
     def test_original_descending_indices_reverse_across_packages(self):
         with tempfile.TemporaryDirectory() as temporary:

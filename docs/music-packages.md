@@ -30,7 +30,7 @@ bundles/
 
 ## package.json
 
-只有五个字段，`songs` 只包含歌曲 ID：
+包定义包含五个必填字段，`songs` 只包含歌曲 ID。包级装扮可以通过可选的 `decorations` 节声明。 [主页面装扮数据格式](decorations.md)
 
 ```json
 {
@@ -62,6 +62,8 @@ bundles/
 `defaultOrder` 可省略，省略时按极大值排序；相同值比较歌曲 ID，跨包同歌曲 ID 时再比较包 ID。已整理的原版曲目使用 `defaultOrder = 549 - 原版 SongList.Index`，在完整曲库范围统一反转。包内 ID 列表按此值升序保存，选曲页的“默认”排序首次使用降序，保持原先显示顺序。曲名、作者和时长首次使用升序；重复选择同一方式会反转。
 
 `sourcePackage` 不写入歌曲定义；离线分类依据保存在工具的 `package_catalog.json` 中。
+
+歌曲附带的主页面人物、背景、前景装饰和称号使用可选的 `decorations` 节，格式见 [主页面装扮数据格式](decorations.md)。
 
 ## 外部单曲
 

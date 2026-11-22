@@ -9,6 +9,7 @@ import zipfile
 
 
 REPOSITORY = Path(__file__).resolve().parents[2]
+DECORATION_SLOTS = ("characters", "backgrounds", "foregrounds", "titles")
 
 
 def read_json(path):
@@ -46,6 +47,39 @@ def remap_bga(data, transform):
     data["bga"] = [transform(path) for path in bga] if isinstance(bga, list) else transform(bga)
 
 
+def decoration_path(value):
+    path = PurePosixPath(value)
+    if not path.name or path.is_absolute() or ".." in path.parts or "\\" in value or ":" in value:
+        raise ValueError(f"Invalid decoration resource path: {value}")
+    return path
+
+
+def decoration_images(data):
+    yield from (data[key] for key in ("preview", "image") if key in data)
+    yield from data.get("images", ())
+    for clip in data.get("clips", ()):
+        yield from clip["images"]
+    for action in data.get("actions", {}).values():
+        yield from (frame[0] for frame in action.get("frames", ()))
+    for layer in data.get("layers", ()):
+        yield from decoration_images(layer)
+
+
+def decoration_resources(root, manifest):
+    decorations = manifest.get("decorations", {})
+    for slot in DECORATION_SLOTS:
+        for id in decorations.get(slot, ()):
+            if decoration_path(id).name != id:
+                raise ValueError(f"Invalid decoration ID: {id}")
+            path = PurePosixPath("decorations", slot, id, "decoration.json")
+            yield path.as_posix()
+            data = read_json(root.joinpath(*path.parts))
+            if data.get("id") != id:
+                raise ValueError(f"{path}: decoration ID must match {id}")
+            for image in decoration_images(data):
+                yield (path.parent / decoration_path(image)).as_posix()
+
+
 def dependency_closure(source, roots, package_directories, standalone_package=None):
     pending = list(roots)
     files = {}
@@ -62,6 +96,9 @@ def dependency_closure(source, roots, package_directories, standalone_package=No
         if path.endswith(".json"):
             data = read_json(file)
             pending.extend(referenced_resources(data))
+            if "decorations" in data:
+                pending.extend(str(PurePosixPath(path).parent / asset)
+                               for asset in decoration_resources(file.parent, data))
             for video in relative_resources(data):
                 if shared := package_bga(video):
                     if len(parts) >= 5 and parts[0] == "packages" and parts[2] == "songs":
@@ -101,8 +138,11 @@ def read_library(source, stack, bundles=None):
             raise ValueError(f"Duplicate package ID: {id}")
         seen.add(id)
         root = f"packages/{id}/songs"
-        packages.append({**{key: manifest[key] for key in ("id", "name", "author", "version")},
-                         "root": root, "manifest": f"res://packages/{id}/package.json", "directory": directory})
+        package = {key: manifest[key] for key in ("id", "name", "author", "version")}
+        if "decorations" in manifest:
+            package["decorations"] = manifest["decorations"]
+        packages.append({**package, "root": root, "manifest": f"res://packages/{id}/package.json",
+                         "directory": directory})
         for song_id in manifest["songs"]:
             metadata = read_json(directory / "songs" / song_id / "song.json")
             songs.append({**metadata, "package": id})
@@ -135,8 +175,15 @@ def collect(source, manifest, selectors, all_songs, stack, package_ids=(), inclu
     if unmatched:
         raise ValueError("Unknown song selectors: " + ", ".join(sorted(unmatched)))
     library["songs"] = selected
-    selected_packages = {song["package"] for song in selected}
-    library["packages"] = [package for package in library["packages"] if package["id"] in selected_packages]
+    selected_packages = {song["package"] for song in selected}.union(package_ids)
+    library["packages"] = [package for package in library["packages"]
+                           if all_songs or package["id"] in selected_packages]
+    for package in library["packages"]:
+        if all_songs or package["id"] in package_ids:
+            files.update(f"packages/{package['id']}/{path}"
+                         for path in decoration_resources(package["directory"], package))
+        else:
+            package.pop("decorations", None)
     return dependency_closure(source, files, {package["id"]: package["directory"] for package in library["packages"]}), library
 
 
@@ -181,7 +228,28 @@ def build(source, manifest, output, selectors, all_songs=False, package_ids=(), 
 
 
 def package_manifest(metadata, songs):
-    return {**{key: metadata[key] for key in ("id", "name", "author", "version")}, "songs": [song["id"] for song in sorted(songs, key=lambda song: (song.get("defaultOrder", float("inf")), song["id"]))]}
+    manifest = {key: metadata[key] for key in ("id", "name", "author", "version")}
+    manifest["songs"] = [song["id"] for song in sorted(songs, key=lambda song: (song.get("defaultOrder", float("inf")), song["id"]))]
+    if "decorations" in metadata:
+        manifest["decorations"] = metadata["decorations"]
+    return manifest
+
+
+def export_package_decorations(packages, manifest, files, mappings):
+    for package in packages:
+        if "decorations" not in package:
+            continue
+        output = manifest.setdefault("decorations", {})
+        for slot in DECORATION_SLOTS:
+            incoming = package["decorations"].get(slot)
+            if not incoming:
+                continue
+            entries = output.setdefault(slot, [])
+            if duplicates := set(entries).intersection(incoming):
+                raise ValueError(f"Duplicate {slot} decoration IDs in merged packages: {', '.join(sorted(duplicates))}")
+            entries.extend(incoming)
+        for path in decoration_resources(package["directory"], package):
+            mappings[path] = files[f"packages/{package['id']}/{path}"]
 
 
 def build_music_package(source, output, package_id, name, author, version,
@@ -193,6 +261,7 @@ def build_music_package(source, output, package_id, name, author, version,
         mappings = {}
         generated = {"package.json": manifest}
         multiple_packages = len(library["packages"]) > 1
+        export_package_decorations(library["packages"], manifest, files, mappings)
         for song in songs:
             package = song["package"]
             root = f"packages/{package}/"
