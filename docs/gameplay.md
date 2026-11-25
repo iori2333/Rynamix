@@ -1,405 +1,67 @@
-# Dynamix 玩法 / 判定 / 计分机制
+# 玩法、计分与回放
 
-全部结论来自 3.20.01 的 IL2CPP（`libil2cpp.so` + `global-metadata.dat`）反汇编，
-数值都是直接读指令里的立即数或 rodata 字面量，不是推测。
+Rynamix 的游玩区域分为底轨和左右两侧。底轨接收点按和长按，侧轨按谱面配置成 Pad、Mixer 或隐藏。选曲时可搜索或分类筛选。换歌优先保留已选难度，缺少该难度时选择新曲的最低难度。
 
-## 一、谱面数据的时间单位
+## 音符与输入
 
-这是理解后面一切的前提，也是最容易搞错的地方。
+| 音符 | 操作 |
+| --- | --- |
+| Tap | 在判定线附近点按对应位置 |
+| Hold | 命中头部后，保持至少一个触点位于判定区，直至尾部 |
+| Chain | 保持接触并沿连续音符移动。侧轨 Mixer 依据滑板位置判定 |
 
-| 字段 | 位置 | 含义 |
-|---|---|---|
-| `CMapAsset.m_barPerMin` | +0x28 | **每分钟小节数**，等于 `BPM / 4`（4/4 拍） |
-| `CMapAsset.m_timeOffset` | +0x2C | 谱面相对音频的偏移（秒） |
-| `CNote.m_time` | +0x18 | **小节号**，不是秒、不是毫秒 |
-| `CMapAsset.m_notes` | +0x40 | 主音符表（另有 `m_notesLeft` +0x48 / `m_notesRight` +0x50） |
+Hold 的判定区可由任意触点继续维持。异侧多押提示为同时到达的侧轨与底轨音符，或同时到达的双侧音符提供高亮，Chain 保持常规材质。设置中也可关闭 Chain 的中心图案。
 
-验证：Cosmic Pulse 的 `song.json.bpm` = 155，谱面 `barPerMin` = 38.75 = 155/4；
-最后一个音符在第 98 小节，`98 / 38.75 × 60 = 151.74 s`，音频 153.21 s，
-差的 1.5 s 是尾奏。对得上。
+## 时间窗与判定选项
 
-导出到 `assets/songs/*/maps/*.json` 的 `m_time` 保留原始小节号，没有换算成秒。
-换算公式：
+谱面以小节计时，四拍谱面的每分钟小节数为 BPM 除以 4。Casual 使用较宽的 Perfect 窗口，Normal 使用相同的 Good 窗口与较窄的 Perfect 窗口，Hard、Mega 和 Giga 共用一套时间窗。
 
-```
-t_seconds = m_time / barPerMin * 60 = m_time * 240 / BPM
-```
+| 难度 | Perfect（小节） | Good（小节） | Miss 外沿（小节） |
+| --- | ---: | ---: | ---: |
+| Casual | 0.0625 | 0.125 | 0.15625 |
+| Normal | 0.0390625 | 0.125 | 0.15625 |
+| Hard / Mega / Giga | 0.0390625 | 0.1015625 | 0.15625 |
 
-## 二、难度：实际是 5 档
+上表是基础值。正常播放速度下，DEFAULT 的单侧窗口为 `基础值 × 240 / clamp(BPM, 120, 160)` 秒。FIXED 始终使用相应难度在 160 BPM 的时间窗。STRICT 固定为 ±40／±110／±160 毫秒。Miss 外沿用于限制可参与判定的时间范围，超出 Good 窗口的命中结果为 Miss。
 
-`EMapLevelName` 枚举里有 7 个值，但只有前 5 个是玩家可选的难度：
+默认使用触点的事件时间。设置中的“原版帧判定”改用同一帧共享的时间和提前命中限制，可能跳过同一帧内第二个时刻不同的早按音符。“重叠区底部优先”启用后先判底轨，默认按时间距离选择。底轨与侧轨音符同时到达且均符合条件时，可一并判定。两项开关均默认关闭。
 
-| 枚举 | 值 | 游戏内 | 谱面数（537 首） |
-|---|---|---|---|
-| BASIC | 0 | 绿 | 397 |
-| NORMAL | 1 | 黄 | 454 |
-| HARD | 2 | 红 | 471 |
-| MEGA | 3 | 紫 | 320 |
-| GIGA | 4 | 黑 | 163 |
-| TERA | 5 | — | 0（未启用） |
-| WAVE_TEST | 6 | — | 教学关专用（Stardust） |
+## 计分与评级
 
-界面将 `BASIC` 显示为 `Casual`，谱面和曲包可使用 `BASIC` 或 `CASUAL`。
-
-## 三、判定窗口
-
-三个窗口是 `CMapPlayer` 的**静态字段**，每次载入谱面时按这首曲子所选难度的
-`EMapLevelName` 写一次：
-
-| 字段 | 偏移 | 用途 |
-|---|---|---|
-| `PREFECT_TIME`（原文拼写错误，应为 PERFECT） | 静态 +0x4 | Perfect 窗口 |
-| `GOOD_TIME` | 静态 +0x8 | Good 窗口 |
-| `MISS_TIME` | 静态 +0xC | 超出此值判 Miss |
-
-写入点为 `CMapPlayer.<load>d__105::MoveNext` 的 `0x145a970–0x145a974`。
-它按 `mapID` 查 `CSongList.SongData::get_Item`，取 `MapData.LevelName`（+0x24），
-只分三种情况：
-
-| `LevelName` | Perfect | Good | Miss | 对应难度 |
-|---|---|---|---|---|
-| 0 (`BASIC`) | **0.0625** | 0.125 | 0.15625 | BASIC |
-| 1 (`NORMAL`) | **0.0390625** | 0.125 | 0.15625 | NORMAL |
-| 其他（≥2） | **0.0390625** | **0.1015625** | 0.15625 | HARD / MEGA / GIGA |
-
-也就是说 **HARD、MEGA、GIGA 共用同一套判定窗口**，难度差异只体现在谱面密度、
-音符类型和下落速度上，不靠收紧判定来提升难度。
-
-### 窗口和 BPM 的关系（关键）
-
-上述三个值是以小节表示的基础窗口。原版 `CMapPlayer::setMapAsset` 在
-`0x14533ec–0x14535a4` 直接缩放 `PREFECT_TIME`、`GOOD_TIME` 和 `MISS_TIME`。
-`m_barPerMin` 高于 40 时，三个窗口各乘 `m_barPerMin / 40`。低于 30 时，各乘
-`m_barPerMin / 30`。当 `m_barPerMin` 介于 30 和 40 之间时，沿用基础窗口。
-音符时钟仍使用谱面的实际节奏。正常播放速度下，实际容错的等价公式是：
-
-```
-window_seconds = base_window_bars * 240 / clamp(BPM, 120, 160)
+```text
+score = trunc((920000 × Perfect + 80000 × 最高连击) / 谱面总数)
+      + trunc(552000 × Good / 谱面总数)
 ```
 
-| 曲目 BPM | Perfect（BASIC） | Perfect（NORMAL 及以上） | Good（BASIC／NORMAL） | Good（HARD 及以上） | Miss 外沿 |
-|---|---:|---:|---:|---:|---:|
-| ≤ 120 | 125.0 ms | 78.1 ms | 250.0 ms | 203.1 ms | 312.5 ms |
-| 155 | 96.8 ms | 60.5 ms | 193.5 ms | 157.3 ms | 241.9 ms |
-| ≥ 160 | 93.8 ms | 58.6 ms | 187.5 ms | 152.3 ms | 234.4 ms |
+Perfect 和 Good 都延续连击，Miss 会断连。全 Perfect 且不断连为 1,000,000 分，全 Good 且不断连为 632,000 分。
 
-选曲页的 JUDGE 可切换三种时间窗。DEFAULT 使用上表，FIXED 对所有曲速使用对应难度在
-160 BPM 时的时间窗，STRICT 的 Perfect、Good、Miss 外沿分别为 ±40、±110、±160 ms。
-回放信息显示录制时的 JUDGE 模式，播放时采用当前选择的模式。引入 JUDGE 之前的回放作废。
+| 评级 | 分数条件 |
+| --- | --- |
+| O | > 999,999 |
+| Y | > 980,000 |
+| X | > 950,000 |
+| S | > 900,000 |
+| A | > 800,000 |
+| B | > 700,000 |
+| C | > 600,000 |
+| D | > 500,000 |
+| E | > 400,000 |
+| F | 其余 |
 
-## 四、判定流程
+## 游玩选项
 
-`CMP_RegionPad::checkNormalHit` @ `0x1463190`：
+- **BACKGROUND** 可选择视频、封面或关闭背景。 [BGA 播放](bga.md)
+- **MIRROR** 镜像谱面，**NARROW** 可将音符宽度缩至 75% 或 50%，**ACCEL** 切换加速下落。
+- **BLEED** 启用血量。基础上限为 10,000，Perfect 回 20，Good 回 10，Miss 扣 500。开局满血，归零判定失败。
+- **CHARACTER** 默认开启，允许所选人物调整 Bleed 的血量上限和各类判定变动值。 [角色效果](decorations.md#角色效果)
+- **AUTO** 按 OFF → FULL → L → R → LR 循环。L、R、LR 只自动判对应侧轨，FULL 自动判全部区域。
 
-```
-d = 输入时刻 - 音符时刻          （都是小节单位）
-|d| <= PREFECT_TIME      -> Perfect  (w2 = 0)
-PREFECT < |d| <= GOOD_TIME -> Good    (w2 = 1)
-否则                      -> Miss    (w2 = 2)
-```
+## 回放
 
-三个分支最后都跳到 `CN_PadNormal::noteHit`。同时两侧还记 Fast/Slow 统计：
-`hitCountFastN` / `hitCountSlowN` / `hitFastTime`（`CMapPlayer` 的 +0xA0/+0x98/+0x9C）。
+手动游玩达到 Cleared、Full Combo 或 All Perfect 时保存输入回放。任何 Auto 模式、回放、教程及失败结果均不生成回放。每个曲目及难度保留最多五条有效记录。同一组合按分数降序排列，同分优先保留较新的记录。
 
-三种区域类型共用这套判定：
+开始按钮左侧打开所选难度的回放列表，包含分数、日期和录制时选用的 Fixed 或 Strict。曲目信息左下角显示当前谱面的最高分与评级，点开可查看 Perfect、Good、Miss 数。游玩与结算共用 Replay 模式标记。
 
-| 区域类 | 说明 |
-|---|---|
-| `CMP_RegionPad` | 普通侧边判定区（左/右） |
-| `CMP_RegionMixer` | Mixer 区（转盘/滑条） |
-| `CMP_RegionPiano` | 钢琴区（中间长条） |
+回放查询以曲目键、谱面 ID、难度及原始谱面文件的 SHA-256 共同匹配。摘要不同的谱面记录各自保留，当前曲面只显示匹配的记录。回放播放使用当前设置的判定窗口和规则，修改选项可能影响重现结果。
 
-都继承 `CMP_NoteRegion`，各自有 `checkNormalHit` / `checkHoldHit` / `checkHoldSingleHit`。
-`checkHits(Float time)` @ `0x1462974` 是外层循环，**不参与时间判定，但决定哪些音符会被送去判定**：
-
-```c
-for (每个 touch T) {                    // CInput.getTouches
-    for (每个 note N in _normals) {     // 全部音符，不是只取最近的
-        d = N.m_time - time;            // time = 当前帧谱面时间（小节）
-        if (d >  MISS_TIME) break;       // 0x1462c44 还太早
-        if (d < -MISS_TIME) continue;    // 0x1462c68 已经过期
-        if (N 的矩形与 touch 不重叠) continue;
-        if (N.m_type == 0) checkNormalHit(N, d, T, x, rect);
-        if (N.m_type == 2) checkHoldSingleHit(...);
-        // 继续下一个 note，没有 break
-    }
-}
-```
-
-### 双押误判 MISS（社区反馈的独立机制）
-
-**原版在同一游戏帧内共享提前命中的限制。** 两个不同谱面时刻的音符即使都在判定窗内，
-第二个进入提前判定分支的音符也可能被跳过。两根手指分别按在正确位置同样能触发这个限制。
-
-#### 机制
-
-`CMapPlayer` 上有三个字段，用来记录「这一帧已经打过什么」：
-
-| 字段 | 偏移 | 每帧被重置成 |
-|---|---|---|
-| `hitCountSlowN` | +0x98 | `0` |
-| `hitFastTime` | +0x9C | `-1.0`（哨兵值，不可能等于任何音符时间） |
-| `hitCountFastN` | +0xA0 | `0` |
-
-重置点在 `CMapPlayer.playUpdate` @ `0x1455954` / `0x1455974`：一次 `str x8,[x19,#0x98]`
-用 8 字节把 `0` 和 `-1.0` 一起写进去，再单独 `str wzr,[x19,#0xA0]` 清 `fastN`。
-
-`playUpdate` 在播放中每帧运行。它先清零，再依次更新底轨、左侧和右侧，因此同一帧内的触点共享这一份状态。
-
-`CMP_RegionPad` 与 `CMP_RegionPiano` 的同名属性都转发到 `CMapPlayer` 单例，
-所以 Piano、左 Pad、右 Pad 共用同一份计数。`CMP_RegionMixer` 没有这三个属性，
-也不参与该 guard。
-
-#### 判定路径（提前或准时，`d = 音符时间 − 当前帧谱面时间 >= 0`）
-
-在外层 Miss 窗内，早按的 Perfect、Good 和 Miss 都要经过同一条件。
-当 `fastN > 0` 或 `slowN >= 1` 时，仅允许与 `hitFastTime` 同时刻的音符继续。
-普通点按的早按 Miss 增加 `fastN`，Perfect 和 Good 还记录 `hitFastTime`。
-侧板的三个分支见 `0x1463358`、`0x14633C0` 和 `0x1463300`。
-底轨普通音符的对应分支见 `0x1466AEC`、`0x1466B70` 和 `0x1466A70`。
-
-#### 为什么「打一下、两个音符」会中招
-
-`checkHits` @ `0x1462974` 的内层循环**遍历全部音符、处理完一个还继续下一个**：
-
-```c
-for (每个 touch T)
-  for (每个音符 N)
-    d = N.m_time − 当前帧谱面时间;
-    if (d >  MISS_TIME) break;
-    if (d < −MISS_TIME) continue;
-    if (位置不重叠)      continue;
-    checkNormalHit(N, d, ...);      // 不 break，继续试下一个
-```
-
-于是：
-
-1. 一次触摸的位置同时覆盖音符 A 和音符 B，且当前帧的谱面时间略早于两个音符。
-2. A 与 B 的时间差不为 0，但都落在 Perfect / Good 窗口内。
-3. 循环先处理 A。`fastN` 为 0 时 A 通过 guard，正常拿到 Perfect / Good，
-   并写下 `hitFastTime = A.m_time`。
-4. 循环接着处理 B。此时 `fastN > 0` 且 `hitFastTime != B.m_time`，函数直接
-   `return`，B 这一帧既不判也不消失，等它过期后自动 Miss。
-
-如果帧时刻落在 A 与 B 之间，A 先走 Slow 分支并增加 `slowN`，B 的
-Fast 分支也会检查这个计数，可能同样被跳过。两颗都走晚按分支时仍可以在同一帧命中。
-
-所以体感就是：明明两个音符都按到了，第二个却 Miss。`checkHoldSingleHit` 共用
-同一组变量，Hold 和 Tap 之间也会互相干扰。
-
-#### 什么样的谱面会踩到
-
-用已导出的 1805 张谱面，统计「相邻、位置重叠、时间差在 `(PREFECT, GOOD]`」的音符对：
-
-- **1392 张谱（77.1%）** 至少有这么一对
-- 全库合计 **29632 对**
-
-| 难度 | 含此类音符对的谱面 |
-|---|---|
-| BASIC | 209 / 397 |
-| NORMAL | 414 / 454 |
-| HARD | 317 / 471 |
-| MEGA | 293 / 320 |
-| GIGA | 159 / 163 |
-
-GIGA 几乎全部命中（159/163），和「高难度谱双押密集、抱怨最多」的印象一致。
-
-在 1805 张已导出谱面里，**1392 张（77.1%）**存在「相邻、位置重叠、间隔在
-PERFECT~GOOD 之间」的音符对，全库合计 **29632 对**。这个机制在实际谱面中
-非常容易被触发 —— 与社区反馈一致。
-
-`checkHoldSingleHit` @ `0x146342c` 用同一套 `hitFastTime` / `hitCountFastN`，
-所以 Hold 和 Tap 之间也会互相干扰。
-
-Rynamix 默认按输入事件时间戳分组，每组共享提前命中的限制。手动开启「原版帧判定」后，
-同一游戏帧的触点统一使用当前谱面时间并共享这项限制。「重叠区底部优先」也默认关闭。
-回放使用播放时的判定设置。
-
-### 音符类型
-
-从谱面统计（300 张谱，13.7 万个音符）`m_type` 分布：
-
-| `m_type` | 数量 | 含义 |
-|---|---|---|
-| 0 | 116410 | 普通 Tap |
-| 1 | 26323 | Hold（长按） |
-| 2 | 6991 | Chain / 连打起点 |
-| 3 | 6991 | Chain 后续段 |
-
-音符横向位置是**连续值**不是离散轨道：`m_position` 落在 −0.85 … 4.4，
-`m_width` 在 0.2 … 1.7。`checkHits` 用 `Bounds.Contains` 做矩形命中，
-`checkNormalHit` 内再用 `m_position` / `m_width` 做一次纵向区间检查。
-
-## 五、血量
-
-`CMapPlayer` 的计数字段全部是 **XOR 混淆存储**的，接口处才还原：
-
-| 真值 | 存储偏移 | 混淆键 |
-|---|---|---|
-| `_num_Perfect` | +0x40 | +0x20 (`lockA`) |
-| `_num_Good` | +0x44 | +0x20 (`lockA`) |
-| `_score` | +0x4C | +0x20 (`lockA`) |
-| `_combo_peak` | +0x54 | +0x24 (`lockB`) |
-| `_combo` | +0x58 | +0x24 (`lockB`) |
-| `_hp` | `CMP_Mode` +0x54 | `CMP_Mode` +0x50 (`_l`) |
-
-读任意一个都要 `ldr` 两处再 `eor`，看反汇编时很容易把 `[+0x20]` 当成真实计数。
-
-底部、Pad 和 Mixer 的判定共用下列血量变动。计算结果向零取整。
-
-| 判定 | 血量变化 |
-|---|---|
-| Perfect | `+20 × (1 + HealMultipleP/100)` |
-| Good | `+10 × (1 + HealMultipleG/100)` |
-| Miss | `−500 × (1 + damageMultiple/100)` |
-
-`get_m_hp_max` @ `0x14548a0`：
-
-```
-hp_max = trunc((1 + HpMultiple/100) × 10000)
-```
-
-基础血量是 **10000**，Miss 扣血常量 `0x43fa0000` 解析为 **500**。各项加成缺省为零，无回血时第 20 次 Miss 触发失败。开启 Bleed 时，从所选人物读取上限、Perfect 回血、Good 回血和 Miss 扣血加成。每项乘以 `1 + 加成 / 100` 后向零截断。人物加成也可使 Good 造成伤害并触发失败。
-
-### 死亡判定与 Bleed 模式
-
-原版在关闭 Bleed 时，`get_m_hp` 固定返回 1000，`set_m_hp` 直接返回。开启 Bleed 时，回血上限为 `hp_max`，血量归零会调用 `gameOver()`。
-
-## 六、计分
-
-`CMapPlayer::set_m_score` @ `0x1454710` 是**三项相加**：
-
-```c
-perfect   = _not_num_perfect ^ lockA      // w20  @0x1454754
-good      = _not_num_good    ^ lockA      // w9   @0x1454784
-comboPeak = _not_combo_peak  ^ lockB      // w9   @0x14547a4
-total     = TOTAL_NOTES                   // w14, 静态 +0x10
-
-intPart   = (perfect * 920000 + comboPeak * 80000) / total    // 整数 sdiv 截断
-floatPart = 552000.0 * good / total                           // 浮点
-score     = intPart + (int)floatPart
-```
-
-| 项 | 常量 | 乘数 | 类型 |
-|---|---|---|---|
-| 1 | 920000 (`0xE09C0`) | `_num_Perfect` | 整数 `sdiv` |
-| 2 | 80000 (`0x13880`) | `_combo_peak` | 整数 `sdiv` |
-| 3 | 552000.0 (`0x7861b8`) | `_num_Good` | 浮点，仅做 `+inf` 溢出保护 |
-
-要点：
-
-- 第二项乘的是 **历史最高连击 `_combo_peak`**（`[0x24] ⊕ [0x54]`），不是 Good 数。
-- 第三项乘的是 **Good 数**（`[0x20] ⊕ [0x44]`）。这是加分项，Good 不归零。
-- 分母是静态 `TOTAL_NOTES`（静态 +0x10），载入谱面时设置，**不是** `P+G+M`。
-- 只有 `intPart` 用 `sdiv` 截断；`floatPart` 是 `fcvtzs`，截断取整。
-
-### 满分与评级
-
-三项**独立叠加**，把连击峰值也按 `total` 归一后，可以化成每个音符的固定权重：
-
-```
-score = (920000 × P + 552000 × G + 80000 × CP) / total
-```
-
-| 判定 | 单音符权重 | 说明 |
-|---|---|---|
-| Perfect | 920000 + 80000 = **1,000,000 / N** | 满连击时 Perfect 同时拿满两项 |
-| Good | 552000 + 80000 = **632,000 / N** | Good 只是权重低，不是零 |
-| Miss | **0 / N** | 断连还会额外压低 `CP` 项 |
-
-两个端点：
-
-| 情形 | 分数 |
-|---|---|
-| 全 Perfect、不断连 | `920000 + 80000` = **1,000,000** |
-| 全 Good、不断连 | `552000 + 80000` = **632,000** |
-
-注意：`80000 × CP` 这一项乘的是**连击峰值**，不是 Perfect 数。全 Good 只要不断连，
-`CP = N`，这 80000 照样拿满，所以是 632000 而不是 552000。
-若中途断连导致 `CP < N`，这一项才会按比例缩水。
-
-`CGameSetting::getGrade` @ `0x136b2bc` 的阈值（`>` 比较）：
-
-| 评级 | 分数 > | 占满分 1000000 |
-|---|---|---|
-| O | 999999 | 100.00% |
-| Y | 980000 | 98.00% |
-| X | 950000 | 95.00% |
-| S | 900000 | 90.00% |
-| A | 800000 | 80.00% |
-| B | 700000 | 70.00% |
-| C | 600000 | 60.00% |
-| D | 500000 | 50.00% |
-| E | 400000 | 40.00% |
-| F | 其他 | — |
-
-门槛是干净的整数百分比，`O` 需要严格大于 999999 —— 即**必须打出 1,000,000 满分**
-（全 Perfect 且不断连）。
-
-在「不断连」的常见情形下 `CP = N`，公式退化为：
-
-```
-score = 1000000 * P/N + 632000 * G/N
-```
-
-实算（N = 1590，不断连）：
-
-| P | G | 分数 | 评级 |
-|---|---|---|---|
-| 1590 | 0 | 1,000,000 | O |
-| 1510 | 80 | 981,483 | Y |
-| 1431 | 159 | 963,200 | X |
-| 1272 | 318 | 926,400 | S |
-| 795 | 795 | 816,000 | A |
-| 0 | 1590 | 632,000 | C |
-
-与游戏内表现一致：不断连时，一个 Good 只拿到 Perfect 权重的 63.2%（632000/1000000），
-一个 Miss 权重为 0，并且会让 `CP` 项按断连长度缩水。
-
-## 七、模式与可调项
-
-`CMP_Mode` 的序列化字段：
-
-| 字段 | 偏移 | 作用 |
-|---|---|---|
-| `speed` / `Ospeed` | +0x10 / +0x14 | 下落速度 |
-| `LAuto` / `RAuto` / `PAuto` | +0x18/+0x19/+0x1A | 左/右/钢琴区自动演奏 |
-| `Easy` | +0x1B | 新手模式 |
-| `Narrow` | +0x1C | 收窄判定区 |
-| `Mirror` | +0x20 | 镜像 |
-| `Bleed` | +0x21 | 掉血模式 |
-| `Accel` | +0x24 | 变速 |
-| `EnableBGA` | +0x28 | 动态背景开关 |
-| `AvatorMod` | +0x30 | 角色模组 |
-| `_not_hp` | +0x54 | 基础血量 |
-| `_not_expMultiple` / `_not_fragMultiple` | +0x58 / +0x6C | 经验 / 碎片倍率 |
-| `_not_hpMultiple` | +0x5C | 血量上限倍率 |
-| `_not_healMultipleP` / `_not_healMultipleG` | +0x60 / +0x64 | Perfect / Good 回血倍率 |
-| `_not_damageMultiple` | +0x68 | Miss 扣血倍率 |
-
-## 八、BPM 缩放再核对（一处易混）
-
-`playUpdate` @ `0x145587c` 计算 `barTime`（当前播放到第几小节）：
-
-```
-barTime = (Time.timeSinceLevelLoad - systemTimeStartF + AudioTimeOffset + calibration)
-          / 60.0 * m_barPerMin
-```
-
-`0x404e000000000000` = 60.0。这里把「秒」换算成「小节」，和音符的 `m_time` 对齐。
-`playUpdate` 里还有一处 `0.01` 秒的重同步阈值（`0x7857f4`），当系统时间和
-`Time.timeSinceLevelLoad` 偏差超过 10 ms 时把 `systemTimeStartF` 拉回，
-属于时钟漂移校正，和判定窗口无关。
-
-## 附：本文用到的反汇编方法
-
-```bash
-# 反汇编任意地址（会自动标注 bl 目标的方法名）
-.venv/Scripts/python.exe -I tools/extract/arm64_dis.py \
-    work/dnx320/arm64/lib/arm64-v8a/libil2cpp.so work/il2cpp/script.json 0x1454710 40
-```
-
-浮点常量直接读 rodata 字面量（`.text` 段 VA 与文件偏移差 0x4000，
-其余可加载段基本 1:1）；整型常量看 `movz` / `movk` 组合。
-`set_m_score` 里 `movz w12,#0x9c0` 后跟 `movk w12,#0xe,lsl#16`，结果是
-`0x000E09C0` = 920000，不是 `0x9C0`。
+回放和成绩摘要本地保存在 `replays.sqlite3`。 [应用数据目录](development.md#本地数据)
