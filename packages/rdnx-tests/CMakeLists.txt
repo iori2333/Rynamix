@@ -138,6 +138,9 @@ rdnx_add_native_test(rdnx-test-renderer src/renderer.cpp rdnx-app rdnx_renderer)
 set_tests_properties(rdnx_renderer PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 
 if(EXISTS "${CMAKE_SOURCE_DIR}/work/cdn/03200101_Android/_song_16383")
-  add_test(NAME rdnx_bga_profiles COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/extract/test_bga_profiles.py")
+  add_test(NAME rdnx_bga_profiles
+    COMMAND ${Python3_EXECUTABLE} -m tools.extract.dynamix3.bga.test_bga_profiles
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+  )
   set_tests_properties(rdnx_bga_profiles PROPERTIES LABELS smoke)
 endif()
