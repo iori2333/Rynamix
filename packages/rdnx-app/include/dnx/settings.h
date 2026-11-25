@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/decoration.h"
 #include "dnx/frame_mode.h"
 #include "dnx/game_options.h"
 #include "dnx/library_selection.h"
@@ -20,6 +21,7 @@ struct ViewerSettings {
   LibrarySelection librarySelection;
   bool chordHighlight = false;
   bool chainCenterPattern = true;
+  DecorationSelection decorations;
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;
 };

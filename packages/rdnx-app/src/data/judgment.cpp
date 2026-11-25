@@ -1,9 +1,33 @@
 #include "dnx/judgment.h"
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 #include <utility>
 
 namespace dnx {
+namespace {
+int scaledHealth(int base, int modifier) {
+  // CMapPlayer uses single-precision arithmetic and truncates toward zero.
+  const auto scaled = static_cast<std::int64_t>(base * (1.f + modifier / 100.f));
+  return static_cast<int>(std::clamp<std::int64_t>(
+      scaled, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()));
+}
+} // namespace
+
+Health::Health(HealthModifiers modifiers)
+    : maximum(std::max(1, scaledHealth(baseMaximum, modifiers.max))),
+      current(maximum), perfect_(scaledHealth(20, modifiers.perfect)),
+      good_(scaledHealth(10, modifiers.good)),
+      miss_(scaledHealth(-500, modifiers.miss)) {}
+
+void Health::apply(Judgment judgment) {
+  const int delta = judgment == Judgment::Perfect ? perfect_
+                    : judgment == Judgment::Good  ? good_
+                                                  : miss_;
+  current = static_cast<int>(
+      std::clamp<std::int64_t>(std::int64_t{current} + delta, 0, maximum));
+}
+
 const char *autoModeName(AutoMode mode) {
   switch (mode) {
   case AutoMode::Off:
@@ -42,8 +66,10 @@ AutoMode parseAutoMode(std::string_view name) {
   throw std::invalid_argument("Auto mode must be off, l, r, lr or full");
 }
 void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
-                        const AutoPlayOptions &options, bool bleed) {
+                        const AutoPlayOptions &options, bool bleed,
+                        HealthModifiers health) {
   bleed_ = bleed;
+  health_ = Health(bleed ? health : HealthModifiers{});
   manual_ = {
       options.mode != AutoMode::FullAuto,
       options.mode == AutoMode::Off || options.mode == AutoMode::RightAuto,
@@ -110,7 +136,7 @@ void JudgmentRun::seek(double bars) {
   score_ = {};
   score_.total = total;
   scheduleJudgments();
-  health_ = {};
+  health_.current = health_.maximum;
   combo_ = 0;
   advance(bars);
 }
@@ -118,7 +144,9 @@ void JudgmentRun::seek(double bars) {
 void JudgmentRun::apply(const JudgmentEvent &event) {
   tracks_[event.side][event.index].result = event.result;
   tracks_[event.side][event.index].time = event.time;
-  health_.apply(event.result);
+  if (bleed_) {
+    health_.apply(event.result);
+  }
   switch (event.result) {
   case Judgment::Perfect:
     ++score_.perfect;

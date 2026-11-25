@@ -169,16 +169,27 @@ struct JudgeWindows {
 //   score = (perfect*920000 + good*552000 + comboPeak*80000) / totalNotes
 // ---------------------------------------------------------------------------
 enum class Judgment { Perfect, Good, Miss };
+
+struct HealthModifiers {
+  int max = 0;
+  int perfect = 0;
+  int good = 0;
+  int miss = 0;
+};
+
 struct Health {
-  static constexpr int maximum = 10000;
-  int current = maximum;
-  void apply(Judgment judgment) {
-    const int delta = judgment == Judgment::Perfect ? 20
-                      : judgment == Judgment::Good  ? 10
-                                                    : -500;
-    current = std::clamp(current + delta, 0, maximum);
-  }
+  static constexpr int baseMaximum = 10000;
+  explicit Health(HealthModifiers modifiers = {});
+  void apply(Judgment judgment);
   float fraction() const { return static_cast<float>(current) / maximum; }
+
+  int maximum;
+  int current;
+
+private:
+  int perfect_;
+  int good_;
+  int miss_;
 };
 
 struct Score {

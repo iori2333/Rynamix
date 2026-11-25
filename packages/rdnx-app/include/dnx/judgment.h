@@ -31,7 +31,8 @@ struct PendingNote {
 class JudgmentRun {
 public:
   void reset(const Chart &chart, const JudgeWindows &windows,
-             const AutoPlayOptions &options, bool bleed = false);
+             const AutoPlayOptions &options, bool bleed = false,
+             HealthModifiers health = {});
   void seek(double bars);
   std::span<const JudgmentEvent> advance(double bars);
   std::optional<JudgmentEvent> judge(std::size_t side, std::size_t index,

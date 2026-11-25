@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "dnx/model.h"
+#include "dnx/decoration.h"
 
 namespace dnx {
 
@@ -56,6 +57,7 @@ struct Library {
   ResourceId root; // library resource root
   std::vector<SongEntry> songs;
   std::vector<MusicPackage> packages;
+  DecorationCatalog decorations{};
 
   // Resolves a song-relative path into the resource namespace.
   ResourceId resolve(const SongEntry &s, const std::string &rel) const;

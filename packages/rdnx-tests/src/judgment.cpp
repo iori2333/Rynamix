@@ -236,9 +236,32 @@ int main() try {
   bleed.advance(200);
   expect(bleed.score().miss == 20, "failed result remains frozen");
   bleed.seek(0);
-  expect(!bleed.failed() && bleed.health().current == Health::maximum &&
+  expect(!bleed.failed() && bleed.health().current == Health::baseMaximum &&
              bleed.score().miss == 0,
          "restart clears the failed state and restores health");
+  const HealthModifiers modifiers{.max = 50, .perfect = 35,
+                                  .good = -350, .miss = -25};
+  bleed.reset(failureChart, windows, options, true, modifiers);
+  expect(bleed.health().maximum == 15000 && bleed.health().fraction() == 1,
+         "Bleed starts at the character's modified health cap");
+  bleed.judge(0, 0, 1, Judgment::Miss);
+  expect(bleed.health().current == 14625, "Miss uses the damage modifier");
+  bleed.judge(0, 1, 2, Judgment::Perfect);
+  expect(bleed.health().current == 14652, "Perfect uses its own healing modifier");
+  bleed.judge(0, 2, 3, Judgment::Good);
+  expect(bleed.health().current == 14627 && bleed.score().good == 1,
+         "a negative Good multiplier deals damage without changing judgment");
+  bleed.seek(0);
+  expect(bleed.health().current == 15000, "retry keeps the character health cap");
+  ordinary.reset(failureChart, windows, options, false, modifiers);
+  ordinary.advance(100);
+  expect(ordinary.health().current == Health::baseMaximum &&
+             ordinary.score().miss == 60,
+         "character health is active only in Bleed mode");
+  bleed.reset(failureChart, windows, options, true, {.max = -99, .good = -2600});
+  bleed.judge(0, 0, 1, Judgment::Good);
+  expect(bleed.failed() && bleed.score().good == 1,
+         "a Good with negative healing can end a Bleed run");
   oneFrame.reset(failureChart, windows, options, true);
   manyFrames.reset(failureChart, windows, options, true);
   for (int i = 0; i < 5; ++i) {

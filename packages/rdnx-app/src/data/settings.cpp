@@ -42,7 +42,8 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("gameOptions", GameOptions{}),
           data.value("librarySelection", LibrarySelection{}),
           data.value("chordHighlight", false),
-          data.value("chainCenterPattern", true)};
+          data.value("chainCenterPattern", true),
+          data.value("decorations", DecorationSelection{})};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
@@ -57,7 +58,8 @@ void ViewerSettings::save(const std::filesystem::path &file) const {
                                    {"gameOptions", gameOptions},
                                    {"librarySelection", librarySelection},
                                    {"chordHighlight", chordHighlight},
-                                   {"chainCenterPattern", chainCenterPattern}}
+                                   {"chainCenterPattern", chainCenterPattern},
+                                   {"decorations", decorations}}
                         .dump(2) +
                     '\n';
   platform::writeFile(

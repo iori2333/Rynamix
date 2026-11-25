@@ -70,11 +70,14 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
   const auto songsRoot = manifest.parent() / "songs";
   library.packages.push_back({id, data.at("name"), data.at("author"),
                               data.at("version"), songsRoot, builtIn});
+  readDecorationCatalog(library.decorations, manifest.parent(), data);
   for (const auto &songId : data.at("songs")) {
     const auto root = songsRoot / songId.get<std::string>();
-    auto song = readSongEntry(readJson(root / "song.json"), packageIndex);
+    const auto manifest = readJson(root / "song.json");
+    auto song = readSongEntry(manifest, packageIndex);
     song.resourceRoot = root;
     library.songs.push_back(std::move(song));
+    readDecorationCatalog(library.decorations, root, manifest);
   }
 }
 void loadMusicPackages(Library &library,
@@ -85,7 +88,8 @@ void loadMusicPackages(Library &library,
     if (resources().exists(root / "package.json")) {
       loadMusicPackage(library, root / "package.json", false);
     } else {
-      auto song = readSongEntry(readJson(root / "song.json"));
+      const auto manifest = readJson(root / "song.json");
+      auto song = readSongEntry(manifest);
       if (std::ranges::any_of(library.songs, [&](const auto &entry) {
             return !entry.packageIndex && entry.id == song.id;
           })) {
@@ -93,6 +97,7 @@ void loadMusicPackages(Library &library,
       }
       song.resourceRoot = root;
       library.songs.push_back(std::move(song));
+      readDecorationCatalog(library.decorations, root, manifest);
     }
   }
 }

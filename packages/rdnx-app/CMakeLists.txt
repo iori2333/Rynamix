@@ -6,6 +6,8 @@ add_library(rdnx-app STATIC
   src/data/calibration.cpp
   src/data/chart.cpp
   src/data/chart_modifiers.cpp
+  src/data/decoration.cpp
+  src/data/decoration_animation.cpp
   src/data/game_options.cpp
   src/data/json.cpp
   src/data/judgment.cpp
@@ -16,6 +18,7 @@ add_library(rdnx-app STATIC
   src/data/replay.cpp
   src/data/settings.cpp
   src/game/app.cpp
+  src/game/decoration_motion.cpp
   src/game/input.cpp
   src/game/gameplay_ending.cpp
   src/game/gameplay_hud.cpp
@@ -29,6 +32,7 @@ add_library(rdnx-app STATIC
   src/game/stage_songselect.cpp
   src/render/field_renderer.cpp
   src/render/bga_video.cpp
+  src/render/decoration_view.cpp
   src/render/frame_pacer.cpp
   src/render/grade_badge.cpp
   src/render/hit_effects.cpp
