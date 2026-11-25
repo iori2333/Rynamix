@@ -59,6 +59,7 @@ def decoration_images(data):
     yield from data.get("images", ())
     for clip in data.get("clips", ()):
         yield from clip["images"]
+        yield from (frame[0] for frame in clip.get("frames", ()))
     for action in data.get("actions", {}).values():
         yield from (frame[0] for frame in action.get("frames", ()))
     for layer in data.get("layers", ()):
