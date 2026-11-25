@@ -22,6 +22,7 @@ enum class Icon {
   Sort,
   Narrow,
   Mirror,
+  Character,
   Bleed,
   Accel,
   Auto,

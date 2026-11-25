@@ -106,8 +106,10 @@ void SettingsStage::draw(App &app) {
   ImGui::SetCursorPos({right - ui::unit(160), footerY});
   if (ui::choice("恢复默认", false, {ui::unit(160), footerHeight})) {
     const auto selection = st.settings.librarySelection;
+    auto decorations = std::move(st.settings.decorations);
     st.settings = {};
     st.settings.librarySelection = selection;
+    st.settings.decorations = std::move(decorations);
     app.applySettings(true);
   }
   ImGui::End();

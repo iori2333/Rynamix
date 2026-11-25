@@ -10,6 +10,7 @@ void finger(dnx::App &app, SDL_EventType type, float x, float y, Uint64 timestam
 void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile);
 void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile);
 void runNavigation(dnx::App &app, const std::filesystem::path &settingsFile);
+void runDecorations(dnx::App &app, const std::filesystem::path &settingsFile);
 void runSorting(dnx::App &app, const std::filesystem::path &settingsFile);
 void runPause(dnx::App &app, const std::filesystem::path &settingsFile);
 

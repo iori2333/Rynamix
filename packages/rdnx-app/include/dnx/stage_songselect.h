@@ -1,6 +1,8 @@
 // Song select: pick a song, then a difficulty, using the library index.
 #pragma once
 
+#include "dnx/decoration_motion.h"
+#include "dnx/decoration_view.h"
 #include "dnx/grade_badge.h"
 #include "dnx/library_selection.h"
 #include "dnx/replay.h"
@@ -24,6 +26,10 @@ public:
   void enter(AppState &st);
   void update(AppState &st, double dt);
   bool draw(App &app);
+  void drawDecoration(AppState &st, float characterRate);
+  bool processDecorationInput(const PointerInput::Event &event, bool canGrab);
+  void stopDecoration() { decorationMotion_.stop(); }
+  void releaseDecoration();
 
   int selectedSongIndex() const { return song_; }
   int selectedChartIndex() const { return chart_; }
@@ -62,6 +68,9 @@ private:
   int chart_ = 0; // index into the song's charts
   std::string selectedDifficulty_; // Retained while no songs match the filter.
   double elapsed_ = 0;
+  DecorationView decoration_;
+  DecorationMotion decorationMotion_{{956, 120}};
+  double decorationFrameTime_ = 0;
 
   SongOrder order_ = SongOrder::Dynamix;
   bool ascending_ = false;

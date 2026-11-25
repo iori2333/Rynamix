@@ -171,6 +171,10 @@ int main(int argc, char **argv) try {
     runNavigation(app, settingsFile);
     return 0;
   }
+  if (argc > 1 && std::string_view(argv[1]) == "--decorations") {
+    runDecorations(app, settingsFile);
+    return 0;
+  }
   if (argc > 1 && std::string_view(argv[1]) == "--sort") {
     runSorting(app, settingsFile);
     return 0;
@@ -266,7 +270,7 @@ int main(int argc, char **argv) try {
   click(app, 760, 421);
   expect(app.state().settings.gameOptions.mirror,
          "mirror option accepts mouse input");
-  click(app, 580, 483);
+  click(app, 760, 483);
   expect(app.state().settings.gameOptions.bleed,
          "bleed option accepts mouse input");
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
@@ -275,23 +279,23 @@ int main(int argc, char **argv) try {
          "Accel occupies the fourth tile on the first row");
   click(app, 1130, 421);
   expect(!app.state().settings.gameOptions.accel, "Accel toggles back off");
-  click(app, 947, 483);
+  click(app, 1130, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::FullAuto,
          "Auto tile selects FULL from OFF");
-  click(app, 947, 483);
+  click(app, 1130, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::LeftAuto,
          "Auto tile switches to L");
-  click(app, 947, 483);
+  click(app, 1130, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::RightAuto,
          "Auto tile switches to R");
-  click(app, 947, 483);
+  click(app, 1130, 483);
   expect(app.state().settings.gameOptions.autoplay.mode ==
              dnx::AutoMode::LeftRightAuto,
          "Auto tile switches to LR");
-  click(app, 947, 483);
+  click(app, 1130, 483);
   expect(app.state().settings.gameOptions.autoplay.mode == dnx::AutoMode::Off,
          "Auto tile returns to OFF");
   click(app, 1128, 642);

@@ -22,12 +22,15 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   legacy.erase("originalFrameJudgment");
   legacy.erase("judgeMode");
   legacy.erase("accel");
+  legacy.erase("characterHealth");
   const auto defaults = legacy.get<GameOptions>();
   expect(!defaults.preferBottomInOverlap && !defaults.originalFrameJudgment,
          "missing judgment settings default to off");
   expect(defaults.judgeMode == JudgeMode::Default,
          "older settings use Default judge mode");
   expect(!defaults.accel, "older settings use linear approach movement");
+  expect(defaults.characterHealth,
+         "older settings enable character health by default");
   legacy["preferClosestNote"] = false;
   const auto migrated = legacy.get<GameOptions>();
   expect(migrated.preferBottomInOverlap && !migrated.originalFrameJudgment,
@@ -43,17 +46,22 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   };
   expect(!bleedHighlighted(), "the first Bleed option uses the neutral palette");
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
-  click(app, 580, 483);
+  expect(app.state().settings.gameOptions.characterHealth,
+         "character health starts enabled");
+  click(app, 580, 483, true);
+  expect(!ViewerSettings::load(settingsFile).gameOptions.characterHealth,
+         "Character uses the first tile on the second row and saves OFF");
+  click(app, 760, 483);
   expect(bleedHighlighted(), "active Bleed uses the red accent");
   click(app, 760, 421, true);
   click(app, 947, 421);
   click(app, 1130, 421, true);
-  click(app, 947, 483, true);
-  click(app, 760, 483);
+  click(app, 1130, 483, true);
+  click(app, 947, 483);
   expect(ViewerSettings::load(settingsFile).gameOptions.judgeMode ==
              JudgeMode::Fixed,
          "Judge cycles from Default to Fixed and saves");
-  click(app, 760, 483, true);
+  click(app, 947, 483, true);
   const auto saved = ViewerSettings::load(settingsFile);
   expect(saved.gameOptions.bleed && saved.gameOptions.mirror,
          "Bleed and Mirror save immediately after selection");
@@ -91,6 +99,7 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
          "application reopens with the saved preferences");
   const auto &options = reopened.state().settings.gameOptions;
   expect(options.bleed && options.mirror && options.accel &&
+             !options.characterHealth &&
              options.narrow == NarrowMode::Percent75 &&
              options.autoplay.mode == AutoMode::FullAuto &&
              options.judgeMode == JudgeMode::Strict,
@@ -106,10 +115,13 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(ViewerSettings::load(settingsFile).gameOptions.narrow ==
              NarrowMode::Percent50,
          "a touch on the first visible frame cycles and saves restored Narrow mode");
-  click(reopened, 760, 483);
+  click(reopened, 947, 483);
   expect(ViewerSettings::load(settingsFile).gameOptions.judgeMode ==
              JudgeMode::Default,
          "the restored Strict option cycles back to Default");
+  click(reopened, 580, 483);
+  expect(ViewerSettings::load(settingsFile).gameOptions.characterHealth,
+         "Character cycles back to ON and saves");
   reopened.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("game option autosave and application restart checks passed");

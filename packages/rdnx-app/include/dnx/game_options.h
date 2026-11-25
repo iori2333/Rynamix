@@ -24,6 +24,7 @@ constexpr const char *judgeModeName(JudgeMode mode) {
 
 struct GameOptions {
   bool bleed = false;
+  bool characterHealth = true;
   bool mirror = false;
   NarrowMode narrow = NarrowMode::Off;
   bool accel = false;

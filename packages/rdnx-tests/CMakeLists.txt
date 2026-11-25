@@ -39,6 +39,7 @@ add_test(NAME viewer_sort_ui COMMAND rdnx-test-interface --sort)
 add_test(NAME viewer_game_preferences COMMAND rdnx-test-interface --preferences)
 add_test(NAME viewer_display_options COMMAND rdnx-test-interface --display)
 add_test(NAME viewer_navigation COMMAND rdnx-test-interface --navigation)
+add_test(NAME rdnx_decorations COMMAND rdnx-test-interface --decorations)
 add_test(NAME rdnx_tutorial COMMAND rdnx-test-interface --tutorial)
 set_tests_properties(rdnx_tutorial PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 add_test(NAME rdnx_system_audio COMMAND rdnx-test-interface --system-audio)
@@ -65,7 +66,7 @@ set_tests_properties(
 )
 set_tests_properties(
   viewer_interface viewer_pause viewer_sort_ui viewer_game_preferences
-  viewer_display_options viewer_navigation rdnx_lifecycle
+  viewer_display_options viewer_navigation rdnx_lifecycle rdnx_decorations
   PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
 )
 set_tests_properties(

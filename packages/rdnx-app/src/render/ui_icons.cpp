@@ -14,9 +14,9 @@ constexpr std::array<std::string_view, static_cast<std::size_t>(Icon::Count)>
     iconFiles{
         "settings.svg", "close.svg",      "back.svg",       "forward.svg",
         "retry.svg",    "replay.svg",     "play.svg",       "pause.svg",
-        "sort.svg",     "narrow.svg",     "mirror.svg",     "bleed.svg",
-        "accel.svg",    "auto.svg",       "background.svg", "chevron-up.svg",
-        "chevron-down.svg"};
+        "sort.svg",     "narrow.svg",     "mirror.svg",     "character.svg",
+        "bleed.svg",    "accel.svg",      "auto.svg",       "background.svg",
+        "chevron-up.svg", "chevron-down.svg"};
 
 struct IconCache {
   Renderer &renderer;

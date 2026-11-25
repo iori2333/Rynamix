@@ -151,6 +151,30 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
 
 void SongSelectStage::update(AppState &st, double dt) {
   elapsed_ += dt;
+  decorationFrameTime_ = dt;
+  decorationMotion_.update(dt);
+}
+
+void SongSelectStage::drawDecoration(AppState &st, float characterRate) {
+  decoration_.select(st.library.decorations, st.settings.decorations);
+  const auto origin = decorationMotion_.origin();
+  auto &draw = *ImGui::GetForegroundDrawList();
+  draw.PushClipRect(ui::canvasOrigin, ui::position(1280, 720));
+  decoration_.draw(draw, st.render, ui::position(origin.x, origin.y),
+                   ui::unit(DecorationMotion::worldScale), decorationFrameTime_,
+                   characterRate, decorationMotion_.moving(),
+                   decorationMotion_.takeCollision());
+  draw.PopClipRect();
+}
+
+bool SongSelectStage::processDecorationInput(const PointerInput::Event &event,
+                                             bool canGrab) {
+  return decorationMotion_.process(event, canGrab && !decoration_.empty());
+}
+
+void SongSelectStage::releaseDecoration() {
+  stopDecoration();
+  decoration_.clear();
 }
 
 bool SongSelectStage::draw(App &app) {
@@ -595,11 +619,13 @@ bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
                            options.narrow, narrowOptions);
   optionsChanged |= option(3, "##accel", "ACCEL", ui::Icon::Accel,
                            options.accel, toggles);
-  optionsChanged |= option(4, "##bleed", "BLEED", ui::Icon::Bleed,
+  optionsChanged |= option(4, "##character", "CHARACTER", ui::Icon::Character,
+                           options.characterHealth, toggles);
+  optionsChanged |= option(5, "##bleed", "BLEED", ui::Icon::Bleed,
                            options.bleed, bleedOptions);
-  optionsChanged |= option(5, "##judge", "JUDGE", ui::Icon::Settings,
+  optionsChanged |= option(6, "##judge", "JUDGE", ui::Icon::Settings,
                            options.judgeMode, judgeOptions);
-  optionsChanged |= option(6, "##auto", "AUTO", ui::Icon::Auto,
+  optionsChanged |= option(7, "##auto", "AUTO", ui::Icon::Auto,
                            options.autoplay.mode, autoOptions);
   return optionsChanged;
 }

@@ -118,27 +118,49 @@ void Interface::beginFrame() {
 }
 void Interface::drawNavigation(App &app) {
   if (app.stage() == 1 || app.stage() == 3) {
+    navigationBounds_ = {};
     return;
   }
   const bool settings = app.stage() == 2;
+  const bool decorations = app.stage() == App::decorationStage;
+  const bool library = app.stage() == 0;
   const float target = ui::target(72);
+  const float gap = library ? ui::unit(8) : 0;
+  const float width = library ? 2 * target + gap : target;
+  const float scale = ui::unit(1);
+  navigationBounds_ = {1256 - width / scale, 8, width / scale, target / scale};
   const auto edge = ui::position(1256, 8);
-  ImGui::SetNextWindowPos({edge.x - target, edge.y});
+  ImGui::SetNextWindowPos({edge.x - width, edge.y});
   ImGui::SetNextWindowScroll({0, 0});
-  ImGui::SetNextWindowSize({target, target});
+  ImGui::SetNextWindowSize({width, target});
   ImGui::Begin("##navigation", nullptr,
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
   ImGui::SetCursorPos({0, 0});
+  if (library) {
+    if (ui::iconButton("##decorations", ui::Icon::Background,
+                       {target, target})) {
+      app.openDecorations();
+    }
+    ImGui::SameLine(0, gap);
+  }
   if (ui::iconButton("##settings",
-                     settings ? ui::Icon::Close : ui::Icon::Settings,
+                     settings || decorations ? ui::Icon::Close
+                                             : ui::Icon::Settings,
                      {target, target})) {
-    if (app.stage() == 2) {
+    if (settings) {
       app.closeSettings();
+    } else if (decorations) {
+      app.closeDecorations();
     } else {
       app.openSettings();
     }
   }
   ImGui::End();
+}
+
+bool Interface::navigationContains(float x, float y) const {
+  const SDL_FPoint point{x, y};
+  return SDL_PointInRectFloat(&point, &navigationBounds_);
 }
 
 void Interface::endFrame(Renderer &renderer) {

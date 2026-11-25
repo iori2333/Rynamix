@@ -20,6 +20,7 @@ namespace dnx {
 class SongSelectStage;
 class GameplayStage;
 class SettingsStage;
+class DecorationStage;
 class ResultsStage;
 class StartupStage;
 struct StartupContent;
@@ -59,6 +60,9 @@ public:
   ui::TouchUi &touchUi() { return interface_.touch(); }
   void openSettings();
   void closeSettings();
+  void openDecorations();
+  void closeDecorations();
+  static constexpr int decorationStage = 5;
   void applySettings(bool persist);
   void saveSettings();
   void setFrameMode(FrameMode mode, bool persist = true);
@@ -74,7 +78,7 @@ public:
   void retryResult();
   const ResultsStage &results() const { return *results_; }
   const JudgmentRun &judgments() const;
-  // 0 = song select, 1 = gameplay, 2 = settings, 3 = results.
+  // 0 = song select, 1 = gameplay, 2 = settings, 3 = results, 5 = decorations.
   void setStage(int which);
 
 private:
@@ -98,6 +102,7 @@ private:
   std::unique_ptr<SongSelectStage> select_;
   std::unique_ptr<GameplayStage> gameplay_;
   std::unique_ptr<SettingsStage> settings_;
+  std::unique_ptr<DecorationStage> decorations_;
   std::unique_ptr<ResultsStage> results_;
   std::unique_ptr<StartupStage> startup_;
   bool startupReveal_ = false;

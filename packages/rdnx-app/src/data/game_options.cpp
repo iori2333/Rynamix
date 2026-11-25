@@ -46,6 +46,7 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
   };
   data = {
       {"bleed", options.bleed},
+      {"characterHealth", options.characterHealth},
       {"mirror", options.mirror},
       {"narrow", options.narrow},
       {"accel", options.accel},
@@ -57,6 +58,7 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
 }
 void from_json(const nlohmann::json &data, GameOptions &options) {
   data.at("bleed").get_to(options.bleed);
+  options.characterHealth = data.value("characterHealth", true);
   data.at("mirror").get_to(options.mirror);
   data.at("narrow").get_to(options.narrow);
   options.accel = data.value("accel", false);

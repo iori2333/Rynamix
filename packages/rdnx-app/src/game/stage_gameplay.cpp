@@ -220,8 +220,16 @@ void GameplayStage::loadHud(AppState &st) {
 void GameplayStage::enter(AppState &st) {
   loadHud(st);
   field_.load(st.render);
+  const auto &options = st.settings.gameOptions;
+  const bool bleed = !st.tutorial && options.bleed;
+  const auto slot = slotIndex(DecorationSlot::Character);
+  const auto *character =
+      bleed && options.characterHealth
+          ? selectedDecoration(st.library.decorations[slot],
+                               st.settings.decorations.paths[slot])
+          : nullptr;
   judgments_.reset(st.chart, st.windows, st.effectiveAutoplayOptions(),
-                   !st.tutorial && st.settings.gameOptions.bleed);
+                   bleed, character ? character->health : HealthModifiers{});
   chordHighlights_ = st.settings.chordHighlight && !st.tutorial
                          ? chordHighlights(st.chart)
                          : ChordHighlights{};

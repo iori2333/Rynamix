@@ -13,6 +13,7 @@
 #include <string_view>
 
 #include "dnx/stage_gameplay.h"
+#include "dnx/stage_decorations.h"
 #include "dnx/stage_results.h"
 #include "dnx/stage_settings.h"
 #include "dnx/stage_songselect.h"
@@ -113,6 +114,7 @@ bool App::init(const ResourceId &libraryIndex,
 
   interface_.init(state_.render);
   settings_ = std::make_unique<SettingsStage>();
+  decorations_ = std::make_unique<DecorationStage>();
   results_ = std::make_unique<ResultsStage>();
   select_ = std::make_unique<SongSelectStage>();
   gameplay_ = std::make_unique<GameplayStage>();
@@ -256,6 +258,17 @@ void App::closeSettings() {
   touchUi().cancel();
   stage_ = 0;
 }
+void App::openDecorations() {
+  if (stage_ == 0) {
+    touchUi().cancel();
+    decorations_->enter();
+    stage_ = decorationStage;
+  }
+}
+void App::closeDecorations() {
+  touchUi().cancel();
+  stage_ = 0;
+}
 void App::togglePlayback() {
   if (gameplayLeadIn_ > 0) {
     return;
@@ -348,6 +361,9 @@ void App::requestStage(int which, Entry entry) {
     return;
   }
   touchUi().cancel();
+  if (stage_ == 0) {
+    select_->stopDecoration();
+  }
   pendingStage_ = which;
   pendingEntry_ = entry;
   pendingSong_ = -1;
@@ -436,6 +452,9 @@ const JudgmentRun &App::judgments() const {
 }
 void App::applyStage(int which) {
   touchUi().cancel();
+  if (stage_ == 0 && which != 0) {
+    select_->releaseDecoration();
+  }
   gameplayLeadIn_ = 0;
   const bool leavingTutorial = state_.tutorial && which != 1;
   if (leavingTutorial) {
@@ -447,6 +466,10 @@ void App::applyStage(int which) {
   }
   if (which == 2) {
     openSettings();
+    return;
+  }
+  if (which == decorationStage) {
+    openDecorations();
     return;
   }
   stage_ = which;
@@ -529,6 +552,8 @@ void App::step(double dt) {
     }
   } else if (stage_ == 3) {
     results_->update(dt);
+  } else if (stage_ == decorationStage) {
+    decorations_->update(dt);
   }
 }
 
@@ -540,18 +565,24 @@ void App::drawFrame() {
     interface_.endFrame(state_.render);
     return;
   }
-  const int songIndex = (stage_ == 0 || stage_ == 2)
+  const bool libraryPage = stage_ == 0 || stage_ == 2 || stage_ == decorationStage;
+  const int songIndex = libraryPage
                             ? select_->selectedLibraryIndex()
                             : state_.currentSong;
   ResourceId cover;
   ResourceId bga;
+  float decorationRate = 1;
   const bool preparingGameplay = gameplayLeadIn_ > 0;
   if (songIndex >= 0 && !(stage_ == 1 && state_.tutorial)) {
     const auto &song = state_.library.songs[songIndex];
-    const int chartIndex = (stage_ == 0 || stage_ == 2)
+    const int chartIndex = libraryPage
                                ? select_->selectedChartIndex()
                                : state_.currentChart;
     const auto &media = song.charts[chartIndex].media;
+    if ((stage_ == 0 || stage_ == decorationStage) && media.bpm > 0) {
+      // CAvatorBehavior::Update scales the character Animator by BPM / 180.
+      decorationRate = media.bpm / 180;
+    }
     const auto display = state_.settings.gameOptions.backgroundDisplay;
     if (!media.cover.empty() &&
         (stage_ != 1 || display != BackgroundDisplay::Off)) {
@@ -589,11 +620,14 @@ void App::drawFrame() {
   ResultAction result = ResultAction::None;
   GameplayAction gameAction = GameplayAction::None;
   if (stage_ == 0) {
+    select_->drawDecoration(state_, decorationRate);
     playSelected = select_->draw(*this);
   } else if (stage_ == 1) {
     gameAction = gameplay_->draw(state_, gameplayLeadIn_);
   } else if (stage_ == 3) {
     result = results_->draw(state_);
+  } else if (stage_ == decorationStage) {
+    decorations_->draw(*this, decorationRate);
   } else {
     settings_->draw(*this);
   }
@@ -624,17 +658,41 @@ void App::drawFrame() {
   }
 }
 void App::render() {
+  const int drawnStage = stage_;
   drawFrame();
   state_.render.endFrame();
+  if (drawnStage != stage_) {
+    if (drawnStage == decorationStage) {
+      decorations_->leave();
+    } else if (drawnStage == 0) {
+      select_->releaseDecoration();
+    }
+  }
 }
 void App::processEvents() {
   input_.beginFrame();
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
-    interface_.processEvent(event);
-    input_.processEvent(event, state_.render);
+    const bool pointer = input_.processEvent(event, state_.render);
+    bool decorationHandled = false;
+    if (pointer && !transition_.active()) {
+      const auto &point = input_.events().back();
+      if (stage_ == 0) {
+        const bool canGrab =
+            !interface_.navigationContains(point.x, point.y) &&
+            !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
+        decorationHandled = select_->processDecorationInput(point, canGrab);
+      } else if (stage_ == decorationStage) {
+        decorationHandled = decorations_->processInput(point);
+      }
+    }
+    if (!decorationHandled) {
+      interface_.processEvent(event);
+    }
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
       input_.reset();
+      select_->stopDecoration();
+      decorations_->stopMotion();
     }
     if (event.type == SDL_EVENT_QUIT) {
       quit_ = true;
@@ -653,6 +711,8 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
     input_.reset();
     touchUi().cancel();
+    select_->stopDecoration();
+    decorations_->stopMotion();
     resumeAudio_ =
         (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
         (stage_ != 1 || gameplay_->finishing());
@@ -730,6 +790,7 @@ void App::shutdown() {
   lifecycle_.reset();
   interface_.shutdown();
   results_.reset();
+  decorations_.reset();
   settings_.reset();
   gameplay_.reset();
   select_.reset();

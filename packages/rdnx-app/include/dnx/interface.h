@@ -17,6 +17,7 @@ public:
   void processEvent(const SDL_Event &event);
   void beginFrame();
   void drawNavigation(App &app);
+  bool navigationContains(float x, float y) const;
   void endFrame(Renderer &renderer);
   ui::TouchUi &touch() { return touch_; }
 
@@ -26,6 +27,7 @@ private:
   SDL_Window *window_ = nullptr;
   float scale_ = 1;
   ImGuiStyle baseStyle_;
+  SDL_FRect navigationBounds_{};
   ui::TouchUi touch_;
 };
 } // namespace dnx
