@@ -28,16 +28,16 @@ assets/v1/
 
 `packages/rdnx-app/resources.json` 声明公共资源入口。`tools/assets/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
 
-默认生成三个内置曲包：
+生成默认的内置资源包：
 
 ```sh
 cmake --build build --target pack-assets
 ```
 
-也可以打包指定曲目：
+也可以只打包指定曲目。将命令里的 `example.song` 换成自己的歌曲 ID。
 
 ```sh
-python tools/assets/pack.py --song _song_hemisphere --song _song_LastFarewell --output build/bin/resources.rpak
+python tools/assets/pack.py --song example.song --output build/bin/resources.rpak
 build/bin/rdnx --assets resources.rpak
 ```
 
@@ -55,10 +55,12 @@ build/bin/rdnx --assets resources.rpak
 
 `rdnx-platform` 用 PhysicsFS 管理目录和归档。`useSource()` 重置挂载集合，`mount()` 追加源，后挂载源优先。`mountArchive()` 支持从 SDL IO 挂载归档。外部包以包 ID 为命名空间，避免不同包内的同名媒体互相覆盖。归档中的资源按需读取。
 
+以下资源名均为示例。
+
 ```cpp
-const auto id = ResourceId::fromUri("res://data/hud/side_cue.json");
+const auto id = ResourceId::fromUri("res://data/example-config.json");
 const auto bytes = resources().read(id);
-auto stream = resources().open(gameAssets / "audio" / "result.ogg");
+auto stream = resources().open(ResourceId::fromUri("res://audio/example-track.ogg"));
 ```
 
 `read()` 适合图片、字体和 JSON。`open()` 返回支持读取和定位的资源流，音频可通过 `MIX_LoadAudio_IO` 使用。资源 IO、挂载和依赖收集的定向测试为 `rdnx_resources` 与 `rdnx_asset_pack`。

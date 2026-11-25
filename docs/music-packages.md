@@ -1,6 +1,6 @@
 # 音乐包与单曲格式
 
-内置索引 `res://packages/index.json` 使用版本 3，通过 `packages` 数组列出内置曲包清单的完整资源 URI。默认的内置曲包是 `dynamix`、`dynamix.wave-test` 和 `dynamix.extra`。外部曲包使用相同的歌曲格式，可单独安装。
+内置索引 `res://packages/index.json` 使用版本 3，通过 `packages` 数组列出内置曲包清单的完整资源 URI。外部曲包使用相同的歌曲格式，可单独安装。
 
 ## 安装与加载
 
@@ -10,23 +10,25 @@
 
 ## 曲包清单
 
+以下曲包和歌曲均为虚构示例。
+
 ```text
-my.music-pack.zip
+example.music-pack.zip
   package.json
-  songs/my.song/song.json
-  songs/my.song/maps/normal.json
-  songs/my.song/audio/song.ogg
-  songs/my.song/audio/preview.ogg
-  songs/my.song/cover.png
+  songs/example.song/song.json
+  songs/example.song/maps/example-normal.json
+  songs/example.song/audio/example-track.ogg
+  songs/example.song/audio/example-preview.ogg
+  songs/example.song/example-cover.png
 ```
 
 ```json
 {
-  "id": "my.music-pack",
-  "name": "My Music Pack",
-  "author": "Author",
+  "id": "example.music-pack",
+  "name": "示例曲包",
+  "author": "示例作者",
   "version": "1.0.0",
-  "songs": ["my.song"]
+  "songs": ["example.song"]
 }
 ```
 
@@ -36,25 +38,25 @@ my.music-pack.zip
 
 ```json
 {
-  "id": "my.song",
-  "name": "First Song",
-  "author": "Author",
+  "id": "example.song",
+  "name": "示例曲目",
+  "author": "示例作者",
   "genre": "Electronic",
   "defaultOrder": 10,
-  "cover": "cover.png",
-  "audio": "audio/song.ogg",
-  "preview": "audio/preview.ogg",
+  "cover": "example-cover.png",
+  "audio": "audio/example-track.ogg",
+  "preview": "audio/example-preview.ogg",
   "bpm": 150,
   "duration": 120.0,
   "charts": [
-    {"id": "my.song.normal", "file": "maps/normal.json", "difficulty": "NORMAL", "level": 6}
+    {"id": "example.song.normal", "file": "maps/example-normal.json", "difficulty": "NORMAL", "level": 6}
   ]
 }
 ```
 
 `defaultOrder` 可省略，排序时使用默认的最大值，同值按歌曲 ID、包 ID 排序。曲名、作者和时长排序初次选择时采用升序，时长取第一张谱面对应的完整音频时长。
 
-媒体路径相对于歌曲目录。封面支持 PNG、JPEG 和 WebP。时长以秒计。字段 `cover`、`audio`、`preview`、`bpm`、`duration` 和可选的 `bga` 各自支持单值或数组。单值与单元素数组由全难度共享，多元素数组须与 `charts` 等长，按相同下标选择。例如 Set Free 使用按难度分别指定的 `audio` 与 `duration`。
+媒体路径相对于歌曲目录。封面支持 PNG、JPEG 和 WebP。时长以秒计。字段 `cover`、`audio`、`preview`、`bpm`、`duration` 和可选的 `bga` 各自支持单值或数组。单值与单元素数组由全难度共享，多元素数组须与 `charts` 等长，按相同下标选择。不同难度使用不同时长的音轨时，`audio` 和 `duration` 均可按谱面顺序提供。
 
 `bga` 使用视频路径。空字符串保留 BGA 分类但使用封面，共享背景可通过 `package:bga/<文件名>` 引用包根目录的文件。单曲装扮可使用可选的 `decorations` 字段。 [视频规则](bga.md) · [装扮格式](decorations.md)
 

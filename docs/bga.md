@@ -4,15 +4,17 @@
 
 ## 在歌曲中引用
 
+以下视频文件名为示例。
+
 ```json
 {
-  "bga": "bga/_bga_my_song.mp4"
+  "bga": "bga/example-background.mp4"
 }
 ```
 
 `bga` 的单值和数组规则与其他歌曲媒体相同。全难度共用一个视频时使用单值，各难度不同可用数组按谱面顺序引用。带 `bga` 字段的歌曲进入选曲页的 BGA 分类。空字符串用于尚无视频的谱面，显示封面。
 
-若多首歌使用同一个视频，把文件放在包根目录的 `bga/`，各歌引用同一路径，如 `"bga": "package:bga/_bga_stage1.mp4"`。普通文件的路径以歌曲目录为起点。 [歌曲媒体格式](music-packages.md#歌曲清单)
+若多首歌使用同一个视频，把文件放在包根目录的 `bga/`，各歌引用同一路径，如 `"bga": "package:bga/example-shared.mp4"`。普通文件的路径以歌曲目录为起点。 [歌曲媒体格式](music-packages.md#歌曲清单)
 
 ## 循环点
 

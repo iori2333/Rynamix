@@ -39,7 +39,7 @@ bash harmonyos/build.sh
 hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signed.hap
 ```
 
-通过 IDE 调试时，可先运行 `bash harmonyos/build.sh --assets-only` 生成 rawfile 下的 `resources.rpak`，再运行 `entry`。应用包名为 `dev.rynamix.game`。签名 HAP 的输出目录是 `harmonyos/entry/build/default/outputs/default/`。两种移动端构建默认都内置 `dynamix`、`dynamix.wave-test` 和 `dynamix.extra`。
+通过 IDE 调试时，可先运行 `bash harmonyos/build.sh --assets-only` 生成 rawfile 下的 `resources.rpak`，再运行 `entry`。应用包名为 `dev.rynamix.game`。签名 HAP 的输出目录是 `harmonyos/entry/build/default/outputs/default/`。两种移动端构建使用相同的默认内置曲包集合。
 
 ## 本地数据
 

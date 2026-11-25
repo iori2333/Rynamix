@@ -6,37 +6,39 @@
 
 在 `package.json` 声明包级装扮，或在 `song.json` 声明整首歌共用的装扮。各类别可省略，数组只列 ID。
 
+以下装扮 ID 和图片文件名均为示例。
+
 ```json
 {
   "decorations": {
-    "characters": ["traveler"],
-    "backgrounds": ["night-sky"],
-    "foregrounds": ["lanterns"],
-    "titles": ["starlight"]
+    "characters": ["example-character"],
+    "backgrounds": ["example-background"],
+    "foregrounds": ["example-foreground"],
+    "titles": ["example-title"]
   }
 }
 ```
 
 ID 可使用小写英文字母、数字、下划线和连字符。游戏从清单旁的 `decorations/<类别>/<ID>/decoration.json` 读取定义。定义必填 `id`，应和声明及目录一致。可选 `name` 用于显示，缺省时使用 ID。图片路径相对于定义文件，使用 `/`，每级路径必须是普通文件名或目录名。
 
-静态装扮可以只写 `{"id": "night-sky", "image": "art.png"}`。可选的 `preview` 用于选择列表缩略图，`images` 可列出装扮图片。人物可定义 `titlePosition` 和 `backgroundPosition` 锚点。前景使用背景锚点的平面位置，深度取相反数。`spriteTransforms` 可按图片路径指定 `[x, y, ux, uy, vx, vy]`，分别记录左上角和两条边向量，坐标 Y 向下。
+静态装扮可以只写 `{"id": "example-background", "image": "example-background.png"}`。可选的 `preview` 用于选择列表缩略图，`images` 可列出装扮图片。人物可定义 `titlePosition` 和 `backgroundPosition` 锚点。前景使用背景锚点的平面位置，深度取相反数。`spriteTransforms` 可按图片路径指定 `[x, y, ux, uy, vx, vy]`，分别记录左上角和两条边向量，坐标 Y 向下。
 
 ## 动画
 
 ```json
 {
-  "id": "traveler",
-  "name": "旅人",
-  "preview": "thumbnail.png",
+  "id": "example-character",
+  "name": "示例人物",
+  "preview": "example-thumbnail.png",
   "start": "idle",
   "actions": {
     "idle": {
-      "frames": [["idle-1.png", 0.25], ["idle-2.png", 0.25]],
+      "frames": [["example-idle-1.png", 0.25], ["example-idle-2.png", 0.25]],
       "loop": true,
       "edge": "hit-wall"
     },
     "hit-wall": {
-      "frames": [["wall-1.png", 0.2]],
+      "frames": [["example-hit-wall.png", 0.2]],
       "next": "idle"
     }
   }
