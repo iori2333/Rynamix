@@ -7,7 +7,7 @@ from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
 RATE = 48_000
-OUTPUT = Path(__file__).resolve().parents[2] / "assets/audio"
+OUTPUT = Path(__file__).resolve().parents[2] / "work/asset-staging/audio"
 
 
 def make_hit() -> np.ndarray:

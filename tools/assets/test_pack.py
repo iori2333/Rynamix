@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 from contextlib import ExitStack
 
@@ -11,7 +12,7 @@ from install_song_decorations import install as install_song_decorations
 from pack import build, build_music_package, read_library, write_archive
 from prepare import prepare, prepare_library
 from song_pack import build_song
-from song_metadata import bga_assets
+from song_metadata import bga_assets, published_video_valid
 
 
 def write_json(path, value):
@@ -138,6 +139,34 @@ class PackTests(unittest.TestCase):
                                  {prefix + "chart.json", *(prefix + name for name in assets)})
                 self.assertEqual(archive.read(prefix + "bga/_bga_a.mp4"), b"intro and loop")
                 self.assertEqual(archive.getinfo(prefix + "bga/_bga_b.mp4").compress_type, zipfile.ZIP_STORED)
+
+    def test_staged_bga_can_reuse_verified_published_video(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            videos = root / "work/asset-staging/video"
+            archive_path = root / "bundles/example.zip"
+            archive_path.parent.mkdir()
+            entry = "songs/example/bga/_bga_example.mp4"
+            payload = b"published BGA"
+            reference = {"path": "bundles/example.zip", "entry": entry,
+                         "sha256": hashlib.sha256(payload).hexdigest(), "loop": False}
+            with zipfile.ZipFile(archive_path, "w") as archive:
+                archive.writestr(entry, payload)
+            write_json(videos / "manifest.json", {"charts": {"a": "_map_a.mp4"},
+                                                  "published": {"_map_a.mp4": reference}})
+            metadata = {"id": "_song_example", "charts": [{"id": "a"}]}
+
+            with patch("song_metadata.REPOSITORY", root), ExitStack() as stack:
+                asset = bga_assets(videos, metadata, stack)["bga/_bga_example.mp4"]
+                self.assertEqual(asset.read_bytes(), payload)
+                self.assertTrue(published_video_valid(reference, requires_loop=False))
+                self.assertFalse(published_video_valid(reference, requires_loop=True))
+                with zipfile.ZipFile(archive_path, "w") as archive:
+                    archive.writestr(entry, b"other video")
+                self.assertFalse(published_video_valid(reference, requires_loop=False))
+                with self.assertRaisesRegex(ValueError, "render it again"):
+                    bga_assets(videos, metadata, stack)
+            self.assertFalse(asset.exists())
 
     def test_package_shared_bga_survives_archive_exports(self):
         with tempfile.TemporaryDirectory() as temporary:

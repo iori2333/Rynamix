@@ -141,7 +141,7 @@ float mixerNoteCenter(const Note &note) {
   return note.position * 144.f - 360.f + note.width * 72.f;
 }
 bool pianoHitRegion(float x, float y) {
-  // CMP_RegionPiano._hitRegion1 / _hitRegion2 from assets/layout.json.
+  // CMP_RegionPiano._hitRegion1 / _hitRegion2 from the exported scene layout.
   const bool region1 = x >= -750.f && x <= 750.f && y >= -940.f && y <= 260.f;
   const bool region2 = x >= -960.f && x <= 960.f && y >= -940.f && y <= -240.f;
   return region1 || region2;

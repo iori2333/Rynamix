@@ -9,7 +9,7 @@ python tools/assets/prepare.py
 python tools/assets/zip_bundles.py
 ```
 
-`prepare.py` 读取 `assets/library.json` 和公共资源清单，将原始歌曲归入 `assets/v1/packages/` 与外部曲包目录。目录和包 ID 来自 `package_catalog.json`。`zip_bundles.py` 将外部包目录生成同名 ZIP，把源目录移到 `work/bundles-before-zip-*`。已有构建使用的内置树可能包含额外歌曲和谱面。想在单独目录预演时，给 `prepare.py` 指定 `--output` 和 `--bundles`，并让 ZIP 工具扫描对应的曲包目录。
+`prepare.py` 读取 `work/asset-staging/library.json` 和公共资源清单，将原始歌曲归入 `assets/v1/packages/` 与外部曲包目录。目录和包 ID 来自 `package_catalog.json`。`zip_bundles.py` 将外部包目录生成同名 ZIP，把源目录移到 `work/bundles-before-zip-*`。已有构建使用的内置树可能包含额外歌曲和谱面。想在单独目录预演时，给 `prepare.py` 指定 `--output` 和 `--bundles`，并让 ZIP 工具扫描对应的曲包目录。
 
 ## 增量安装
 
