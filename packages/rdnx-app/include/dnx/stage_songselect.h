@@ -53,8 +53,8 @@ private:
   void drawSongList(AppState &st);
   void drawPackageFilter(AppState &st);
   void drawSongRow(AppState &st, int index);
-  void drawSongInformation(const SongEntry &song, float width, float height,
-                           Texts tr);
+  void drawSongInformation(const AppState &st, const SongEntry &song,
+                           float width, float height);
   bool drawDifficulties(const SongEntry &song, float width, Texts tr);
   bool drawGameOptions(GameOptions &options, float width, bool hasBga,
                        Texts tr);

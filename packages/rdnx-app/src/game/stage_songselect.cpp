@@ -258,8 +258,6 @@ void SongSelectStage::drawSearch(AppState &st) {
   ui::icon(sortDraw, ui::Icon::Sort,
            {sortPos.x + searchHeight / 2, sortPos.y + searchHeight / 2},
            ui::unit(12), IM_COL32(219, 242, 245, 255));
-  ImGui::SetItemTooltip("%s %s", tr(songOrderText(order_)),
-                        ascending_ ? "↑" : "↓");
   if (sortPressed) {
     ImGui::OpenPopup("##songSort");
   }
@@ -488,12 +486,25 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   ImGui::PopID();
 }
 
-void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
-                                          float height, Texts tr) {
+void SongSelectStage::drawSongInformation(const AppState &st,
+                                          const SongEntry &song, float width,
+                                          float height) {
+  const auto tr = st.settings.texts();
   const auto &media = song.charts[chart_].media;
   const int seconds = static_cast<int>(media.duration);
-  const auto timing = tr.format(TextId::SongDurationAndBpm, seconds / 60,
-                                seconds % 60, media.bpm);
+  auto metadata = tr.format(TextId::SongDurationAndBpm, seconds / 60,
+                            seconds % 60, media.bpm);
+  if (!song.genre.empty()) {
+    metadata += "  /  ";
+    metadata += song.genre;
+  }
+  std::string_view packageName = tr(TextId::StandaloneSong);
+  if (song.packageIndex) {
+    const auto &package = st.library.packages.at(*song.packageIndex);
+    packageName = package.name.empty() ? package.id : package.name;
+  }
+  metadata += "  /  ";
+  metadata += packageName;
   auto textSize = [&](ImFont *font, float size, const std::string &text,
                       float wrapWidth = 0.f) {
     ImGui::PushFont(font, size);
@@ -504,11 +515,9 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
   };
   const auto titleSize = textSize(nullptr, 42, song.name, width);
   const auto authorSize = textSize(nullptr, 20, song.author, width);
-  const auto timingSize = textSize(nullptr, 16, timing);
-  const auto genreSize =
-      textSize(nullptr, 16, song.genre, width - timingSize.x - ui::unit(24));
+  const auto metadataSize = textSize(nullptr, 16, metadata, width);
   const float infoHeight =
-      titleSize.y + authorSize.y + std::max(timingSize.y, genreSize.y) +
+      titleSize.y + authorSize.y + metadataSize.y +
       textSize(nullptr, 14, tr(TextId::GameOptions)).y +
       ImGui::GetStyle().ItemSpacing.y * 5 +
       ui::unit(informationGap + difficultyGap + optionRowGap) +
@@ -528,10 +537,8 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
   ImGui::PopTextWrapPos();
   ImGui::SetCursorPosX(ui::unit(32));
   ImGui::PushFont(nullptr, 16);
-  ImGui::TextColored({.82f, .89f, .93f, 1}, "%s", timing.c_str());
-  ImGui::SameLine(0, ui::unit(24));
   ImGui::PushTextWrapPos(ui::unit(32) + width);
-  ImGui::TextColored({.79f, .85f, .90f, 1}, "%s", song.genre.c_str());
+  ImGui::TextColored({.82f, .89f, .93f, 1}, "%s", metadata.c_str());
   ImGui::PopTextWrapPos();
   ImGui::PopFont();
   ImGui::Dummy(ui::size(0, informationGap));
@@ -660,7 +667,7 @@ bool SongSelectStage::drawPreview(App &app) {
     ImGui::BeginChild("##chartOptions", {0, controlsHeight});
   }
   const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
-  drawSongInformation(song, width, controlsHeight, tr);
+  drawSongInformation(st, song, width, controlsHeight);
   if (drawDifficulties(song, width, tr)) {
     loadSelection(st);
   }
@@ -693,7 +700,6 @@ bool SongSelectStage::drawPreview(App &app) {
   if (ui::iconButton("##replays", ui::Icon::Replay, {playHeight, playHeight})) {
     ImGui::OpenPopup("##replayMenu");
   }
-  ImGui::SetItemTooltip("%s", tr(TextId::Replays));
   drawReplayMenu(app, {ImGui::GetWindowPos().x + playX + playSize.x,
                        top - ui::unit(8)});
   ImGui::SetCursorPos({playX, footerY});
