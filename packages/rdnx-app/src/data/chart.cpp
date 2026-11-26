@@ -46,9 +46,9 @@ std::vector<Note> readNotes(const nlohmann::json &data) {
   notes.reserve(data.size());
   for (const auto &item : data) {
     notes.push_back(
-        {item.at("m_id").get<int>(), item.at("m_type").get<NoteType>(),
+        {item.at("m_id").get<NoteId>(), item.at("m_type").get<NoteType>(),
          item.at("m_time").get<float>(), item.at("m_position").get<float>(),
-         item.at("m_width").get<float>(), item.at("m_subId").get<int>()});
+         item.at("m_width").get<float>(), item.at("m_subId").get<NoteId>()});
   }
   return notes;
 }

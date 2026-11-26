@@ -5,6 +5,8 @@
 
 namespace dnx {
 enum class NoteSide { Center, Left, Right };
+inline constexpr std::array noteSides{NoteSide::Center, NoteSide::Left,
+                                      NoteSide::Right};
 using ChordHighlights = std::array<std::vector<std::uint8_t>, 3>;
 ChordHighlights chordHighlights(const Chart &chart);
 struct Point {
@@ -17,7 +19,7 @@ struct NoteMovement {
   Point at(double noteTime, double now, double perfectWindow) const;
 };
 std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
-                                             int id);
+                                             NoteId id);
 float normalizedDropSpeed(float scrollSpeed, float barPerMin);
 float noteStart(const Note &note, NoteSide side, float pianoWidth);
 float noteWidth(const Note &note, NoteSide side, float pianoWidth);

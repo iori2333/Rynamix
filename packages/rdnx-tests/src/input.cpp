@@ -175,11 +175,11 @@ int main() try {
   state.chart.barPerMin = 60;
   state.chart.leftRegion = dnx::RegionType::Mixer;
   state.chart.rightRegion = dnx::RegionType::Pad;
-  state.chart.notes = {{1, dnx::NoteType::Tap, .75f, 2, 1, -1},
-                       {2, dnx::NoteType::Tap, .8f, 2, 1, -1},
-                       {3, dnx::NoteType::Tap, .925f, 2, 1, -1}};
-  state.chart.notesLeft = {{4, dnx::NoteType::Chain, .79f, 2, 1, -1}};
-  state.chart.notesRight = {{5, dnx::NoteType::Tap, .8f, 2, 1, -1}};
+  state.chart.notes = {{dnx::NoteId{1}, dnx::NoteType::Tap, .75f, 2, 1},
+                       {dnx::NoteId{2}, dnx::NoteType::Tap, .8f, 2, 1},
+                       {dnx::NoteId{3}, dnx::NoteType::Tap, .925f, 2, 1}};
+  state.chart.notesLeft = {{dnx::NoteId{4}, dnx::NoteType::Chain, .79f, 2, 1}};
+  state.chart.notesRight = {{dnx::NoteId{5}, dnx::NoteType::Tap, .8f, 2, 1}};
   app.setStage(1);
   app.seekBars(.8);
   state.playing = true;
@@ -209,10 +209,10 @@ int main() try {
 
   const float tapInterval = (state.windows.perfect + state.windows.good) / 2;
   state.chart.notes = {
-      {1, dnx::NoteType::Tap, 1, 2, 1, -1},
-      {2, dnx::NoteType::Tap, 1 + tapInterval, 2, 1, -1},
-      {3, dnx::NoteType::Tap, 1 + 2 * tapInterval, 2, 1, -1},
-      {4, dnx::NoteType::Tap, 1 + 3 * tapInterval, 2, 1, -1}};
+      {dnx::NoteId{1}, dnx::NoteType::Tap, 1, 2, 1},
+      {dnx::NoteId{2}, dnx::NoteType::Tap, 1 + tapInterval, 2, 1},
+      {dnx::NoteId{3}, dnx::NoteType::Tap, 1 + 2 * tapInterval, 2, 1},
+      {dnx::NoteId{4}, dnx::NoteType::Tap, 1 + 3 * tapInterval, 2, 1}};
   app.setStage(1);
   app.seekBars(1);
   state.playing = true;
@@ -255,10 +255,10 @@ int main() try {
   state.chart.notes.clear();
   state.chart.leftRegion = dnx::RegionType::None;
   state.chart.notesLeft.clear();
-  state.chart.notesRight = {{8, dnx::NoteType::Hold, 1, .5f, 4, 9},
-                            {9, dnx::NoteType::Sub, 1, .5f, 4, -1},
-                            {6, dnx::NoteType::Tap, 1, .5f, 4, -1},
-                            {7, dnx::NoteType::Tap, 1, .5f, 4, -1}};
+  state.chart.notesRight = {{dnx::NoteId{8}, dnx::NoteType::Hold, 1, .5f, 4, dnx::NoteId{9}},
+                            {dnx::NoteId{9}, dnx::NoteType::Sub, 1, .5f, 4},
+                            {dnx::NoteId{6}, dnx::NoteType::Tap, 1, .5f, 4},
+                            {dnx::NoteId{7}, dnx::NoteType::Tap, 1, .5f, 4}};
   app.setStage(1);
   app.seekBars(.99);
   state.playing = true;
@@ -310,8 +310,8 @@ int main() try {
     expect(SDL_PushEvent(&down) && SDL_PushEvent(&up), "queue an overlap tap");
   };
   auto startOverlap = [&](float bottomTime, float padTime, double bars) {
-    state.chart.notes = {{10, NoteType::Tap, bottomTime, bottomPosition, .6f, -1}};
-    state.chart.notesRight = {{11, NoteType::Tap, padTime, padPosition, .6f, -1}};
+    state.chart.notes = {{dnx::NoteId{10}, NoteType::Tap, bottomTime, bottomPosition, .6f}};
+    state.chart.notesRight = {{dnx::NoteId{11}, NoteType::Tap, padTime, padPosition, .6f}};
     app.setStage(1);
     app.seekBars(bars);
     state.playing = true;
@@ -340,8 +340,8 @@ int main() try {
          "a late press also only hits the closer chart time");
 
   startOverlap(1, 1, .99);
-  state.chart.notesRight.push_back({12, NoteType::Hold, 1, padPosition, .6f, 13});
-  state.chart.notesRight.push_back({13, NoteType::Sub, 2, padPosition, .6f, -1});
+  state.chart.notesRight.push_back({dnx::NoteId{12}, NoteType::Hold, 1, padPosition, .6f, dnx::NoteId{13}});
+  state.chart.notesRight.push_back({dnx::NoteId{13}, NoteType::Sub, 2, padPosition, .6f});
   app.setStage(1);
   app.seekBars(.99);
   state.playing = true;

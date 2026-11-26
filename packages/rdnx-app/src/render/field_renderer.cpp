@@ -132,8 +132,8 @@ void FieldRenderer::seek(const Chart &chart, double now,
            settings, automaticMixers);
   }
 }
-void FieldRenderer::setSliderY(bool left, float worldY) {
-  sliderY_[left ? 0 : 1] = clampMixerSliderY(worldY);
+void FieldRenderer::setSliderY(NoteSide side, float worldY) {
+  sliderY_[side == NoteSide::Left ? 0 : 1] = clampMixerSliderY(worldY);
 }
 void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
                          const Chart &chart, double now, Judgment judgment,

@@ -3,20 +3,21 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <utility>
 
 namespace dnx {
-void GradeBadge::load(Renderer &renderer, char grade) {
+void GradeBadge::load(Renderer &renderer, Grade grade) {
   if (grade == grade_) {
     return;
   }
   const auto root = gameAssets / "data/hud/grade";
-  if (grade == 'O') {
+  if (grade == Grade::O) {
     static const auto perfect = ParticleProfile::read(readJson(root / "O.json"));
     glow_ = perfect;
   } else {
     static const auto common = readJson(root / "common.json");
     const auto &palette = common.at("colors");
-    const auto tint = palette.find(std::string(1, grade));
+    const auto tint = palette.find(std::string(1, std::to_underlying(grade)));
     if (tint == palette.end()) {
       grade_ = grade;
       image_ = {};
@@ -31,8 +32,9 @@ void GradeBadge::load(Renderer &renderer, char grade) {
     glow_.startColorMinimum = color(tint->at("min"), glow_.startColorMinimum.a);
     glow_.startColor = color(tint->at("max"), glow_.startColor.a);
   }
-  image_ = renderer.loadImage(gameAssets / "images/hud/grade" /
-                              std::format("grade_{}.png", grade));
+  image_ = renderer.loadImage(
+      gameAssets / "images/hud/grade" /
+      std::format("grade_{}.png", std::to_underlying(grade)));
   if (!light_.valid()) {
     light_ = renderer.loadImage(gameAssets / "images/hud/grade/grade_light.png");
     SDL_SetTextureBlendMode(light_.tex, SDL_BLENDMODE_ADD);

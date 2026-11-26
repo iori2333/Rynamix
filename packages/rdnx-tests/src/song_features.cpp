@@ -68,10 +68,10 @@ int main() try {
   expect(sparse == std::vector{2, 0, 3, 1},
          "descending order reverses order, song ID and package ID comparisons");
   Chart source;
-  source.notes = {{0, NoteType::Hold, 1, 1, 2, 1},
-                  {1, NoteType::Sub, 2, .4f, 1.6f, -1}};
-  source.notesLeft = {{2, NoteType::Chain, 1, 2, 1.5f, -1}};
-  source.notesRight = {{3, NoteType::Tap, 1, 3, 1, -1}};
+  source.notes = {{dnx::NoteId{0}, NoteType::Hold, 1, 1, 2, dnx::NoteId{1}},
+                  {dnx::NoteId{1}, NoteType::Sub, 2, .4f, 1.6f}};
+  source.notesLeft = {{dnx::NoteId{2}, NoteType::Chain, 1, 2, 1.5f}};
+  source.notesRight = {{dnx::NoteId{3}, NoteType::Tap, 1, 3, 1}};
   for (auto mode :
        {NarrowMode::Off, NarrowMode::Percent75, NarrowMode::Percent50}) {
     auto chart = source;

@@ -73,7 +73,7 @@ public:
   // A lookup without candidate records can omit the content hash.
   ReplayChart replayChartFor(const SongEntry &song, const ChartRef &ref) const;
   std::vector<ReplaySummary> replaysFor(const ReplayChart &chart) const;
-  std::optional<Replay> replayFor(const ReplayChart &chart, std::int64_t id) const;
+  std::optional<Replay> replayFor(const ReplayChart &chart, ReplayId id) const;
   void startTutorial();
   void retryResult();
   const ResultsStage &results() const { return *results_; }

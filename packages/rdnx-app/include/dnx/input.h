@@ -13,11 +13,14 @@ class Renderer;
 class PointerInput {
 public:
   enum class Phase { Down, Move, Up, Cancel };
+  enum class Source { Mouse, Touch };
+  enum class DeviceId : std::uint64_t {};
+  enum class FingerId : std::uint64_t {};
 
   struct Id {
-    bool touch = false;
-    std::uint64_t device = 0;
-    std::uint64_t finger = 0;
+    Source source = Source::Mouse;
+    DeviceId device{};
+    FingerId finger{};
 
     bool operator==(const Id &) const = default;
   };

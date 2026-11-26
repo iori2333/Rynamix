@@ -297,7 +297,7 @@ std::vector<ReplaySummary> App::replaysFor(const ReplayChart &chart) const {
   return chart.sha256.empty() ? std::vector<ReplaySummary>{}
                               : listReplays(replayDatabase(), chart);
 }
-std::optional<Replay> App::replayFor(const ReplayChart &chart, std::int64_t id) const {
+std::optional<Replay> App::replayFor(const ReplayChart &chart, ReplayId id) const {
   return loadReplay(replayDatabase(), chart, id);
 }
 bool App::startReplay(Replay replay) {

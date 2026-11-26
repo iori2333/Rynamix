@@ -50,7 +50,7 @@ int main() try {
   expect(clampMixerSliderY(-999.f) == -305.f &&
              clampMixerSliderY(999.f) == 305.f,
          "Mixer slider uses the original ±305 bounds");
-  const Note overlapNote{0, NoteType::Tap, 1, 2, 1, -1};
+  const Note overlapNote{dnx::NoteId{0}, NoteType::Tap, 1, 2, 1};
   expect(touchRectOverlapsNote(overlapNote, 1.9f, .6f) &&
              touchRectOverlapsNote(overlapNote, 2.5f, .6f) &&
              !touchRectOverlapsNote(overlapNote, 3.1f, .6f),
@@ -86,11 +86,11 @@ int main() try {
          "score truncates base and Good contributions separately, matching "
          "set_m_score");
   for (const auto &[threshold, lower, upper] :
-       std::array{std::tuple{400000, 'F', 'E'}, std::tuple{500000, 'E', 'D'},
-                  std::tuple{600000, 'D', 'C'}, std::tuple{700000, 'C', 'B'},
-                  std::tuple{800000, 'B', 'A'}, std::tuple{900000, 'A', 'S'},
-                  std::tuple{950000, 'S', 'X'}, std::tuple{980000, 'X', 'Y'},
-                  std::tuple{999999, 'Y', 'O'}}) {
+       std::array{std::tuple{400000, Grade::F, Grade::E}, std::tuple{500000, Grade::E, Grade::D},
+                  std::tuple{600000, Grade::D, Grade::C}, std::tuple{700000, Grade::C, Grade::B},
+                  std::tuple{800000, Grade::B, Grade::A}, std::tuple{900000, Grade::A, Grade::S},
+                  std::tuple{950000, Grade::S, Grade::X}, std::tuple{980000, Grade::X, Grade::Y},
+                  std::tuple{999999, Grade::Y, Grade::O}}) {
     Score boundary;
     boundary.total = 920000;
     boundary.perfect = threshold;
@@ -104,13 +104,13 @@ int main() try {
   chart.barPerMin = 45;
   chart.leftRegion = RegionType::Mixer;
   chart.rightRegion = RegionType::Pad;
-  chart.notes = {{0, NoteType::Tap, 1, 2, 1, -1},
-                 {1, NoteType::Hold, 2, 1, 1, 2},
-                 {2, NoteType::Sub, 3, 1, 1, -1},
-                 {3, NoteType::Bar, 4, 0, 0, -1}};
-  chart.notesLeft = {{10, NoteType::Chain, 1.05f, 2, 1, -1},
-                     {11, NoteType::Tap, 2.05f, 2, 1, -1}};
-  chart.notesRight = {{20, NoteType::Tap, 1.1f, 2, 1, -1}};
+  chart.notes = {{dnx::NoteId{0}, NoteType::Tap, 1, 2, 1},
+                 {dnx::NoteId{1}, NoteType::Hold, 2, 1, 1, dnx::NoteId{2}},
+                 {dnx::NoteId{2}, NoteType::Sub, 3, 1, 1},
+                 {dnx::NoteId{3}, NoteType::Bar, 4, 0, 0}};
+  chart.notesLeft = {{dnx::NoteId{10}, NoteType::Chain, 1.05f, 2, 1},
+                     {dnx::NoteId{11}, NoteType::Tap, 2.05f, 2, 1}};
+  chart.notesRight = {{dnx::NoteId{20}, NoteType::Tap, 1.1f, 2, 1}};
   const auto windows = JudgeWindows::forLevel(LevelName::Hard);
   JudgmentRun full;
   full.reset(chart, windows, {AutoMode::FullAuto});
@@ -158,21 +158,21 @@ int main() try {
   manual.reset(chart, windows, options);
   expect(manual.score().total == 6 && manual.combo() == 0,
          "OFF counts all supported notes without pre-judging them");
-  const auto earlyTap = manual.judge(0, 0, 1 - windows.miss - .001);
+  const auto earlyTap = manual.judge(NoteSide::Center, 0, 1 - windows.miss - .001);
   expect(!earlyTap && !manual.track(NoteSide::Center)[0].result,
          "OFF ignores input before the miss window opens");
-  const auto perfectTap = manual.judge(0, 0, 1);
-  const auto perfectHold = manual.judge(0, 1, 2);
-  const auto perfectRelease = manual.judge(0, 2, 3);
+  const auto perfectTap = manual.judge(NoteSide::Center, 0, 1);
+  const auto perfectHold = manual.judge(NoteSide::Center, 1, 2);
+  const auto perfectRelease = manual.judge(NoteSide::Center, 2, 3);
   const auto goodChain =
-      manual.judge(1, 0, static_cast<double>(chart.notesLeft[0].time) +
+      manual.judge(NoteSide::Left, 0, static_cast<double>(chart.notesLeft[0].time) +
                             windows.good);
   expect(perfectTap && perfectTap->result == Judgment::Perfect && perfectHold &&
              perfectHold->result == Judgment::Perfect && perfectRelease &&
              perfectRelease->result == Judgment::Perfect && goodChain &&
              goodChain->result == Judgment::Good,
          "OFF judges immediate pointer input with the original windows");
-  expect(!manual.judge(0, 0, 1), "OFF never judges the same note twice");
+  expect(!manual.judge(NoteSide::Center, 0, 1), "OFF never judges the same note twice");
   manual.advance(1.3);
   expect(manual.score().perfect == 3 && manual.score().good == 1 &&
              manual.score().miss == 1,
@@ -184,7 +184,7 @@ int main() try {
   JudgmentRun deadline;
   Chart deadlineChart;
   deadlineChart.barPerMin = 45;
-  deadlineChart.notes.push_back({0, NoteType::Tap, 1, 2, 1, -1});
+  deadlineChart.notes.push_back({dnx::NoteId{0}, NoteType::Tap, 1, 2, 1});
   deadline.reset(deadlineChart, windows, options);
   deadline.advance(1 + windows.miss);
   expect(deadline.score().miss == 0,
@@ -194,8 +194,8 @@ int main() try {
          "a note past the exclusive deadline resolves as Miss");
   JudgmentRun holdRelease;
   holdRelease.reset(chart, windows, options);
-  expect(holdRelease.judge(0, 1, 2, Judgment::Perfect) &&
-             holdRelease.judge(0, 2, 2.1, Judgment::Miss),
+  expect(holdRelease.judge(NoteSide::Center, 1, 2, Judgment::Perfect) &&
+             holdRelease.judge(NoteSide::Center, 2, 2.1, Judgment::Miss),
          "a released hold tail can resolve before its own MISS window");
   options.mode = AutoMode::LeftAuto;
   oneFrame.seek(1.5);
@@ -214,7 +214,7 @@ int main() try {
   failureChart.barPerMin = 45;
   for (int i = 0; i < 60; ++i) {
     failureChart.notes.push_back(
-        {i, NoteType::Tap, static_cast<float>(i + 1), 2, 1, -1});
+        {dnx::NoteId{i}, NoteType::Tap, static_cast<float>(i + 1), 2, 1});
   }
   options.mode = AutoMode::Off;
   JudgmentRun bleed, ordinary;
@@ -244,11 +244,11 @@ int main() try {
   bleed.reset(failureChart, windows, options, true, modifiers);
   expect(bleed.health().maximum == 15000 && bleed.health().fraction() == 1,
          "Bleed starts at the character's modified health cap");
-  bleed.judge(0, 0, 1, Judgment::Miss);
+  bleed.judge(NoteSide::Center, 0, 1, Judgment::Miss);
   expect(bleed.health().current == 14625, "Miss uses the damage modifier");
-  bleed.judge(0, 1, 2, Judgment::Perfect);
+  bleed.judge(NoteSide::Center, 1, 2, Judgment::Perfect);
   expect(bleed.health().current == 14652, "Perfect uses its own healing modifier");
-  bleed.judge(0, 2, 3, Judgment::Good);
+  bleed.judge(NoteSide::Center, 2, 3, Judgment::Good);
   expect(bleed.health().current == 14627 && bleed.score().good == 1,
          "a negative Good multiplier deals damage without changing judgment");
   bleed.seek(0);
@@ -259,18 +259,18 @@ int main() try {
              ordinary.score().miss == 60,
          "character health is active only in Bleed mode");
   bleed.reset(failureChart, windows, options, true, {.max = -99, .good = -2600});
-  bleed.judge(0, 0, 1, Judgment::Good);
+  bleed.judge(NoteSide::Center, 0, 1, Judgment::Good);
   expect(bleed.failed() && bleed.score().good == 1,
          "a Good with negative healing can end a Bleed run");
   oneFrame.reset(failureChart, windows, options, true);
   manyFrames.reset(failureChart, windows, options, true);
   for (int i = 0; i < 5; ++i) {
-    oneFrame.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Perfect);
-    manyFrames.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Perfect);
+    oneFrame.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1, Judgment::Perfect);
+    manyFrames.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1, Judgment::Perfect);
   }
   for (int i = 5; i < 15; ++i) {
-    oneFrame.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Miss);
-    manyFrames.judge(0, static_cast<std::size_t>(i), i + 1, Judgment::Miss);
+    oneFrame.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1, Judgment::Miss);
+    manyFrames.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1, Judgment::Miss);
   }
   oneFrame.advance(100);
   for (int i = 0; i <= 1000; ++i) {

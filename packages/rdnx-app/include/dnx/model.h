@@ -52,14 +52,17 @@ constexpr std::string_view canonicalDifficulty(std::string_view name) {
   return name == "CASUAL" ? "BASIC" : name;
 }
 
+enum class NoteId : int {};
+inline constexpr NoteId noNote{-1};
+
 // One note, mirroring CMapNoteAsset.
 struct Note {
-  int id = 0;
+  NoteId id{};
   NoteType type = NoteType::Tap;
   float time = 0;     // m_time, in BARS (not seconds)
   float position = 0; // m_position, lateral, continuous
   float width = 0;    // m_width
-  int subId = -1;
+  NoteId subId = noNote;
 };
 
 // Mirrors CMapAsset.
@@ -193,6 +196,19 @@ private:
   int miss_;
 };
 
+enum class Grade : char {
+  O = 'O',
+  Y = 'Y',
+  X = 'X',
+  S = 'S',
+  A = 'A',
+  B = 'B',
+  C = 'C',
+  D = 'D',
+  E = 'E',
+  F = 'F',
+};
+
 struct Score {
   static constexpr int kPerfectWeight = 920000;
   static constexpr int kGoodWeight = 552000;
@@ -222,36 +238,36 @@ struct Score {
            static_cast<int>(static_cast<float>(kGoodWeight) * good / total);
   }
   // CGameSetting::getGrade @ 0x136b2bc
-  char grade() const {
+  Grade grade() const {
     int s = value();
     if (s > 999999) {
-      return 'O';
+      return Grade::O;
     }
     if (s > 980000) {
-      return 'Y';
+      return Grade::Y;
     }
     if (s > 950000) {
-      return 'X';
+      return Grade::X;
     }
     if (s > 900000) {
-      return 'S';
+      return Grade::S;
     }
     if (s > 800000) {
-      return 'A';
+      return Grade::A;
     }
     if (s > 700000) {
-      return 'B';
+      return Grade::B;
     }
     if (s > 600000) {
-      return 'C';
+      return Grade::C;
     }
     if (s > 500000) {
-      return 'D';
+      return Grade::D;
     }
     if (s > 400000) {
-      return 'E';
+      return Grade::E;
     }
-    return 'F';
+    return Grade::F;
   }
 };
 

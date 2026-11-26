@@ -88,17 +88,18 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
 
 void JudgmentRun::scheduleJudgments() {
   scheduled_.clear();
-  for (std::size_t side = 0; side < notes_.size(); ++side) {
-    if (!active_[side]) {
+  for (const auto side : noteSides) {
+    const auto slot = static_cast<std::size_t>(side);
+    if (!active_[slot]) {
       continue;
     }
-    for (std::size_t index = 0; index < notes_[side].size(); ++index) {
-      const auto &note = notes_[side][index];
+    for (std::size_t index = 0; index < notes_[slot].size(); ++index) {
+      const auto &note = notes_[slot][index];
       if (note.type != NoteType::Tap && note.type != NoteType::Chain &&
           note.type != NoteType::Hold && note.type != NoteType::Sub) {
         continue;
       }
-      const bool manual = manual_[side];
+      const bool manual = manual_[slot];
       scheduled_.push_back(
           {side, index, manual ? Judgment::Miss : Judgment::Perfect,
            manual ? note.time + windows_.miss : note.time, note.type});
@@ -127,8 +128,9 @@ void JudgmentRun::seek(double bars) {
 }
 
 void JudgmentRun::apply(const JudgmentEvent &event) {
-  tracks_[event.side][event.index].result = event.result;
-  tracks_[event.side][event.index].time = event.time;
+  auto &note = tracks_[static_cast<std::size_t>(event.side)][event.index];
+  note.result = event.result;
+  note.time = event.time;
   if (bleed_) {
     health_.apply(event.result);
   }
@@ -161,32 +163,33 @@ Judgment JudgmentRun::classify(double noteTime, double bars) const {
 }
 
 std::optional<JudgmentEvent>
-JudgmentRun::judge(std::size_t side, std::size_t index, double bars) {
-  if (side >= notes_.size() || index >= notes_[side].size()) {
+JudgmentRun::judge(NoteSide side, std::size_t index, double bars) {
+  const auto slot = static_cast<std::size_t>(side);
+  if (slot >= notes_.size() || index >= notes_[slot].size()) {
     return std::nullopt;
   }
-  const auto &note = notes_[side][index];
+  const auto &note = notes_[slot][index];
   if (bars < note.time - windows_.miss || bars > note.time + windows_.miss) {
     return std::nullopt;
   }
   return judge(side, index, bars, classify(note.time, bars));
 }
 
-std::optional<JudgmentEvent> JudgmentRun::judge(std::size_t side,
+std::optional<JudgmentEvent> JudgmentRun::judge(NoteSide side,
                                                 std::size_t index, double bars,
                                                 Judgment result) {
   return judge(side, index, bars, std::optional<Judgment>(result));
 }
 
 std::optional<JudgmentEvent>
-JudgmentRun::judge(std::size_t side, std::size_t index, double bars,
+JudgmentRun::judge(NoteSide side, std::size_t index, double bars,
                    const std::optional<Judgment> &result) {
-  if (side >= manual_.size() || !manual_[side] || side >= tracks_.size() ||
-      !active_[side] || index >= tracks_[side].size() ||
-      tracks_[side][index].result || failed()) {
+  const auto slot = static_cast<std::size_t>(side);
+  if (slot >= tracks_.size() || !manual_[slot] || !active_[slot] ||
+      index >= tracks_[slot].size() || tracks_[slot][index].result || failed()) {
     return std::nullopt;
   }
-  const auto &note = notes_[side][index];
+  const auto &note = notes_[slot][index];
   if (note.type != NoteType::Tap && note.type != NoteType::Chain &&
       note.type != NoteType::Hold && note.type != NoteType::Sub) {
     return std::nullopt;
@@ -202,11 +205,11 @@ std::span<const JudgmentEvent> JudgmentRun::advance(double bars) {
   frameEvents_.clear();
   while (!failed() && cursor_ < scheduled_.size()) {
     const auto &event = scheduled_[cursor_];
-    if (event.time > bars || (manual_[event.side] && event.time == bars)) {
+    if (event.time > bars || (manual(event.side) && event.time == bars)) {
       break;
     }
     ++cursor_;
-    if (!tracks_[event.side][event.index].result) {
+    if (!track(event.side)[event.index].result) {
       apply(event);
       frameEvents_.push_back(event);
     }

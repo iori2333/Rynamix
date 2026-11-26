@@ -73,11 +73,11 @@ int main() try {
   Chart chart;
   chart.leftRegion = RegionType::Mixer;
   chart.rightRegion = RegionType::Pad;
-  chart.notes = {{0, NoteType::Tap, 1, 2, 1, -1},
-                 {1, NoteType::Hold, 2, 2, 1, 2},
-                 {2, NoteType::Sub, 3, 2, 1, -1}};
-  chart.notesLeft = {{3, NoteType::Chain, 1, 2, 1, -1}};
-  chart.notesRight = {{4, NoteType::Tap, 1, 2, 1, -1}};
+  chart.notes = {{dnx::NoteId{0}, NoteType::Tap, 1, 2, 1},
+                 {dnx::NoteId{1}, NoteType::Hold, 2, 2, 1, dnx::NoteId{2}},
+                 {dnx::NoteId{2}, NoteType::Sub, 3, 2, 1}};
+  chart.notesLeft = {{dnx::NoteId{3}, NoteType::Chain, 1, 2, 1}};
+  chart.notesRight = {{dnx::NoteId{4}, NoteType::Tap, 1, 2, 1}};
   JudgmentRun run;
   run.reset(chart, JudgeWindows::forLevel(LevelName::Hard),
             {AutoMode::FullAuto});

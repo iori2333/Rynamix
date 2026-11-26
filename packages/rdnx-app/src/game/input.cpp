@@ -19,7 +19,7 @@ bool PointerInput::processEvent(const SDL_Event &event,
         !SDL_ConvertEventToRenderCoordinates(renderer.handle(), &converted)) {
       return false;
     }
-    pointerEvent = {{false, event.button.which, 0},
+    pointerEvent = {{Source::Mouse, DeviceId{event.button.which}, {}},
                     event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? Phase::Down
                                                               : Phase::Up,
                     converted.button.x,
@@ -32,7 +32,7 @@ bool PointerInput::processEvent(const SDL_Event &event,
         !SDL_ConvertEventToRenderCoordinates(renderer.handle(), &converted)) {
       return false;
     }
-    pointerEvent = {{false, event.motion.which, 0},
+    pointerEvent = {{Source::Mouse, DeviceId{event.motion.which}, {}},
                     Phase::Move,
                     converted.motion.x,
                     converted.motion.y,
@@ -46,7 +46,8 @@ bool PointerInput::processEvent(const SDL_Event &event,
         !SDL_ConvertEventToRenderCoordinates(renderer.handle(), &converted)) {
       return false;
     }
-    pointerEvent = {{true, event.tfinger.touchID, event.tfinger.fingerID},
+    pointerEvent = {{Source::Touch, DeviceId{event.tfinger.touchID},
+                     FingerId{event.tfinger.fingerID}},
                     event.type == SDL_EVENT_FINGER_DOWN       ? Phase::Down
                     : event.type == SDL_EVENT_FINGER_MOTION   ? Phase::Move
                     : event.type == SDL_EVENT_FINGER_CANCELED ? Phase::Cancel

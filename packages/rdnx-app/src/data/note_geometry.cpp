@@ -3,6 +3,7 @@
 #include <cmath>
 #include <optional>
 #include <unordered_map>
+#include <utility>
 
 namespace dnx {
 ChordHighlights chordHighlights(const Chart &chart) {
@@ -80,12 +81,13 @@ ChordHighlights chordHighlights(const Chart &chart) {
 }
 
 std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
-                                             int id) {
+                                             NoteId id) {
   // Most native charts use the note ID as the array index. Imported or
   // reordered charts retain the original ID search as a fallback.
-  if (id >= 0 && static_cast<std::size_t>(id) < notes.size() &&
-      notes[id].id == id) {
-    return notes.begin() + id;
+  const int index = std::to_underlying(id);
+  if (index >= 0 && static_cast<std::size_t>(index) < notes.size() &&
+      notes[index].id == id) {
+    return notes.begin() + index;
   }
   return std::ranges::find(notes, id, &Note::id);
 }

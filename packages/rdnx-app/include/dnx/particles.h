@@ -6,10 +6,11 @@
 
 namespace dnx {
 struct ParticleCurve {
+  enum class Mode { Constant = 0, Curve = 1, TwoCurves = 2, TwoConstants = 3 };
   struct Key {
     float time, value, inSlope, outSlope;
   };
-  int mode = 0;
+  Mode mode = Mode::Constant;
   float scalar = 0, minimum = 0;
   std::vector<Key> upper, lower;
   static ParticleCurve read(const nlohmann::json &data);

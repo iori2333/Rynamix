@@ -193,8 +193,8 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
 
   NoteRenderer noteRenderer;
   noteRenderer.load(state.render, true);
-  const std::array hold{Note{0, NoteType::Hold, 2, 2, 1, 1},
-                        Note{1, NoteType::Sub, 3, 2, 1, -1}};
+  const std::array hold{Note{dnx::NoteId{0}, NoteType::Hold, 2, 2, 1, dnx::NoteId{1}},
+                        Note{dnx::NoteId{1}, NoteType::Sub, 3, 2, 1}};
   const std::array<NoteJudgment, 2> pending{};
   const std::array<std::uint8_t, 2> highlight{1, 0};
   using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
@@ -234,7 +234,7 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
              change(80, 152) > 0 && change(80, 190) == 0,
          "The Hold head, rails and fill whiten and fade along the start");
 
-  const std::array chain{Note{0, NoteType::Chain, 2, 2, 1, -1}};
+  const std::array chain{Note{dnx::NoteId{0}, NoteType::Chain, 2, 2, 1}};
   const auto decorated = renderNotes(chain, NoteLayer::Regular, true);
   const auto flat = renderNotes(chain, NoteLayer::Regular, false);
   expect(bool(decorated) && bool(flat), "Both Chain styles render");
@@ -246,8 +246,8 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
 
   HitEffects effects;
   effects.load(state.render);
-  const std::array notes{Note{7, NoteType::Hold, 1, 2, 2, 8},
-                         Note{8, NoteType::Sub, 3, 2, 2, -1}};
+  const std::array notes{Note{dnx::NoteId{7}, NoteType::Hold, 1, 2, 2, dnx::NoteId{8}},
+                         Note{dnx::NoteId{8}, NoteType::Sub, 3, 2, 2}};
   const std::array judgments{NoteJudgment{Judgment::Perfect, 1},
                              NoteJudgment{}};
   auto energy = [&](ParticleDetail detail, NoteSide side, RegionType region,

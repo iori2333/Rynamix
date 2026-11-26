@@ -43,8 +43,8 @@ int main() try {
     effects.load(renderer);
     Layout layout;
     layout.load(ResourceId("data/hud/layout.json"));
-    const std::array holdNotes{Note{0, NoteType::Hold, 1, 2, 1, 1},
-                               Note{1, NoteType::Sub, 4, 2, 1, -1}};
+    const std::array holdNotes{Note{dnx::NoteId{0}, NoteType::Hold, 1, 2, 1, dnx::NoteId{1}},
+                               Note{dnx::NoteId{1}, NoteType::Sub, 4, 2, 1}};
     const std::array brokenHold{NoteJudgment{Judgment::Perfect, 1},
                                 NoteJudgment{Judgment::Miss, 2}};
     const std::array missedHead{NoteJudgment{Judgment::Miss, 1.15},
@@ -72,8 +72,8 @@ int main() try {
     std::vector<Note> notes;
     std::vector<NoteJudgment> judgments;
     for (int i = 0; i < 36; ++i) {
-      notes.push_back({i * 7, i % 2 ? NoteType::Tap : NoteType::Chain, 1,
-                       .5f + (i % 5) * .8f, 1.2f, -1});
+      notes.push_back({dnx::NoteId{i * 7}, i % 2 ? NoteType::Tap : NoteType::Chain, 1,
+                       .5f + (i % 5) * .8f, 1.2f});
       judgments.push_back(
           {static_cast<Judgment>(i % 3), .8 + ((i * 7) % 5) * .025});
     }

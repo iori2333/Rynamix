@@ -7,6 +7,8 @@
 
 namespace dnx {
 namespace {
+enum class StartColorMode { TwoColors = 2 };
+
 float curve(const std::vector<ParticleCurve::Key> &keys, float t) {
   if (t <= keys.front().time) {
     return keys.front().value;
@@ -39,7 +41,7 @@ std::array<float, 3> rotate(std::array<float, 3> p,
 } // namespace
 ParticleCurve ParticleCurve::read(const nlohmann::json &data) {
   ParticleCurve result;
-  result.mode = data.at("minMaxState");
+  result.mode = data.at("minMaxState").get<Mode>();
   result.scalar = data.at("scalar");
   result.minimum = data.at("minScalar");
   auto read = [](const auto &data, auto &output) {
@@ -54,12 +56,13 @@ ParticleCurve ParticleCurve::read(const nlohmann::json &data) {
 }
 float ParticleCurve::sample(float t, float random) const {
   switch (mode) {
-  case 1:
+  case Mode::Curve:
     return scalar * curve(upper, t);
-  case 2:
+  case Mode::TwoCurves:
     return scalar * std::lerp(curve(lower, t), curve(upper, t), random);
-  case 3:
+  case Mode::TwoConstants:
     return std::lerp(minimum, scalar, random);
+  case Mode::Constant:
   default:
     return scalar;
   }
@@ -77,7 +80,9 @@ ParticleProfile ParticleProfile::read(const nlohmann::json &data) {
   const auto &minimum = initial.at("startColor").at("minColor");
   p.startColorMinimum = {minimum.at("r"), minimum.at("g"), minimum.at("b"),
                          minimum.at("a")};
-  p.randomStartColor = initial.at("startColor").at("minMaxState") == 2;
+  p.randomStartColor =
+      initial.at("startColor").at("minMaxState").get<StartColorMode>() ==
+      StartColorMode::TwoColors;
   const auto &gradient =
       data.at("ColorModule").at("gradient").at("maxGradient");
   for (int i = 0; i < gradient.at("m_NumColorKeys").get<int>(); ++i) {

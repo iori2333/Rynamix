@@ -129,7 +129,8 @@ void runDecorations(dnx::App &app, const std::filesystem::path &settingsFile) {
 
   DecorationMotion motion({320, 300}, {0, 0}, {640, 600});
   const auto move = [&](PointerInput::Phase phase, float x, Uint64 milliseconds) {
-    return motion.process({{true, 1, 1}, phase, x, 300,
+    return motion.process({{PointerInput::Source::Touch, PointerInput::DeviceId{1},
+                            PointerInput::FingerId{1}}, phase, x, 300,
                            milliseconds * SDL_NS_PER_MS},
                           true);
   };

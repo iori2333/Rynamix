@@ -13,6 +13,7 @@
 #include <format>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace dnx {
 namespace {
@@ -822,8 +823,9 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
                               date.month, date.day, date.hour, date.minute,
                               date.second)
                 : std::string(tr(TextId::UnknownTime));
-        const auto label = std::format("{}   {:07d}\n{}", replay.result.grade,
-                                       replay.result.score, when);
+        const auto label = std::format(
+            "{}   {:07d}\n{}", std::to_underlying(replay.result.grade),
+            replay.result.score, when);
         ImGui::PushID(static_cast<int>(i));
         const auto position = ImGui::GetCursorScreenPos();
         const bool pressed = ImGui::Selectable(label.c_str(), false, 0,

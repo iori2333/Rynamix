@@ -31,14 +31,14 @@ void chordHighlights() {
   using enum dnx::NoteType;
   dnx::Chart chart;
   chart.leftRegion = chart.rightRegion = dnx::RegionType::Pad;
-  chart.notes = {{0, Tap, 1, 0, 1},     {1, Tap, 1, 4, 1},
-                 {2, Tap, 1, 2, 1},     {3, Chain, 4, 3, 1},
-                 {4, Tap, 5.001f, 1, 1}, {5, Sub, 6, 0, 1}};
-  chart.notesLeft = {{0, Tap, 1, 4},   {1, Hold, 2, 0}, {2, Chain, 3},
-                     {3, Tap, 4},      {4, Tap, 5},     {5, Tap, 6},
-                     {6, Hold, 1, 1},  {7, Tap, 2, 3}};
-  chart.notesRight = {{0, Tap, 1, 1}, {1, Tap, 2, 3, .5f}, {2, Tap, 3},
-                      {3, Chain, 4},  {4, Sub, 5},         {5, Tap, 2, 2, 2}};
+  chart.notes = {{dnx::NoteId{0}, Tap, 1, 0, 1},     {dnx::NoteId{1}, Tap, 1, 4, 1},
+                 {dnx::NoteId{2}, Tap, 1, 2, 1},     {dnx::NoteId{3}, Chain, 4, 3, 1},
+                 {dnx::NoteId{4}, Tap, 5.001f, 1, 1}, {dnx::NoteId{5}, Sub, 6, 0, 1}};
+  chart.notesLeft = {{dnx::NoteId{0}, Tap, 1, 4},   {dnx::NoteId{1}, Hold, 2, 0}, {dnx::NoteId{2}, Chain, 3},
+                     {dnx::NoteId{3}, Tap, 4},      {dnx::NoteId{4}, Tap, 5},     {dnx::NoteId{5}, Tap, 6},
+                     {dnx::NoteId{6}, Hold, 1, 1},  {dnx::NoteId{7}, Tap, 2, 3}};
+  chart.notesRight = {{dnx::NoteId{0}, Tap, 1, 1}, {dnx::NoteId{1}, Tap, 2, 3, .5f}, {dnx::NoteId{2}, Tap, 3},
+                      {dnx::NoteId{3}, Chain, 4},  {dnx::NoteId{4}, Sub, 5},         {dnx::NoteId{5}, Tap, 2, 2, 2}};
   const auto [bottom, left, right] = dnx::chordHighlights(chart);
   check(bottom == std::vector<std::uint8_t>{1, 1, 0, 0, 0, 0},
         "Each side highlights only the nearest simultaneous bottom head");
@@ -71,7 +71,7 @@ void geometry() {
   near(dnx::projectNote(position, dnx::NoteSide::Left, true).x, -850, .001,
        "Left hold reflection");
   const std::vector<dnx::Note> mixerNotes{
-      {0, dnx::NoteType::Chain, 1.f, 4.f, 1.f, -1}};
+      {dnx::NoteId{0}, dnx::NoteType::Chain, 1.f, 4.f, 1.f}};
   near(dnx::mixerSliderStep(0, mixerNotes, .5, 1.0 / 60), 0, .001,
        "Mixer must wait for its approach window");
   near(dnx::mixerSliderStep(0, mixerNotes, .8, 1.0 / 60), 96, .001,

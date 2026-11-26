@@ -149,7 +149,7 @@ int main() try {
   const auto chart = app.state().replayChart;
   expect(chart.sha256.size() == 64, "saving a manual clear computes the hash");
   const auto records = app.replaysFor(chart);
-  expect(records.size() == 1 && records.front().result.grade == 'O' &&
+  expect(records.size() == 1 && records.front().result.grade == dnx::Grade::O &&
              records.front().result.perfect == 3 &&
              records.front().result.good == 0 &&
              records.front().result.miss == 0 &&

@@ -83,7 +83,7 @@ void finger(dnx::App &app, SDL_EventType type, float x, float y, Uint64 timestam
 }
 
 int main(int argc, char **argv) try {
-  const dnx::Note mixerNote{0, dnx::NoteType::Chain, 1.f, 2.f, 1.5f, -1};
+  const dnx::Note mixerNote{dnx::NoteId{0}, dnx::NoteType::Chain, 1.f, 2.f, 1.5f};
   const float mixerCenter =
       dnx::noteStart(mixerNote, dnx::NoteSide::Left, 0) +
       dnx::noteWidth(mixerNote, dnx::NoteSide::Left, 0) / 2;
@@ -422,7 +422,7 @@ int main(int argc, char **argv) try {
       finalScore.total == 678 && finalScore.perfect == 678 &&
           finalScore.miss == 0,
       "result preserves complete FULL AUTO judgments including hold releases");
-  expect(finalScore.value() == 1000000 && finalScore.grade() == 'O',
+  expect(finalScore.value() == 1000000 && finalScore.grade() == dnx::Grade::O,
          "result score and original O rank use the scoring rules");
   expect(app.state().audio.isLooping() && app.state().audio.isPlaying() &&
              app.state().audio.duration() < fullDuration,

@@ -18,7 +18,8 @@ struct NoteJudgment {
   double time = 0;
 };
 struct JudgmentEvent {
-  std::size_t side, index;
+  NoteSide side;
+  std::size_t index;
   Judgment result;
   double time;
   NoteType type;
@@ -34,9 +35,9 @@ public:
              HealthModifiers health = {});
   void seek(double bars);
   std::span<const JudgmentEvent> advance(double bars);
-  std::optional<JudgmentEvent> judge(std::size_t side, std::size_t index,
+  std::optional<JudgmentEvent> judge(NoteSide side, std::size_t index,
                                      double bars);
-  std::optional<JudgmentEvent> judge(std::size_t side, std::size_t index,
+  std::optional<JudgmentEvent> judge(NoteSide side, std::size_t index,
                                      double bars, Judgment result);
   std::span<const NoteJudgment> track(NoteSide side) const {
     return tracks_[static_cast<std::size_t>(side)];
@@ -53,7 +54,7 @@ private:
   void apply(const JudgmentEvent &event);
   void scheduleJudgments();
   Judgment classify(double noteTime, double bars) const;
-  std::optional<JudgmentEvent> judge(std::size_t side, std::size_t index,
+  std::optional<JudgmentEvent> judge(NoteSide side, std::size_t index,
                                      double bars,
                                      const std::optional<Judgment> &result);
 

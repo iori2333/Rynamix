@@ -6,6 +6,7 @@
 #include <picosha2.h>
 #include <sqlite3.h>
 #include <stdexcept>
+#include <utility>
 
 namespace dnx {
 namespace {
@@ -102,11 +103,11 @@ ReplaySummary readSummary(sqlite3_stmt *row) {
   if (!grade || !grade[0]) {
     throw std::runtime_error("Invalid replay grade");
   }
-  return {sqlite3_column_int64(row, 0),
+  return {ReplayId{sqlite3_column_int64(row, 0)},
           sqlite3_column_int64(row, 1),
           {sqlite3_column_int(row, 2), sqlite3_column_int(row, 4),
            sqlite3_column_int(row, 5), sqlite3_column_int(row, 6),
-           static_cast<char>(grade[0])},
+           static_cast<Grade>(grade[0])},
           static_cast<JudgeMode>(sqlite3_column_int(row, 7))};
 }
 
@@ -115,12 +116,16 @@ json writePayload(const Replay &replay) {
   for (const auto &frame : replay.frames) {
     auto events = json::array();
     for (const auto &e : frame.events) {
-      events.push_back({e.id.touch, e.id.device, e.id.finger,
+      events.push_back({e.id.source == PointerInput::Source::Touch,
+                        std::to_underlying(e.id.device),
+                        std::to_underlying(e.id.finger),
                         static_cast<int>(e.phase), e.x, e.y, e.timestamp});
     }
     auto active = json::array();
     for (const auto &p : frame.active) {
-      active.push_back({p.id.touch, p.id.device, p.id.finger, p.x, p.y});
+      active.push_back({p.id.source == PointerInput::Source::Touch,
+                        std::to_underlying(p.id.device),
+                        std::to_underlying(p.id.finger), p.x, p.y});
     }
     frames.push_back({frame.bars, frame.dt, frame.interactive, frame.playing,
                       std::move(events), std::move(active)});
@@ -129,8 +134,10 @@ json writePayload(const Replay &replay) {
 }
 
 PointerInput::Id readPointerId(const json &data) {
-  return {data.at(0).get<bool>(), data.at(1).get<std::uint64_t>(),
-          data.at(2).get<std::uint64_t>()};
+  return {data.at(0).get<bool>() ? PointerInput::Source::Touch
+                                : PointerInput::Source::Mouse,
+          data.at(1).get<PointerInput::DeviceId>(),
+          data.at(2).get<PointerInput::FingerId>()};
 }
 
 void readPayload(Replay &result, const json &data) {
@@ -181,7 +188,8 @@ std::uint32_t replayChartSignature(const Chart &chart) {
   for (const auto *lane : {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
     auto notes = json::array();
     for (const auto &n : *lane) {
-      notes.push_back({n.id, n.type, n.time, n.position, n.width, n.subId});
+      notes.push_back({std::to_underlying(n.id), n.type, n.time, n.position,
+                       n.width, std::to_underlying(n.subId)});
     }
     data.push_back(std::move(notes));
   }
@@ -247,7 +255,7 @@ std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
 }
 
 std::optional<Replay> loadReplay(const std::filesystem::path &database,
-                                 const ReplayChart &chart, std::int64_t id) {
+                                 const ReplayChart &chart, ReplayId id) {
   const auto db = openDatabase(database, false);
   if (!db) {
     return std::nullopt;
@@ -260,7 +268,7 @@ std::optional<Replay> loadReplay(const std::filesystem::path &database,
        AND r.difficulty = ?4 AND r.id = ?5
   )sql");
   bindChart(query.get(), chart);
-  require(db.get(), sqlite3_bind_int64(query.get(), 5, id));
+  require(db.get(), sqlite3_bind_int64(query.get(), 5, std::to_underlying(id)));
   const int status = sqlite3_step(query.get());
   if (status == SQLITE_DONE) {
     return std::nullopt;
@@ -302,7 +310,8 @@ void saveReplay(const std::filesystem::path &database, const Replay &replay) {
   const auto &summary = replay.summary;
   require(db.get(), sqlite3_bind_int64(insert.get(), 6, summary.playedAt));
   require(db.get(), sqlite3_bind_int(insert.get(), 7, summary.result.score));
-  bindText(insert.get(), 8, std::string(1, summary.result.grade));
+  bindText(insert.get(), 8,
+           std::string(1, std::to_underlying(summary.result.grade)));
   require(db.get(), sqlite3_bind_int(insert.get(), 9, summary.result.perfect));
   require(db.get(), sqlite3_bind_int(insert.get(), 10, summary.result.good));
   require(db.get(), sqlite3_bind_int(insert.get(), 11, summary.result.miss));

@@ -324,9 +324,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     if (decision.fastBefore) {
       guard.addFast(note.time, decision.grade != Judgment::Miss);
     }
-    const auto sideIndex = static_cast<std::size_t>(side);
-    const auto event =
-        judgments_.judge(sideIndex, index, sampleBars, decision.grade);
+    const auto event = judgments_.judge(side, index, sampleBars, decision.grade);
     if (!event) {
       return;
     }
@@ -458,7 +456,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
       if ((captured && sample.id == *captured) ||
           sideHitRegion(RegionType::Mixer, side, sample.point.x,
                         sample.point.y)) {
-        field_.setSliderY(left, sample.point.y);
+        field_.setSliderY(side, sample.point.y);
         captured = sample.id;
       }
     }
@@ -469,9 +467,8 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
       return;
     }
     updateMixerSlider(side, samples);
-    const bool left = side == NoteSide::Left;
     const auto notes = notesFor(st.chart, side);
-    const float rectX = mixerTouchRectX(field_.sliderY(left));
+    const float rectX = mixerTouchRectX(field_.sliderY(side));
     const auto first = std::ranges::lower_bound(
         notes, sampleBars - st.windows.miss, {}, &Note::time);
     for (std::size_t index = first - notes.begin(); index < notes.size();
@@ -616,7 +613,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
     if (st.nowBars >= tail.time - st.windows.perfect) {
       const auto event =
-          judgments_.judge(static_cast<std::size_t>(hold->side),
+          judgments_.judge(hold->side,
                            hold->tailIndex, st.nowBars, Judgment::Perfect);
       if (event && event->result != Judgment::Miss) {
         st.audio.hitSound().play();
@@ -670,7 +667,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     const Judgment grade = delta < st.windows.perfect ? Judgment::Perfect
                            : delta < st.windows.good  ? Judgment::Good
                                                       : Judgment::Miss;
-    const auto event = judgments_.judge(static_cast<std::size_t>(hold->side),
+    const auto event = judgments_.judge(hold->side,
                                         hold->tailIndex, st.nowBars, grade);
     if (event && event->result != Judgment::Miss) {
       st.audio.hitSound().play();

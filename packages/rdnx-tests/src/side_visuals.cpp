@@ -13,16 +13,16 @@ void expect(bool condition, const char *message) {
 }
 int main() try {
   using namespace dnx;
-  const std::array indexed{Note{0}, Note{1}, Note{2}};
+  const std::array indexed{Note{NoteId{0}}, Note{NoteId{1}}, Note{NoteId{2}}};
   const std::span<const Note> indexedSpan(indexed);
-  expect(findNoteById(indexedSpan, 2) == indexedSpan.begin() + 2,
+  expect(findNoteById(indexedSpan, NoteId{2}) == indexedSpan.begin() + 2,
          "native note IDs resolve directly to their indices");
-  const std::array reordered{Note{20}, Note{2}, Note{7}};
+  const std::array reordered{Note{NoteId{20}}, Note{NoteId{2}}, Note{NoteId{7}}};
   const std::span<const Note> reorderedSpan(reordered);
-  expect(findNoteById(reorderedSpan, 2) == reorderedSpan.begin() + 1 &&
-             findNoteById(reorderedSpan, 20) == reorderedSpan.begin() &&
-             findNoteById(reorderedSpan, -1) == reorderedSpan.end() &&
-             findNoteById(reorderedSpan, 99) == reorderedSpan.end(),
+  expect(findNoteById(reorderedSpan, NoteId{2}) == reorderedSpan.begin() + 1 &&
+             findNoteById(reorderedSpan, NoteId{20}) == reorderedSpan.begin() &&
+             findNoteById(reorderedSpan, noNote) == reorderedSpan.end() &&
+             findNoteById(reorderedSpan, NoteId{99}) == reorderedSpan.end(),
          "imported and reordered IDs retain lookup and missing-ID behavior");
   SideCueAnimation animation;
   animation.load(gameAssets / "data/hud" / "side_cue.json");
@@ -34,9 +34,9 @@ int main() try {
          "original clip flashes back on after fourteen frames");
   expect(animation.frame(1).line == 1 && !animation.frame(1).black,
          "warning finishes without residual dimming");
-  const std::array notes{Note{0, NoteType::Hold, 4, 2, 2, 1},
-                         Note{1, NoteType::Sub, 5, 2, 2, -1},
-                         Note{2, NoteType::Tap, 8, 2, 2, -1}};
+  const std::array notes{Note{dnx::NoteId{0}, NoteType::Hold, 4, 2, 2, dnx::NoteId{1}},
+                         Note{dnx::NoteId{1}, NoteType::Sub, 5, 2, 2},
+                         Note{dnx::NoteId{2}, NoteType::Tap, 8, 2, 2}};
   SideCue cue;
   cue.reset(notes, 0, .5);
   cue.update(notes, 2.5, 0, .5);
@@ -68,8 +68,8 @@ int main() try {
     draw.load(renderer);
     ViewerSettings settings;
     settings.scrollSpeed = 1;
-    const std::array hold{Note{0, NoteType::Hold, 2, 2, 2, 1},
-                          Note{1, NoteType::Sub, 5, 2, 2, -1}};
+    const std::array hold{Note{dnx::NoteId{0}, NoteType::Hold, 2, 2, 2, dnx::NoteId{1}},
+                          Note{dnx::NoteId{1}, NoteType::Sub, 5, 2, 2}};
     std::array<NoteJudgment, 2> judgments{};
     auto energy = [&](NoteSide side, double now, double rate = 1) {
       renderer.beginFrame(Color::rgb(0, 0, 0));
@@ -119,7 +119,7 @@ int main() try {
     chart.leftRegion = RegionType::Pad;
     chart.rightRegion = RegionType::Mixer;
     chart.notesLeft = {notes[0]};
-    chart.notesRight = {{2, NoteType::Chain, 4, 2, 2, -1}};
+    chart.notesRight = {{dnx::NoteId{2}, NoteType::Chain, 4, 2, 2}};
     field.seek(chart, 0, settings);
     auto pixel = [&](int x, int y = 300) {
       const SDL_Rect area{x, y, 1, 1};

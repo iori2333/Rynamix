@@ -25,7 +25,7 @@ struct ReplayScore {
   int perfect = 0;
   int good = 0;
   int miss = 0;
-  char grade = 'F';
+  Grade grade = Grade::F;
 };
 
 struct ReplayChart {
@@ -37,8 +37,10 @@ struct ReplayChart {
   bool operator==(const ReplayChart &) const = default;
 };
 
+enum class ReplayId : std::int64_t {};
+
 struct ReplaySummary {
-  std::int64_t id = 0;
+  ReplayId id{};
   std::int64_t playedAt = 0; // Unix milliseconds.
   ReplayScore result;
   JudgeMode judgeMode = JudgeMode::Default;
@@ -60,6 +62,6 @@ bool hasReplayCandidates(const std::filesystem::path &database,
 std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
                                        const ReplayChart &chart);
 std::optional<Replay> loadReplay(const std::filesystem::path &database,
-                                 const ReplayChart &chart, std::int64_t id);
+                                 const ReplayChart &chart, ReplayId id);
 void saveReplay(const std::filesystem::path &database, const Replay &replay);
 } // namespace dnx
