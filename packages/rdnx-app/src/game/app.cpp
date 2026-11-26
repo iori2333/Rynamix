@@ -34,19 +34,25 @@ ReplayChart chartIdentity(const Library &library, const SongEntry &song,
 }
 
 #ifdef SDL_PLATFORM_OPENHARMONY
-void reportForegroundGameScene(int stage) {
+void reportForegroundGameScene(Stage stage) {
   using platform::GameScene;
-  const auto scene = stage == 4   ? GameScene::Startup
-                     : stage == 1 ? GameScene::Playing
-                                  : GameScene::Menu;
+  const auto scene = stage == Stage::Startup   ? GameScene::Startup
+                     : stage == Stage::Gameplay ? GameScene::Playing
+                                                 : GameScene::Menu;
   platform::reportGameScene(scene);
 }
 #endif
 
 constexpr int kWinW = 1280;
 constexpr int kWinH = 720;
-float pageShade(int stage, const ViewerSettings &settings) {
-  return stage == 1 ? settings.gameplayBackgroundTransparency * 255 : 190.f;
+bool isLibraryPage(Stage stage) {
+  return stage == Stage::SongSelect || stage == Stage::Settings ||
+         stage == Stage::Decorations;
+}
+float pageShade(Stage stage, const ViewerSettings &settings) {
+  return stage == Stage::Gameplay
+             ? settings.gameplayBackgroundTransparency * 255
+             : 190.f;
 }
 
 std::size_t chartCount(const Library &lib) {
@@ -122,7 +128,7 @@ bool App::init(const ResourceId &libraryIndex,
   const auto directory =
       musicPackages.value_or(platform::musicPackagesDirectory());
   if (startup == StartupMode::Interactive) {
-    stage_ = 4;
+    stage_ = Stage::Startup;
     startup_ = std::make_unique<StartupStage>();
 #ifdef SDL_PLATFORM_OPENHARMONY
     reportForegroundGameScene(stage_);
@@ -243,26 +249,25 @@ void App::setFrameMode(FrameMode mode, bool persist) {
   applySettings(persist);
 }
 void App::openSettings() {
-  if (stage_ == 0) {
-    touchUi().cancel();
-    stage_ = 2;
+  if (stage_ == Stage::SongSelect) {
+    requestStage(Stage::Settings);
   }
 }
 void App::closeSettings() {
-  saveSettings();
-  touchUi().cancel();
-  stage_ = 0;
+  if (stage_ == Stage::Settings && !transition_.active()) {
+    saveSettings();
+    requestStage(Stage::SongSelect);
+  }
 }
 void App::openDecorations() {
-  if (stage_ == 0) {
-    touchUi().cancel();
-    decorations_->enter();
-    stage_ = decorationStage;
+  if (stage_ == Stage::SongSelect) {
+    requestStage(Stage::Decorations);
   }
 }
 void App::closeDecorations() {
-  touchUi().cancel();
-  stage_ = 0;
+  if (stage_ == Stage::Decorations) {
+    requestStage(Stage::SongSelect);
+  }
 }
 void App::togglePlayback() {
   if (gameplayLeadIn_ > 0) {
@@ -281,7 +286,7 @@ void App::restartPlayback() {
   state_.playing = true;
   state_.audio.play();
 }
-void App::startSelected() { requestStage(1, Entry::Selection); }
+void App::startSelected() { requestStage(Stage::Gameplay, Entry::Selection); }
 std::filesystem::path App::replayDatabase() const {
   return settingsPath_.parent_path() / "replays.sqlite3";
 }
@@ -301,8 +306,8 @@ std::optional<Replay> App::replayFor(const ReplayChart &chart, ReplayId id) cons
   return loadReplay(replayDatabase(), chart, id);
 }
 bool App::startReplay(Replay replay) {
-  if (stage_ != 0 || transition_.active() || replay.frames.empty() ||
-      select_->selectedLibraryIndex() < 0) {
+  if (stage_ != Stage::SongSelect || transition_.active() ||
+      replay.frames.empty() || select_->selectedLibraryIndex() < 0) {
     return false;
   }
   const auto &song = state_.library.songs[select_->selectedLibraryIndex()];
@@ -313,19 +318,20 @@ bool App::startReplay(Replay replay) {
   }
   state_.replayError.reset();
   pendingReplay_ = std::move(replay);
-  requestStage(1, Entry::Replay);
+  requestStage(Stage::Gameplay, Entry::Replay);
   return true;
 }
 void App::startTutorial() {
-  if (stage_ == 2 && !transition_.active()) {
+  if (stage_ == Stage::Settings && !transition_.active()) {
     saveSettings();
-    requestStage(1, Entry::Tutorial);
+    requestStage(Stage::Gameplay, Entry::Tutorial);
   }
 }
 void App::loadTutorial() {
   auto chart = loadChart(gameAssets / "data/tutorial.json");
   state_.audio.loadSong(tutorialAudio);
-  tutorialReturnStage_ = stage_ == 2 ? 2 : 0;
+  tutorialReturnStage_ =
+      stage_ == Stage::Settings ? Stage::Settings : Stage::SongSelect;
   tutorialPlaybackRate_ = state_.playbackRate;
   state_.playbackRate = 1;
   state_.audio.setRate(1);
@@ -350,17 +356,19 @@ void App::leaveTutorial() {
                      state_.settings.texts()(TextId::AppTitle));
 }
 void App::retryResult() {
-  requestStage(1, state_.tutorial ? Entry::Current : Entry::Retry);
+  requestStage(Stage::Gameplay, state_.tutorial ? Entry::Current : Entry::Retry);
 }
-void App::requestStage(int which, Entry entry) {
+void App::requestStage(Stage target, Entry entry) {
   if (transition_.active()) {
     return;
   }
   touchUi().cancel();
-  if (stage_ == 0) {
+  if (stage_ == Stage::SongSelect) {
     select_->stopDecoration();
+  } else if (stage_ == Stage::Decorations) {
+    decorations_->stopMotion();
   }
-  pendingStage_ = which;
+  pendingStage_ = target;
   pendingEntry_ = entry;
   pendingSong_ = -1;
   if (entry == Entry::Selection || entry == Entry::Replay) {
@@ -384,16 +392,21 @@ void App::requestStage(int which, Entry entry) {
       }
     }
   }
+  const bool menu = isLibraryPage(stage_) && isLibraryPage(target);
   transition_.begin(pageShade(stage_, state_.settings),
-                    pageShade(which, state_.settings));
-  if (state_.audio.isPlaying()) {
+                    pageShade(target, state_.settings),
+                    menu ? SceneTransition::Mode::Menu
+                         : SceneTransition::Mode::Scene);
+  if (!menu && state_.audio.isPlaying()) {
     state_.audio.fadeOut(SceneTransition::outDuration);
   }
 }
 void App::commitStage() {
-  presentation_.captureBackground();
+  if (!transition_.keepsBackground()) {
+    presentation_.captureBackground();
+  }
 #ifdef SDL_PLATFORM_OPENHARMONY
-  if (pendingStage_ == 1) {
+  if (pendingStage_ == Stage::Gameplay) {
     platform::reportGameScene(platform::GameScene::Loading);
   }
 #endif
@@ -402,11 +415,11 @@ void App::commitStage() {
     if (!loadChartAt(pendingSong_, pendingChart_)) {
       state_.replay.reset();
       state_.replayError = TextId::ReplayChartUnavailable;
-      pendingStage_ = 0;
+      pendingStage_ = Stage::SongSelect;
     }
   } else if (pendingEntry_ == Entry::Selection &&
              !loadChartAt(pendingSong_, pendingChart_)) {
-    pendingStage_ = 0;
+    pendingStage_ = Stage::SongSelect;
   } else if (pendingEntry_ == Entry::Retry) {
     if (state_.chartLoaded) {
       attachChartAudio();
@@ -414,23 +427,23 @@ void App::commitStage() {
       if (state_.replay) {
         state_.replayError = TextId::ReplayChartUnavailable;
       }
-      pendingStage_ = 0;
+      pendingStage_ = Stage::SongSelect;
     }
   } else if (pendingEntry_ == Entry::Tutorial) {
     loadTutorial();
   }
-  const bool leavingStartup = stage_ == 4;
+  const bool leavingStartup = stage_ == Stage::Startup;
   if (leavingStartup) {
     startup_.reset();
   }
-  if (leavingStartup && pendingStage_ == 0) {
-    stage_ = 0;
+  if (leavingStartup && pendingStage_ == Stage::SongSelect) {
+    stage_ = Stage::SongSelect;
     state_.audio.stop();
     select_->restoreSelection(state_);
   } else {
     applyStage(pendingStage_);
   }
-  if (stage_ == 1) {
+  if (stage_ == Stage::Gameplay) {
     state_.playing = false;
     gameplayLeadIn_ = GameplayStage::leadInDuration;
   }
@@ -438,48 +451,52 @@ void App::commitStage() {
   reportForegroundGameScene(stage_);
 #endif
 }
-void App::setStage(int which) {
+void App::setStage(Stage target) {
   transition_.reset();
   presentation_.resetBackgroundTransition();
-  applyStage(which);
+  applyStage(target);
 }
 const JudgmentRun &App::judgments() const {
   return gameplay_->judgments();
 }
-void App::applyStage(int which) {
+void App::applyStage(Stage target) {
   touchUi().cancel();
-  if (stage_ == 0 && which != 0) {
+  const Stage previous = stage_;
+  if (stage_ == Stage::SongSelect && target != Stage::SongSelect) {
     select_->releaseDecoration();
   }
-  if (stage_ == 1 && which != 1) {
+  if (stage_ == Stage::Decorations && target != Stage::Decorations) {
+    decorations_->leave();
+  }
+  if (stage_ == Stage::Gameplay && target != Stage::Gameplay) {
     gameplay_->releaseEndingVideo();
   }
   gameplayLeadIn_ = 0;
-  const bool leavingTutorial = state_.tutorial && which != 1;
+  const bool leavingTutorial = state_.tutorial && target != Stage::Gameplay;
   if (leavingTutorial) {
-    if (which == 3) {
-      which = tutorialReturnStage_;
+    if (target == Stage::Results) {
+      target = tutorialReturnStage_;
     }
     leaveTutorial();
-    stage_ = 0;
   }
-  if (which == 2) {
-    openSettings();
+  stage_ = target;
+  if (target == Stage::Settings) {
     return;
   }
-  if (which == decorationStage) {
-    openDecorations();
+  if (target == Stage::Decorations) {
+    decorations_->enter();
     return;
   }
-  stage_ = which;
-  if (stage_ == 0) {
+  if (stage_ == Stage::SongSelect) {
     state_.replay.reset();
     state_.playing = false;
-    if (!leavingTutorial) {
+    const bool returningFromMenu =
+        previous == Stage::Settings || previous == Stage::Decorations;
+    if (!leavingTutorial && !returningFromMenu) {
       state_.audio.pause();
       select_->enter(state_);
     }
-  } else if (stage_ == 3) {
+  } else if (stage_ == Stage::Results) {
     if (auto replay = gameplay_->takeReplay()) {
       try {
         if (state_.replayChart.sha256.empty()) {
@@ -494,7 +511,7 @@ void App::applyStage(int which) {
     }
     results_->enter(state_, gameplay_->judgments().score(),
                     gameplay_->judgments().failed());
-  } else {
+  } else if (stage_ == Stage::Gameplay) {
     gameplay_->enter(state_);
   }
 }
@@ -503,7 +520,7 @@ void App::step(double dt) {
   if (suspended_) {
     return;
   }
-  if (stage_ == 4) {
+  if (stage_ == Stage::Startup) {
     startup_->update(dt);
     if (startup_->ready()) {
       acceptContent(startup_->takeContent());
@@ -518,9 +535,9 @@ void App::step(double dt) {
         dnx::println(stderr, "initialize replay database: {}", error.what());
       }
       if (firstRun) {
-        requestStage(1, Entry::Tutorial);
+        requestStage(Stage::Gameplay, Entry::Tutorial);
       } else {
-        requestStage(0);
+        requestStage(Stage::SongSelect);
       }
     }
   }
@@ -531,9 +548,9 @@ void App::step(double dt) {
   if (!transition_.active()) {
     startupReveal_ = false;
   }
-  if (stage_ == 0) {
+  if (stage_ == Stage::SongSelect) {
     select_->update(state_, dt);
-  } else if (stage_ == 1) {
+  } else if (stage_ == Stage::Gameplay) {
     if (gameplayLeadIn_ > 0) {
       if (!wasTransitioning) {
         gameplayLeadIn_ = std::max(0.0, gameplayLeadIn_ - dt);
@@ -547,25 +564,26 @@ void App::step(double dt) {
     }
     if (gameplay_->update(state_, input_, !transition_.active(), dt) &&
         !transition_.active()) {
-      requestStage(state_.tutorial ? tutorialReturnStage_ : 3);
+      requestStage(state_.tutorial ? tutorialReturnStage_ : Stage::Results);
     }
-  } else if (stage_ == 3) {
+  } else if (stage_ == Stage::Results) {
     results_->update(dt);
-  } else if (stage_ == decorationStage) {
+  } else if (stage_ == Stage::Decorations) {
     decorations_->update(dt);
   }
 }
 
 void App::drawFrame() {
-  state_.render.beginFrame(stage_ == 4 ? Color::white() : Color::rgb(0, 0, 0));
+  state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
+                                                   : Color::rgb(0, 0, 0));
   interface_.beginFrame();
-  if (stage_ == 4) {
+  if (stage_ == Stage::Startup) {
     startup_->draw(state_.render, state_.libraryLoaded, transition_.opacity(),
                    state_.settings.texts());
     interface_.endFrame(state_.render);
     return;
   }
-  const bool libraryPage = stage_ == 0 || stage_ == 2 || stage_ == decorationStage;
+  const bool libraryPage = isLibraryPage(stage_);
   const int songIndex = libraryPage
                             ? select_->selectedLibraryIndex()
                             : state_.currentSong;
@@ -573,22 +591,24 @@ void App::drawFrame() {
   ResourceId bga;
   float decorationRate = 1;
   const bool preparingGameplay = gameplayLeadIn_ > 0;
-  if (songIndex >= 0 && !(stage_ == 1 && state_.tutorial)) {
+  if (songIndex >= 0 && !(stage_ == Stage::Gameplay && state_.tutorial)) {
     const auto &song = state_.library.songs[songIndex];
     const int chartIndex = libraryPage
                                ? select_->selectedChartIndex()
                                : state_.currentChart;
     const auto &media = song.charts[chartIndex].media;
-    if ((stage_ == 0 || stage_ == decorationStage) && media.bpm > 0) {
+    if ((stage_ == Stage::SongSelect || stage_ == Stage::Decorations) &&
+        media.bpm > 0) {
       // CAvatorBehavior::Update scales the character Animator by BPM / 180.
       decorationRate = media.bpm / 180;
     }
     const auto display = state_.settings.gameOptions.backgroundDisplay;
     if (!media.cover.empty() &&
-        (stage_ != 1 || display != BackgroundDisplay::Off)) {
+        (stage_ != Stage::Gameplay || display != BackgroundDisplay::Off)) {
       cover = state_.library.resolve(song, media.cover);
     }
-    if (stage_ == 1 && display == BackgroundDisplay::Bga && !media.bga.empty()) {
+    if (stage_ == Stage::Gameplay && display == BackgroundDisplay::Bga &&
+        !media.bga.empty()) {
       bga = state_.library.resolveBga(song, media.bga);
     }
   }
@@ -602,7 +622,7 @@ void App::drawFrame() {
   }
   const bool backgroundReady = presentation_.background(
       state_.render, cover, bga, backgroundTime,
-      transition_.fadingOut() ? 1 : transition_.opacity(),
+      transition_.backgroundBlend(),
       transition_.shade(pageShade(stage_, state_.settings)));
   const float opacity = transition_.opacity();
   if (startupReveal_) {
@@ -619,14 +639,14 @@ void App::drawFrame() {
   bool playSelected = false;
   ResultAction result = ResultAction::None;
   GameplayAction gameAction = GameplayAction::None;
-  if (stage_ == 0) {
+  if (stage_ == Stage::SongSelect) {
     select_->drawDecoration(state_, decorationRate);
     playSelected = select_->draw(*this);
-  } else if (stage_ == 1) {
+  } else if (stage_ == Stage::Gameplay) {
     gameAction = gameplay_->draw(state_, gameplayLeadIn_);
-  } else if (stage_ == 3) {
+  } else if (stage_ == Stage::Results) {
     result = results_->draw(state_);
-  } else if (stage_ == decorationStage) {
+  } else if (stage_ == Stage::Decorations) {
     decorations_->draw(*this, decorationRate);
   } else {
     settings_->draw(*this);
@@ -644,7 +664,7 @@ void App::drawFrame() {
   if (gameAction == GameplayAction::TogglePlayback) {
     togglePlayback();
   } else if (gameAction == GameplayAction::Library) {
-    requestStage(state_.tutorial ? tutorialReturnStage_ : 0);
+    requestStage(state_.tutorial ? tutorialReturnStage_ : Stage::SongSelect);
   } else if (gameAction == GameplayAction::Restart) {
     retryResult();
   }
@@ -654,20 +674,12 @@ void App::drawFrame() {
   if (result == ResultAction::Retry) {
     retryResult();
   } else if (result == ResultAction::Library) {
-    requestStage(0);
+    requestStage(Stage::SongSelect);
   }
 }
 void App::render() {
-  const int drawnStage = stage_;
   drawFrame();
   state_.render.endFrame();
-  if (drawnStage != stage_) {
-    if (drawnStage == decorationStage) {
-      decorations_->leave();
-    } else if (drawnStage == 0) {
-      select_->releaseDecoration();
-    }
-  }
 }
 void App::processEvents() {
   input_.beginFrame();
@@ -677,12 +689,12 @@ void App::processEvents() {
     bool decorationHandled = false;
     if (pointer && !transition_.active()) {
       const auto &point = input_.events().back();
-      if (stage_ == 0) {
+      if (stage_ == Stage::SongSelect) {
         const bool canGrab =
             !interface_.navigationContains(point.x, point.y) &&
             !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
         decorationHandled = select_->processDecorationInput(point, canGrab);
-      } else if (stage_ == decorationStage) {
+      } else if (stage_ == Stage::Decorations) {
         decorationHandled = decorations_->processInput(point);
       }
     }
@@ -698,7 +710,7 @@ void App::processEvents() {
       quit_ = true;
     }
   }
-  if (stage_ == 4 && !transition_.active() &&
+  if (stage_ == Stage::Startup && !transition_.active() &&
       input_.pressedInside(0, 0, state_.render.logicalW(),
                            state_.render.logicalH())) {
     startup_->activate();
@@ -715,8 +727,8 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
     decorations_->stopMotion();
     resumeAudio_ =
         (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
-        (stage_ != 1 || gameplay_->finishing());
-    if (stage_ == 1 && !gameplay_->finishing()) {
+        (stage_ != Stage::Gameplay || gameplay_->finishing());
+    if (stage_ == Stage::Gameplay && !gameplay_->finishing()) {
       state_.playing = false;
     }
     state_.audio.pause();
@@ -781,7 +793,7 @@ void App::run() { runLoop(std::nullopt); }
 void App::runFor(double seconds) { runLoop(seconds); }
 
 void App::shutdown() {
-  if (select_ && state_.libraryLoaded && stage_ != 4) {
+  if (select_ && state_.libraryLoaded && stage_ != Stage::Startup) {
     auto saved = ViewerSettings::load(settingsPath_);
     saved.librarySelection = state_.settings.librarySelection;
     saved.save(settingsPath_);

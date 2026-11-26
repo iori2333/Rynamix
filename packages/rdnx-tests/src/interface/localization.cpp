@@ -13,7 +13,7 @@ void runLocalization(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(parseLanguage("unknown") == defaultLanguage,
          "an unknown saved language uses the default");
   app.setFrameMode(FrameMode::Fps60, false);
-  app.openSettings();
+  app.setStage(dnx::Stage::Settings);
   app.runFor(.1);
 
   constexpr std::array settingsTitles{"Settings", "设置", "設定", "設定"};
@@ -34,8 +34,8 @@ void runLocalization(dnx::App &app, const std::filesystem::path &settingsFile) {
     expect(std::string_view(tr(TextId::Settings)) == settingsTitles[i] &&
                tr.format(TextId::SongCount, 42) == counts[i],
            "the selected language supplies labels and formatted messages");
-    expect(std::string_view(tr(TextId::ResultScore)) == "SCORE" &&
-               std::string_view(tr(TextId::OptionBleed)) == "BLEED" &&
+    expect(std::string_view(tr(TextId::ResultScore)) == "Score" &&
+               std::string_view(tr(TextId::OptionBleed)) == "Bleed" &&
                difficultyDisplayName("BASIC", tr) == "Casual",
            "shared English terms keep their original spelling");
     for (std::size_t id = 0; id < static_cast<std::size_t>(TextId::Count);

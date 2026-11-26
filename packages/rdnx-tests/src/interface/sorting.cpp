@@ -25,7 +25,7 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
                                       &dnx::SongEntry::defaultOrder)
                  ->defaultOrder,
          "Dynamix default order comes from the original SongList Index");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   app.runFor(.06);
   app.state().audio.seek(1);
   const auto position = app.state().audio.position();
@@ -33,19 +33,19 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId),
          "sort button opens the four-choice popup");
   click(app, 470, 213, true);
-  expect(app.stage() == 0 && app.state().audio.isLooping() &&
+  expect(app.stage() == dnx::Stage::SongSelect && app.state().audio.isLooping() &&
              app.state().audio.position() > position,
          "sorting keeps the active preview playing");
   expect(app.loadSelectedChart() && app.state().currentSong == selected &&
              app.state().currentChart == chart,
          "author sort preserves selected song and difficulty");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   click(app, 412, 66);
   click(app, 470, 167);
   expect(app.loadSelectedChart() && app.state().currentSong == selected &&
              app.state().currentChart == chart,
          "title sort preserves selection after reordering");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   click(app, 947, 421);
   expect(app.state().settings.gameOptions.narrow == dnx::NarrowMode::Percent75,
          "Narrow tile enables 75 percent");

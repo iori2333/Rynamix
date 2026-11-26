@@ -125,7 +125,7 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   click(reopened, 580, 483);
   expect(ViewerSettings::load(settingsFile).gameOptions.characterHealth,
          "Character cycles back to ON and saves");
-  reopened.openSettings();
+  reopened.setStage(dnx::Stage::Settings);
   reopened.runFor(0);
   click(reopened, 1135, 654);
   expect(ViewerSettings::load(settingsFile).gameOptions.autoplay.mode ==

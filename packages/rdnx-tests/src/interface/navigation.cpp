@@ -20,22 +20,42 @@
 
 void runNavigation(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.setFrameMode(dnx::FrameMode::Fps60, false);
+  expect(app.loadChartAt(sampleSong(app), 0), "the preview sample chart loads");
+  app.setStage(dnx::Stage::SongSelect);
+  auto &preview = app.state().audio;
+  expect(preview.isPlaying() && preview.isLooping(), "song preview is playing");
+  preview.seek(2);
+  app.openSettings();
+  expect(app.stage() == dnx::Stage::SongSelect && app.transitioning(),
+         "opening settings starts with the outgoing library");
+  app.openDecorations();
+  app.runFor(.7);
+  expect(app.stage() == dnx::Stage::Settings && !app.transitioning() && preview.position() > 2,
+         "settings fades in over the continuing preview without switching again");
+  const double position = preview.position();
+  app.closeSettings();
+  expect(app.stage() == dnx::Stage::Settings && app.transitioning(),
+         "closing settings starts with the outgoing settings");
+  app.runFor(.7);
+  expect(app.stage() == dnx::Stage::SongSelect && !app.transitioning() && preview.isPlaying() &&
+             preview.position() > position,
+         "the library fades back in without restarting the preview");
   app.runFor(.06);
   for (const auto point : std::array{SDL_Point{1196, 28}, SDL_Point{1244, 68},
                                      SDL_Point{1220, 44}}) {
     click(app, 700, 550);
     click(app, point.x, point.y, true);
-    expect(app.stage() == 2, "settings touch target stays above the focused "
+    expect(app.stage() == dnx::Stage::Settings, "settings touch target stays above the focused "
                              "song selection window");
     click(app, 1220, 44);
-    expect(app.stage() == 0, "settings back button returns to the library");
+    expect(app.stage() == dnx::Stage::SongSelect, "settings back button returns to the library");
   }
   auto *window = SDL_GetRenderWindow(app.state().render.handle());
   SDL_SetWindowSize(window, 640, 360);
   app.runFor(.1);
   click(app, 350, 275);
   click(app, 610, 22, true);
-  expect(app.stage() == 2, "settings touch target scales with the window");
+  expect(app.stage() == dnx::Stage::Settings, "settings touch target scales with the window");
   app.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("navigation mouse and touch checks passed");
@@ -222,7 +242,7 @@ void runDecorations(dnx::App &app, const std::filesystem::path &settingsFile) {
              app.state().settings.librarySelection.songKey == songKey,
          "the character keeps moving after release without changing songs");
   click(app, 1140, 44, true);
-  expect(app.stage() == App::decorationStage, "the library opens decorations");
+  expect(app.stage() == dnx::Stage::Decorations, "the library opens decorations");
   const auto previewAvatarCenter = []() {
     for (const auto *draw : ImGui::GetDrawData()->CmdLists) {
       for (const auto &command : draw->CmdBuffer) {
@@ -287,9 +307,9 @@ void runDecorations(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(list->ScrollMax.y == 0 && list->ContentSize.x == catalogWidth,
          "the sticky header collapses the section without changing its width");
   click(app, 1220, 44, true);
-  expect(app.stage() == 0, "closing decorations returns to song selection");
+  expect(app.stage() == dnx::Stage::SongSelect, "closing decorations returns to song selection");
   click(app, 1140, 44, true);
-  expect(app.stage() == App::decorationStage, "the library reopens decorations");
+  expect(app.stage() == dnx::Stage::Decorations, "the library reopens decorations");
   app.runFor(0);
   expect(list->ScrollMax.y == 0 &&
              app.state().settings.decorations.paths[background] == chosen,
@@ -299,16 +319,16 @@ void runDecorations(dnx::App &app, const std::filesystem::path &settingsFile) {
          "Gia has her original maximum health modifier");
   app.state().settings.decorations.paths[character] = gia->descriptor.path();
   app.state().settings.gameOptions.bleed = true;
-  app.closeDecorations();
+  app.setStage(dnx::Stage::SongSelect);
   expect(app.loadChartAt(sampleSong(app), 0), "the Bleed sample chart loads");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   expect(app.judgments().health().maximum == 12500 &&
              app.judgments().health().fraction() == 1,
          "gameplay uses the selected character's health from the catalog");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   app.state().settings.gameOptions.characterHealth = false;
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   expect(app.judgments().health().maximum == Health::baseMaximum &&
              app.judgments().health().fraction() == 1,
          "turning Character off starts Bleed with base health");

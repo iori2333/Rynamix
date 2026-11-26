@@ -306,7 +306,7 @@ int main(int argc, char **argv) try {
   for (int i = 0; i < 20 && app.transitioning(); ++i) {
     app.runFor(.1);
   }
-  expect(app.stage() == 1 && !app.transitioning() && !app.state().playing &&
+  expect(app.stage() == dnx::Stage::Gameplay && !app.transitioning() && !app.state().playing &&
              !app.state().audio.isPlaying(),
          "mouse opens the gameplay screen before playback");
   app.runFor(.35);
@@ -323,10 +323,10 @@ int main(int argc, char **argv) try {
              app.state().audio.duration() > previewDuration,
          "starting gameplay replaces the preview with non-looping full audio");
   click(app, 640, 400);
-  expect(app.stage() == 1 && app.state().playing,
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().playing,
          "playfield mouse input keeps playback running");
   click(app, 640, 400, true);
-  expect(app.stage() == 1 && app.state().playing,
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().playing,
          "playfield touch input keeps playback running");
   const auto &song = app.state().library.songs[app.state().currentSong];
   const auto original = dnx::loadChart(app.state().library.resolve(
@@ -338,24 +338,24 @@ int main(int argc, char **argv) try {
   click(app, 100, 30);
   expect(app.state().playing, "score display does not pause gameplay");
   click(app, 640, 48);
-  expect(app.stage() == 1 && !app.state().playing,
+  expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing,
          "HUD pauses without opening settings");
   const auto pausedPosition = app.state().audio.position();
   app.runFor(.05);
   expect(std::abs(app.state().audio.position() - pausedPosition) < .001,
          "HUD pause freezes audio");
   click(app, 640, 48, true);
-  expect(app.stage() == 1 && app.state().playing,
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().playing,
          "HUD touch resumes without opening settings");
   expect(app.state().audio.position() >= pausedPosition,
          "HUD resume keeps audio position");
   app.openSettings();
-  expect(app.stage() == 1, "settings cannot open during gameplay");
+  expect(app.stage() == dnx::Stage::Gameplay, "settings cannot open during gameplay");
   click(app, 640, 400, false, SDL_BUTTON_RIGHT);
-  expect(app.stage() == 1 && app.state().playing,
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().playing,
          "right click cannot open settings during gameplay");
   auto *window = SDL_GetRenderWindow(app.state().render.handle());
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   expect(app.state().audio.isPlaying() && app.state().audio.isLooping(),
          "returning to library restarts looping preview audio");
   float minAspect, maxAspect;
@@ -370,40 +370,40 @@ int main(int argc, char **argv) try {
   expect(std::abs(dnx::ui::canvasSize.x / dnx::ui::canvasSize.y - 16.f / 9) < .001f,
          "menu retains gameplay aspect ratio");
   click(app, 564, 321, true);
-  expect(app.stage() == 1, "landscape play button accepts touch input");
+  expect(app.stage() == dnx::Stage::Gameplay, "landscape play button accepts touch input");
   SDL_SetWindowSize(window, 960, 540);
   app.runFor(.1);
   expect(std::abs(ImGui::GetStyle().FontScaleDpi - dpi) < .001f,
          "landscape resize preserves device DPI");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   app.openSettings();
   app.state().settings.scrollSpeed = 1.75f;
   app.applySettings(false);
   app.runFor(.05);
   click(app, 915, 34);
-  expect(app.stage() == 0, "settings return to library");
+  expect(app.stage() == dnx::Stage::SongSelect, "settings return to library");
   expect(std::abs(dnx::ViewerSettings::load(settingsFile).scrollSpeed - 1.75f) <
              .001,
          "closing settings persists the global scroll speed");
   for (int songIndex : {0, sampleSong(app)}) {
     expect(app.loadChartAt(songIndex, 0), "global-speed sample chart loads");
-    app.setStage(1);
+    app.setStage(dnx::Stage::Gameplay);
     app.runFor(.05);
     expect(std::abs(app.state().settings.scrollSpeed - 1.75f) < .001,
            "changing songs preserves global scroll speed");
-    app.setStage(0);
+    app.setStage(dnx::Stage::SongSelect);
   }
   SDL_SetWindowSize(window, 1280, 720);
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::FullAuto;
   expect(app.loadChartAt(sampleSong(app), 0), "results sample chart loads");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   const double fullDuration = app.state().audio.duration();
   app.seekBars(app.state().chart.lastNoteTime() + app.state().windows.miss +
                .01);
   app.state().playing = true;
   app.state().audio.play();
   app.runFor(.3);
-  expect(app.stage() == 1 && !app.state().playing,
+  expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing,
          "full combo enters an ending animation before results");
   expect(!app.state().audio.isLooping() &&
              std::abs(app.state().audio.duration() - fullDuration) < .001,
@@ -411,11 +411,11 @@ int main(int argc, char **argv) try {
   expect(app.state().audio.isPlaying(),
          "success banner begins on the final judgment before the song ends");
   app.runFor(3.4);
-  expect(app.stage() == 1 && app.state().audio.isPlaying(),
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().audio.isPlaying(),
          "completed banner waits while the song continues");
   app.state().audio.seek(fullDuration - .08);
   app.runFor(1.2);
-  expect(app.stage() == 3 && !app.state().playing,
+  expect(app.stage() == dnx::Stage::Results && !app.state().playing,
          "success animation completes into results");
   const auto finalScore = app.results().score();
   expect(
@@ -451,7 +451,7 @@ int main(int argc, char **argv) try {
              autoBottom < bleedTop,
          "The gold auto mode sits above the red Bleed label in results");
   click(app, 900, 650, true);
-  expect(app.stage() == 1 && !app.state().playing &&
+  expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing &&
              !app.state().audio.isPlaying() &&
              !app.state().audio.isLooping(),
          "result retry returns to the silent lead-in");
@@ -463,26 +463,26 @@ int main(int argc, char **argv) try {
          "retry replaces result BGM with full song audio");
   app.seekBars(dnx::chartBars(fullDuration - .08, app.state().chart));
   app.runFor(4.2);
-  expect(app.stage() == 3,
+  expect(app.stage() == dnx::Stage::Results,
          "retry plays the success animation and finishes into results again");
   click(app, 1100, 650);
-  expect(app.stage() == 0 && app.state().audio.isPlaying() &&
+  expect(app.stage() == dnx::Stage::SongSelect && app.state().audio.isPlaying() &&
              app.state().audio.isLooping(),
          "result return button restores song preview");
   app.state().settings.gameOptions.bleed = true;
   app.state().settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadChartAt(sampleSong(app), 0), "Bleed failure sample loads");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   const int failureTotal = app.judgments().score().total;
   app.seekBars(10);
   app.state().playing = true;
   app.state().audio.play();
   app.runFor(.1);
-  expect(app.stage() == 1 && !app.state().playing,
+  expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing,
          "lethal Bleed judgment starts the FAILED animation");
   const double failureBar = app.state().nowBars;
   const double failureAudio = app.state().audio.position();
-  expect(app.stage() == 1 && !app.state().playing &&
+  expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing &&
              app.state().audio.isPlaying(),
          "failure animation pauses gameplay while keeping the song playing");
   app.runFor(.15);
@@ -490,10 +490,10 @@ int main(int argc, char **argv) try {
              app.state().audio.position() > failureAudio,
          "notes and song audio continue during failure animation");
   click(app, 640, 48, true);
-  expect(app.stage() == 1 && app.state().audio.isPlaying(),
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().audio.isPlaying(),
          "HUD touch cannot pause the failure animation");
   app.runFor(2.7);
-  expect(app.stage() == 3 && !app.state().playing && app.results().failed(),
+  expect(app.stage() == dnx::Stage::Results && !app.state().playing && app.results().failed(),
          "failure animation completes directly into FAILED results");
   expect(app.results().score().miss == 20 &&
              app.results().score().total == failureTotal &&
@@ -504,20 +504,20 @@ int main(int argc, char **argv) try {
          "FAILED results remain silent without loading result BGM");
   click(app, 900, 650, true);
   waitForGameplayPlayback(app);
-  expect(app.stage() == 1 && app.state().playing &&
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().playing &&
              app.state().audio.position() < 1,
          "retry starts a fresh run after failure");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   app.state().settings.gameOptions.bleed = false;
   expect(app.loadChartAt(sampleSong(app), 0), "ordinary clear sample loads");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(dnx::chartBars(fullDuration - .08, app.state().chart));
   app.state().playing = true;
   app.state().audio.play();
   app.runFor(.3);
   app.runFor(.9);
   expect(
-      app.stage() == 3 && !app.results().failed() &&
+      app.stage() == dnx::Stage::Results && !app.results().failed() &&
           app.results().score().miss == 678,
       "ordinary completion uses only a scene fade, without a status animation");
   app.shutdown();

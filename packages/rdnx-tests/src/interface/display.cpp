@@ -58,7 +58,7 @@ void exerciseTouchUi(dnx::App &app) {
              app.state().settings.librarySelection.songKey == song,
          "a swipe or a tap to stop inertia never selects a song");
 
-  app.openSettings();
+  app.setStage(dnx::Stage::Settings);
   app.runFor(.08);
   auto &settings = scrollWindow("/##settingsOptions");
   const float percent = app.state().settings.gameplayBackgroundTransparency;
@@ -303,14 +303,14 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
                          &value.a);
     return static_cast<int>(value.r) + value.g + value.b;
   };
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   app.runFor(.1);
   expect(backgroundPixel(0) == backgroundPixel(1),
          "gameplay background setting leaves the selection background "
          "unchanged");
   expect(app.loadChartAt(sampleSong(app), 0),
          "one representative background chart loads");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   state.nowBars = -100;
   state.playing = false;
   app.runFor(.3);

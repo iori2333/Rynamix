@@ -141,7 +141,7 @@ int main() try {
   const auto &note = app.state().chart.notes.front();
   expect(note.type == dnx::NoteType::Tap,
          "the default chart has a center tap for manual input");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(note.time);
   app.state().playing = true;
   app.state().audio.play();
@@ -162,7 +162,7 @@ int main() try {
   SDL_PushEvent(&manualTap);
   SDL_PushEvent(&manualRelease);
   app.runFor(0);
-  expect(app.input().active().empty() && app.stage() == 1 &&
+  expect(app.input().active().empty() && app.stage() == dnx::Stage::Gameplay &&
              app.judgments().score().perfect == 1 &&
              app.judgments().track(dnx::NoteSide::Center).front().result ==
                  dnx::Judgment::Perfect,
@@ -180,7 +180,7 @@ int main() try {
                        {dnx::NoteId{3}, dnx::NoteType::Tap, .925f, 2, 1}};
   state.chart.notesLeft = {{dnx::NoteId{4}, dnx::NoteType::Chain, .79f, 2, 1}};
   state.chart.notesRight = {{dnx::NoteId{5}, dnx::NoteType::Tap, .8f, 2, 1}};
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.8);
   state.playing = true;
   manualTap.tfinger.x = .5f;
@@ -213,7 +213,7 @@ int main() try {
       {dnx::NoteId{2}, dnx::NoteType::Tap, 1 + tapInterval, 2, 1},
       {dnx::NoteId{3}, dnx::NoteType::Tap, 1 + 2 * tapInterval, 2, 1},
       {dnx::NoteId{4}, dnx::NoteType::Tap, 1 + 3 * tapInterval, 2, 1}};
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(1);
   state.playing = true;
   for (std::size_t i = 1; i < state.chart.notes.size(); ++i) {
@@ -238,7 +238,7 @@ int main() try {
          "the skipped Tap expires through the normal miss window");
 
   options.preferClosestTapInLane = false;
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(1 + (state.windows.perfect + tapInterval) / 2);
   state.playing = true;
   manualTap.common.timestamp = SDL_GetTicksNS();
@@ -259,7 +259,7 @@ int main() try {
                             {dnx::NoteId{9}, dnx::NoteType::Sub, 1, .5f, 4},
                             {dnx::NoteId{6}, dnx::NoteType::Tap, 1, .5f, 4},
                             {dnx::NoteId{7}, dnx::NoteType::Tap, 1, .5f, 4}};
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.99);
   state.playing = true;
   manualTap.tfinger.x = .9f;
@@ -276,7 +276,7 @@ int main() try {
 
   state.chart.notesRight[1].time = 2;
   std::ranges::stable_sort(state.chart.notesRight, {}, &dnx::Note::time);
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.99);
   state.playing = true;
   manualTap.common.timestamp = 0;
@@ -312,7 +312,7 @@ int main() try {
   auto startOverlap = [&](float bottomTime, float padTime, double bars) {
     state.chart.notes = {{dnx::NoteId{10}, NoteType::Tap, bottomTime, bottomPosition, .6f}};
     state.chart.notesRight = {{dnx::NoteId{11}, NoteType::Tap, padTime, padPosition, .6f}};
-    app.setStage(1);
+    app.setStage(dnx::Stage::Gameplay);
     app.seekBars(bars);
     state.playing = true;
   };
@@ -342,7 +342,7 @@ int main() try {
   startOverlap(1, 1, .99);
   state.chart.notesRight.push_back({dnx::NoteId{12}, NoteType::Hold, 1, padPosition, .6f, dnx::NoteId{13}});
   state.chart.notesRight.push_back({dnx::NoteId{13}, NoteType::Sub, 2, padPosition, .6f});
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.99);
   state.playing = true;
   press(10, overlapY, SDL_GetTicksNS());

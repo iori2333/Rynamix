@@ -128,7 +128,7 @@ int main() try {
   click(app, 1100, 110);
   expect(SDL_SetWindowSize(window, 1280, 720), "restore the window size");
 
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.state().playing = true;
   app.state().nowBars = .24;
   const auto now = SDL_GetTicksNS();
@@ -144,7 +144,7 @@ int main() try {
   app.runFor(0);
   app.state().nowBars = .54;
   app.runFor(GameplayEnding::successDuration + .60);
-  expect(app.stage() == 3 && app.judgments().score().perfect == 3,
+  expect(app.stage() == dnx::Stage::Results && app.judgments().score().perfect == 3,
          "manual presses in both lanes and a held tail clear the chart");
   const auto chart = app.state().replayChart;
   expect(chart.sha256.size() == 64, "saving a manual clear computes the hash");
@@ -164,7 +164,7 @@ int main() try {
          "manual results persist the score, play time and touch state");
 
   const auto database = directory.path / "replays.sqlite3";
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   app.state().settings.gameOptions.preferBottomInOverlap = true;
   app.state().settings.gameOptions.judgeMode = JudgeMode::Strict;
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
@@ -195,12 +195,12 @@ int main() try {
     return glyphs;
   };
   app.runFor(.9);
-  expect(app.stage() == 1 && app.state().replay, "the replay HUD is visible");
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().replay, "the replay HUD is visible");
   const auto hudModes = modeGlyphs(900, 610, 1280, 720);
   expect(hudModes.size() == 48,
          "the HUD draws six gold Replay and six red Strict glyphs");
   app.runFor(GameplayEnding::successDuration + 2.55);
-  expect(app.stage() == 3 && app.state().replay &&
+  expect(app.stage() == dnx::Stage::Results && app.state().replay &&
              app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
              app.state().replay->summary.judgeMode == JudgeMode::Fixed &&
              std::abs(app.state().windows.perfectSec(60) - .040f) < 1e-5f &&
@@ -215,30 +215,30 @@ int main() try {
              afterPlayback.front().result.score == recorded->summary.result.score,
          "viewing a replay keeps the original score and does not save another record");
 
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   auto incompatible = *recorded;
   incompatible.chartSignature ^= 1u;
   expect(app.startReplay(std::move(incompatible)),
          "open an incompatible recording");
   app.runFor(1.0);
-  expect(app.stage() == 0 && !app.state().replay &&
+  expect(app.stage() == dnx::Stage::SongSelect && !app.state().replay &&
              app.state().replayError == TextId::ReplayChartUnavailable,
          "outdated recordings return to the library without starting gameplay");
   auto wrongChart = *recorded;
   wrongChart.chart.sha256.assign(64, '0');
   expect(app.startReplay(std::move(wrongChart)), "open a mismatched chart hash");
   app.runFor(.65);
-  expect(app.stage() == 0 && !app.state().replay &&
+  expect(app.stage() == dnx::Stage::SongSelect && !app.state().replay &&
              app.state().replayError == TextId::ReplayChartUnavailable,
          "playback checks the original chart bytes");
 
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   expect(app.loadSelectedChart(), "reload the test chart");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.state().playing = true;
   app.state().nowBars = .54;
   app.runFor(GameplayEnding::successDuration + .7);
-  expect(app.stage() == 3 && app.judgments().score().perfect == 3 &&
+  expect(app.stage() == dnx::Stage::Results && app.judgments().score().perfect == 3 &&
              app.state().replayChart.sha256.empty() &&
              app.replaysFor(chart).size() == 1,
          "Auto clears skip hashing and recording");
@@ -252,29 +252,29 @@ int main() try {
   app.retryResult();
   app.runFor(.65);
   std::filesystem::rename(backupPath, chartPath);
-  expect(app.stage() == 1 && app.state().chart.mapId == chartId &&
+  expect(app.stage() == dnx::Stage::Gameplay && app.state().chart.mapId == chartId &&
              app.state().replayChart.sha256.empty(),
          "retry uses the chart already in memory");
 
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
   app.state().settings.gameOptions.bleed = true;
   expect(app.loadSelectedChart(), "reload the failed-run fixture");
   app.state().chart.notes.resize(22, app.state().chart.notes.front());
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.state().audio.load(gameAssets / "audio/result.ogg");
   app.state().audio.seek(.54);
   app.state().audio.play();
   app.state().playing = true;
   app.runFor(.3);
-  expect(app.stage() == 1 && app.judgments().failed() &&
+  expect(app.stage() == dnx::Stage::Gameplay && app.judgments().failed() &&
              app.state().audio.isPlaying() && app.state().audio.isFading(),
          "failure starts fading the song while the ending plays");
   app.runFor(1.8);
-  expect(app.stage() == 1 && !app.state().audio.isPlaying(),
+  expect(app.stage() == dnx::Stage::Gameplay && !app.state().audio.isPlaying(),
          "failure gives the song time to fade to silence before results");
   app.runFor(GameplayEnding::failedDuration + .7 - 2.1);
-  expect(app.stage() == 3 && app.judgments().failed() &&
+  expect(app.stage() == dnx::Stage::Results && app.judgments().failed() &&
              app.state().replayChart.sha256.empty() &&
              app.replaysFor(chart).size() == 1,
          "failed manual runs skip hashing and recording");

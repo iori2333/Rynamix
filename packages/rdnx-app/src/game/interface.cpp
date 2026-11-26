@@ -117,13 +117,14 @@ void Interface::beginFrame() {
   ImGui::NewFrame();
 }
 void Interface::drawNavigation(App &app) {
-  if (app.stage() == 1 || app.stage() == 3) {
+  const Stage stage = app.stage();
+  if (stage == Stage::Gameplay || stage == Stage::Results) {
     navigationBounds_ = {};
     return;
   }
-  const bool settings = app.stage() == 2;
-  const bool decorations = app.stage() == App::decorationStage;
-  const bool library = app.stage() == 0;
+  const bool settings = stage == Stage::Settings;
+  const bool decorations = stage == Stage::Decorations;
+  const bool library = stage == Stage::SongSelect;
   const float target = ui::target(72);
   const float gap = library ? ui::unit(8) : 0;
   const float width = library ? 2 * target + gap : target;

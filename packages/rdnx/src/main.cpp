@@ -19,7 +19,7 @@ struct Options {
   dnx::ResourceId libraryIndex{"packages/index.json"};
   std::optional<std::string> assetSource;
   std::optional<std::filesystem::path> musicPackages;
-  int stage = -1;
+  std::optional<dnx::Stage> stage;
   bool bleed = false;
   bool mirror = false;
   std::optional<dnx::NarrowMode> narrow;
@@ -69,6 +69,21 @@ int toInt(std::string_view s, std::string_view what) {
   }
 }
 
+dnx::Stage parseStage(std::string_view value) {
+  switch (toInt(value, "--stage")) {
+  case 0:
+    return dnx::Stage::SongSelect;
+  case 1:
+    return dnx::Stage::Gameplay;
+  case 2:
+    return dnx::Stage::Settings;
+  case 4:
+    return dnx::Stage::Startup;
+  default:
+    die("--stage expects 0, 1, 2 or 4");
+  }
+}
+
 double toDouble(std::string_view s, std::string_view what) {
   try {
     return std::stod(std::string{s});
@@ -93,10 +108,7 @@ Options parseArgs(int argc, char **argv) {
     } else if (a == "--packages") {
       o.musicPackages = dnx::pathFromUtf8(next("--packages"));
     } else if (a == "--stage") {
-      o.stage = toInt(next("--stage"), "--stage");
-      if (o.stage < 0 || o.stage == 3 || o.stage > 4) {
-        die("--stage expects 0, 1, 2 or 4");
-      }
+      o.stage = parseStage(next("--stage"));
     } else if (a == "--song") {
       o.song = toInt(next("--song"), "--song");
     } else if (a == "--chart") {
@@ -148,7 +160,9 @@ int main(int argc, char **argv) try {
     dnx::resources().useSource(dnx::pathFromUtf8(*opt.assetSource));
   }
   dnx::App app;
-  const bool startup = opt.stage == 4 || (opt.stage < 0 && opt.song < 0);
+  using dnx::Stage;
+  const bool startup =
+      opt.stage == Stage::Startup || (!opt.stage && opt.song < 0);
   if (!app.init(opt.libraryIndex, {}, opt.musicPackages,
                 startup ? dnx::StartupMode::Interactive
                         : dnx::StartupMode::Direct)) {
@@ -178,8 +192,9 @@ int main(int argc, char **argv) try {
   }
 
   if (!startup) {
-    const int stage = opt.stage >= 0 ? opt.stage : (opt.song >= 0 ? 1 : 0);
-    if (opt.song >= 0 || stage == 1) {
+    const Stage stage = opt.stage.value_or(opt.song >= 0 ? Stage::Gameplay
+                                                        : Stage::SongSelect);
+    if (opt.song >= 0 || stage == Stage::Gameplay) {
       const int song = opt.song >= 0 ? opt.song : 0;
       if (!app.loadChartAt(song, opt.chart)) {
         dnx::println(stderr, "failed to load song {} chart {}", song,
@@ -188,11 +203,11 @@ int main(int argc, char **argv) try {
         return 1;
       }
     }
-    if (stage == 2 && opt.song >= 0) {
-      app.setStage(0);
+    if (stage == Stage::Settings && opt.song >= 0) {
+      app.setStage(Stage::SongSelect);
     }
     app.setStage(stage);
-    if (stage == 1) {
+    if (stage == Stage::Gameplay) {
       if (opt.bars) {
         app.seekBars(*opt.bars);
       }

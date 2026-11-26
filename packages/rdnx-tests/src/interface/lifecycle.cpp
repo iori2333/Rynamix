@@ -26,7 +26,7 @@ void runLifecycle(dnx::App &app, const std::filesystem::path &settingsFile) {
          "foregrounding resumes the song preview");
   expect(app.loadChartAt(sampleSong(app), 0),
          "one gameplay lifecycle sample loads");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.state().playing = true;
   app.state().audio.play();
   app.runFor(.08);

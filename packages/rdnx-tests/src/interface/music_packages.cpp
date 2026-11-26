@@ -47,7 +47,7 @@ void runBgaFilter(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(song.id == "_song_AnotherWorld" && song.hasBga &&
              song.charts.front().media.bga.empty(),
          "BGA classification does not require a playable animation");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   click(app, 170, 66);
   ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, true);
   ImGui::GetIO().AddKeyEvent(ImGuiKey_A, true);
@@ -109,7 +109,7 @@ void runMusicPackages(dnx::App &app,
          "equal orders sort by song ID in the current direction");
   expect(renderedText(app).contains("BPM  /  Test  /  External One"),
          "song metadata displays the actual package name beside the genre");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   click(app, 170, 66);
   ImGui::GetIO().AddInputCharactersUTF8("Alpha");
   app.runFor(.08);
@@ -117,7 +117,7 @@ void runMusicPackages(dnx::App &app,
              app.state().library.songs[app.state().currentSong].name ==
                  "Package Alpha",
          "search combines with a specific package filter");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   const auto selected = app.state().settings.librarySelection;
   expect(selected.songKey == "external.one/same-song-id",
          "selection uses the package-qualified song key");
@@ -159,7 +159,7 @@ void runStandaloneSongs(dnx::App &app,
          "standalone selection retains the unqualified song ID");
   expect(renderedText(app).contains("BPM  /  Test  /  单曲"),
          "standalone song metadata displays the localized single label");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   const auto selected = app.state().settings.librarySelection;
   app.shutdown();
   App reopened;

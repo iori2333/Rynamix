@@ -25,6 +25,7 @@ class ResultsStage;
 class StartupStage;
 struct StartupContent;
 enum class StartupMode { Direct, Interactive };
+enum class Stage { SongSelect, Gameplay, Settings, Results, Startup, Decorations };
 
 class App {
 public:
@@ -53,7 +54,7 @@ public:
   AppState &state() { return state_; }
   bool loadSelectedChart();
   void seekBars(double bars);
-  int stage() const { return stage_; }
+  Stage stage() const { return stage_; }
   bool transitioning() const { return transition_.active(); }
   double fps() const { return framePacer_.fps(); }
   const PointerInput &input() const { return input_; }
@@ -62,7 +63,6 @@ public:
   void closeSettings();
   void openDecorations();
   void closeDecorations();
-  static constexpr int decorationStage = 5;
   void applySettings(bool persist);
   void saveSettings();
   void setFrameMode(FrameMode mode, bool persist = true);
@@ -78,16 +78,15 @@ public:
   void retryResult();
   const ResultsStage &results() const { return *results_; }
   const JudgmentRun &judgments() const;
-  // 0 = song select, 1 = gameplay, 2 = settings, 3 = results, 5 = decorations.
-  void setStage(int which);
+  void setStage(Stage target);
 
 private:
   enum class Entry { Current, Selection, Retry, Tutorial, Replay };
   void loadTutorial();
   void leaveTutorial();
   void attachChartAudio();
-  void requestStage(int which, Entry entry = Entry::Current);
-  void applyStage(int which);
+  void requestStage(Stage target, Entry entry = Entry::Current);
+  void applyStage(Stage target);
   void commitStage();
   void acceptContent(StartupContent content);
   void step(double dt);
@@ -111,7 +110,7 @@ private:
   ScenePresentation presentation_;
   ResourceId chartAudio_;
   ResourceBytes chartBytes_;
-  int pendingStage_ = 0;
+  Stage pendingStage_ = Stage::SongSelect;
   Entry pendingEntry_ = Entry::Current;
   int pendingSong_ = -1;
   int pendingChart_ = 0;
@@ -120,13 +119,13 @@ private:
   PointerInput input_;
   FramePacer framePacer_;
   std::filesystem::path settingsPath_;
-  int stage_ = 0;
+  Stage stage_ = Stage::SongSelect;
   bool quit_ = false;
   bool suspended_ = false;
   bool resumeAudio_ = false;
   bool resetClock_ = false;
   double tutorialPlaybackRate_ = 1;
-  int tutorialReturnStage_ = 0;
+  Stage tutorialReturnStage_ = Stage::SongSelect;
   std::unique_ptr<platform::LifecycleMonitor> lifecycle_;
 };
 

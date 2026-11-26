@@ -16,7 +16,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   }
   app.setFrameMode(FrameMode::Fps60, false);
   expect(app.loadChartAt(sampleSong(app), 0), "the previous selection loads");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   auto &options = state.settings.gameOptions;
   options.autoplay.mode = AutoMode::Off;
   options.bleed = true;
@@ -32,7 +32,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   // This footer button stays outside the settings scroll area.
   click(app, 140, 654, true);
   waitForGameplayPlayback(app);
-  expect(app.stage() == 1 && state.tutorial && state.playing,
+  expect(app.stage() == dnx::Stage::Gameplay && state.tutorial && state.playing,
          "the settings touch button starts the tutorial");
   expect(state.chart.mapId == "_map_tutorial" &&
              state.chart.notes.size() == 68 &&
@@ -65,19 +65,19 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   }
   app.seekBars(state.chart.lastNoteTime() + .5);
   app.runFor(.15);
-  expect(app.stage() == 1 && state.playing &&
+  expect(app.stage() == dnx::Stage::Gameplay && state.playing &&
              !state.audio.isFailureSoundPlaying(),
          "the tutorial completes its exercises without AUTO, Bleed or an "
          "ending banner interrupting the music outro");
   click(app, 640, 48);
   click(app, 732, 48, true);
   waitForGameplayPlayback(app);
-  expect(app.stage() == 1 && state.tutorial && state.playing &&
+  expect(app.stage() == dnx::Stage::Gameplay && state.tutorial && state.playing &&
              state.chart.mapId == "_map_tutorial" && state.audio.position() < 1,
          "tutorial retry restarts the tutorial instead of the selected song");
   click(app, 640, 48);
   click(app, 548, 48, true);
-  expect(app.stage() == 2 && !state.tutorial && !state.chartLoaded &&
+  expect(app.stage() == dnx::Stage::Settings && !state.tutorial && !state.chartLoaded &&
              state.audio.isPlaying() && state.audio.isLooping(),
          "the tutorial pause back button returns directly to settings");
   expect(nlohmann::json(options) == savedOptions &&
@@ -97,10 +97,10 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.runFor(1.1);
   settle();
   waitForGameplayPlayback(app);
-  expect(state.tutorial && app.stage() == 1, "the tutorial can be replayed");
+  expect(state.tutorial && app.stage() == dnx::Stage::Gameplay, "the tutorial can be replayed");
   app.seekBars(chartBars(state.audio.duration() - .15, state.chart));
   app.runFor(1.3);
-  expect(app.stage() == 2 && !state.tutorial && state.audio.isLooping() &&
+  expect(app.stage() == dnx::Stage::Settings && !state.tutorial && state.audio.isLooping() &&
              state.library.songs.size() == songCount,
          "music completion returns to settings without results or a new "
          "library entry");
@@ -112,7 +112,7 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   click(app, 640, 48);
   click(app, 548, 48, true);
   settle();
-  expect(app.stage() == 2 && !state.tutorial && !state.playing,
+  expect(app.stage() == dnx::Stage::Settings && !state.tutorial && !state.playing,
          "the tutorial pause back button exits to settings");
   expect(nlohmann::json(options) == savedOptions &&
              nlohmann::json(state.settings.librarySelection) == savedSelection,

@@ -28,7 +28,7 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   ImGui::GetIO().AddInputCharactersUTF8("Hemisphere");
   app.runFor(.1);
   expect(app.loadSelectedChart(), "matching a song restores the selection");
-  app.setStage(0);
+  app.setStage(dnx::Stage::SongSelect);
   expect(audio.isPlaying() && audio.isLooping() &&
              std::abs(audio.duration() - 70.191) > .01,
          "selecting a song replaces no_event with the song preview");
@@ -36,7 +36,7 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   state.settings.gameOptions.bleed = true;
   state.settings.gameOptions.autoplay.mode = AutoMode::Off;
   expect(app.loadChartAt(sampleSong(app), 0), "failure sample loads");
-  app.setStage(1);
+  app.setStage(dnx::Stage::Gameplay);
   app.seekBars(10);
   state.playing = true;
   audio.play();
@@ -48,7 +48,7 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(audio.isPlaying() && audio.position() > songPosition,
          "the dead sound does not replace or pause the song");
   app.runFor(GameplayEnding::failedDuration + .6);
-  expect(app.stage() == 3 && !audio.isLoaded() && audio.isFailureSoundPlaying(),
+  expect(app.stage() == dnx::Stage::Results && !audio.isLoaded() && audio.isFailureSoundPlaying(),
          "dead retains its tail on the silent failed result page");
   app.runFor(1.3);
   expect(!audio.isFailureSoundPlaying(), "dead plays once without looping");

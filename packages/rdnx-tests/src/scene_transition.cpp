@@ -43,6 +43,25 @@ int main() try {
     expect(!transition.active() && transition.opacity() == 1,
            "new page becomes fully visible after the full fade-in duration");
   }
+  {
+    using dnx::SceneTransition;
+    SceneTransition menu;
+    menu.begin(190, 190, SceneTransition::Mode::Menu);
+    const double halfFade = SceneTransition::menuFadeDuration / 2;
+    expect(!menu.update(halfFade) && std::abs(menu.opacity() - .5f) < .001f &&
+               menu.backgroundBlend() == 1,
+           "the menu fades its outgoing controls over the same cover");
+    expect(menu.update(halfFade, false) && menu.opacity() == 0 &&
+               menu.backgroundBlend() == 1,
+           "the menu switches without waiting to prepare a different song");
+    menu.framePrepared();
+    menu.update(0);
+    expect(!menu.update(halfFade) && std::abs(menu.opacity() - .5f) < .001f &&
+               menu.backgroundBlend() == 1,
+           "the menu fades its incoming controls over the same cover");
+    expect(!menu.update(halfFade) && !menu.active(),
+           "the menu accepts input again after fading in");
+  }
   expect(SDL_Init(SDL_INIT_VIDEO), "video runtime initializes");
   dnx::Renderer renderer;
   expect(renderer.init(
