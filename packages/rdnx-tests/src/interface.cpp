@@ -215,7 +215,7 @@ int main(int argc, char **argv) try {
              "finished music hands off to the common page transition");
     }
     ending.begin(dnx::EndingKind::Failed);
-    expect(!ending.update(1.799, false),
+    expect(!ending.update(dnx::GameplayEnding::failedDuration - .001, false),
            "FAILED keeps its extended display while the music plays");
     expect(ending.update(.002, false),
            "FAILED hands off without waiting for the song");

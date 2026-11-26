@@ -47,6 +47,9 @@ bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
   }
   video_.setSource(bga, renderer.handle());
   const auto &frame = video_.frame(renderer, seconds);
+  if (!seconds) {
+    video_.freeze();
+  }
   const auto &target = frame.valid() ? frame : cover_;
   if (blend >= 1) {
     previousBackground_ = {};

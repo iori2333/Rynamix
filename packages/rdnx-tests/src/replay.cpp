@@ -264,9 +264,18 @@ int main() try {
   expect(app.loadSelectedChart(), "reload the failed-run fixture");
   app.state().chart.notes.resize(22, app.state().chart.notes.front());
   app.setStage(1);
+  app.state().audio.load(gameAssets / "audio/result.ogg");
+  app.state().audio.seek(.54);
+  app.state().audio.play();
   app.state().playing = true;
-  app.state().nowBars = .54;
-  app.runFor(GameplayEnding::failedDuration + .7);
+  app.runFor(.3);
+  expect(app.stage() == 1 && app.judgments().failed() &&
+             app.state().audio.isPlaying() && app.state().audio.isFading(),
+         "failure starts fading the song while the ending plays");
+  app.runFor(1.8);
+  expect(app.stage() == 1 && !app.state().audio.isPlaying(),
+         "failure gives the song time to fade to silence before results");
+  app.runFor(GameplayEnding::failedDuration + .7 - 2.1);
   expect(app.stage() == 3 && app.judgments().failed() &&
              app.state().replayChart.sha256.empty() &&
              app.replaysFor(chart).size() == 1,

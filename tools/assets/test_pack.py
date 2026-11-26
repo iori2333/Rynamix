@@ -299,8 +299,8 @@ class PackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "assets"
             payloads = {
-                "endings/failed.json": b'{"texture":"title.png"}',
-                "endings/title.png": b"image", "bgm/result.ogg": b"result",
+                "endings/failed-fallback.png": b"image", "videos/failed.mp4": b"video",
+                "bgm/result.ogg": b"result",
                 "bgm/unused.ogg": b"unused", "audio/hit.ogg": b"hit",
                 "bgm/tutorial.ogg": b"tutorial music", "tutorial.json": b'{"mapId":"_map_tutorial"}',
                 "library.json": b'{"songs":[{"dir":"Test","name":"Test","defaultOrder":1}]}',
@@ -311,12 +311,13 @@ class PackTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             manifest = Path(temporary) / "roots.json"
-            write_json(manifest, {"resources": ["res://data/endings/failed.json", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial.ogg"]})
+            write_json(manifest, {"resources": ["res://images/endings/failed-fallback.png", "res://videos/failed.mp4", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial.ogg"]})
             output = source / "v1"
             bundles = Path(temporary) / "bundles"
             prepare(source, output, manifest, bundles)
             self.assertEqual({name: (source / name).read_bytes() for name in payloads}, payloads)
-            self.assertEqual((output / "images/endings/title.png").read_bytes(), b"image")
+            self.assertEqual((output / "images/endings/failed-fallback.png").read_bytes(), b"image")
+            self.assertEqual((output / "videos/failed.mp4").read_bytes(), b"video")
             self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg", "tutorial.ogg"})
             self.assertEqual((output / "audio/tutorial.ogg").read_bytes(), b"tutorial music")
             self.assertEqual(json.loads((output / "data/tutorial.json").read_bytes()), {"mapId": "_map_tutorial"})
@@ -340,13 +341,13 @@ class PackTests(unittest.TestCase):
                 write_json(folder / "chart.json", {})
                 for file in ("cover.png", "audio.ogg", "preview.ogg"):
                     (folder / file).write_bytes(name.encode())
-            write_json(source / "data/endings/failed.json", {"title": {"texture": "res://images/endings/title.png"}})
+            write_json(source / "data/common.json", {"title": {"texture": "res://images/endings/title.png"}})
             image = source / "images/endings/title.png"
             image.parent.mkdir(parents=True, exist_ok=True)
             image.write_bytes(b"referenced")
             (image.parent / "unused.png").write_bytes(b"unused")
             manifest = root / "roots.json"
-            write_json(manifest, {"resources": ["res://data/endings/failed.json"]})
+            write_json(manifest, {"resources": ["res://data/common.json"]})
             first, second = root / "first.rpak", root / "second.rpak"
             build(source, manifest, first, ["_song_Test"])
             build(source, manifest, second, ["Test"])

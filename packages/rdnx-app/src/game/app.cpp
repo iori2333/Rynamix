@@ -449,6 +449,9 @@ void App::applyStage(int which) {
   if (stage_ == 0 && which != 0) {
     select_->releaseDecoration();
   }
+  if (stage_ == 1 && which != 1) {
+    gameplay_->releaseEndingVideo();
+  }
   gameplayLeadIn_ = 0;
   const bool leavingTutorial = state_.tutorial && which != 1;
   if (leavingTutorial) {

@@ -20,6 +20,7 @@ public:
   GameplayAction draw(AppState &state, double leadInRemaining);
   void restart(AppState &state);
   void seek(AppState &state, double bars);
+  void releaseEndingVideo() { ending_.releaseVideo(); }
   std::optional<Replay> takeReplay();
   bool finishing() const { return ending_.active(); }
   const JudgmentRun &judgments() const { return judgments_; }
@@ -48,6 +49,7 @@ private:
   std::vector<HoldState> holds_;
   std::array<std::optional<PointerInput::Id>, 2> mixerPointers_;
   bool hudLoaded_ = false;
+  double lastNoteBars_ = 0;
   bool audioFadeStarted_ = false;
   std::optional<Replay> recording_;
   std::size_t replayFrame_ = 0;

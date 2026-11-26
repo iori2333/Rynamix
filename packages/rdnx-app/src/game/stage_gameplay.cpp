@@ -236,6 +236,7 @@ void GameplayStage::enter(AppState &st) {
   notes_.load(st.render, !chordHighlights_[0].empty() ||
                              !chordHighlights_[1].empty() ||
                              !chordHighlights_[2].empty());
+  lastNoteBars_ = st.chart.lastNoteTime();
   restart(st);
   const auto title =
       st.tutorial ? std::string("Rynamix - 基础教程")
@@ -265,6 +266,7 @@ void GameplayStage::restart(AppState &st) {
   }
 }
 void GameplayStage::seek(AppState &st, double bars) {
+  ending_.releaseVideo();
   recording_.reset();
   replayFrame_ = 0;
   st.nowBars = bars;
@@ -279,6 +281,7 @@ void GameplayStage::seek(AppState &st, double bars) {
 void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
   st.playing = false;
   ending_.begin(kind);
+  ending_.preload(st.render, kind);
   if (recording_) {
     if (kind == EndingKind::Failed || judgments_.score().total == 0 ||
         recording_->frames.empty()) {
@@ -290,6 +293,10 @@ void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
     }
   }
   if (kind == EndingKind::Failed) {
+    if (st.audio.isPlaying() && !audioFadeStarted_) {
+      st.audio.fadeOut(1.8);
+      audioFadeStarted_ = true;
+    }
     st.audio.playFailureSound();
   }
 }
@@ -680,7 +687,7 @@ void GameplayStage::judgeFrame(AppState &st, const PointerInput &input,
     }
   }
   if (!st.playing) {
-    judgments_.advance(st.chart.lastNoteTime() + st.windows.miss + 1);
+    judgments_.advance(lastNoteBars_ + st.windows.miss + 1);
   }
 }
 
@@ -726,7 +733,7 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
     }
   } else {
     st.nowBars += dt * st.chart.barPerMin / 60.0 * st.gameRate();
-    if (st.nowBars > st.chart.lastNoteTime() + 1) {
+    if (st.nowBars > lastNoteBars_ + 1) {
       st.playing = false;
     }
   }
@@ -785,6 +792,15 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
   if (!st.playing) {
     beginEnding(st, EndingKind::Cleared);
     return false;
+  }
+  constexpr double videoLeadSeconds = .8;
+  const double barsPerSecond = st.chart.barPerMin / 60.0 * st.gameRate();
+  if (score.total > 0 && score.miss == 0 &&
+      lastNoteBars_ - st.nowBars <= videoLeadSeconds * barsPerSecond) {
+    ending_.preload(st.render, score.good > 0 ? EndingKind::FullCombo
+                                              : EndingKind::AllPerfect);
+  } else {
+    ending_.releaseVideo();
   }
   return false;
 }

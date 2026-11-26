@@ -61,18 +61,22 @@ void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
          "left pause control returns to the selection preview");
   dnx::GameplayEnding ending;
   ending.load(app.state().render);
-  for (auto kind : {dnx::EndingKind::AllPerfect, dnx::EndingKind::FullCombo}) {
+  for (auto kind : {dnx::EndingKind::AllPerfect, dnx::EndingKind::FullCombo,
+                    dnx::EndingKind::Failed}) {
     ending.begin(kind);
-    expect(!ending.update(dnx::GameplayEnding::successDuration + .1, false),
-           "completed banner waits for the original song");
+    const bool failed = kind == dnx::EndingKind::Failed;
+    const double duration = failed ? dnx::GameplayEnding::failedDuration
+                                   : dnx::GameplayEnding::successDuration;
+    expect(!ending.update(duration - .1, false), "ending stays on screen");
+    expect(ending.update(.2, false) == failed,
+           "only the failure ending can finish before the music");
     app.state().render.beginFrame({25, 45, 65, 255});
     ending.draw(app.state().render);
     for (auto point : std::array{SDL_Point{400, 360}, SDL_Point{640, 360},
                                  SDL_Point{900, 360}, SDL_Point{640, 310}}) {
       const auto color = pixel(point.x, point.y);
       expect(color.r == 25 && color.g == 45 && color.b == 65,
-             "finished FC/AP animation leaves no mesh, glow or dark-mask "
-             "residue");
+             "finished animation leaves no glow or dark-mask residue");
     }
   }
   app.shutdown();

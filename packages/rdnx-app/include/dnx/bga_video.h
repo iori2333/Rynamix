@@ -10,6 +10,7 @@ public:
   BgaVideo();
   ~BgaVideo();
   void setSource(const ResourceId &path, SDL_Renderer *renderer = nullptr);
+  void freeze();
   Texture takeFrame();
   void clear();
   const Texture &frame(Renderer &renderer, std::optional<double> seconds);

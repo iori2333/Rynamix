@@ -1,4 +1,5 @@
 #include "scenarios.h"
+#include "dnx/gameplay_ending.h"
 #include <cmath>
 #include <imgui.h>
 #include <print>
@@ -40,13 +41,13 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   state.playing = true;
   audio.play();
   app.runFor(.1);
-  expect(audio.isPlaying() && audio.isFailureSoundPlaying(),
-         "FAILED starts dead alongside the continuing song");
+  expect(audio.isPlaying() && audio.isFading() && audio.isFailureSoundPlaying(),
+         "FAILED starts dead alongside the fading song");
   const double songPosition = audio.position();
   app.runFor(.2);
   expect(audio.isPlaying() && audio.position() > songPosition,
          "the dead sound does not replace or pause the song");
-  app.runFor(2.4);
+  app.runFor(GameplayEnding::failedDuration + .6);
   expect(app.stage() == 3 && !audio.isLoaded() && audio.isFailureSoundPlaying(),
          "dead retains its tail on the silent failed result page");
   app.runFor(1.3);

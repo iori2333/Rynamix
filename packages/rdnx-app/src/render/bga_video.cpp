@@ -41,9 +41,12 @@ public:
   }
 
   bool copy(const ResourceId &id, const std::atomic_bool &stopping) {
+    static std::atomic_uint64_t serial = 0;
     auto input = resources().open(id);
     path = platform::settingsFile().parent_path() /
-           std::format("bga-{}{}", SDL_GetTicksNS(), videoSuffix(id.path()));
+           std::format("video-{}-{}{}", SDL_GetTicksNS(),
+                       serial.fetch_add(1, std::memory_order_relaxed),
+                       videoSuffix(id.path()));
     std::ofstream output(path, std::ios::binary);
     std::array<char, 64 * 1024> buffer;
     while (!stopping.load()) {
@@ -405,12 +408,30 @@ void BgaVideo::setSource(const ResourceId &path, SDL_Renderer *renderer) {
   worker_->changed.notify_one();
 }
 
+void BgaVideo::freeze() {
+  if (source_.empty()) {
+    return;
+  }
+  {
+    std::lock_guard lock(worker_->mutex);
+    if (worker_->request.path.empty()) {
+      return;
+    }
+    // Keep the displayed texture for the ending and the transition. The worker
+    // can release the decoder and queued frames while the texture stays visible.
+    worker_->request.path.clear();
+    ++worker_->request.source;
+    worker_->clearFrames();
+  }
+  worker_->changed.notify_one();
+}
+
 bool BgaVideo::awaitingFirstFrame() const {
   if (source_.empty() || texture_.valid()) {
     return false;
   }
   std::lock_guard lock(worker_->mutex);
-  return !worker_->failed;
+  return !worker_->failed && !worker_->request.path.empty();
 }
 
 const Texture &BgaVideo::frame(Renderer &renderer,
@@ -422,6 +443,13 @@ const Texture &BgaVideo::frame(Renderer &renderer,
   bool refill = false;
   {
     std::lock_guard lock(worker_->mutex);
+    if (seconds && worker_->request.path.empty()) {
+      worker_->request.path = source_;
+      worker_->request.seconds = std::max(0.0, *seconds);
+      ++worker_->request.source;
+      worker_->failed = false;
+      refill = true;
+    }
     if (worker_->failed) {
       texture_ = {};
       return texture_;
