@@ -366,8 +366,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
     return std::nullopt;
   };
-  auto visitTouchNotes = [&](NoteSide side, float rectX, bool began,
-                             auto visit) {
+  auto visitTouchNotes = [&](NoteSide side, float rectX, auto visit) {
     const auto notes = notesFor(st.chart, side);
     const auto track = judgments_.track(side);
     const auto first = std::ranges::lower_bound(
@@ -383,28 +382,63 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
           !touchRectOverlapsNote(note, rectX, touchWidth)) {
         continue;
       }
-      std::optional<InputDecision> decision;
-      if (note.type == NoteType::Tap && began) {
-        decision = tapDecision(d, st.windows);
-      } else if (note.type == NoteType::Hold && began) {
-        decision = holdDecision(d, st.windows);
-      } else if (note.type == NoteType::Chain && side == NoteSide::Center) {
-        decision = pianoChainDecision(d, st.windows, began);
-      }
-      if (decision) {
-        visit(index, note, *decision);
-      }
+      visit(index, note, d);
     }
   };
+  auto touchDecision = [&](NoteSide side, NoteType type, double d,
+                           bool began) -> std::optional<InputDecision> {
+    if (type == NoteType::Tap && began) {
+      return tapDecision(d, st.windows);
+    }
+    if (type == NoteType::Hold && began) {
+      return holdDecision(d, st.windows);
+    }
+    if (type == NoteType::Chain && side == NoteSide::Center) {
+      return pianoChainDecision(d, st.windows, began);
+    }
+    return std::nullopt;
+  };
+  auto closestTouchNote = [&](NoteSide side, float rectX,
+                              bool tapsOnly = false) {
+    const Note *closest = nullptr;
+    std::pair<double, float> distance;
+    visitTouchNotes(side, rectX, [&](std::size_t, const Note &note, double d) {
+      const bool eligible = tapsOnly ? note.type == NoteType::Tap
+                                     : touchDecision(side, note.type, d, true)
+                                           .has_value();
+      if (!eligible) {
+        return;
+      }
+      const float position = rectX + touchWidth / 2;
+      const float center = note.position + note.width / 2;
+      const auto candidate = std::pair{
+          std::abs(d),
+          std::abs(position - center) / (note.width + touchWidth)};
+      if (!closest || candidate < distance) {
+        closest = &note;
+        distance = candidate;
+      }
+    });
+    return std::pair{closest, distance};
+  };
   auto judgeTouch = [&](NoteSide side, float rectX, bool began,
-                        std::optional<float> time = std::nullopt) {
-    visitTouchNotes(side, rectX, began,
-                    [&](std::size_t index, const Note &note,
-                        const InputDecision &decision) {
-                      if (!time || note.time == *time) {
-                        applyDecision(side, index, note, decision, !time);
-                      }
-                    });
+                        std::optional<float> overlapTime = std::nullopt) {
+    auto tapTime = overlapTime;
+    if (began && !tapTime && options.preferClosestTapInLane) {
+      if (const auto *tap = closestTouchNote(side, rectX, /*tapsOnly=*/true).first) {
+        tapTime = tap->time;
+      }
+    }
+    visitTouchNotes(side, rectX, [&](std::size_t index, const Note &note,
+                                     double d) {
+      const auto targetTime = note.type == NoteType::Tap ? tapTime : overlapTime;
+      if (targetTime && note.time != *targetTime) {
+        return;
+      }
+      if (const auto decision = touchDecision(side, note.type, d, began)) {
+        applyDecision(side, index, note, *decision, !overlapTime);
+      }
+    });
   };
   auto processTouchLane = [&](NoteSide side,
                               std::span<const WorldTouch> samples) {
@@ -465,23 +499,6 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
   };
 
-  auto closestTouchNote = [&](NoteSide side, float rectX) {
-    const Note *closest = nullptr;
-    std::pair<double, float> distance;
-    visitTouchNotes(side, rectX, true,
-                    [&](std::size_t, const Note &note, const InputDecision &) {
-                      const float position = rectX + touchWidth / 2;
-                      const float center = note.position + note.width / 2;
-                      const auto candidate = std::pair{
-                          std::abs(note.time - sampleBars),
-                          std::abs(position - center) / (note.width + touchWidth)};
-                      if (!closest || candidate < distance) {
-                        closest = &note;
-                        distance = candidate;
-                      }
-                    });
-    return std::pair{closest, distance};
-  };
   auto padSide = [](const WorldTouch &touch) {
     return touch.point.x < 0 ? NoteSide::Left : NoteSide::Right;
   };

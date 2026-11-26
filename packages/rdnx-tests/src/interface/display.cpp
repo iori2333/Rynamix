@@ -142,6 +142,13 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(std::abs(ViewerSettings::load(settingsFile).hitSoundVolume -
                   hitVolume) < .001f,
          "sound volume is saved independently");
+  expect(app.state().settings.gameOptions.preferClosestTapInLane,
+         "nearest Tap priority starts enabled");
+  click(app, 930, 126, true);
+  saved = ViewerSettings::load(settingsFile);
+  expect(!app.state().settings.gameOptions.preferClosestTapInLane &&
+             !saved.gameOptions.preferClosestTapInLane,
+         "nearest Tap priority can be turned off and saved");
   click(app, 335, 256, true);
   saved = ViewerSettings::load(settingsFile);
   expect(app.state().settings.gameOptions.preferBottomInOverlap &&
@@ -149,8 +156,9 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
          "bottom priority can be enabled and saved");
   click(app, 1135, 654);
   saved = ViewerSettings::load(settingsFile);
-  expect(!saved.gameOptions.preferBottomInOverlap,
-         "restore defaults turns bottom priority off");
+  expect(saved.gameOptions.preferClosestTapInLane &&
+             !saved.gameOptions.preferBottomInOverlap,
+         "restore defaults resets Tap and bottom priority");
   auto &state = app.state();
   ImGui::NewFrame();
   const auto plain = ui::textPairY("An", 28, "Casual 3", 18, 650, 10,

@@ -26,6 +26,8 @@ LOCALIZED(SoftwareRenderer, "Software rendering", "软件渲染", "軟體繪圖"
 LOCALIZED(AutomaticBackend, "Automatic (current: {})", "自动（当前 {}）", "自動（目前為 {}）", "自動（現在: {}）")
 LOCALIZED(BackendRestartHint, "Current: {}. Restart the game to apply changes.", "当前 {}，更改后重启应用生效", "目前為 {}，變更後需重新啟動遊戲", "現在: {}。変更はゲームの再起動後に適用されます。")
 LOCALIZED(Judgment, "Judgment", "判定", "判定", "判定")
+LOCALIZED(PreferClosestTap, "Prioritize the nearest Tap in a lane", "同轨 Tap 就近判定", "同軌 Tap 就近判定", "同じレーンで判定時刻が近い Tap を優先")
+LOCALIZED(PreferClosestTapHint, "When enabled, the closest Tap in time takes priority. Otherwise, Taps are checked in chart order.", "开启后优先判定时间最接近的 Tap。关闭后按谱面顺序检查。", "開啟後優先判定時間最接近的 Tap。關閉後按譜面順序檢查。", "オンの場合は判定時刻が近い Tap を優先します。オフの場合は譜面順に判定します。")
 LOCALIZED(PreferBottom, "Prefer the bottom lane in overlaps", "重叠区底部优先", "重疊區底部優先", "重複範囲で下レーンを優先")
 LOCALIZED(PreferBottomHint, "When enabled, the bottom lane is checked first. Otherwise the closer note in time takes priority. Notes at the same time can both be hit.", "开启时先检查底轨，关闭时优先判时间更近的音符。同刻可双判。", "開啟時先檢查底部軌道，關閉時優先判定時間較近的音符。同一時刻可同時判定。", "オンの場合は下レーンを先に確認し、オフの場合は判定時刻が近いノーツを優先します。同時刻のノーツは両方判定できます。")
 LOCALIZED(AudioAndChart, "Audio and charts", "音频与谱面", "音訊與譜面", "音声と譜面")

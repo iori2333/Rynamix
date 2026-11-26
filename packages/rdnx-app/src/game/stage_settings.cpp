@@ -235,6 +235,10 @@ void SettingsStage::drawAudioAndChartSettings(App &app) {
   const auto tr = st.settings.texts();
   ImGui::Separator();
   ImGui::TextDisabled("%s", tr(TextId::Judgment));
+  ImGui::TextUnformatted(tr(TextId::PreferClosestTap));
+  ImGui::TextWrapped("%s", tr(TextId::PreferClosestTapHint));
+  toggle(app, "preferClosestTapInLane",
+         st.settings.gameOptions.preferClosestTapInLane);
   ImGui::TextUnformatted(tr(TextId::PreferBottom));
   ImGui::TextWrapped("%s", tr(TextId::PreferBottomHint));
   toggle(app, "preferBottomInOverlap",

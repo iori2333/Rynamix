@@ -207,6 +207,50 @@ int main() try {
                  dnx::Judgment::Perfect,
          "manual input preserves both pending side Auto judgments");
 
+  const float tapInterval = (state.windows.perfect + state.windows.good) / 2;
+  state.chart.notes = {
+      {1, dnx::NoteType::Tap, 1, 2, 1, -1},
+      {2, dnx::NoteType::Tap, 1 + tapInterval, 2, 1, -1},
+      {3, dnx::NoteType::Tap, 1 + 2 * tapInterval, 2, 1, -1},
+      {4, dnx::NoteType::Tap, 1 + 3 * tapInterval, 2, 1, -1}};
+  app.setStage(1);
+  app.seekBars(1);
+  state.playing = true;
+  for (std::size_t i = 1; i < state.chart.notes.size(); ++i) {
+    state.nowBars = state.chart.notes[i].time;
+    manualTap.common.timestamp = SDL_GetTicksNS();
+    manualRelease.common.timestamp = manualTap.common.timestamp;
+    SDL_PushEvent(&manualTap);
+    SDL_PushEvent(&manualRelease);
+    app.runFor(0);
+    const auto taps = run.track(dnx::NoteSide::Center);
+    expect(taps[i].result == dnx::Judgment::Perfect,
+           "a missed repeated Tap cannot capture a later on-time press");
+    if (i == 1) {
+      expect(!taps.front().result, "the earlier Tap stays pending until expiry");
+    }
+    if (i + 1 < taps.size()) {
+      expect(!taps[i + 1].result,
+             "the press leaves the next timestamp available");
+    }
+  }
+  expect(run.track(dnx::NoteSide::Center).front().result == dnx::Judgment::Miss,
+         "the skipped Tap expires through the normal miss window");
+
+  options.preferClosestTapInLane = false;
+  app.setStage(1);
+  app.seekBars(1 + (state.windows.perfect + tapInterval) / 2);
+  state.playing = true;
+  manualTap.common.timestamp = SDL_GetTicksNS();
+  manualRelease.common.timestamp = manualTap.common.timestamp;
+  SDL_PushEvent(&manualTap);
+  SDL_PushEvent(&manualRelease);
+  app.runFor(0);
+  const auto orderedTaps = run.track(dnx::NoteSide::Center);
+  expect(orderedTaps[0].result == dnx::Judgment::Good && !orderedTaps[1].result,
+         "turning off Tap priority allows the older Tap to take the press");
+  options.preferClosestTapInLane = true;
+
   state.settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   state.chart.notes.clear();
   state.chart.leftRegion = dnx::RegionType::None;
