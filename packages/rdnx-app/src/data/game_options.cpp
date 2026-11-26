@@ -65,7 +65,7 @@ void from_json(const nlohmann::json &data, GameOptions &options) {
   options.backgroundDisplay = parseBackgroundDisplay(
       data.value("backgroundDisplay", std::string("bga")));
   options.autoplay.mode =
-      parseAutoMode(data.value("autoMode", std::string("full")));
+      parseAutoMode(data.value("autoMode", std::string("off")));
   options.judgeMode = data.value("judgeMode", JudgeMode::Default);
   options.preferClosestTapInLane = data.value("preferClosestTapInLane", true);
   options.preferBottomInOverlap =

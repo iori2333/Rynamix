@@ -21,8 +21,11 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   legacy.erase("preferBottomInOverlap");
   legacy.erase("judgeMode");
   legacy.erase("accel");
+  legacy.erase("autoMode");
   legacy.erase("characterHealth");
   const auto defaults = legacy.get<GameOptions>();
+  expect(defaults.autoplay.mode == AutoMode::Off,
+         "settings without an Auto choice start in manual mode");
   expect(!defaults.preferBottomInOverlap,
          "missing overlap preference defaults to off");
   expect(defaults.judgeMode == JudgeMode::Default,
@@ -44,7 +47,8 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
     });
   };
   expect(!bleedHighlighted(), "the first Bleed option uses the neutral palette");
-  app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
+  expect(app.state().settings.gameOptions.autoplay.mode == AutoMode::Off,
+         "new settings start with Auto off");
   expect(app.state().settings.gameOptions.characterHealth,
          "character health starts enabled");
   click(app, 580, 483, true);
@@ -121,6 +125,12 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   click(reopened, 580, 483);
   expect(ViewerSettings::load(settingsFile).gameOptions.characterHealth,
          "Character cycles back to ON and saves");
+  reopened.openSettings();
+  reopened.runFor(0);
+  click(reopened, 1135, 654);
+  expect(ViewerSettings::load(settingsFile).gameOptions.autoplay.mode ==
+             AutoMode::Off,
+         "resetting settings turns Auto off");
   reopened.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("game option autosave and application restart checks passed");

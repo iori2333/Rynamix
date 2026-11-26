@@ -79,7 +79,8 @@ int main() try {
   chart.notesLeft = {{3, NoteType::Chain, 1, 2, 1, -1}};
   chart.notesRight = {{4, NoteType::Tap, 1, 2, 1, -1}};
   JudgmentRun run;
-  run.reset(chart, JudgeWindows::forLevel(LevelName::Hard), {});
+  run.reset(chart, JudgeWindows::forLevel(LevelName::Hard),
+            {AutoMode::FullAuto});
   const auto chord = run.advance(1);
   expect(chord.size() == 3,
          "new judgment events include simultaneous notes across all tracks");

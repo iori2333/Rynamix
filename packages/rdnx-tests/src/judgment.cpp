@@ -113,7 +113,7 @@ int main() try {
   chart.notesRight = {{20, NoteType::Tap, 1.1f, 2, 1, -1}};
   const auto windows = JudgeWindows::forLevel(LevelName::Hard);
   JudgmentRun full;
-  full.reset(chart, windows, {});
+  full.reset(chart, windows, {AutoMode::FullAuto});
   full.advance(4);
   expect(full.score().total == 6 && full.score().perfect == 6 &&
              full.combo() == 6,
@@ -206,7 +206,7 @@ int main() try {
   oneFrame.advance(4);
   sameRun(oneFrame, manyFrames);
   chart.leftRegion = chart.rightRegion = RegionType::None;
-  full.reset(chart, windows, {});
+  full.reset(chart, windows, {AutoMode::FullAuto});
   full.advance(4);
   expect(full.score().total == 3 && !full.track(NoteSide::Left)[0].result,
          "inactive regions do not create judgments");

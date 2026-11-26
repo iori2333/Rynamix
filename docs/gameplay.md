@@ -22,7 +22,7 @@ Hold 的判定区可由任意触点继续维持。异侧多押提示为同时到
 | Normal | 0.0390625 | 0.125 | 0.15625 |
 | Hard / Mega / Giga | 0.0390625 | 0.1015625 | 0.15625 |
 
-上表是基础值。正常播放速度下，DEFAULT 的单侧窗口为 `基础值 × 240 / clamp(BPM, 120, 160)` 秒。FIXED 始终使用相应难度在 160 BPM 的时间窗。STRICT 固定为 ±40／±110／±160 毫秒。Miss 外沿用于限制可参与判定的时间范围，超出 Good 窗口的命中结果为 Miss。
+上表是基础值。正常播放速度下，Default 的单侧窗口为 `基础值 × 240 / clamp(BPM, 120, 160)` 秒。Fixed 始终使用相应难度在 160 BPM 的时间窗。Strict 固定为 ±40／±110／±160 毫秒。Miss 外沿用于限制可参与判定的时间范围，超出 Good 窗口的命中结果为 Miss。
 
 判定使用触点的事件时间。“同轨 Tap 就近判定”默认开启。同一次点击覆盖同轨多个时刻的 Tap 时，优先命中时序最接近的一组。关闭该选项后，按谱面顺序检查这些 Tap。
 
@@ -52,11 +52,11 @@ Perfect 和 Good 都延续连击，Miss 会断连。全 Perfect 且不断连为 
 
 ## 游玩选项
 
-- **BACKGROUND** 可选择视频、封面或关闭背景。 [BGA 播放](bga.md)
-- **MIRROR** 镜像谱面，**NARROW** 可将音符宽度缩至 75% 或 50%，**ACCEL** 切换加速下落。
-- **BLEED** 启用血量。基础上限为 10,000，Perfect 回 20，Good 回 10，Miss 扣 500。开局满血，归零判定失败。
-- **CHARACTER** 默认开启，允许所选人物调整 Bleed 的血量上限和各类判定变动值。 [角色效果](decorations.md#角色效果)
-- **AUTO** 按 OFF → FULL → L → R → LR 循环。L、R、LR 只自动判对应侧轨，FULL 自动判全部区域。
+- **Background** 可选择视频、封面或关闭背景。 [BGA 播放](bga.md)
+- **Mirror** 镜像谱面，**Narrow** 可将音符宽度缩至 75% 或 50%，**Accel** 切换加速下落。
+- **Bleed** 启用血量。基础上限为 10,000，Perfect 回 20，Good 回 10，Miss 扣 500。开局满血，归零判定失败。
+- **Character** 默认开启，允许所选人物调整 Bleed 的血量上限和各类判定变动值。 [角色效果](decorations.md#角色效果)
+- **Auto** 默认为 Off，按 Off → Full Auto → L Auto → R Auto → LR Auto 循环。L Auto、R Auto、LR Auto 只自动判对应侧轨，Full Auto 自动判全部区域。
 
 ## 回放
 

@@ -54,15 +54,13 @@ float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
           ? tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow)))
           : std::string{};
   const auto judgeMode = state.tutorial ? JudgeMode::Default : options.judgeMode;
-  const char *judgeLabel = judgeMode == JudgeMode::Fixed ? tr(TextId::ModeFixed)
-                           : judgeMode == JudgeMode::Strict
-                               ? tr(TextId::ModeStrict)
-                               : "";
+  const char *judgeLabel =
+      judgeMode == JudgeMode::Default ? "" : tr(judgeModeText(judgeMode));
   std::array optionLabels{
-      TextLabel{!state.tutorial && options.mirror ? tr(TextId::ModeMirror) : "",
+      TextLabel{!state.tutorial && options.mirror ? tr(TextId::OptionMirror) : "",
                 muted},
       TextLabel{narrow, muted},
-      TextLabel{!state.tutorial && options.bleed ? tr(TextId::ModeBleed) : "",
+      TextLabel{!state.tutorial && options.bleed ? tr(TextId::OptionBleed) : "",
                 optionWarningAccent},
       TextLabel{judgeLabel, judgeModeAccent(judgeMode)},
   };

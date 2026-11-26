@@ -11,7 +11,7 @@ namespace dnx {
 enum class AutoMode { Off, LeftAuto, RightAuto, LeftRightAuto, FullAuto };
 AutoMode parseAutoMode(std::string_view name);
 struct AutoPlayOptions {
-  AutoMode mode = AutoMode::FullAuto;
+  AutoMode mode = AutoMode::Off;
 };
 struct NoteJudgment {
   std::optional<Judgment> result;
