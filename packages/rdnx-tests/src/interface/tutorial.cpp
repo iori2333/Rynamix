@@ -46,10 +46,10 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
          "the tutorial ignores Mirror and Narrow without changing its notes");
   expect(std::abs(state.audio.duration() - 71.262) < .01 &&
              !state.audio.isLooping() && state.playbackRate == 1,
-         "tutorial6 plays once at its original speed");
+         "the tutorial audio plays once at its original speed");
   expect(std::abs(audioSeconds(5, state.chart) - 10.49324) < .002 &&
              std::abs(audioSeconds(24, state.chart) - 50.14494) < .002,
-         "the first and later tutorial taps align with tutorial6 transients");
+         "the first and later tutorial taps align with the audio transients");
   app.runFor(0);
   for (const auto point :
        {SDL_Point{320, 180}, SDL_Point{640, 180}, SDL_Point{960, 180}}) {

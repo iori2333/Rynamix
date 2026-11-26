@@ -302,7 +302,7 @@ class PackTests(unittest.TestCase):
                 "endings/failed.json": b'{"texture":"title.png"}',
                 "endings/title.png": b"image", "bgm/result.ogg": b"result",
                 "bgm/unused.ogg": b"unused", "audio/hit.ogg": b"hit",
-                "bgm/tutorial6.ogg": b"tutorial music", "tutorial.json": b'{"mapId":"_map_tutorial"}',
+                "bgm/tutorial.ogg": b"tutorial music", "tutorial.json": b'{"mapId":"_map_tutorial"}',
                 "library.json": b'{"songs":[{"dir":"Test","name":"Test","defaultOrder":1}]}',
                 "songs/Test/song.json": b'{"id":"test","package":null}',
             }
@@ -311,14 +311,14 @@ class PackTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             manifest = Path(temporary) / "roots.json"
-            write_json(manifest, {"resources": ["res://data/endings/failed.json", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial6.ogg"]})
+            write_json(manifest, {"resources": ["res://data/endings/failed.json", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial.ogg"]})
             output = source / "v1"
             bundles = Path(temporary) / "bundles"
             prepare(source, output, manifest, bundles)
             self.assertEqual({name: (source / name).read_bytes() for name in payloads}, payloads)
             self.assertEqual((output / "images/endings/title.png").read_bytes(), b"image")
-            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg", "tutorial6.ogg"})
-            self.assertEqual((output / "audio/tutorial6.ogg").read_bytes(), b"tutorial music")
+            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg", "tutorial.ogg"})
+            self.assertEqual((output / "audio/tutorial.ogg").read_bytes(), b"tutorial music")
             self.assertEqual(json.loads((output / "data/tutorial.json").read_bytes()), {"mapId": "_map_tutorial"})
             descriptor = json.loads((bundles / "unclassified/package.json").read_bytes())
             self.assertEqual(set(descriptor), {"id", "name", "author", "version", "songs"})

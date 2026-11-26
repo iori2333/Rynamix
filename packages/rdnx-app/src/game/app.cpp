@@ -22,7 +22,7 @@
 namespace dnx {
 
 namespace {
-const auto tutorialAudio = gameAssets / "audio/tutorial6.ogg";
+const auto tutorialAudio = gameAssets / "audio/tutorial.ogg";
 
 int normalizedChartIndex(const SongEntry &song, int index) {
   return index >= 0 && index < static_cast<int>(song.charts.size()) ? index : 0;
