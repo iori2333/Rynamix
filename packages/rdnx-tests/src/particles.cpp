@@ -40,12 +40,21 @@ int main() try {
          "renderer initializes");
   {
     auto texture = renderer.loadImage(
-        ResourceId("images/hud/_mp_note_effect_particle.png"));
+        ResourceId("images/hud/notes/_mp_note_effect_particle.png"));
     SDL_SetTextureBlendMode(texture.tex, SDL_BLENDMODE_ADD);
-    const auto profiles = readJson(ResourceId("data/hud/effects.json"));
-    for (const auto name : {"piano", "pad", "mixer", "pianoHold", "padHold",
-                            "pianoGood", "padGood"}) {
-      auto hot = ParticleProfile::read(profiles.at(name));
+    const ResourceId root("data/hud/hit");
+    std::vector<ParticleProfile> profiles;
+    for (const auto file : {"perfect.json", "good.json", "hold.json", "mixer.json"}) {
+      const auto data = readJson(root / file);
+      const auto base = ParticleProfile::read(data);
+      profiles.push_back(base);
+      if (const auto pad = data.find("pad"); pad != data.end()) {
+        profiles.push_back(base);
+        profiles.back().readTransform(*pad);
+      }
+    }
+    for (const auto &base : profiles) {
+      auto hot = base;
       const auto frame = [&](ParticleProfile &profile, float age,
                              unsigned baseSeed) {
         renderer.beginFrame(Color::rgb(7, 13, 19));
@@ -60,7 +69,7 @@ int main() try {
       for (const unsigned seed :
            {0u, 104729u, std::numeric_limits<unsigned>::max() - 7}) {
         for (const float progress : {.6f, .15f, .6f, 0.f}) {
-          auto cold = ParticleProfile::read(profiles.at(name));
+          auto cold = base;
           expect(frame(hot, hot.maxLife * progress, seed) ==
                      frame(cold, cold.maxLife * progress, seed),
                  "cached particles match fresh profiles when paused, seeking "
@@ -74,7 +83,7 @@ int main() try {
         hot.draw(renderer, texture, hot.maxLife + 1, seed, {0, 0}, {1, 1});
       }
       renderer.endFrame();
-      auto cold = ParticleProfile::read(profiles.at(name));
+      auto cold = base;
       expect(frame(hot, hot.maxLife * .35f, 17) ==
                  frame(cold, cold.maxLife * .35f, 17),
              "particles regenerate exactly after cache eviction");

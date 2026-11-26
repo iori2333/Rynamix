@@ -18,12 +18,11 @@ public:
             std::span<const std::uint8_t> highlights) const;
 
 private:
-  std::array<Texture, 3> tap_;
-  std::array<Texture, 3> tapChord_;
-  std::array<Texture, 4> chain_;
-  std::array<Texture, 9> hold_;
-  std::array<Texture, 5> holdChord_;
-  Texture holdPattern_;
-  Texture holdChordFill_;
+  struct NoteStrip {
+    Texture left, body, right;
+  };
+  NoteStrip tap_, tapChord_, chain_, holdHead_, holdTail_, holdChordHead_;
+  std::array<Texture, 2> holdRails_, holdChordRails_;
+  Texture chainEmblem_, holdPattern_, holdChordFill_;
 };
 } // namespace dnx

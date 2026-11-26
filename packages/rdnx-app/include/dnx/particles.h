@@ -38,6 +38,7 @@ struct ParticleProfile {
   ParticleCurve sizeCurve;
   float dampen = 0, emission = 0, maxLife = 0;
   static ParticleProfile read(const nlohmann::json &data);
+  void readTransform(const nlohmann::json &data);
   void draw(Renderer &renderer, const Texture &texture, float age,
             unsigned seed, Point root, Point rootScale,
             float sizeScale = 1) const;

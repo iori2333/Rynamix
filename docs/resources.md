@@ -7,7 +7,7 @@
 ```text
 assets/v1/
   audio/                  公共音乐和音效
-  data/                   布局、教程与动画数据
+  data/                   HUD 布局、教程与动画数据
   fonts/                  界面和游玩字体
   images/
     hud/                  音符、HUD、光效与评级图像
@@ -23,6 +23,48 @@ assets/v1/
 `assets/v1/` 保存游戏公共资源与内置曲包，`bundles/` 保存本机外部曲包。两个目录的内容由本地素材提供。 [素材工具](../tools/README.md) · [音乐包格式](music-packages.md)
 
 图标从 `images/icons/` 的 SVG 加载。替换图标时保留文件名，使用合适的 `viewBox` 和透明背景。界面从白色图形生成纹理并按控件状态着色。替换后重新启动游戏，使用归档的构建还需重新打包。
+
+### HUD 贴图目录
+
+以下路径相对于 `images/hud/`。主题替换时保留子目录、文件名和透明通道。PNG 的分辨率可以自行选择，画面中的接缝和相对锚点需要对齐。
+
+| 子目录 | 内容 |
+| --- | --- |
+| `notes/tap/`、`notes/chain/`、`notes/hold/` | 各类音符部件及同类多押变体 |
+| `notes/` | 击打闪光和粒子贴图 |
+| `layout/piano/`、`layout/side/` | 底轨和侧轨的判定线部件 |
+| `layout/` | Mixer 滑块 |
+| `layout/progress/` | 进度条中段和头部 |
+| `grade/` | 评级徽章和徽章光效 |
+
+### 判定线与进度条贴图
+
+| 子目录 | 文件名 | 绘制规则 |
+| --- | --- | --- |
+| `layout/piano/` | `judgment-piano-{start,body,end}.png` | 分别用于底部判定线的左端、中段和右端。端部按线条厚度等比缩放，中段沿水平方向拉伸。 |
+| `layout/side/` | `judgment-side-{start,body,end}.png` | 以水平 PNG 制作，运行时旋转为侧轨。`start` 位于靠近底轨的一端，PNG 上侧朝向游玩区域。两侧共用贴图并镜像。 |
+| `layout/progress/` | `progress-body.png`、`progress-head.png` | 中段沿已完成长度拉伸。头部随进度移动，头部左缘与中段衔接。 |
+
+判定线和进度条的 `body` 可用窄截面贴图。侧轨在底部判定线核心的上缘截止，替换底部贴图时按默认素材的相对位置对齐该上缘。
+
+### 音符与 Mixer 滑块贴图
+
+`note-tap-*`、`note-chain-*` 和 `note-hold-*` 分别位于 `notes/tap/`、`notes/chain/` 和 `notes/hold/`。`mixer-slider.png` 位于 `layout/`。
+
+音符 PNG 按底轨朝向制作，左右为音符宽度方向，Hold 的尾部在头部上方。侧轨使用同一套贴图并由游戏旋转或镜像。用默认素材作为对齐参考，保留接缝和透明留边。
+
+| 文件名 | 拼接规则 |
+| --- | --- |
+| `note-tap-{left,body,right}.png` | 中段沿音符宽度拉伸，与左右端拼接。 |
+| `note-chain-{left,body,right}.png` | 中段沿音符宽度拉伸，与左右端拼接。 |
+| `note-chain-emblem.png` | 居中覆盖 Chain。开启中间图案时中段在图案两侧分别拉伸，关闭时中段贯穿两端。 |
+| `note-hold-head-{left,body,right}.png` | 头部以判定端为中心，中段沿宽度拉伸。 |
+| `note-hold-tail-{left,body,right}.png` | 中段沿宽度拉伸。尾端锚点沿用默认贴图中的相对位置。 |
+| `note-hold-rail-{left,right}.png` | 沿长条长度拉伸，连接头尾两端。 |
+| `note-hold-pattern.png` | 横向铺满内部填充区，纵向重复平铺，上下边缘需无缝衔接。 |
+| `note-tap-{left,body,right}-chord.png`、`note-hold-head-{left,body,right}-chord.png` | 异侧多押时替换 Tap 或 Hold 头部，接缝和锚点与对应的普通部件对齐。 |
+| `note-hold-rail-{left,right}-chord.png`、`note-hold-fill-chord.png` | 在靠近头部的区域替换侧边和填充，高亮沿长条方向淡出，与普通侧边及填充衔接。 |
+| `mixer-slider.png` | 游戏按默认贴图中的相对边界切分本体与外围光晕，两层分别绘制。替换时对照默认贴图对齐本体边界，左侧滑块由游戏镜像。 |
 
 ## 生成 resources.rpak
 

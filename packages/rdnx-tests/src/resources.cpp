@@ -48,7 +48,7 @@ int main() try {
   checkStreams(id);
   bool absent = false;
   try {
-    (void)vfs.read(ResourceId("layout.json"));
+    (void)vfs.read(ResourceId("data/hud/layout.json"));
   } catch (const std::runtime_error &) {
     absent = true;
   }

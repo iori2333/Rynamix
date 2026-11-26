@@ -1,15 +1,12 @@
 #include "dnx/gameplay_hud.h"
 #include "dnx/app_state.h"
-#include "dnx/judgment_line.h"
 #include "dnx/resources.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
-#include <array>
 #include <cfloat>
 #include <cstdint>
 #include <format>
-#include <span>
 
 namespace dnx {
 namespace {
@@ -73,61 +70,19 @@ void hudGradient(ImDrawList &draw, const Canvas &canvas, float left,
     }
   }
 }
-void drawSongProgress(ImDrawList &draw, const Canvas &canvas, float progress,
-                      float pianoLineHeight) {
+void drawSongProgress(ImDrawList &draw, const Canvas &canvas, const Texture &body,
+                      const Texture &head, float progress, float pianoLineHeight) {
   constexpr float width = 1280;
-  constexpr float coreHeight = 3;
-  constexpr SDL_FColor core{229 / 255.f, 249 / 255.f, 1, 1};
-  constexpr auto glow = std::span{judgment_line::piano}.last<4>();
-  const auto glowY = [&](float at) {
-    return coreHeight + (at - glow.front().position) * pianoLineHeight;
-  };
-  struct HeadStop {
-    float x;
-    int intensity;
-  };
-  constexpr std::array head{HeadStop{-8, 255}, HeadStop{-4, 235},
-                            HeadStop{0, 158},  HeadStop{6, 65},
-                            HeadStop{12, 14},  HeadStop{15, 0}};
-  const float end = width * progress;
-  const float bodyEnd = end + head.front().x;
-
-  const auto vertexColor = [](SDL_FColor tint, int intensity) {
-    return ImGui::ColorConvertFloat4ToU32(
-        {tint.r, tint.g, tint.b, tint.a * intensity / 255.f});
-  };
-  const auto band = [&](float top, float bottom, SDL_FColor upper,
-                        SDL_FColor lower) {
-    if (bodyEnd > 0) {
-      const auto upperColor = vertexColor(upper, 255);
-      const auto lowerColor = vertexColor(lower, 255);
-      draw.AddRectFilledMultiColor(canvas.position(0, top),
-                                   canvas.position(bodyEnd, bottom), upperColor,
-                                   upperColor, lowerColor, lowerColor);
-    }
-    for (std::size_t j = 1; j < head.size(); ++j) {
-      const auto &left = head[j - 1];
-      const auto &right = head[j];
-      draw.AddRectFilledMultiColor(canvas.position(end + left.x, top),
-                                   canvas.position(end + right.x, bottom),
-                                   vertexColor(upper, left.intensity),
-                                   vertexColor(upper, right.intensity),
-                                   vertexColor(lower, right.intensity),
-                                   vertexColor(lower, left.intensity));
-    }
-  };
-
-  draw.PushClipRect(canvas.origin,
-                    canvas.position(width, glowY(glow.back().position)), true);
-  band(0, coreHeight, core, core);
-  float top = coreHeight;
-  auto upper = core;
-  for (const auto &stop : glow.subspan<1>()) {
-    const float bottom = glowY(stop.position);
-    band(top, bottom, upper, stop.color);
-    top = bottom;
-    upper = stop.color;
+  constexpr float headBefore = 8, headAfter = 15;
+  const float height = 3 + .415f * pianoLineHeight;
+  const float tip = width * progress;
+  const float bodyEnd = tip - headBefore;
+  draw.PushClipRect(canvas.origin, canvas.position(width, height), true);
+  if (bodyEnd > 0) {
+    draw.AddImage(texture(body), canvas.origin, canvas.position(bodyEnd, height));
   }
+  draw.AddImage(texture(head), canvas.position(bodyEnd, 0),
+                canvas.position(tip + headAfter, height));
   draw.PopClipRect();
 }
 const char *tutorialHint(double bars) {
@@ -157,39 +112,32 @@ const char *tutorialHint(double bars) {
 
 } // namespace
 void GameplayHud::load(Renderer &renderer) {
-  for (std::size_t i = 0; i < digits_.size(); ++i) {
-    digits_[i] = renderer.loadImage(gameAssets / "images/hud" /
-                                    std::format("numbers_{}.png", i));
-  }
+  const auto root = gameAssets / "images/hud";
+  progressBody_ = renderer.loadImage(root / "layout/progress/progress-body.png");
+  progressHead_ = renderer.loadImage(root / "layout/progress/progress-head.png");
 }
 void GameplayHud::number(ImDrawList &draw, const Layout &layout,
-                         std::string_view root, const std::string &value,
-                         float edgeX, Alignment alignment) const {
+                         std::string_view value, float edgeX,
+                         Alignment alignment) const {
   constexpr float worldToCanvas = 720.f / 1080;
-  const float originalY = layout.node(root).worldY;
-  const auto &edgeNode = layout.node(std::format(
-      "{}/{}", root, alignment == Alignment::Right ? 0 : value.size() - 1));
-  const auto &edgeSprite = edgeNode.sprite.value();
-  const float edgeWidth = edgeSprite.size.x * edgeNode.scaleX * worldToCanvas;
-  const float originalEdge =
-      (edgeNode.worldX + 960) * worldToCanvas +
-      edgeWidth * (alignment == Alignment::Right ? 1 - edgeSprite.pivot.x
-                                                 : -edgeSprite.pivot.x);
-  const float offsetX = edgeX - originalEdge;
-  for (std::size_t i = 0; i < value.size(); ++i) {
-    const auto &node = layout.node(std::format("{}/{}", root, i));
-    const auto &sprite = node.sprite.value();
-    const float width = sprite.size.x * node.scaleX * worldToCanvas;
-    const float height = sprite.size.y * node.scaleY * worldToCanvas;
-    const float x =
-        (node.worldX + 960) * worldToCanvas - width * sprite.pivot.x + offsetX;
-    const float y = 48 - (node.worldY - originalY) * worldToCanvas -
-                    height * (1 - sprite.pivot.y);
-    const auto color = ImGui::ColorConvertFloat4ToU32(
-        {sprite.color[0], sprite.color[1], sprite.color[2], sprite.color[3]});
-    const auto &digit = digits_[value[value.size() - i - 1] - '0'];
-    draw.AddImage(texture(digit), ui::position(x, y),
-                  ui::position(x + width, y + height), {0, 0}, {1, 1}, color);
+  const float width = layout.digitSize.x * worldToCanvas;
+  const float height = layout.digitSize.y * worldToCanvas;
+  const float spacing = layout.digitSpacing * worldToCanvas;
+  // Size the glyph inside the existing cell and keep its original right inset.
+  const float fontSize = height * .98f;
+  const auto zero = ui::textBounds("0", fontSize, ui::titleFont);
+  const float y = 48 - height * .03f - (zero.top + zero.bottom) / 2;
+  const float digitRight = width * .73f;
+  float x = edgeX + (alignment == Alignment::Right
+                         ? -width
+                         : spacing * (static_cast<float>(value.size()) - 1));
+  for (auto i = value.rbegin(); i != value.rend(); ++i) {
+    const std::string_view digit(&*i, 1);
+    const auto bounds = ui::textBounds(digit, fontSize, ui::titleFont);
+    draw.AddText(ui::titleFont, ui::unit(fontSize),
+                 ui::position(x + digitRight - bounds.right, y), IM_COL32_WHITE,
+                 digit.data(), digit.data() + digit.size());
+    x -= spacing;
   }
 }
 void GameplayHud::update(bool paused, double dt) {
@@ -211,14 +159,12 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                 {210 / 255.f, 24 / 255.f, 38 / 255.f, 96 / 255.f},
                 std::min(64.f, 640 - halfWidth));
   }
-  const float sideLine = st.layout.node("Region_Pad/_mp_region_line").worldX;
+  const float sideLine = st.layout.sideLine.center.x;
   constexpr float sideGap = 32;
   number(draw, st.layout,
-         "MapPlayer/Grade/GradeLeft/ScoreMeter/Wrap/NumberView",
          std::to_string(score.value()), (960 - sideLine) * 720 / 1080 + sideGap,
          Alignment::Left);
   number(draw, st.layout,
-         "MapPlayer/Grade/GradeRight/ComboMeter/outerWarp/warp",
          std::to_string(combo), (960 + sideLine) * 720 / 1080 - sideGap,
          Alignment::Right);
   const double duration = st.audio.isLoaded()
@@ -229,9 +175,8 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                                    audioSeconds(st.nowBars, st.chart) / duration,
                                    0.0, 1.0))
                              : 0;
-  const auto &pianoLine =
-      st.layout.node("MapPlayer/Center/Region_Piano/_mp_region_line");
-  const float footerTop = (540 - pianoLine.worldY) * 720 / 1080;
+  const auto &pianoLine = st.layout.pianoLine;
+  const float footerTop = (540 - pianoLine.center.y) * 720 / 1080;
   const float footerCenter = (footerTop + 720) / 2;
   constexpr float footerMargin = 24;
   constexpr float rightEdge = 1280 - footerMargin;
@@ -266,8 +211,9 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                        IM_COL32(0, 0, 0, static_cast<int>(145 * pauseOpacity)));
   }
   const float pianoLineHeight =
-      pianoLine.sprite.value().size.y * pianoLine.scaleY * 720 / 1080;
-  drawSongProgress(draw, canvas, progress, pianoLineHeight);
+      pianoLine.size.y * 720 / 1080;
+  drawSongProgress(draw, canvas, progressBody_, progressHead_, progress,
+                   pianoLineHeight);
   const float height = ui::target(80);
   const float centerY = 8 + height / (2 * ui::unit(1));
   const float iconRadius = ui::unit(23);

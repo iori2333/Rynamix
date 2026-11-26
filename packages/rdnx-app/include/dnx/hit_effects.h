@@ -22,6 +22,7 @@ public:
 private:
   std::array<Texture, 3> flashes_;
   Texture mixerFlash_, particle_;
-  std::array<ParticleProfile, 7> particles_;
+  std::array<ParticleProfile, 2> perfect_, good_, hold_;
+  ParticleProfile mixer_;
 };
 } // namespace dnx

@@ -39,32 +39,31 @@ void sprite(Renderer &renderer, const Texture &texture, Point origin,
 }
 } // namespace
 void NoteRenderer::load(Renderer &renderer, bool chordCue) {
-  const auto root = gameAssets / "images/hud";
-  const auto load = [&](std::string_view name) {
-    return renderer.loadImage(root / name);
+  const auto root = gameAssets / "images/hud/notes";
+  const auto tap = root / "tap", chain = root / "chain", hold = root / "hold";
+  const auto loadStrip = [&](const ResourceId &folder, std::string_view prefix,
+                             std::string_view suffix = "") {
+    const auto load = [&](std::string_view part) {
+      return renderer.loadImage(folder / std::format("{}-{}{}.png", prefix, part, suffix));
+    };
+    return NoteStrip{load("left"), load("body"), load("right")};
   };
   if (!holdPattern_.valid()) {
-    holdPattern_ = load("_mp_notes_hold_pattern.png");
-    tap_[0] = load("_mp_noteN_l.png");
-    tap_[1] = load("_mp_noteN_m.png");
-    tap_[2] = load("_mp_noteN_r.png");
-    chain_[0] = load("_mp_noteC_l.png");
-    chain_[1] = load("_mp_noteC_lm.png");
-    chain_[2] = load("_mp_noteC_c.png");
-    chain_[3] = load("_mp_noteC_r.png");
-    for (int i : {0, 1, 2, 3, 5, 6, 7, 8}) {
-      hold_[i] = load(std::format("_mp_noteH_{}.png", i + 1));
-    }
+    holdPattern_ = renderer.loadImage(hold / "note-hold-pattern.png");
+    tap_ = loadStrip(tap, "note-tap");
+    chain_ = loadStrip(chain, "note-chain");
+    chainEmblem_ = renderer.loadImage(chain / "note-chain-emblem.png");
+    holdHead_ = loadStrip(hold, "note-hold-head");
+    holdTail_ = loadStrip(hold, "note-hold-tail");
+    holdRails_ = {renderer.loadImage(hold / "note-hold-rail-left.png"),
+                  renderer.loadImage(hold / "note-hold-rail-right.png")};
   }
   if (chordCue && !holdChordFill_.valid()) {
-    tapChord_[0] = load("_mp_noteN_l_chord.png");
-    tapChord_[1] = load("_mp_noteN_m_chord.png");
-    tapChord_[2] = load("_mp_noteN_r_chord.png");
-    constexpr std::array chordParts{1, 2, 3, 4, 6};
-    for (std::size_t i = 0; i < chordParts.size(); ++i) {
-      holdChord_[i] = load(std::format("_mp_noteH_{}_chord.png", chordParts[i]));
-    }
-    holdChordFill_ = load("_mp_notes_hold_chord_fill.png");
+    tapChord_ = loadStrip(tap, "note-tap", "-chord");
+    holdChordHead_ = loadStrip(hold, "note-hold-head", "-chord");
+    holdChordRails_ = {renderer.loadImage(hold / "note-hold-rail-left-chord.png"),
+                       renderer.loadImage(hold / "note-hold-rail-right-chord.png")};
+    holdChordFill_ = renderer.loadImage(hold / "note-hold-fill-chord.png");
   }
 }
 void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
@@ -79,10 +78,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
   }
   const bool center = side == NoteSide::Center;
   const bool hold = layer == NoteLayer::Hold;
-  const auto prefab =
-      center ? (hold ? "PianoNoteHold/FrontNote" : "PianoNoteNormal")
-             : (hold ? "PadHoldNote/FrontNote" : "PadNormalNote");
-  auto movement = layout.movement(prefab);
+  auto movement = center ? layout.pianoMovement() : layout.sideMovement(hold);
   // CMP_RegionPad.setNoteList replaces the serialized speeds at runtime.
   movement.enterSpeed = movement.exitSpeed = 2.f * dropSpeed;
   movement.accel = accel;
@@ -197,33 +193,34 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
                remaining);
         }
       };
-      drawRail(hold_[3], holdChord_[3], 0);
-      drawRail(hold_[5], holdChord_[4], width - 37.f);
-      draw(hold_[6], 0, distance, 37, 57, .7f);
-      draw(hold_[7], 37, distance, width - 74.f, 57, .7f);
-      draw(hold_[8], width - 37.f, distance, 37, 57, .7f);
-      draw(highlighted ? holdChord_[0] : hold_[0], 0, 0, 37, 56);
-      draw(highlighted ? holdChord_[1] : hold_[1], 37, 0, width - 74.f, 56);
-      draw(highlighted ? holdChord_[2] : hold_[2], width - 37.f, 0, 37, 56);
+      drawRail(holdRails_[0], holdChordRails_[0], 0);
+      drawRail(holdRails_[1], holdChordRails_[1], width - 37.f);
+      draw(holdTail_.left, 0, distance, 37, 57, .7f);
+      draw(holdTail_.body, 37, distance, width - 74.f, 57, .7f);
+      draw(holdTail_.right, width - 37.f, distance, 37, 57, .7f);
+      const auto &head = highlighted ? holdChordHead_ : holdHead_;
+      draw(head.left, 0, 0, 37, 56);
+      draw(head.body, 37, 0, width - 74.f, 56);
+      draw(head.right, width - 37.f, 0, 37, 56);
     } else if (note.type == NoteType::Chain) {
       const float cap = chainCenterPattern ? 20.f : std::min(20.f, width * .5f);
-      draw(chain_[0], 0, 0, cap, 33);
+      draw(chain_.left, 0, 0, cap, 33);
       if (chainCenterPattern) {
         const float half = width * .5f;
-        draw(chain_[1], cap, 0, half - 60.f, 33);
-        draw(chain_[1], half + 40.f, 0, half - 60.f, 33);
+        draw(chain_.body, cap, 0, half - 60.f, 33);
+        draw(chain_.body, half + 40.f, 0, half - 60.f, 33);
       } else if (width > 2 * cap) {
-        draw(chain_[1], cap, 0, width - 2 * cap, 33);
+        draw(chain_.body, cap, 0, width - 2 * cap, 33);
       }
-      draw(chain_[3], width - cap, 0, cap, 33);
+      draw(chain_.right, width - cap, 0, cap, 33);
       if (chainCenterPattern) {
-        draw(chain_[2], width * .5f - 40.f, 0, 80, 78);
+        draw(chainEmblem_, width * .5f - 40.f, 0, 80, 78);
       }
     } else {
       const auto &tap = highlighted ? tapChord_ : tap_;
-      draw(tap[0], 0, 0, 40, 48);
-      draw(tap[1], 40, 0, width - 80.f, 48);
-      draw(tap[2], width - 40.f, 0, 40, 48);
+      draw(tap.left, 0, 0, 40, 48);
+      draw(tap.body, 40, 0, width - 80.f, 48);
+      draw(tap.right, width - 40.f, 0, 40, 48);
     }
   }
 }

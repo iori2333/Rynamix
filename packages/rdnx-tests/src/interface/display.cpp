@@ -204,7 +204,7 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(bool(regularHold) && bool(chordHold), "Both Hold materials render");
   const float x =
       noteStart(hold.front(), NoteSide::Center, state.layout.pianoWidth());
-  const float y = state.layout.movement("PianoNoteHold/FrontNote").end.y;
+  const float y = state.layout.pianoMovement().end.y;
   const float scale = state.render.logicalH() / 1080.f;
   const auto blueAt = [&](SDL_Surface *surface, float dx, float worldY) {
     SDL_Color color{};
@@ -229,7 +229,7 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   const auto decorated = renderNotes(chain, NoteLayer::Regular, true);
   const auto flat = renderNotes(chain, NoteLayer::Regular, false);
   expect(bool(decorated) && bool(flat), "Both Chain styles render");
-  const float chainY = state.layout.movement("PianoNoteNormal").end.y;
+  const float chainY = state.layout.pianoMovement().end.y;
   expect(blueAt(decorated.get(), width * .5f, chainY + 26) > 0 &&
              blueAt(flat.get(), width * .5f, chainY + 26) == 0 &&
              blueAt(flat.get(), width * .5f, chainY) > 0,

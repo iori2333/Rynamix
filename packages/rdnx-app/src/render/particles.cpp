@@ -104,11 +104,9 @@ ParticleProfile ParticleProfile::read(const nlohmann::json &data) {
     p.velocity[index] = ParticleCurve::read(velocity.at(axis));
     p.limit[index] = ParticleCurve::read(limit.at(axis));
     p.shape[index] = data.at("ShapeModule").at("m_Scale").at(axis);
-    p.position[index] = data.at("position").at(axis);
-    p.quaternion[index] = data.at("rotation").at(axis);
     ++index;
   }
-  p.quaternion[3] = data.at("rotation").at("w");
+  p.readTransform(data);
   p.hasSizeCurve = data.at("SizeModule").at("enabled");
   p.sizeCurve = ParticleCurve::read(data.at("SizeModule").at("curve"));
   p.spin = ParticleCurve::read(data.at("RotationModule").at("curve"));
@@ -117,6 +115,13 @@ ParticleProfile ParticleProfile::read(const nlohmann::json &data) {
   }
   p.emission = data.at("EmissionModule").at("rateOverTime").at("scalar");
   return p;
+}
+void ParticleProfile::readTransform(const nlohmann::json &data) {
+  const auto &translation = data.at("position");
+  const auto &rotation = data.at("rotation");
+  position = {translation.at("x"), translation.at("y"), translation.at("z")};
+  quaternion = {rotation.at("x"), rotation.at("y"), rotation.at("z"),
+                rotation.at("w")};
 }
 const std::array<float, 9> &ParticleProfile::randomValues(unsigned seed) const {
   // Direct mapping bounds memory even on a long chart or arbitrary seeking.

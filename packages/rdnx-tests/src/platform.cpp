@@ -29,7 +29,7 @@ int main() try {
   expect(!platform::settingsFile().empty(),
          "platform provides a writable settings path");
   const auto image =
-      resources().read(gameAssets / "images/hud" / "_mp_ui_1.png");
+      resources().read(gameAssets / "images/hud/layout/mixer-slider.png");
   expect(image.size() > 8 && image[0] == 137 && image[1] == 80,
          "shared resources load through the platform interface");
   {

@@ -1,32 +1,39 @@
 #pragma once
+
 #include "dnx/note_geometry.h"
 #include "dnx/resources.h"
-#include <array>
-#include <optional>
-#include <string>
-#include <string_view>
-#include <unordered_map>
 
 namespace dnx {
-struct SpriteStyle {
-  std::string name;
-  Point size, pivot;
-  std::array<float, 4> color;
+struct FieldRect {
+  Point center;
+  Point size;
 };
-struct LayoutNode {
-  float worldX, worldY, scaleX, scaleY, rot;
-  std::optional<SpriteStyle> sprite;
+struct HitFlashLayout {
+  std::array<Point, 3> sizes;
+  std::array<float, 3> pianoYOffsets;
+  std::array<float, 3> padXOffsets;
+  float padYOffset;
+  Point mixerSize;
+  Point mixerPivot;
 };
+
 class Layout {
 public:
   void load(const ResourceId &file);
-  const LayoutNode &node(std::string_view path) const;
-  const NoteMovement &movement(std::string_view prefab) const;
   float pianoWidth() const { return pianoWidth_; }
+  NoteMovement pianoMovement() const;
+  NoteMovement sideMovement(bool hold) const;
+
+  FieldRect pianoLine, sideLine, beatGlow, bottomShade, sideShade;
+  float shadeOpacity;
+  Point mixerSliderSize;
+  Point digitSize;
+  float digitSpacing;
+  HitFlashLayout hitFlash;
 
 private:
-  std::unordered_map<std::string, LayoutNode> nodes_;
-  std::unordered_map<std::string, NoteMovement> movements_;
   float pianoWidth_ = 0;
+  Point pianoTravel_;
+  float sideExit_ = 0;
 };
 } // namespace dnx

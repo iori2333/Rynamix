@@ -42,7 +42,7 @@ int main() try {
     HitEffects effects;
     effects.load(renderer);
     Layout layout;
-    layout.load(ResourceId("data/layout.json"));
+    layout.load(ResourceId("data/hud/layout.json"));
     const std::array holdNotes{Note{0, NoteType::Hold, 1, 2, 1, 1},
                                Note{1, NoteType::Sub, 4, 2, 1, -1}};
     const std::array brokenHold{NoteJudgment{Judgment::Perfect, 1},

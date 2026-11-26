@@ -26,6 +26,7 @@ private:
   std::array<float, 2> sliderY_{};
   SideCueAnimation cueAnimation_;
   std::array<SideCue, 2> cues_;
+  std::array<Texture, 3> pianoLine_, sideLine_;
   Texture mixerSlider_;
 };
 } // namespace dnx

@@ -63,7 +63,7 @@ int main() try {
          "renderer initializes");
   {
     Layout layout;
-    layout.load(gameAssets / "data" / "layout.json");
+    layout.load(gameAssets / "data/hud/layout.json");
     NoteRenderer draw;
     draw.load(renderer);
     ViewerSettings settings;
@@ -73,8 +73,9 @@ int main() try {
     std::array<NoteJudgment, 2> judgments{};
     auto energy = [&](NoteSide side, double now, double rate = 1) {
       renderer.beginFrame(Color::rgb(0, 0, 0));
-      draw.draw(renderer, hold, side, layout, now, .0390625f, settings, 45,
-                judgments, NoteLayer::Hold, rate);
+      draw.draw(renderer, hold, side, layout, now, .0390625f,
+                normalizedDropSpeed(settings.scrollSpeed, 45), 45, judgments,
+                NoteLayer::Hold, rate, false, true, {});
       std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
           SDL_RenderReadPixels(renderer.handle(), nullptr), SDL_DestroySurface);
       double sum = 0;

@@ -13,7 +13,7 @@ StartupContent loadStartupContent(const ResourceId &index,
   StartupContent content;
   content.library = loadLibrary(index);
   loadMusicPackages(content.library, platform::discoverMusicPackages(packages));
-  content.layout.load(gameAssets / "data" / "layout.json");
+  content.layout.load(gameAssets / "data/hud/layout.json");
   return content;
 }
 

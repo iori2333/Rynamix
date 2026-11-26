@@ -1,7 +1,6 @@
 #pragma once
 #include "dnx/model.h"
 #include "dnx/render.h"
-#include <array>
 #include <string_view>
 struct ImDrawList;
 namespace dnx {
@@ -19,9 +18,9 @@ public:
 
 private:
   enum class Alignment { Left, Right };
-  void number(ImDrawList &draw, const Layout &layout, std::string_view root,
-              const std::string &value, float edgeX, Alignment alignment) const;
-  std::array<Texture, 10> digits_;
+  void number(ImDrawList &draw, const Layout &layout,
+              std::string_view value, float edgeX, Alignment alignment) const;
+  Texture progressBody_, progressHead_;
   float pauseProgress_ = 0;
 };
 } // namespace dnx

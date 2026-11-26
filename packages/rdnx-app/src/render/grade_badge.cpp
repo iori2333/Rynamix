@@ -9,22 +9,34 @@ void GradeBadge::load(Renderer &renderer, char grade) {
   if (grade == grade_) {
     return;
   }
-  static const auto profiles =
-      readJson(gameAssets / "data/hud" / "grade_effects.json");
-  const auto profile = profiles.find(std::string(1, grade));
-  if (profile == profiles.end()) {
-    grade_ = grade;
-    image_ = {};
-    textColor_ = Color::white();
-    return;
+  const auto root = gameAssets / "data/hud/grade";
+  if (grade == 'O') {
+    static const auto perfect = ParticleProfile::read(readJson(root / "O.json"));
+    glow_ = perfect;
+  } else {
+    static const auto common = readJson(root / "common.json");
+    const auto &palette = common.at("colors");
+    const auto tint = palette.find(std::string(1, grade));
+    if (tint == palette.end()) {
+      grade_ = grade;
+      image_ = {};
+      textColor_ = Color::white();
+      return;
+    }
+    static const auto profile = ParticleProfile::read(common);
+    glow_ = profile;
+    const auto color = [](const auto &rgb, float alpha) -> SDL_FColor {
+      return {rgb.at(0), rgb.at(1), rgb.at(2), alpha};
+    };
+    glow_.startColorMinimum = color(tint->at("min"), glow_.startColorMinimum.a);
+    glow_.startColor = color(tint->at("max"), glow_.startColor.a);
   }
-  image_ = renderer.loadImage(gameAssets / "images/hud" /
+  image_ = renderer.loadImage(gameAssets / "images/hud/grade" /
                               std::format("grade_{}.png", grade));
   if (!light_.valid()) {
-    light_ = renderer.loadImage(gameAssets / "images/hud" / "grade_light.png");
+    light_ = renderer.loadImage(gameAssets / "images/hud/grade/grade_light.png");
     SDL_SetTextureBlendMode(light_.tex, SDL_BLENDMODE_ADD);
   }
-  glow_ = ParticleProfile::read(*profile);
   const auto tint = glow_.startColor;
   const auto lower = glow_.randomStartColor ? glow_.startColorMinimum : tint;
   const auto channel = [](float low, float high) {

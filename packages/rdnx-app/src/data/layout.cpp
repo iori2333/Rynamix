@@ -2,55 +2,53 @@
 #include "dnx/json.h"
 
 namespace dnx {
+namespace {
+Point point(const nlohmann::json &data) { return {data.at(0), data.at(1)}; }
+
+FieldRect rect(const nlohmann::json &data) {
+  return {{data.at(0), data.at(1)}, {data.at(2), data.at(3)}};
+}
+} // namespace
+
 void Layout::load(const ResourceId &file) {
   const auto data = readJson(file);
-  nodes_.clear();
-  movements_.clear();
-  auto readNodes = [&](const auto &items) {
-    for (const auto &item : items) {
-      const auto &world = item.at("world");
-      const auto &scale = item.at("scale");
-      LayoutNode node{world.at(0), world.at(1),    scale.at(0),
-                      scale.at(1), item.at("rot"), {}};
-      if (item.contains("renderer")) {
-        const auto &sprite = item.at("renderer");
-        node.sprite = SpriteStyle{
-            sprite.at("sprite"),
-            {sprite.at("size").at(0), sprite.at("size").at(1)},
-            {sprite.at("pivot").at(0), sprite.at("pivot").at(1)},
-            sprite.at("color").template get<std::array<float, 4>>()};
-      }
-      nodes_.emplace(item.at("path").template get<std::string>(),
-                     std::move(node));
-    }
+  pianoWidth_ = data.at("pianoWidth");
+  pianoLine = rect(data.at("pianoLine"));
+  sideLine = rect(data.at("sideLine"));
+  beatGlow = rect(data.at("beatGlow"));
+  bottomShade = rect(data.at("bottomShade"));
+  sideShade = rect(data.at("sideShade"));
+  shadeOpacity = data.at("shadeOpacity");
+  mixerSliderSize = point(data.at("mixerSliderSize"));
+  const auto &digits = data.at("digits");
+  digitSize = point(digits.at("size"));
+  digitSpacing = digits.at("spacing");
+  pianoTravel_ = point(data.at("pianoTravel"));
+  sideExit_ = data.at("sideExit");
+
+  const auto &flash = data.at("hitFlash");
+  for (std::size_t i = 0; i < hitFlash.sizes.size(); ++i) {
+    hitFlash.sizes[i] = point(flash.at("sizes").at(i));
+  }
+  flash.at("pianoYOffsets").get_to(hitFlash.pianoYOffsets);
+  flash.at("padXOffsets").get_to(hitFlash.padXOffsets);
+  hitFlash.padYOffset = flash.at("padYOffset");
+  hitFlash.mixerSize = point(flash.at("mixerSize"));
+  hitFlash.mixerPivot = point(flash.at("mixerPivot"));
+}
+
+NoteMovement Layout::pianoMovement() const {
+  return {{0, pianoTravel_.x},
+          {0, pianoLine.center.y},
+          {0, pianoTravel_.y},
+          2.f,
+          1.5f};
+}
+
+NoteMovement Layout::sideMovement(bool hold) const {
+  const auto travel = [hold](float x) {
+    return hold ? Point{0, -x} : Point{x, 0};
   };
-  readNodes(data.at("scene").at("nodes"));
-  readNodes(data.at("prefabs").at("sharedassets3.assets").at("nodes"));
-  for (const auto &item : data.at("monobehaviours").at("level3")) {
-    if (item.at("class") == "CMP_RegionPiano") {
-      pianoWidth_ = item.at("fields").at("_WIDTH");
-    }
-  }
-  for (const auto &item :
-       data.at("monobehaviours").at("sharedassets3.assets")) {
-    if (item.at("class") != "CNoteMovement") {
-      continue;
-    }
-    const auto &fields = item.at("fields");
-    auto point = [&](const char *key) {
-      const auto &p = fields.at(key);
-      return Point{p.at("x"), p.at("y")};
-    };
-    movements_.emplace(
-        item.at("path").get<std::string>(),
-        NoteMovement{point("m_startLoc"), point("m_endLoc"), point("m_exitLoc"),
-                     fields.at("m_enterSpeed"), fields.at("m_exitSpeed")});
-  }
-}
-const LayoutNode &Layout::node(std::string_view path) const {
-  return nodes_.at(std::string(path));
-}
-const NoteMovement &Layout::movement(std::string_view path) const {
-  return movements_.at(std::string(path));
+  return {{0, 0}, travel(sideLine.center.x), travel(sideExit_), 1.79f, 1.5f};
 }
 } // namespace dnx

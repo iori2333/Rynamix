@@ -3,28 +3,33 @@
 #include "dnx/resources.h"
 #include <algorithm>
 #include <cmath>
-#include <format>
-#include <numbers>
-#include <random>
+#include <string_view>
+#include <utility>
 
 namespace dnx {
 void HitEffects::load(Renderer &renderer) {
   auto load = [&](const char *name) {
-    return renderer.loadImage(gameAssets / "images/hud" / name);
+    return renderer.loadImage(gameAssets / "images/hud/notes" / name);
   };
   flashes_[0] = load("_mp_noteEffect_P.png");
   flashes_[1] = load("_mp_noteEffect_G.png");
   flashes_[2] = load("_mp_noteEffect_M.png");
   mixerFlash_ = load("_mp_noteEffect_Mixer.png");
   particle_ = load("_mp_note_effect_particle.png");
-  const auto profiles = readJson(gameAssets / "data/hud" / "effects.json");
-  std::size_t index = 0;
-  for (const auto name : {"piano", "pad", "mixer", "pianoHold", "padHold",
-                          "pianoGood", "padGood"}) {
-    particles_[index++] = ParticleProfile::read(profiles.at(name));
-  }
-  particles_[3].position = particles_[4].position = {0, 0, -150};
-  auto &q = particles_[4].quaternion;
+  const auto profiles = gameAssets / "data/hud/hit";
+  const auto loadPair = [&](std::string_view file) {
+    const auto data = readJson(profiles / file);
+    auto piano = ParticleProfile::read(data);
+    auto pad = piano;
+    pad.readTransform(data.at("pad"));
+    return std::array{std::move(piano), std::move(pad)};
+  };
+  perfect_ = loadPair("perfect.json");
+  good_ = loadPair("good.json");
+  hold_ = loadPair("hold.json");
+  mixer_ = ParticleProfile::read(readJson(profiles / "mixer.json"));
+  hold_[0].position = hold_[1].position = {0, 0, -150};
+  auto &q = hold_[1].quaternion;
   const auto original = q;
   constexpr float halfRoot = .70710678118f;
   q = {halfRoot * (original[0] - original[1]),
@@ -44,6 +49,9 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
   const int particleStep = static_cast<int>(detail);
   const bool center = side == NoteSide::Center;
   const bool mixer = !center && region == RegionType::Mixer;
+  const std::size_t profileIndex = center ? 0 : 1;
+  const float pianoY = layout.pianoLine.center.y;
+  const float sideX = layout.sideLine.center.x;
   // Only the most recent 10/6 events can contribute. Keep that small ordered
   // set on the stack; equal times retain the original note-list order.
   const std::size_t capacity = center ? 10 : 6;
@@ -97,48 +105,36 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const float t = age / lifetime;
     const float shrink = mixer ? 1.f : std::lerp(1.f, .6f, t * t);
     if (layer == HitEffectLayer::Flash) {
-      const auto &image =
-          mixerHit ? mixerFlash_ : flashes_[static_cast<std::size_t>(result)];
-      const auto rootPath = center ? (miss   ? "PianoEffectMiss"
-                                      : good ? "PianoEffectGood"
-                                             : "PianoEffectPerfect")
-                                   : (miss   ? "PadEffectMiss"
-                                      : good ? "PadEffectGood"
-                                             : "PadEffectPerfect");
-      const auto child = center
-                             ? (miss ? "_mp_noteMiss" : "_mp_notes_HitEffect")
-                             : "_mp_notePerfect";
-      const auto &node = layout.node(
-          mixerHit ? "MixerEffect" : std::format("{}/{}", rootPath, child));
-      const auto &root = layout.node(mixerHit ? "MixerEffect" : rootPath);
-      const auto &sprite = node.sprite.value();
+      const auto grade = static_cast<std::size_t>(result);
+      const auto &image = mixerHit ? mixerFlash_ : flashes_[grade];
+      const auto &flash = layout.hitFlash;
       Point origin =
-          center ? Point{start + width / 2, -400 + node.worldY - root.worldY}
-                 : Point{850 + node.worldX - root.worldX,
-                         start + (node.worldY - root.worldY) * rootScale};
+          center ? Point{start + width / 2, pianoY + flash.pianoYOffsets[grade]}
+                 : Point{sideX + flash.padXOffsets[grade],
+                         start + flash.padYOffset * rootScale};
       if (mixer) {
-        origin = {850, mixerNoteCenter(note)};
+        origin = {sideX, mixerNoteCenter(note)};
       }
-      Point size{sprite.size.x * rootScale * shrink, sprite.size.y};
+      Point size = mixerHit ? flash.mixerSize : flash.sizes[grade];
+      size.x *= rootScale * shrink;
       float rotation = center ? 0 : 90;
       if (side == NoteSide::Left) {
         origin.x = -origin.x;
         size.x = -size.x;
         rotation = -90;
       }
-      renderer.drawWorldTexture(image, origin, size, sprite.pivot, rotation,
+      renderer.drawWorldTexture(image, origin, size,
+                                mixerHit ? flash.mixerPivot : Point{.5f, 0}, rotation,
                                 {1, 1, 1, 1 - t * t});
       continue;
     }
     if (miss) {
       continue;
     }
-    const auto &profile = particles_[mixer    ? 2
-                                     : center ? (good ? 5 : 0)
-                                              : (good ? 6 : 1)];
+    const auto &profile = mixer ? mixer_ : (good ? good_ : perfect_)[profileIndex];
     const Point emitter = center
-                              ? Point{start + width / 2, -400}
-                              : Point{side == NoteSide::Left ? -850.f : 850.f,
+                              ? Point{start + width / 2, pianoY}
+                              : Point{side == NoteSide::Left ? -sideX : sideX,
                                       mixer ? mixerNoteCenter(note) : start};
     const Point scale =
         center ? Point{rootScale, 1}
@@ -155,7 +151,7 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
   if (layer != HitEffectLayer::Particles || mixer) {
     return;
   }
-  const auto &holding = particles_[center ? 3 : 4];
+  const auto &holding = hold_[profileIndex];
   for (std::size_t index = 0; index < notes.size(); ++index) {
     const auto &note = notes[index];
     const auto &state = judgments[index];
@@ -187,8 +183,8 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const float emission = note.width * (center ? 30.f : 15.f);
     const Point emitter =
         center
-            ? Point{start + width / 2 - 37, -400}
-            : Point{side == NoteSide::Left ? -850.f : 850.f, start + width / 2};
+            ? Point{start + width / 2 - 37, pianoY}
+            : Point{side == NoteSide::Left ? -sideX : sideX, start + width / 2};
     const Point scale =
         center ? Point{note.width, 1}
                : Point{side == NoteSide::Left ? -1.f : 1.f, note.width * .5f};

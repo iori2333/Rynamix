@@ -1,41 +1,37 @@
 #include "dnx/field_renderer.h"
-#include "dnx/judgment_line.h"
 #include "dnx/resources.h"
 #include <algorithm>
 #include <cmath>
-#include <numbers>
+#include <string>
 
 namespace dnx {
 namespace {
 enum class Axis { X, Y };
 
-using judgment_line::ColorStop;
+struct ColorStop {
+  float position;
+  SDL_FColor color;
+};
 
 template <std::size_t Count>
-void drawStrip(Renderer &renderer, const LayoutNode &node, Axis axis,
+void drawStrip(Renderer &renderer, const FieldRect &rect, Axis axis,
                const std::array<ColorStop, Count> &stops, bool mirror = false,
                float brightness = 1, float bottomInset = 0) {
-  const auto &style = node.sprite.value();
   const float direction = mirror ? -1.f : 1.f;
-  const float angle = direction * node.rot * std::numbers::pi_v<float> / 180.f;
-  const float cosine = std::cos(angle), sine = std::sin(angle);
   const float scale = renderer.logicalH() / 1080.f;
   auto position = [&](float x, float y) {
-    x = (x - style.pivot.x) * style.size.x * node.scaleX * direction;
-    y = (y - style.pivot.y) * style.size.y * node.scaleY +
-        (1 - y) * bottomInset;
-    return SDL_FPoint{
-        (960.f + direction * node.worldX + x * cosine - y * sine) * scale,
-        (540.f - node.worldY - x * sine - y * cosine) * scale};
+    const float worldX = rect.center.x + (x - .5f) * rect.size.x;
+    const float worldY = rect.center.y + (y - .5f) * rect.size.y +
+                         (1 - y) * bottomInset;
+    return SDL_FPoint{(960.f + direction * worldX) * scale,
+                      (540.f - worldY) * scale};
   };
   std::array<SDL_Vertex, 2 * Count> vertices;
   std::array<int, 6 * (Count - 1)> indices;
   for (std::size_t i = 0; i < Count; ++i) {
     const auto &[at, tint] = stops[i];
-    const SDL_FColor color{style.color[0] * tint.r * brightness,
-                           style.color[1] * tint.g * brightness,
-                           style.color[2] * tint.b * brightness,
-                           style.color[3] * tint.a};
+    const SDL_FColor color{tint.r * brightness, tint.g * brightness,
+                           tint.b * brightness, tint.a};
     const auto first = axis == Axis::X ? position(at, 0) : position(0, at);
     const auto second = axis == Axis::X ? position(at, 1) : position(1, at);
     vertices[2 * i] = {first, color, {}};
@@ -51,21 +47,54 @@ void drawStrip(Renderer &renderer, const LayoutNode &node, Axis axis,
                      vertices.size(), indices.data(), indices.size());
 }
 
-constexpr std::array solid{ColorStop{0, judgment_line::white},
-                           ColorStop{1, judgment_line::white}};
+float bottomInsetTo(const FieldRect &rect, float worldY) {
+  const float bottom = rect.center.y - rect.size.y / 2;
+  return std::clamp(worldY - bottom, 0.f, rect.size.y);
+}
 
-float bottomInsetTo(const LayoutNode &node, float worldY) {
-  const auto &style = node.sprite.value();
-  const float height = style.size.y * node.scaleY;
-  const float bottom = node.worldY - height * style.pivot.y;
-  return std::clamp(worldY - bottom, 0.f, height);
+void drawLine(Renderer &renderer, const std::array<Texture, 3> &parts,
+              const FieldRect &rect, bool vertical, bool left = false,
+              float brightness = 1) {
+  const auto &[start, body, end] = parts;
+  const float length = vertical ? rect.size.y : rect.size.x;
+  const float thickness = vertical ? rect.size.x : rect.size.y;
+  const auto capWidth = [&](const Texture &cap) {
+    return std::min(length / 2, thickness * cap.w / cap.h);
+  };
+  const float first = capWidth(start), last = capWidth(end);
+  const auto drawPart = [&](const Texture &texture, float center, float width) {
+    if (width <= 0) {
+      return;
+    }
+    const Point origin = vertical
+                             ? Point{left ? -rect.center.x : rect.center.x,
+                                     rect.center.y + center}
+                             : Point{rect.center.x + center, rect.center.y};
+    renderer.drawWorldTexture(texture, origin,
+                              {left ? -width : width, thickness}, {.5f, .5f},
+                              vertical ? (left ? -90.f : 90.f) : 0.f,
+                              {brightness, brightness, brightness, 1});
+  };
+  drawPart(start, (first - length) / 2, first);
+  drawPart(body, (first - last) / 2, length - first - last);
+  drawPart(end, (length - last) / 2, last);
 }
 
 } // namespace
 
 void FieldRenderer::load(Renderer &renderer) {
   cueAnimation_.load(gameAssets / "data/hud" / "side_cue.json");
-  mixerSlider_ = renderer.loadImage(gameAssets / "images/hud" / "_mp_ui_1.png");
+  const auto root = gameAssets / "images/hud/layout";
+  const auto loadLine = [&](const std::string &track) {
+    const auto folder = root / track;
+    const auto prefix = "judgment-" + track;
+    return std::array{renderer.loadImage(folder / (prefix + "-start.png")),
+                      renderer.loadImage(folder / (prefix + "-body.png")),
+                      renderer.loadImage(folder / (prefix + "-end.png"))};
+  };
+  pianoLine_ = loadLine("piano");
+  sideLine_ = loadLine("side");
+  mixerSlider_ = renderer.loadImage(root / "mixer-slider.png");
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,
                            const ViewerSettings &settings,
@@ -112,7 +141,6 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   if (!apFcIndicator) {
     judgment = Judgment::Perfect;
   }
-  // Flick's pivot is its BOTTOM edge: the gradient rises ABOVE the piano line.
   // CMapPlayer.playUpdate @ 0x1455A78 pulses alpha on the fractional bar.
   const auto beat = now - std::floor(now);
   const auto pulse = static_cast<float>(std::abs(beat - .5) + .5);
@@ -121,35 +149,31 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   const auto color = [&](float alpha) {
     return SDL_FColor{0, green, blue, alpha * pulse};
   };
-  drawStrip(renderer, layout.node("MapPlayer/Center/PianoUnder/Flick"), Axis::Y,
+  drawStrip(renderer, layout.beatGlow, Axis::Y,
             std::array{ColorStop{0, color(.30f)}, ColorStop{.45f, color(.15f)},
                        ColorStop{1, color(0)}});
-  drawStrip(renderer, layout.node("MapPlayer/Center/PianoUnder/white1px"),
-            Axis::Y, solid);
-  const auto &pianoLine =
-      layout.node("MapPlayer/Center/Region_Piano/_mp_region_line");
-  const auto &pianoStyle = pianoLine.sprite.value();
-  const float pianoCoreTop =
-      pianoLine.worldY +
-      (.5f + judgment_line::pianoHalfWidth - pianoStyle.pivot.y) *
-          pianoStyle.size.y * pianoLine.scaleY;
-  drawStrip(renderer, pianoLine, Axis::Y, judgment_line::piano);
+  const SDL_FColor shade{0, 0, 0, layout.shadeOpacity};
+  const std::array solidShade{ColorStop{0, shade}, ColorStop{1, shade}};
+  drawStrip(renderer, layout.bottomShade, Axis::Y, solidShade);
+  constexpr float pianoCoreHalfWidth = .085f;
+  const float pianoCoreTop = layout.pianoLine.center.y +
+                             pianoCoreHalfWidth * layout.pianoLine.size.y;
+  drawLine(renderer, pianoLine_, layout.pianoLine, false);
   for (bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::None) {
       continue;
     }
-    const auto root =
-        region == RegionType::Mixer ? "Region_Mixer/" : "Region_Pad/";
     const auto cue = cues_[left ? 0 : 1].frame(cueAnimation_);
     if (cue.black) {
-      const auto &shade = layout.node(std::string(root) + "Black");
-      drawStrip(renderer, shade, Axis::X, solid, left, 1,
-                bottomInsetTo(shade, pianoCoreTop));
+      drawStrip(renderer, layout.sideShade, Axis::X, solidShade, left, 1,
+                bottomInsetTo(layout.sideShade, pianoCoreTop));
     }
-    const auto &sideLine = layout.node(std::string(root) + "_mp_region_line");
-    drawStrip(renderer, sideLine, Axis::X, judgment_line::side, left, cue.line,
-              bottomInsetTo(sideLine, pianoCoreTop));
+    auto side = layout.sideLine;
+    const float inset = bottomInsetTo(side, pianoCoreTop);
+    side.center.y += inset / 2;
+    side.size.y -= inset;
+    drawLine(renderer, sideLine_, side, true, left, cue.line);
   }
 }
 void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
@@ -157,19 +181,19 @@ void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
   for (const bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::Mixer) {
-      const auto &slider = layout.node("Region_Mixer/_mp_mixer_slider");
-      const auto &style = slider.sprite.value();
-      const Point origin{left ? -slider.worldX : slider.worldX,
+      const float x = layout.sideLine.center.x;
+      const Point origin{left ? -x : x,
                          sliderY_[left ? 0 : 1]};
-      const Point size{style.size.x * (left ? -1 : 1), style.size.y};
+      const Point size{layout.mixerSliderSize.x * (left ? -1 : 1),
+                       layout.mixerSliderSize.y};
       // The opaque frame occupies [17,17)..[70,225) in the 87x242 source
       // sprite.
       constexpr float u0 = 17.f / 87, u1 = 70.f / 87, v0 = 17.f / 242,
                       v1 = 225.f / 242;
       auto section = [&](SDL_FRect uv) {
         const Point center{
-            origin.x + (uv.x + uv.w / 2 - style.pivot.x) * size.x,
-            origin.y + (1 - uv.y - uv.h / 2 - style.pivot.y) * size.y};
+            origin.x + (uv.x + uv.w / 2 - .5f) * size.x,
+            origin.y + (.5f - uv.y - uv.h / 2) * size.y};
         renderer.drawWorldTexture(mixerSlider_, center,
                                   {size.x * uv.w, size.y * uv.h}, {.5f, .5f}, 0,
                                   {1, 1, 1, 1}, uv);

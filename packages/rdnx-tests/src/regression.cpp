@@ -51,8 +51,8 @@ void chordHighlights() {
 }
 void geometry() {
   dnx::Layout layout;
-  layout.load(dnx::gameAssets / "data" / "layout.json");
-  const auto &piano = layout.movement("PianoNoteNormal");
+  layout.load(dnx::gameAssets / "data/hud/layout.json");
+  const auto piano = layout.pianoMovement();
   near(piano.at(8, 8, .0390625).y, -400, .001,
        "Piano must reach the bottom line at note time");
   check(piano.at(8, 0, .0390625).y > 540,
@@ -61,9 +61,9 @@ void geometry() {
        "Expired notes must reach the exit");
   check(piano.at(8, 8.1, .0390625).y < -430,
         "Exit transition uses Perfect window in bars");
-  const auto &pad = layout.movement("PadNormalNote");
+  const auto pad = layout.sideMovement(false);
   near(pad.at(8, 8, .0390625).x, 850, .001, "Pad must reach the side line");
-  const auto &hold = layout.movement("PadHoldNote/FrontNote");
+  const auto hold = layout.sideMovement(true);
   const auto position = hold.at(8, 8, .0390625);
   near(dnx::projectNote(position, dnx::NoteSide::Right, true).x, 850, .001,
        "Right hold rotation");
@@ -92,14 +92,14 @@ void geometry() {
 }
 void scrollSpeed() {
   dnx::Layout layout;
-  layout.load(dnx::gameAssets / "data" / "layout.json");
-  for (const auto prefab :
-       {"PianoNoteNormal", "PadNormalNote", "PadHoldNote/FrontNote"}) {
+  layout.load(dnx::gameAssets / "data/hud/layout.json");
+  for (const auto travel : {layout.pianoMovement(), layout.sideMovement(false),
+                            layout.sideMovement(true)}) {
     std::array<dnx::Point, 2> points;
     int index = 0;
     for (const float bpm : {90.f, 270.f}) {
       const float barsPerMinute = bpm / 4.f;
-      auto movement = layout.movement(prefab);
+      auto movement = travel;
       movement.enterSpeed = movement.exitSpeed =
           2 * dnx::normalizedDropSpeed(1.f, barsPerMinute);
       const double remainingBars = .3 * barsPerMinute / 60.0;
@@ -130,7 +130,7 @@ void scrollSpeed() {
 
 void audio() {
   check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
-  (void)dnx::resources().read(dnx::gameAssets / "data" / "layout.json");
+  (void)dnx::resources().read(dnx::gameAssets / "data/hud/layout.json");
   dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
   {
     dnx::Audio audio;
@@ -173,7 +173,7 @@ void audio() {
 }
 void previewAudio() {
   check(SDL_Init(SDL_INIT_AUDIO), SDL_GetError());
-  (void)dnx::resources().read(dnx::gameAssets / "data" / "layout.json");
+  (void)dnx::resources().read(dnx::gameAssets / "data/hud/layout.json");
   dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
   {
     dnx::Audio audio;
