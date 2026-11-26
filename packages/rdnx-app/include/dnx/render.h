@@ -3,6 +3,7 @@
 #pragma once
 
 #include "dnx/resources.h"
+#include <memory>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -37,6 +38,12 @@ struct Texture {
   Texture &operator=(const Texture &) = delete;
   bool valid() const { return tex != nullptr; }
 };
+
+struct DestroyImageSurface {
+  void operator()(SDL_Surface *surface) const { SDL_DestroySurface(surface); }
+};
+using ImageSurface = std::unique_ptr<SDL_Surface, DestroyImageSurface>;
+ImageSurface decodeImage(const ResourceId &file);
 
 class Renderer {
 public:

@@ -262,6 +262,7 @@ void runDecorations(dnx::App &app, const std::filesystem::path &settingsFile) {
     }
   }
   expect(list && list->ScrollMax.y == 0, "each section initially fits one row");
+  const float catalogWidth = list->ContentSize.x;
   click(app, 1196, 325, true);
   const auto chosen = app.state().settings.decorations.paths[background];
   expect(chosen == catalog[background][4].descriptor.path(),
@@ -270,13 +271,20 @@ void runDecorations(dnx::App &app, const std::filesystem::path &settingsFile) {
          "the selected background persists in settings");
   click(app, 920, 123, true);
   expect(list->ScrollMax.y > 0, "expanding characters adds the remaining rows");
+  expect(list->ScrollbarY && list->ContentSize.x == catalogWidth,
+         "showing the catalog scrollbar preserves the grid width");
   const auto now = SDL_GetTicksNS();
   finger(app, SDL_EVENT_FINGER_DOWN, 1000, 590, now);
   app.runFor(.03);
   finger(app, SDL_EVENT_FINGER_MOTION, 1000, 410, now + 30 * SDL_NS_PER_MS);
   finger(app, SDL_EVENT_FINGER_UP, 1000, 410, now + 40 * SDL_NS_PER_MS);
   app.runFor(.1);
-  expect(list->Scroll.y > 0, "touch swipes scroll expanded decorations");
+  expect(list->Scroll.y > 60,
+         "touch swipes move the original header offscreen");
+  app.touchUi().cancel();
+  click(app, 920, 123, true);
+  expect(list->ScrollMax.y == 0 && list->ContentSize.x == catalogWidth,
+         "the sticky header collapses the section without changing its width");
   click(app, 1220, 44, true);
   expect(app.stage() == 0, "closing decorations returns to song selection");
   click(app, 1140, 44, true);

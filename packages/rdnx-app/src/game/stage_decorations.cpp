@@ -1,15 +1,20 @@
 #include "dnx/stage_decorations.h"
 #include "dnx/app.h"
+#include "dnx/print.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <cfloat>
+#include <chrono>
 #include <format>
+#include <stdexcept>
 
 namespace dnx {
 namespace {
 constexpr ImU32 white = IM_COL32(237, 247, 251, 255);
 constexpr ImU32 muted = IM_COL32(156, 178, 193, 255);
 constexpr ImU32 accent = IM_COL32(146, 236, 235, 255);
+constexpr ImU32 panelBackground = IM_COL32(13, 23, 34, 128);
+constexpr int columns = 6;
 constexpr std::array sectionNames{
     TextId::DecorationCharacter, TextId::DecorationBackground,
     TextId::DecorationForeground, TextId::DecorationTitle};
@@ -35,6 +40,8 @@ void DecorationStage::leave() {
   stopMotion();
   preview_.clear();
   thumbnails_.clear();
+  thumbnailRequests_.clear();
+  decodedThumbnails_.clear();
 }
 
 void DecorationStage::update(double dt) {
@@ -49,11 +56,7 @@ bool DecorationStage::processInput(const PointerInput::Event &event) {
 void DecorationStage::draw(App &app, float characterRate) {
   const auto tr = app.state().settings.texts();
   ++frame_;
-  if (thumbnails_.size() > 80) {
-    std::erase_if(thumbnails_, [&](const auto &entry) {
-      return frame_ - entry.second.frame > 1;
-    });
-  }
+  thumbnailRequests_.clear();
 
   ImGui::SetNextWindowPos(ui::canvasOrigin);
   ImGui::SetNextWindowSize(ui::canvasSize);
@@ -69,18 +72,8 @@ void DecorationStage::draw(App &app, float characterRate) {
   draw.AddLine(ui::position(36, 83), ui::position(1244, 83),
                IM_COL32(204, 235, 247, 45));
 
-  ImGui::SetCursorPos(ui::size(644, 104));
-  if (resetScroll_) {
-    ImGui::SetNextWindowScroll({0, 0});
-    resetScroll_ = false;
-  }
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(6, 6));
-  ImGui::BeginChild("##decorationCatalog", ui::size(600, 580));
-  for (const auto slot : decorationSlots) {
-    drawSection(app, slot, tr(sectionNames[slotIndex(slot)]));
-  }
-  ImGui::EndChild();
-  ImGui::PopStyleVar();
+  drawCatalog(app);
+  updateThumbnails(app.state().render);
   drawPreview(app, characterRate);
   drawHealth(app);
   ImGui::End();
@@ -91,9 +84,7 @@ void DecorationStage::drawPreview(App &app, float characterRate) {
   auto &draw = *ImGui::GetWindowDrawList();
   const auto origin = ui::position(previewTop.x, previewTop.y);
   const auto bottom = ui::position(previewBottom.x, previewBottom.y);
-  draw.AddRectFilledMultiColor(
-      origin, bottom, IM_COL32(16, 31, 44, 247), IM_COL32(13, 23, 34, 247),
-      IM_COL32(8, 15, 26, 247), IM_COL32(9, 18, 28, 247));
+  draw.AddRectFilled(origin, bottom, panelBackground);
   draw.PushClipRect(origin, bottom, true);
   const auto center = motion_.origin();
   preview_.select(state.library.decorations, state.settings.decorations);
@@ -101,6 +92,9 @@ void DecorationStage::drawPreview(App &app, float characterRate) {
                 ui::unit(DecorationMotion::worldScale), frameTime_,
                 characterRate, motion_.moving(), motion_.takeCollision());
   draw.PopClipRect();
+  draw.AddText(ImGui::GetFont(), ui::unit(18),
+               {origin.x + ui::unit(14), origin.y + ui::unit(10)}, white,
+               state.settings.texts()(TextId::DecorationPreview));
 }
 
 void DecorationStage::drawHealth(App &app) {
@@ -113,7 +107,7 @@ void DecorationStage::drawHealth(App &app) {
   const auto origin = ui::position(previewTop.x, previewBottom.y + 10);
   const auto bottom = ui::position(previewBottom.x, 684);
   auto &draw = *ImGui::GetWindowDrawList();
-  draw.AddRectFilled(origin, bottom, IM_COL32(13, 23, 34, 128));
+  draw.AddRectFilled(origin, bottom, panelBackground);
   draw.AddText(ImGui::GetFont(), ui::unit(18),
                {origin.x + ui::unit(14), origin.y + ui::unit(10)}, white,
                tr(TextId::CharacterEffects));
@@ -147,31 +141,106 @@ void DecorationStage::drawHealth(App &app) {
   }
 }
 
-void DecorationStage::drawSection(App &app, DecorationSlot slot,
-                                  const char *title) {
-  const auto index = slotIndex(slot);
-  auto &st = app.state();
-  const auto &entries = st.library.decorations[index];
-  auto &path = st.settings.decorations.paths[index];
-  const auto emptyLabel = st.settings.texts()(TextId::NoDecoration);
-  const auto *selected = selectedDecoration(entries, path);
-  auto &expanded = expanded_[index];
-  constexpr int columns = 6;
-  const int itemCount = static_cast<int>(entries.size()) + 1;
-  const bool canExpand = itemCount > columns;
-  ImGui::PushID(static_cast<int>(index));
-  const float width = ImGui::GetContentRegionAvail().x;
+void DecorationStage::drawCatalog(App &app) {
+  const auto &state = app.state();
+  const auto tr = state.settings.texts();
+  const auto spacing = ui::size(6, 6);
   const float headerHeight = ui::target(36);
+  const float tileHeight = ui::target(86);
+  const float rowHeight = tileHeight + spacing.y;
+  const float gridOffset = headerHeight + spacing.y;
+  struct Section {
+    float offset;
+    int visible;
+    int rows;
+    bool canExpand;
+  };
+  std::array<Section, decorationSlots.size()> sections{};
+  float contentHeight = 0;
+  for (const auto slot : decorationSlots) {
+    const auto index = slotIndex(slot);
+    const int count =
+        static_cast<int>(state.library.decorations[index].size()) + 1;
+    const int visible = expanded_[index] ? count : std::min(columns, count);
+    const int rows = (visible + columns - 1) / columns;
+    sections[index] = {contentHeight, visible, rows, count > columns};
+    contentHeight += gridOffset + rows * rowHeight + ui::unit(4) + spacing.y;
+  }
+
+  ImGui::SetCursorPos(ui::size(644, 104));
+  if (resetScroll_) {
+    ImGui::SetNextWindowScroll({0, 0});
+    resetScroll_ = false;
+  }
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, spacing);
+  ImGui::SetNextWindowContentSize({0, contentHeight - spacing.y});
+  if (ImGui::BeginChild("##decorationCatalog", ui::size(600, 580))) {
+    const auto origin = ImGui::GetCursorScreenPos();
+    const float scroll = ImGui::GetScrollY();
+    const float viewportTop = origin.y + scroll;
+    const auto viewportEnd = ImGui::GetWindowDrawList()->GetClipRectMax();
+    const float width =
+        ImGui::GetWindowWidth() - ImGui::GetStyle().ScrollbarSize;
+    const ImVec2 tileSize{(width - spacing.x * (columns - 1)) / columns,
+                          tileHeight};
+    std::size_t active = 0;
+    while (active + 1 < sections.size() &&
+           sections[active + 1].offset <= scroll) {
+      ++active;
+    }
+    // The next section pushes the active header out as it reaches the top.
+    const float pinnedY =
+        active + 1 < sections.size()
+            ? std::min(viewportTop,
+                       origin.y + sections[active + 1].offset - headerHeight)
+            : viewportTop;
+    for (std::size_t index = active; index < sections.size(); ++index) {
+      const auto &section = sections[index];
+      const float y = index == active ? pinnedY : origin.y + section.offset;
+      if (y >= viewportEnd.y) {
+        break;
+      }
+      ImGui::PushID(static_cast<int>(index));
+      ImGui::SetCursorScreenPos({origin.x, y});
+      if (drawSectionHeader(tr(sectionNames[index]), width, headerHeight,
+                            section.canExpand, expanded_[index])) {
+        if (expanded_[index] && index == active) {
+          ImGui::SetScrollY(section.offset);
+        }
+        expanded_[index] = !expanded_[index];
+      }
+      ImGui::PopID();
+    }
+    const float tilesTop = pinnedY + headerHeight;
+    ImGui::PushClipRect({origin.x, tilesTop}, viewportEnd, true);
+    for (std::size_t index = active; index < sections.size(); ++index) {
+      const auto &section = sections[index];
+      const float y = origin.y + section.offset + gridOffset;
+      if (y >= viewportEnd.y) {
+        break;
+      }
+      if (y + section.rows * rowHeight > tilesTop) {
+        ImGui::SetCursorScreenPos({origin.x, y});
+        drawSectionTiles(app, decorationSlots[index], section.visible,
+                         tileSize);
+      }
+    }
+    ImGui::PopClipRect();
+  }
+  ImGui::EndChild();
+  ImGui::PopStyleVar();
+}
+
+bool DecorationStage::drawSectionHeader(const char *title, float width,
+                                        float height, bool canExpand,
+                                        bool expanded) {
   const auto origin = ImGui::GetCursorScreenPos();
   ImGui::BeginDisabled(!canExpand);
-  if (ImGui::InvisibleButton("##expand", {width, headerHeight})) {
-    expanded = !expanded;
-  }
+  const bool pressed = ImGui::InvisibleButton("##expand", {width, height});
   auto &draw = *ImGui::GetWindowDrawList();
-  ui::selectionSurface(draw, origin,
-                       {origin.x + width, origin.y + headerHeight}, accent,
-                       false, ImGui::IsItemHovered());
-  const float center = origin.y + headerHeight / 2;
+  ui::selectionSurface(draw, origin, {origin.x + width, origin.y + height},
+                       accent, false, ImGui::IsItemHovered());
+  const float center = origin.y + height / 2;
   draw.AddText(ImGui::GetFont(), ui::unit(20),
                {origin.x + ui::unit(12), center - ui::unit(11)}, white, title);
   if (canExpand) {
@@ -179,12 +248,20 @@ void DecorationStage::drawSection(App &app, DecorationSlot slot,
              {origin.x + width - ui::unit(24), center}, ui::unit(9), muted);
   }
   ImGui::EndDisabled();
+  return pressed;
+}
 
-  const int visible = expanded ? itemCount : std::min(columns, itemCount);
+void DecorationStage::drawSectionTiles(App &app, DecorationSlot slot,
+                                       int visible, ImVec2 tileSize) {
+  const auto index = slotIndex(slot);
+  auto &state = app.state();
+  const auto &entries = state.library.decorations[index];
+  auto &path = state.settings.decorations.paths[index];
+  const auto emptyLabel = state.settings.texts()(TextId::NoDecoration);
+  const auto *selected = selectedDecoration(entries, path);
   const int rows = (visible + columns - 1) / columns;
   const float gap = ImGui::GetStyle().ItemSpacing.x;
-  const ImVec2 tileSize{(width - gap * (columns - 1)) / columns,
-                        ui::target(86)};
+  ImGui::PushID(static_cast<int>(index));
   ImGuiListClipper clipper;
   clipper.Begin(rows, tileSize.y + ImGui::GetStyle().ItemSpacing.y);
   while (clipper.Step()) {
@@ -192,7 +269,7 @@ void DecorationStage::drawSection(App &app, DecorationSlot slot,
       for (int col = 0; col < columns && row * columns + col < visible; ++col) {
         const int item = row * columns + col;
         const DecorationEntry *entry = item == 0 ? nullptr : &entries[item - 1];
-        if (!expanded && item == columns - 1 && selected &&
+        if (visible <= columns && item == columns - 1 && selected &&
             selected - entries.data() >= columns - 1) {
           entry = selected;
         }
@@ -200,8 +277,7 @@ void DecorationStage::drawSection(App &app, DecorationSlot slot,
           ImGui::SameLine(0, gap);
         }
         ImGui::PushID(item);
-        if (drawTile(st.render, entry, entry == selected, tileSize,
-                     emptyLabel)) {
+        if (drawTile(entry, entry == selected, tileSize, emptyLabel)) {
           path = entry ? entry->descriptor.path() : std::string{};
           app.saveSettings();
         }
@@ -209,15 +285,16 @@ void DecorationStage::drawSection(App &app, DecorationSlot slot,
       }
     }
   }
-  ImGui::Dummy({0, ui::unit(4)});
   ImGui::PopID();
 }
 
-bool DecorationStage::drawTile(Renderer &renderer, const DecorationEntry *entry,
-                               bool selected, ImVec2 size,
-                               const char *emptyLabel) {
+bool DecorationStage::drawTile(const DecorationEntry *entry, bool selected,
+                               ImVec2 size, const char *emptyLabel) {
   const auto origin = ImGui::GetCursorScreenPos();
   const bool pressed = ImGui::InvisibleButton("##tile", size);
+  if (!ImGui::IsItemVisible()) {
+    return pressed;
+  }
   const ImVec2 end{origin.x + size.x, origin.y + size.y};
   auto &draw = *ImGui::GetWindowDrawList();
   draw.PushClipRect(origin, end, true);
@@ -227,17 +304,19 @@ bool DecorationStage::drawTile(Renderer &renderer, const DecorationEntry *entry,
   const float square =
       std::min(size.x - ui::unit(8), labelTop - artTop - ui::unit(6));
   const ImVec2 artCenter{x, artTop + square / 2};
-  if (entry) {
-    auto [it, inserted] = thumbnails_.try_emplace(entry->thumbnail.path());
-    auto &thumbnail = it->second;
-    thumbnail.frame = frame_;
-    if (inserted) {
-      thumbnail.texture = loadDecorationTexture(renderer, entry->thumbnail);
-    }
-    if (thumbnail.texture.valid()) {
-      const float scale =
-          square / std::max(thumbnail.texture.w, thumbnail.texture.h);
-      picture(draw, thumbnail.texture, artCenter, scale, .5f, IM_COL32_WHITE);
+  if (entry && !entry->thumbnail.empty()) {
+    if (const auto it = thumbnails_.find(entry->thumbnail.path());
+        it != thumbnails_.end()) {
+      auto &thumbnail = it->second;
+      thumbnail.frame = frame_;
+      if (thumbnail.texture.valid()) {
+        const float scale =
+            square / std::max(thumbnail.texture.w, thumbnail.texture.h);
+        picture(draw, thumbnail.texture, artCenter, scale, .5f, IM_COL32_WHITE);
+      }
+    } else if (std::ranges::find(thumbnailRequests_, entry->thumbnail) ==
+               thumbnailRequests_.end()) {
+      thumbnailRequests_.push_back(entry->thumbnail);
     }
   }
   if (entry && (selected || ImGui::IsItemHovered())) {
@@ -256,5 +335,83 @@ bool DecorationStage::drawTile(Renderer &renderer, const DecorationEntry *entry,
                selected ? accent : muted, name);
   draw.PopClipRect();
   return pressed;
+}
+
+void DecorationStage::updateThumbnails(Renderer &renderer) {
+  if (thumbnailDecode_.valid() &&
+      thumbnailDecode_.wait_for(std::chrono::seconds(0)) ==
+          std::future_status::ready) {
+    decodedThumbnails_ = thumbnailDecode_.get();
+  }
+
+  constexpr int uploadsPerFrame = 4;
+  for (int uploaded = 0;
+       uploaded < uploadsPerFrame && !decodedThumbnails_.empty();) {
+    auto decoded = std::move(decodedThumbnails_.back());
+    decodedThumbnails_.pop_back();
+    const auto request = std::ranges::find(thumbnailRequests_, decoded.image);
+    if (request == thumbnailRequests_.end()) {
+      continue;
+    }
+    thumbnailRequests_.erase(request);
+    auto &thumbnail = thumbnails_[decoded.image.path()];
+    thumbnail.frame = frame_;
+    if (decoded.surface) {
+      try {
+        thumbnail.texture = renderer.createTexture(*decoded.surface);
+      } catch (const std::exception &error) {
+        dnx::println(stderr, "decoration thumbnail {}: {}", decoded.image.uri(),
+                     error.what());
+      }
+    }
+    ++uploaded;
+  }
+
+  constexpr std::size_t cacheSize = 96;
+  while (thumbnails_.size() > cacheSize) {
+    const auto oldest = std::ranges::min_element(
+        thumbnails_, {}, [](const auto &entry) { return entry.second.frame; });
+    if (oldest->second.frame == frame_) {
+      break;
+    }
+    thumbnails_.erase(oldest);
+  }
+
+  if (thumbnailDecode_.valid() || !decodedThumbnails_.empty() ||
+      thumbnailRequests_.empty()) {
+    return;
+  }
+  constexpr std::size_t batchSize = 8;
+  const auto count = std::min(batchSize, thumbnailRequests_.size());
+  std::vector<ResourceId> batch(thumbnailRequests_.begin(),
+                                thumbnailRequests_.begin() + count);
+  thumbnailDecode_ = std::async(std::launch::async, [batch = std::move(batch)] {
+    std::vector<DecodedThumbnail> decoded;
+    decoded.reserve(batch.size());
+    for (const auto &image : batch) {
+      ImageSurface surface;
+      try {
+        surface = decodeImage(image);
+        constexpr int maxSide = 256;
+        const int longest = std::max(surface->w, surface->h);
+        if (longest > maxSide) {
+          const float scale = static_cast<float>(maxSide) / longest;
+          surface.reset(SDL_ScaleSurface(
+              surface.get(), std::max(1, static_cast<int>(surface->w * scale)),
+              std::max(1, static_cast<int>(surface->h * scale)),
+              SDL_SCALEMODE_LINEAR));
+          if (!surface) {
+            throw std::runtime_error(SDL_GetError());
+          }
+        }
+      } catch (const std::exception &error) {
+        dnx::println(stderr, "decoration thumbnail {}: {}", image.uri(),
+                     error.what());
+      }
+      decoded.push_back({image, std::move(surface)});
+    }
+    std::ranges::reverse(decoded);
+    return decoded;
+  });
 }
 } // namespace dnx

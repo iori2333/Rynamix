@@ -213,13 +213,17 @@ Texture Renderer::loadImage(const ResourceId &file) {
   return texture;
 }
 
-Texture Renderer::createImage(const ResourceId &file) {
+ImageSurface decodeImage(const ResourceId &file) {
   auto stream = resources().open(file);
-  const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
-      IMG_Load_IO(stream.get(), false), SDL_DestroySurface);
+  ImageSurface surface(IMG_Load_IO(stream.get(), false));
   if (!surface) {
     throw std::runtime_error(file.uri() + ": " + SDL_GetError());
   }
+  return surface;
+}
+
+Texture Renderer::createImage(const ResourceId &file) {
+  const auto surface = decodeImage(file);
   return createTexture(*surface);
 }
 

@@ -2,7 +2,9 @@
 
 #include "dnx/decoration_motion.h"
 #include "dnx/decoration_view.h"
+#include <future>
 #include <imgui.h>
+#include <vector>
 
 namespace dnx {
 class App;
@@ -21,12 +23,21 @@ private:
     Texture texture;
     unsigned frame = 0;
   };
+  struct DecodedThumbnail {
+    ResourceId image;
+    ImageSurface surface;
+  };
 
   void drawPreview(App &app, float characterRate);
   void drawHealth(App &app);
-  void drawSection(App &app, DecorationSlot slot, const char *title);
-  bool drawTile(Renderer &renderer, const DecorationEntry *entry, bool selected,
-                ImVec2 size, const char *emptyLabel);
+  void drawCatalog(App &app);
+  bool drawSectionHeader(const char *title, float width, float height,
+                         bool canExpand, bool expanded);
+  void drawSectionTiles(App &app, DecorationSlot slot, int visible,
+                        ImVec2 tileSize);
+  bool drawTile(const DecorationEntry *entry, bool selected, ImVec2 size,
+                const char *emptyLabel);
+  void updateThumbnails(Renderer &renderer);
 
   static constexpr Point previewTop{36, 104};
   static constexpr Point previewBottom{620, 570};
@@ -36,6 +47,9 @@ private:
   DecorationView preview_;
   DecorationMotion motion_{previewCenter, previewTop, previewBottom};
   std::unordered_map<std::string, Thumbnail> thumbnails_;
+  std::vector<ResourceId> thumbnailRequests_;
+  std::vector<DecodedThumbnail> decodedThumbnails_;
+  std::future<std::vector<DecodedThumbnail>> thumbnailDecode_;
   double frameTime_ = 0;
   unsigned frame_ = 0;
   bool resetScroll_ = true;
