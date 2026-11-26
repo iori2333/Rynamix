@@ -1,5 +1,4 @@
 #include "dnx/audio.h"
-#include "dnx/calibration.h"
 #include "dnx/chart.h"
 #include "dnx/json.h"
 #include "dnx/layout.h"
@@ -207,38 +206,27 @@ void timing() {
   });
   check(sample != sources.end(), "Timing sample music package exists");
   dnx::loadMusicPackages(library, std::span(&*sample, 1));
-  dnx::Calibration calibration;
-  calibration.load(dnx::gameAssets / "data" / "calibration.json");
-  for (const auto &[name, expected] :
-       std::array{std::pair{"Hemisphere", .6111666560173035},
-                  std::pair{"Last farewell", .0507499985396862}}) {
+  for (const auto &[id, expected] :
+       std::array{std::pair{"_song_hemisphere", .6111666560173035},
+                  std::pair{"_song_LastFarewell", .0507499985396862},
+                  std::pair{"_song_setfree", -1.6732500791549683}}) {
     const auto song =
-        std::ranges::find(library.songs, name, &dnx::SongEntry::name);
+        std::ranges::find(library.songs, id, &dnx::SongEntry::id);
     check(song != library.songs.end(), "Timing sample song must exist");
     const auto ref =
         std::ranges::find(song->charts, "HARD", &dnx::ChartRef::difficulty);
     check(ref != song->charts.end(), "Timing sample HARD chart must exist");
-    auto chart = dnx::loadChart(library.resolve(*song, ref->file));
-    const double authored = chart.timeOffset;
-    const double oldHit = dnx::audioSeconds(chart.notes.front().time, chart);
-    chart.timeOffset =
-        calibration.offsetFor(chart.songId, chart.mapId, chart.timeOffset);
+    const auto chart = dnx::loadChart(library.resolve(*song, ref->file));
     near(chart.timeOffset, expected, .0000001,
-         "Chart must use the original calibration replacement");
+         "Chart stores its effective offset");
     const double hit = dnx::audioSeconds(chart.notes.front().time, chart);
     near(dnx::chartBars(hit, chart), chart.notes.front().time, .000001,
          "Seeking and playback must share the calibrated clock");
     check(dnx::chartBars(.5, chart) < chart.notes.front().time,
           "The first note must not be judged before the music's matching beat");
-    std::println(
-        "{}: offset {:.6f} -> {:.6f} bars; first note {:.6f}s -> {:.6f}s", name,
-        authored, chart.timeOffset, oldHit, hit);
+    std::println("{}: offset {:.6f} bars; first note {:.6f}s", id,
+                 chart.timeOffset, hit);
   }
-  near(calibration.offsetFor("_song_LastFarewell", "_map_setfree_H", 0),
-       -1.6732500791549683, .0000001,
-       "Map calibration must replace song calibration");
-  near(calibration.offsetFor("local-song", "local-map", -.25f), -.25, .0000001,
-       "Unlisted charts must keep their authored offset");
 }
 
 void corpus() {

@@ -14,7 +14,6 @@ StartupContent loadStartupContent(const ResourceId &index,
   content.library = loadLibrary(index);
   loadMusicPackages(content.library, platform::discoverMusicPackages(packages));
   content.layout.load(gameAssets / "data" / "layout.json");
-  content.calibration.load(gameAssets / "data" / "calibration.json");
   return content;
 }
 

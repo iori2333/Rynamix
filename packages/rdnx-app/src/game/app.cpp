@@ -139,7 +139,6 @@ bool App::init(const ResourceId &libraryIndex,
 void App::acceptContent(StartupContent content) {
   state_.library = std::move(content.library);
   state_.layout = std::move(content.layout);
-  state_.calibration = std::move(content.calibration);
   state_.libraryLoaded = true;
   dnx::println(stderr, "library: {} songs, {} charts",
                state_.library.songs.size(), chartCount(state_.library));
@@ -175,11 +174,6 @@ bool App::loadChartAt(int songIndex, int chartIndex) {
   auto bytes = resources().read(state_.library.resolve(song, ref.file));
   auto replayChart = chartIdentity(state_.library, song, ref);
   auto chart = parseChart(bytes);
-  const float authoredOffset = chart.timeOffset;
-  chart.timeOffset =
-      state_.calibration.offsetFor(chart.songId, chart.mapId, authoredOffset);
-  dnx::println(stderr, "timing: {} offset {:.6f} -> {:.6f} bars", chart.mapId,
-               authoredOffset, chart.timeOffset);
   if (state_.settings.gameOptions.mirror) {
     for (auto &note : chart.notes) {
       note.position = 5.f - note.position - note.width;

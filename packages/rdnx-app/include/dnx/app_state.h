@@ -1,7 +1,6 @@
 #pragma once
 
 #include "dnx/audio.h"
-#include "dnx/calibration.h"
 #include "dnx/chart.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
@@ -19,7 +18,6 @@ struct AppState {
 
   // Scene anchors, extracted from the shipped level via dump_layout.py.
   Layout layout;
-  Calibration calibration;
 
   Chart chart;
   JudgeWindows windows;

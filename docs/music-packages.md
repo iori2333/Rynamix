@@ -67,13 +67,13 @@ example.music-pack.zip
 | 字段 | 语义 |
 | --- | --- |
 | `barPerMin` | 每分钟小节数，四拍谱面通常为 BPM ÷ 4 |
-| `timeOffset` | 小节偏移，谱面时间 = 音频秒数 × barPerMin ÷ 60 + 生效偏移 |
+| `timeOffset` | 该谱面校准后的小节偏移，谱面时间 = 音频秒数 × barPerMin ÷ 60 + timeOffset |
 | `leftRegion` / `rightRegion` | 0 隐藏、1 Mixer、2 Pad |
 | `m_id` / `m_subId` | 音符 ID、同组列表内的尾节点引用，无尾时为 -1 |
 | `m_type` | 0 Tap、1 Chain、2 Hold、3 Sub、4 Bar |
 | `m_time` / `m_position` / `m_width` | 小节时间、连续横向位置和宽度 |
 
-如曲目拥有专用校准，谱面校准覆盖歌曲校准，歌曲校准覆盖原始 `timeOffset`。
+不同难度可以声明各自的 `timeOffset`。游玩和离线 BGA 渲染都使用谱面中的值。
 
 ## 独立单曲
 

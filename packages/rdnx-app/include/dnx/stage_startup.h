@@ -1,6 +1,5 @@
 #pragma once
 
-#include "dnx/calibration.h"
 #include "dnx/chart.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
@@ -12,7 +11,6 @@ namespace dnx {
 struct StartupContent {
   Library library;
   Layout layout;
-  Calibration calibration;
 };
 
 StartupContent loadStartupContent(const ResourceId &index,

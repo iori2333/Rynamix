@@ -3,7 +3,6 @@ find_package(Threads REQUIRED)
 add_library(rdnx-app STATIC
   src/audio/audio.cpp
   src/audio/hit_sound.cpp
-  src/data/calibration.cpp
   src/data/chart.cpp
   src/data/chart_modifiers.cpp
   src/data/decoration.cpp

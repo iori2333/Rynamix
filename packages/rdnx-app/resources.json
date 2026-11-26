@@ -2,7 +2,6 @@
   "version": 1,
   "resources": [
     "res://data/layout.json",
-    "res://data/calibration.json",
     "res://data/tutorial.json",
     "res://audio/hit.ogg",
     "res://audio/result.ogg",

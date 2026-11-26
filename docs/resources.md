@@ -7,7 +7,7 @@
 ```text
 assets/v1/
   audio/                  公共音乐和音效
-  data/                   布局、校准、教程与动画数据
+  data/                   布局、教程与动画数据
   fonts/                  界面和游玩字体
   images/
     hud/                  音符、HUD、光效与评级图像
