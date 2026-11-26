@@ -4,16 +4,16 @@
 #include <utility>
 
 namespace dnx {
-const char *songOrderName(SongOrder order) {
+TextId songOrderText(SongOrder order) {
   switch (order) {
   case SongOrder::Dynamix:
-    return "默认";
+    return TextId::SortDefault;
   case SongOrder::Title:
-    return "曲名";
+    return TextId::SortTitle;
   case SongOrder::Author:
-    return "作者";
+    return TextId::SortArtist;
   case SongOrder::Duration:
-    return "时长";
+    return TextId::SortDuration;
   }
   std::unreachable();
 }

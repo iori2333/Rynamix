@@ -139,6 +139,10 @@ int main(int argc, char **argv) try {
     runTutorial(app, settingsFile);
     return 0;
   }
+  if (argc > 1 && std::string_view(argv[1]) == "--localization") {
+    runLocalization(app, settingsFile);
+    return 0;
+  }
   if (argc > 1 && std::string_view(argv[1]) == "--bga-filter") {
     runBgaFilter(app, settingsFile);
     return 0;

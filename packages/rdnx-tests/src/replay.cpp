@@ -224,14 +224,14 @@ int main() try {
          "open an incompatible recording");
   app.runFor(1.0);
   expect(app.stage() == 0 && !app.state().replay &&
-             !app.state().replayError.empty(),
+             app.state().replayError == TextId::ReplayChartUnavailable,
          "outdated recordings return to the library without starting gameplay");
   auto wrongChart = *recorded;
   wrongChart.chart.sha256.assign(64, '0');
   expect(app.startReplay(std::move(wrongChart)), "open a mismatched chart hash");
   app.runFor(.65);
   expect(app.stage() == 0 && !app.state().replay &&
-             !app.state().replayError.empty(),
+             app.state().replayError == TextId::ReplayChartUnavailable,
          "playback checks the original chart bytes");
 
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;

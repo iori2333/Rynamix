@@ -28,21 +28,6 @@ void Health::apply(Judgment judgment) {
       std::clamp<std::int64_t>(std::int64_t{current} + delta, 0, maximum));
 }
 
-const char *autoModeName(AutoMode mode) {
-  switch (mode) {
-  case AutoMode::Off:
-    return "Off";
-  case AutoMode::LeftAuto:
-    return "L Auto";
-  case AutoMode::RightAuto:
-    return "R Auto";
-  case AutoMode::LeftRightAuto:
-    return "LR Auto";
-  case AutoMode::FullAuto:
-    return "Full Auto";
-  }
-  std::unreachable();
-}
 AutoMode parseAutoMode(std::string_view name) {
   if (name == "off") {
     return AutoMode::Off;

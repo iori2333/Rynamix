@@ -1,9 +1,10 @@
 #pragma once
 #include "dnx/chart.h"
+#include "dnx/text.h"
 
 namespace dnx {
 enum class SongOrder { Dynamix, Title, Author, Duration };
-const char *songOrderName(SongOrder order);
+TextId songOrderText(SongOrder order);
 void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
                bool ascending = true);
 } // namespace dnx

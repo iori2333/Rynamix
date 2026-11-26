@@ -53,12 +53,14 @@ private:
   void drawSongList(AppState &st);
   void drawPackageFilter(AppState &st);
   void drawSongRow(AppState &st, int index);
-  void drawSongInformation(const SongEntry &song, float width, float height);
-  bool drawDifficulties(const SongEntry &song, float width);
-  bool drawGameOptions(GameOptions &options, float width, bool hasBga);
+  void drawSongInformation(const SongEntry &song, float width, float height,
+                           Texts tr);
+  bool drawDifficulties(const SongEntry &song, float width, Texts tr);
+  bool drawGameOptions(GameOptions &options, float width, bool hasBga,
+                       Texts tr);
   bool drawPreview(App &app);
   void drawBestReplay(Renderer &renderer, float footerY, float playHeight,
-                      float availableWidth);
+                      float availableWidth, Texts tr);
   void drawReplayMenu(App &app, ImVec2 anchor);
   void rebuildFilter(AppState &st);
   void reorder(AppState &st);

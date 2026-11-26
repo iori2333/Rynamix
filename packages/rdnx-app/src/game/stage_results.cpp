@@ -58,9 +58,10 @@ ResultAction ResultsStage::draw(AppState &st) const {
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
   auto &draw = *ImGui::GetWindowDrawList();
+  const auto tr = st.settings.texts();
   constexpr float headerCenter = 56;
-  label(draw, 72, centeredTop("演奏结算", 24, headerCenter), 24, white,
-        "演奏结算");
+  const auto title = tr(TextId::Results);
+  label(draw, 72, centeredTop(title, 24, headerCenter), 24, white, title);
   draw.AddLine(ui::position(72, 88), ui::position(1208, 88),
                IM_COL32(204, 235, 247, 45));
   const auto &song = st.library.songs[st.currentSong];
@@ -72,17 +73,18 @@ ResultAction ResultsStage::draw(AppState &st) const {
         song.name, nullptr);
   label(draw, 74, 164, 18, muted, song.author, nullptr);
   rightLabel(draw, 1208, 131, 22, ui::difficultyColor(st.chart.difficulty),
-             std::format("{} {}", difficultyDisplayName(st.chart.difficulty),
+             std::format("{} {}",
+                         difficultyDisplayName(st.chart.difficulty, tr),
                          st.chart.level),
              ui::titleFont);
 
   const bool ap = score_.total > 0 && score_.perfect == score_.total;
   const bool fc = score_.total > 0 && score_.miss == 0 &&
                   score_.perfect + score_.good == score_.total;
-  const char *status = failed_ ? "FAILED"
-                       : ap    ? "ALL PERFECT"
-                       : fc    ? "FULL COMBO"
-                               : "CLEARED";
+  const char *status = tr(failed_ ? TextId::ResultFailed
+                          : ap    ? TextId::ResultAllPerfect
+                          : fc    ? TextId::ResultFullCombo
+                                  : TextId::ResultCleared);
   const auto statusColor = failed_ ? IM_COL32(255, 120, 141, 255)
                            : ap    ? IM_COL32(255, 220, 145, 255)
                            : fc    ? IM_COL32(153, 242, 203, 255)
@@ -95,7 +97,7 @@ ResultAction ResultsStage::draw(AppState &st) const {
   draw.AddRectFilled(ui::position(620, 242), ui::position(1208, 572),
                      IM_COL32(7, 16, 27, 145), ui::unit(6));
   const auto scoreText = std::to_string(score_.value());
-  label(draw, 652, 260, 15, white, "SCORE", ui::titleFont);
+  label(draw, 652, 260, 15, white, tr(TextId::ResultScore), ui::titleFont);
   const auto scoreBounds = ui::textBounds(scoreText, 82, ui::titleFont);
   const float scoreY = 320 - (scoreBounds.top + scoreBounds.bottom) / 2;
   draw.AddRectFilled(ui::position(620, 320 - scoreBounds.height() / 2),
@@ -105,12 +107,12 @@ ResultAction ResultsStage::draw(AppState &st) const {
   for (std::size_t i = 0; i < counts.size(); ++i) {
     const float x = 652 + static_cast<float>(i) * 184;
     const auto &judgment = ui::judgmentStyles[i];
-    label(draw, x, 394, 15, judgment.color, judgment.label, ui::titleFont);
+    label(draw, x, 394, 15, judgment.color, tr(judgment.label), ui::titleFont);
     label(draw, x, 410, 35, white, std::to_string(counts[i]), ui::titleFont);
   }
   draw.AddLine(ui::position(652, 488), ui::position(1176, 488),
                IM_COL32(204, 235, 247, 35));
-  label(draw, 652, 520, 16, muted, "COMBO", ui::titleFont);
+  label(draw, 652, 520, 16, muted, tr(TextId::ResultCombo), ui::titleFont);
   label(draw, 800, 507, 32, white, std::to_string(score_.comboPeak),
         ui::titleFont);
   const auto comboText = std::to_string(score_.comboPeak);
@@ -120,10 +122,11 @@ ResultAction ResultsStage::draw(AppState &st) const {
 
   ui::drawGameModeSummary(draw, st, 72, 650, ui::TextAlignment::Left);
   ResultAction result = ResultAction::None;
-  if (action("##retry", "再来一次", ui::Icon::Retry, 808, 188, false)) {
+  if (action("##retry", tr(TextId::Retry), ui::Icon::Retry, 808, 188, false)) {
     result = ResultAction::Retry;
   }
-  if (action("##library", "继续", ui::Icon::Forward, 1012, 196, true)) {
+  if (action("##library", tr(TextId::Continue), ui::Icon::Forward, 1012, 196,
+             true)) {
     result = ResultAction::Library;
   }
   ImGui::End();

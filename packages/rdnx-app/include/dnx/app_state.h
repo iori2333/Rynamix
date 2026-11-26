@@ -32,7 +32,7 @@ struct AppState {
   ViewerSettings settings;
   ReplayChart replayChart;
   std::optional<Replay> replay;
-  std::string replayError;
+  std::optional<TextId> replayError;
 
   int currentSong = -1;
   int currentChart = -1;

@@ -87,7 +87,8 @@ bool App::init(const ResourceId &libraryIndex,
     state_.settings.rendererBackend = "auto";
   }
 
-  SDL_Window *win = platform::createWindow("Rynamix", kWinW, kWinH);
+  SDL_Window *win = platform::createWindow(
+      state_.settings.texts()(TextId::AppTitle), kWinW, kWinH);
   if (!win) {
     dnx::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
     return false;
@@ -310,7 +311,7 @@ bool App::startReplay(Replay replay) {
       ref.mapId != replay.chart.chartId || ref.difficulty != replay.chart.difficulty) {
     return false;
   }
-  state_.replayError.clear();
+  state_.replayError.reset();
   pendingReplay_ = std::move(replay);
   requestStage(1, Entry::Replay);
   return true;
@@ -345,7 +346,8 @@ void App::leaveTutorial() {
   state_.playbackRate = tutorialPlaybackRate_;
   state_.audio.stop();
   select_->restoreSelection(state_);
-  SDL_SetWindowTitle(SDL_GetRenderWindow(state_.render.handle()), "Rynamix");
+  SDL_SetWindowTitle(SDL_GetRenderWindow(state_.render.handle()),
+                     state_.settings.texts()(TextId::AppTitle));
 }
 void App::retryResult() {
   requestStage(1, state_.tutorial ? Entry::Current : Entry::Retry);
@@ -399,7 +401,7 @@ void App::commitStage() {
     state_.replay = std::exchange(pendingReplay_, std::nullopt);
     if (!loadChartAt(pendingSong_, pendingChart_)) {
       state_.replay.reset();
-      state_.replayError = "谱面已更新或不可用，无法播放此回放";
+      state_.replayError = TextId::ReplayChartUnavailable;
       pendingStage_ = 0;
     }
   } else if (pendingEntry_ == Entry::Selection &&
@@ -410,7 +412,7 @@ void App::commitStage() {
       attachChartAudio();
     } else {
       if (state_.replay) {
-        state_.replayError = "谱面已更新或不可用，无法播放此回放";
+        state_.replayError = TextId::ReplayChartUnavailable;
       }
       pendingStage_ = 0;
     }
@@ -487,7 +489,7 @@ void App::applyStage(int which) {
         saveReplay(replayDatabase(), *replay);
       } catch (const std::exception &error) {
         dnx::println(stderr, "save replay: {}", error.what());
-        state_.replayError = "无法保存回放";
+        state_.replayError = TextId::ReplaySaveError;
       }
     }
     results_->enter(state_, gameplay_->judgments().score(),
@@ -558,7 +560,8 @@ void App::drawFrame() {
   state_.render.beginFrame(stage_ == 4 ? Color::white() : Color::rgb(0, 0, 0));
   interface_.beginFrame();
   if (stage_ == 4) {
-    startup_->draw(state_.render, state_.libraryLoaded, transition_.opacity());
+    startup_->draw(state_.render, state_.libraryLoaded, transition_.opacity(),
+                   state_.settings.texts());
     interface_.endFrame(state_.render);
     return;
   }

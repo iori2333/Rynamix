@@ -238,11 +238,12 @@ void GameplayStage::enter(AppState &st) {
                              !chordHighlights_[2].empty());
   lastNoteBars_ = st.chart.lastNoteTime();
   restart(st);
+  const auto tr = st.settings.texts();
   const auto title =
-      st.tutorial ? std::string("Rynamix - 基础教程")
-                  : std::format("Rynamix - {} [{} {}]", st.chart.songName,
-                                difficultyDisplayName(st.chart.difficulty),
-                                st.chart.level);
+      st.tutorial ? tr.format(TextId::TutorialWindowTitle, tr(TextId::Tutorial))
+                  : tr.format(TextId::GameplayWindowTitle, st.chart.songName,
+                              difficultyDisplayName(st.chart.difficulty, tr),
+                              st.chart.level);
   SDL_SetWindowTitle(SDL_GetRenderWindow(st.render.handle()), title.c_str());
 }
 void GameplayStage::restart(AppState &st) {

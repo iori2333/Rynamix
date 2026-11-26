@@ -11,14 +11,14 @@ inline constexpr std::array backgroundDisplays{
     BackgroundDisplay::Bga, BackgroundDisplay::Image, BackgroundDisplay::Off};
 std::string_view backgroundDisplayValue(BackgroundDisplay display);
 BackgroundDisplay parseBackgroundDisplay(std::string_view value);
-constexpr const char *judgeModeName(JudgeMode mode) {
+constexpr TextId judgeModeText(JudgeMode mode) {
   switch (mode) {
   case JudgeMode::Fixed:
-    return "FIXED";
+    return TextId::JudgeFixed;
   case JudgeMode::Strict:
-    return "STRICT";
+    return TextId::JudgeStrict;
   default:
-    return "DEFAULT";
+    return TextId::JudgeDefault;
   }
 }
 

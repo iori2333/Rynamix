@@ -9,7 +9,6 @@
 
 namespace dnx {
 enum class AutoMode { Off, LeftAuto, RightAuto, LeftRightAuto, FullAuto };
-const char *autoModeName(AutoMode mode);
 AutoMode parseAutoMode(std::string_view name);
 struct AutoPlayOptions {
   AutoMode mode = AutoMode::FullAuto;

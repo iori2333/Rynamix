@@ -26,14 +26,14 @@ NarrowMode parseNarrow(std::string_view value) {
   }
   throw std::invalid_argument("Narrow mode must be off, 75 or 50");
 }
-const char *narrowName(NarrowMode mode) {
+TextId narrowText(NarrowMode mode) {
   switch (mode) {
   case NarrowMode::Off:
-    return "OFF";
+    return TextId::OptionOff;
   case NarrowMode::Percent75:
-    return "75%";
+    return TextId::Narrow75;
   case NarrowMode::Percent50:
-    return "50%";
+    return TextId::Narrow50;
   }
   std::unreachable();
 }

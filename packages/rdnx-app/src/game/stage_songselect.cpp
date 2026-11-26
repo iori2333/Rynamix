@@ -189,16 +189,18 @@ bool SongSelectStage::draw(App &app) {
   bool play = false;
   if (ImGui::BeginTable("##libraryColumns", 2,
                         ImGuiTableFlags_SizingStretchProp)) {
-    ImGui::TableSetupColumn("Songs", ImGuiTableColumnFlags_WidthStretch, .35f);
-    ImGui::TableSetupColumn("Preview", ImGuiTableColumnFlags_WidthStretch,
-                            .65f);
+    const auto tr = st.settings.texts();
+    ImGui::TableSetupColumn(tr(TextId::SongTableSongs),
+                            ImGuiTableColumnFlags_WidthStretch, .35f);
+    ImGui::TableSetupColumn(tr(TextId::SongTablePreview),
+                            ImGuiTableColumnFlags_WidthStretch, .65f);
     ImGui::TableNextColumn();
     drawCollection(st);
     ImGui::TableNextColumn();
     if (!visible_.empty()) {
       play = drawPreview(app);
     } else {
-      ImGui::TextUnformatted("没有匹配的曲目");
+      ImGui::TextUnformatted(tr(TextId::NoMatchingSongs));
     }
     ImGui::EndTable();
   }
@@ -220,6 +222,7 @@ void SongSelectStage::drawCollection(AppState &st) {
 }
 
 void SongSelectStage::drawSearch(AppState &st) {
+  const auto tr = st.settings.texts();
   auto padding = ImGui::GetStyle().FramePadding;
   padding.y += (ui::target(0) - std::min(ui::target(0), ImGui::GetFrameHeight())) / 2;
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, padding);
@@ -233,8 +236,8 @@ void SongSelectStage::drawSearch(AppState &st) {
   ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, {.08f, .18f, .21f, .75f});
   ImGui::PushStyleColor(ImGuiCol_FrameBgActive, {.10f, .24f, .27f, .85f});
   ImGui::PushStyleColor(ImGuiCol_Border, {.57f, .93f, .92f, .25f});
-  if (ImGui::InputTextWithHint("##search", "搜索曲名或作者", search_.data(),
-                               search_.size(),
+  if (ImGui::InputTextWithHint("##search", tr(TextId::SearchSongs),
+                               search_.data(), search_.size(),
                                ImGuiInputTextFlags_EscapeClearsAll)) {
     filter_ = search_.data();
     rebuildFilter(st);
@@ -255,7 +258,8 @@ void SongSelectStage::drawSearch(AppState &st) {
   ui::icon(sortDraw, ui::Icon::Sort,
            {sortPos.x + searchHeight / 2, sortPos.y + searchHeight / 2},
            ui::unit(12), IM_COL32(219, 242, 245, 255));
-  ImGui::SetItemTooltip("%s %s", songOrderName(order_), ascending_ ? "↑" : "↓");
+  ImGui::SetItemTooltip("%s %s", tr(songOrderText(order_)),
+                        ascending_ ? "↑" : "↓");
   if (sortPressed) {
     ImGui::OpenPopup("##songSort");
   }
@@ -264,6 +268,7 @@ void SongSelectStage::drawSearch(AppState &st) {
 
 void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
                                    float searchHeight) {
+  const auto tr = st.settings.texts();
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(14, 10));
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(8, 8));
@@ -287,11 +292,11 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
         }
         reorder(st);
       }
-      const auto bounds = ui::textBounds(songOrderName(order), 16);
+      const auto bounds = ui::textBounds(tr(songOrderText(order)), 16);
       ImGui::GetWindowDrawList()->AddText(
           ImGui::GetFont(), ui::unit(16),
           {row.x, centerY + ui::unit(bounds.centeredY(0))},
-          IM_COL32(225, 241, 247, 255), songOrderName(order));
+          IM_COL32(225, 241, 247, 255), tr(songOrderText(order)));
       if (order_ == order) {
         const ImVec2 center{row.x + ui::unit(128), centerY};
         ui::icon(*ImGui::GetWindowDrawList(),
@@ -328,24 +333,25 @@ void SongSelectStage::drawSongList(AppState &st) {
 }
 
 void SongSelectStage::drawPackageFilter(AppState &st) {
+  const auto tr = st.settings.texts();
   const auto package =
       std::ranges::find(st.library.packages, packageFilter_, &MusicPackage::id);
   std::string label;
   switch (filterScope_) {
   case MusicFilter::All:
-    label = "全部";
+    label = tr(TextId::AllSongs);
     break;
   case MusicFilter::BuiltIn:
-    label = "内建";
+    label = tr(TextId::BuiltInSongs);
     break;
   case MusicFilter::External:
-    label = "外部";
+    label = tr(TextId::ExternalSongs);
     break;
   case MusicFilter::Singles:
-    label = "单曲";
+    label = tr(TextId::StandaloneSongs);
     break;
   case MusicFilter::Bga:
-    label = "BGA";
+    label = tr(TextId::OptionBga);
     break;
   case MusicFilter::Package:
     label =
@@ -360,7 +366,7 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
                        IM_COL32(146, 236, 235, 255),
                        filterScope_ != MusicFilter::All,
                        ImGui::IsItemHovered());
-  const auto count = std::format("{} 首", visible_.size());
+  const auto count = tr.format(TextId::SongCount, visible_.size());
   const auto countBounds = ui::textBounds(count, 12);
   const float countX =
       p.x + dimensions.x - ui::unit(32) - ui::unit(countBounds.width());
@@ -411,20 +417,20 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
       ImGui::PopID();
       ImGui::PopID();
     };
-    entry(MusicFilter::All, {}, "全部");
-    entry(MusicFilter::BuiltIn, {}, "内建");
-    entry(MusicFilter::External, {}, "外部");
-    entry(MusicFilter::Singles, {}, "单曲");
-    entry(MusicFilter::Bga, {}, "BGA");
+    entry(MusicFilter::All, {}, tr(TextId::AllSongs));
+    entry(MusicFilter::BuiltIn, {}, tr(TextId::BuiltInSongs));
+    entry(MusicFilter::External, {}, tr(TextId::ExternalSongs));
+    entry(MusicFilter::Singles, {}, tr(TextId::StandaloneSongs));
+    entry(MusicFilter::Bga, {}, tr(TextId::OptionBga));
     ImGui::Dummy(ui::size(0, 8));
-    ImGui::SeparatorText("内建音乐包");
+    ImGui::SeparatorText(tr(TextId::BuiltInPackages));
     for (const auto &item : st.library.packages) {
       if (item.builtIn) {
         entry(MusicFilter::Package, item.id, item.name);
       }
     }
     ImGui::Dummy(ui::size(0, 8));
-    ImGui::SeparatorText("外部音乐包");
+    ImGui::SeparatorText(tr(TextId::ExternalPackages));
     for (const auto &item : st.library.packages) {
       if (!item.builtIn) {
         entry(MusicFilter::Package, item.id, item.name);
@@ -438,6 +444,7 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
 }
 
 void SongSelectStage::drawSongRow(AppState &st, int i) {
+  const auto tr = st.settings.texts();
   const auto &song = st.library.songs[visible_[i]];
   ImGui::PushID(i);
   const auto pos = ImGui::GetCursorScreenPos();
@@ -467,9 +474,8 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
                            {edge.x - ui::unit(8), pos.y + ui::unit(15)},
                            IM_COL32(146, 236, 235, 255));
   }
-  const auto detail =
-      std::format("{}  /  {:.0f} BPM", song.author,
-                  song.charts[i == song_ ? chart_ : 0].media.bpm);
+  const auto detail = tr.format(TextId::SongArtistAndBpm, song.author,
+                                song.charts[i == song_ ? chart_ : 0].media.bpm);
   const auto y =
       ui::textPairY(song.name, 20, detail, 14, height / (2 * ui::unit(1)), 8);
   draw.AddText(ImGui::GetFont(), ui::unit(20),
@@ -483,11 +489,11 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
 }
 
 void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
-                                          float height) {
+                                          float height, Texts tr) {
   const auto &media = song.charts[chart_].media;
   const int seconds = static_cast<int>(media.duration);
-  const auto timing = std::format("{:02}:{:02}  /  {:.0f} BPM", seconds / 60,
-                                  seconds % 60, media.bpm);
+  const auto timing = tr.format(TextId::SongDurationAndBpm, seconds / 60,
+                                seconds % 60, media.bpm);
   auto textSize = [&](ImFont *font, float size, const std::string &text,
                       float wrapWidth = 0.f) {
     ImGui::PushFont(font, size);
@@ -501,13 +507,12 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
   const auto timingSize = textSize(nullptr, 16, timing);
   const auto genreSize =
       textSize(nullptr, 16, song.genre, width - timingSize.x - ui::unit(24));
-  const float infoHeight = titleSize.y + authorSize.y +
-                           std::max(timingSize.y, genreSize.y) +
-                           textSize(nullptr, 14, "游戏选项").y +
-                           ImGui::GetStyle().ItemSpacing.y * 5 +
-                           ui::unit(informationGap + difficultyGap + optionRowGap) +
-                           ui::target(difficultyHeight) +
-                           2 * ui::target(optionHeight);
+  const float infoHeight =
+      titleSize.y + authorSize.y + std::max(timingSize.y, genreSize.y) +
+      textSize(nullptr, 14, tr(TextId::GameOptions)).y +
+      ImGui::GetStyle().ItemSpacing.y * 5 +
+      ui::unit(informationGap + difficultyGap + optionRowGap) +
+      ui::target(difficultyHeight) + 2 * ui::target(optionHeight);
   const float top = std::max(ui::unit(12), (height - infoHeight) / 2);
   ImGui::SetCursorPos({ui::unit(32), ImGui::GetCursorPosY() + top});
   ImGui::PushTextWrapPos(ui::unit(32) + width);
@@ -532,7 +537,8 @@ void SongSelectStage::drawSongInformation(const SongEntry &song, float width,
   ImGui::Dummy(ui::size(0, informationGap));
 }
 
-bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
+bool SongSelectStage::drawDifficulties(const SongEntry &song, float width,
+                                       Texts tr) {
   bool changed = false;
   const float difficultyY = ImGui::GetCursorPosY();
   const float cardWidth = (width - ui::unit(40)) / 5;
@@ -546,7 +552,7 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
     const int index = static_cast<int>(chart - song.charts.begin());
     const int level = chart != song.charts.end() ? chart->level : -1;
     if (ui::difficulty(name, name, level, index == chart_,
-                       {cardWidth, cardHeight})) {
+                       {cardWidth, cardHeight}, tr)) {
       changed = chart_ != index;
       chart_ = index;
     }
@@ -557,81 +563,90 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width) {
 }
 
 bool SongSelectStage::drawGameOptions(GameOptions &options, float width,
-                                      bool hasBga) {
+                                      bool hasBga, Texts tr) {
   ImGui::PushFont(nullptr, 14);
-  ImGui::TextColored({.75f, .83f, .88f, 1}, "游戏选项");
+  ImGui::TextColored({.75f, .83f, .88f, 1}, "%s", tr(TextId::GameOptions));
   ImGui::PopFont();
   const float modeWidth = (width - ui::unit(30)) / optionsPerRow;
   const float modeHeight = ui::target(optionHeight);
   const float modeY = ImGui::GetCursorPosY();
-  const auto option = [&](int index, const char *id, const char *title,
+  const auto option = [&](int index, const char *id, TextId title,
                           ui::Icon icon, auto &value, const auto &choices) {
     const int row = index / optionsPerRow;
     const int column = index % optionsPerRow;
     ImGui::SetCursorPos(
         {ui::unit(32) + column * (modeWidth + ui::unit(10)),
          modeY + row * (modeHeight + ui::unit(optionRowGap))});
-    return ui::cycleOption(id, title, icon, {modeWidth, modeHeight}, value,
+    return ui::cycleOption(id, tr(title), icon, {modeWidth, modeHeight}, value,
                            choices);
   };
-  constexpr std::array toggles{ui::CycleOption{false, "OFF"},
-                               ui::CycleOption{true, "ON"}};
-  constexpr std::array bleedOptions{
-      toggles.front(), ui::CycleOption{true, "ON", ui::optionWarningAccent}};
+  const std::array toggles{ui::CycleOption{false, tr(TextId::OptionOff)},
+                           ui::CycleOption{true, tr(TextId::OptionOn)}};
+  const std::array bleedOptions{
+      toggles.front(),
+      ui::CycleOption{true, tr(TextId::OptionOn), ui::optionWarningAccent}};
   const std::array judgeOptions{
-      ui::CycleOption{JudgeMode::Default, judgeModeName(JudgeMode::Default)},
-      ui::CycleOption{JudgeMode::Fixed, judgeModeName(JudgeMode::Fixed),
+      ui::CycleOption{JudgeMode::Default,
+                      tr(judgeModeText(JudgeMode::Default))},
+      ui::CycleOption{JudgeMode::Fixed, tr(judgeModeText(JudgeMode::Fixed)),
                       ui::judgeModeAccent(JudgeMode::Fixed)},
-      ui::CycleOption{JudgeMode::Strict, judgeModeName(JudgeMode::Strict),
+      ui::CycleOption{JudgeMode::Strict, tr(judgeModeText(JudgeMode::Strict)),
                       ui::judgeModeAccent(JudgeMode::Strict)},
   };
   const std::array narrowOptions{
-      ui::CycleOption{NarrowMode::Off, narrowName(NarrowMode::Off)},
-      ui::CycleOption{NarrowMode::Percent75, narrowName(NarrowMode::Percent75)},
-      ui::CycleOption{NarrowMode::Percent50, narrowName(NarrowMode::Percent50)},
+      ui::CycleOption{NarrowMode::Off, tr(narrowText(NarrowMode::Off))},
+      ui::CycleOption{NarrowMode::Percent75,
+                      tr(narrowText(NarrowMode::Percent75))},
+      ui::CycleOption{NarrowMode::Percent50,
+                      tr(narrowText(NarrowMode::Percent50))},
   };
-  constexpr std::array autoOptions{
-      ui::CycleOption{AutoMode::Off, "OFF"},
-      ui::CycleOption{AutoMode::FullAuto, "FULL"},
-      ui::CycleOption{AutoMode::LeftAuto, "L"},
-      ui::CycleOption{AutoMode::RightAuto, "R"},
-      ui::CycleOption{AutoMode::LeftRightAuto, "LR"},
+  const std::array autoOptions{
+      ui::CycleOption{AutoMode::Off, tr(TextId::OptionOff)},
+      ui::CycleOption{AutoMode::FullAuto, tr(TextId::ModeFullAuto)},
+      ui::CycleOption{AutoMode::LeftAuto, tr(TextId::ModeLeftAuto)},
+      ui::CycleOption{AutoMode::RightAuto, tr(TextId::ModeRightAuto)},
+      ui::CycleOption{AutoMode::LeftRightAuto, tr(TextId::ModeLeftRightAuto)},
   };
-  constexpr auto off = ui::CycleOption{BackgroundDisplay::Off, "OFF"};
-  constexpr auto image = ui::CycleOption{BackgroundDisplay::Image, "IMAGE"};
-  constexpr std::array backgrounds{
-      off, ui::CycleOption{BackgroundDisplay::Bga, "BGA"}, image};
-  constexpr std::array stillBackgrounds{off, image};
+  const auto off =
+      ui::CycleOption{BackgroundDisplay::Off, tr(TextId::OptionOff)};
+  const auto image =
+      ui::CycleOption{BackgroundDisplay::Image, tr(TextId::OptionImage)};
+  const std::array backgrounds{
+      off, ui::CycleOption{BackgroundDisplay::Bga, tr(TextId::OptionBga)},
+      image};
+  const std::array stillBackgrounds{off, image};
   auto background = !hasBga && options.backgroundDisplay == BackgroundDisplay::Bga
                         ? BackgroundDisplay::Image
                         : options.backgroundDisplay;
   bool optionsChanged =
-      hasBga ? option(0, "##backgroundDisplay", "BACKGROUND",
+      hasBga ? option(0, "##backgroundDisplay", TextId::OptionBackground,
                       ui::Icon::Background, background, backgrounds)
-             : option(0, "##backgroundDisplay", "BACKGROUND",
+             : option(0, "##backgroundDisplay", TextId::OptionBackground,
                       ui::Icon::Background, background, stillBackgrounds);
   if (optionsChanged) {
     options.backgroundDisplay = background;
   }
-  optionsChanged |= option(1, "##mirror", "MIRROR", ui::Icon::Mirror,
-                           options.mirror, toggles);
-  optionsChanged |= option(2, "##narrow", "NARROW", ui::Icon::Narrow,
-                           options.narrow, narrowOptions);
-  optionsChanged |= option(3, "##accel", "ACCEL", ui::Icon::Accel,
+  optionsChanged |= option(1, "##mirror", TextId::OptionMirror,
+                           ui::Icon::Mirror, options.mirror, toggles);
+  optionsChanged |= option(2, "##narrow", TextId::OptionNarrow,
+                           ui::Icon::Narrow, options.narrow, narrowOptions);
+  optionsChanged |= option(3, "##accel", TextId::OptionAccel, ui::Icon::Accel,
                            options.accel, toggles);
-  optionsChanged |= option(4, "##character", "CHARACTER", ui::Icon::Character,
-                           options.characterHealth, toggles);
-  optionsChanged |= option(5, "##bleed", "BLEED", ui::Icon::Bleed,
+  optionsChanged |=
+      option(4, "##character", TextId::OptionCharacter, ui::Icon::Character,
+             options.characterHealth, toggles);
+  optionsChanged |= option(5, "##bleed", TextId::OptionBleed, ui::Icon::Bleed,
                            options.bleed, bleedOptions);
-  optionsChanged |= option(6, "##judge", "JUDGE", ui::Icon::Settings,
-                           options.judgeMode, judgeOptions);
-  optionsChanged |= option(7, "##auto", "AUTO", ui::Icon::Auto,
+  optionsChanged |= option(6, "##judge", TextId::OptionJudge,
+                           ui::Icon::Settings, options.judgeMode, judgeOptions);
+  optionsChanged |= option(7, "##auto", TextId::OptionAuto, ui::Icon::Auto,
                            options.autoplay.mode, autoOptions);
   return optionsChanged;
 }
 
 bool SongSelectStage::drawPreview(App &app) {
   auto &st = app.state();
+  const auto tr = st.settings.texts();
   bool play = false;
   const auto &song = st.library.songs[visible_[song_]];
   ImGui::BeginChild("##preview", {0, ImGui::GetContentRegionAvail().y});
@@ -645,8 +660,8 @@ bool SongSelectStage::drawPreview(App &app) {
     ImGui::BeginChild("##chartOptions", {0, controlsHeight});
   }
   const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
-  drawSongInformation(song, width, controlsHeight);
-  if (drawDifficulties(song, width)) {
+  drawSongInformation(song, width, controlsHeight, tr);
+  if (drawDifficulties(song, width, tr)) {
     loadSelection(st);
   }
   const auto &selectedChart = song.charts[chart_];
@@ -659,11 +674,11 @@ bool SongSelectStage::drawPreview(App &app) {
       replays_ = app.replaysFor(replayChart_);
     } catch (const std::exception &error) {
       dnx::println(stderr, "load replay list: {}", error.what());
-      st.replayError = "无法读取回放";
+      st.replayError = TextId::ReplayReadError;
     }
   }
   if (drawGameOptions(st.settings.gameOptions, width,
-                      !selectedChart.media.bga.empty())) {
+                      !selectedChart.media.bga.empty(), tr)) {
     app.saveSettings();
   }
   if (mobile) {
@@ -672,27 +687,28 @@ bool SongSelectStage::drawPreview(App &app) {
   const ImVec2 playSize{ui::unit(240), playHeight};
   const float playX = ImGui::GetWindowWidth() - ui::unit(32) - playSize.x;
   const float replayX = playX - playHeight - ui::unit(12);
-  drawBestReplay(st.render, footerY, playHeight, replayX - ui::unit(44));
+  drawBestReplay(st.render, footerY, playHeight, replayX - ui::unit(44), tr);
   ImGui::SetCursorPos({replayX, footerY});
   const float top = ImGui::GetCursorScreenPos().y;
   if (ui::iconButton("##replays", ui::Icon::Replay, {playHeight, playHeight})) {
     ImGui::OpenPopup("##replayMenu");
   }
-  ImGui::SetItemTooltip("演奏回放");
+  ImGui::SetItemTooltip("%s", tr(TextId::Replays));
   drawReplayMenu(app, {ImGui::GetWindowPos().x + playX + playSize.x,
                        top - ui::unit(8)});
   ImGui::SetCursorPos({playX, footerY});
-  play = ui::playButton(playSize);
-  if (!ImGui::IsPopupOpen("##replayMenu") && !st.replayError.empty()) {
+  play = ui::playButton(playSize, tr(TextId::Start));
+  if (!ImGui::IsPopupOpen("##replayMenu") && st.replayError) {
     ImGui::SetCursorPos({ui::unit(32), footerY - ui::unit(25)});
-    ImGui::TextUnformatted(st.replayError.c_str());
+    ImGui::TextWrapped("%s", tr(*st.replayError));
   }
   ImGui::EndChild();
   return play;
 }
 
 void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
-                                     float playHeight, float availableWidth) {
+                                     float playHeight, float availableWidth,
+                                     Texts tr) {
   if (replays_.empty() || availableWidth <= 0) {
     return;
   }
@@ -740,18 +756,22 @@ void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
     for (const auto &value : values) {
       valueWidth = std::max(valueWidth, ImGui::CalcTextSize(value.c_str()).x);
     }
-    const float labelWidth = ImGui::CalcTextSize(ui::judgmentStyles.front().label).x;
+    float labelWidth = 0;
+    for (const auto &judgment : ui::judgmentStyles) {
+      labelWidth =
+          std::max(labelWidth, ImGui::CalcTextSize(tr(judgment.label)).x);
+    }
     const float right = ImGui::GetCursorPosX() + labelWidth + ui::unit(32) + valueWidth;
     for (std::size_t i = 0; i < values.size(); ++i) {
       const auto &judgment = ui::judgmentStyles[i];
       ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(judgment.color), "%s",
-                         judgment.label);
+                         tr(judgment.label));
       ImGui::SameLine(right - ImGui::CalcTextSize(values[i].c_str()).x);
       ImGui::TextUnformatted(values[i].c_str());
     }
     if (const auto accent = ui::judgeModeAccent(summary.judgeMode)) {
       ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(accent), "%s",
-                         judgeModeName(summary.judgeMode));
+                         tr(judgeModeText(summary.judgeMode)));
     }
     ImGui::PopFont();
     ImGui::EndPopup();
@@ -761,6 +781,7 @@ void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
 }
 
 void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
+  const auto tr = app.state().settings.texts();
   const float width = ui::unit(400);
   ImGui::SetNextWindowPos(anchor, ImGuiCond_Appearing, {1, 1});
   ImGui::SetNextWindowSizeConstraints({width, 0},
@@ -771,23 +792,30 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
                       {std::round(padding.x), std::round(padding.y)});
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
   if (ImGui::BeginPopup("##replayMenu")) {
-    ImGui::TextUnformatted("演奏回放");
+    ImGui::TextUnformatted(tr(TextId::Replays));
     const auto &error = app.state().replayError;
-    if (replays_.empty() && !error.empty()) {
-      ImGui::TextUnformatted(error.c_str());
+    if (replays_.empty() && error) {
+      ImGui::TextWrapped("%s", tr(*error));
     } else if (replays_.empty()) {
-      ImGui::TextDisabled("该难度还没有手动通关回放");
+      ImGui::PushStyleColor(ImGuiCol_Text,
+                            ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
+      ImGui::TextWrapped("%s", tr(TextId::NoReplays));
+      ImGui::PopStyleColor();
     } else {
-      ImGui::TextDisabled("最高分 %07d", replays_.front().result.score);
+      const auto highScore =
+          tr.format(TextId::ReplayHighScore, replays_.front().result.score);
+      ImGui::TextDisabled("%s", highScore.c_str());
       for (std::size_t i = 0; i < replays_.size(); ++i) {
         const auto &replay = replays_[i];
         SDL_DateTime date{};
         const auto when =
-            SDL_TimeToDateTime(
-                replay.playedAt * static_cast<SDL_Time>(SDL_NS_PER_MS), &date, true)
-              ? std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", date.year,
-                            date.month, date.day, date.hour, date.minute, date.second)
-              : std::string("未知时间");
+            SDL_TimeToDateTime(replay.playedAt *
+                                   static_cast<SDL_Time>(SDL_NS_PER_MS),
+                               &date, true)
+                ? std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", date.year,
+                              date.month, date.day, date.hour, date.minute,
+                              date.second)
+                : std::string(tr(TextId::UnknownTime));
         const auto label = std::format("{}   {:07d}\n{}", replay.result.grade,
                                        replay.result.score, when);
         ImGui::PushID(static_cast<int>(i));
@@ -795,7 +823,7 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
         const bool pressed = ImGui::Selectable(label.c_str(), false, 0,
                                                {0, ui::target(58)});
         if (const auto accent = ui::judgeModeAccent(replay.judgeMode)) {
-          const auto *name = judgeModeName(replay.judgeMode);
+          const auto *name = tr(judgeModeText(replay.judgeMode));
           const float x = ImGui::GetItemRectMax().x - ui::unit(12) -
                           ImGui::CalcTextSize(name).x;
           ImGui::GetWindowDrawList()->AddText(
@@ -806,11 +834,11 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
           try {
             auto input = app.replayFor(replayChart_, replay.id);
             if (!input || !app.startReplay(std::move(*input))) {
-              app.state().replayError = "此回放已不可用";
+              app.state().replayError = TextId::ReplayUnavailable;
             }
           } catch (const std::exception &error) {
             dnx::println(stderr, "load replay: {}", error.what());
-            app.state().replayError = "无法读取回放";
+            app.state().replayError = TextId::ReplayReadError;
           }
           break;
         }

@@ -24,25 +24,45 @@ float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
   constexpr float fontSize = 16;
   constexpr float rowGap = 8;
   const auto &options = state.settings.gameOptions;
-  const auto autoMode = state.effectiveAutoplayOptions().mode;
-  const char *status = autoMode == AutoMode::Off ? "" : autoModeName(autoMode);
+  const auto tr = state.settings.texts();
+  const char *status = "";
   if (state.tutorial) {
-    status = "Tutorial";
+    status = tr(TextId::ModeTutorial);
   } else if (state.replay) {
-    status = "Replay";
+    status = tr(TextId::ModeReplay);
+  } else {
+    switch (options.autoplay.mode) {
+    case AutoMode::Off:
+      break;
+    case AutoMode::LeftAuto:
+      status = tr(TextId::ModeLeftAuto);
+      break;
+    case AutoMode::RightAuto:
+      status = tr(TextId::ModeRightAuto);
+      break;
+    case AutoMode::LeftRightAuto:
+      status = tr(TextId::ModeLeftRightAuto);
+      break;
+    case AutoMode::FullAuto:
+      status = tr(TextId::ModeFullAuto);
+      break;
+    }
   }
   std::array statusLabels{TextLabel{status, state.tutorial ? muted : gold}};
-  const auto narrow = !state.tutorial && options.narrow != NarrowMode::Off
-                          ? std::format("Narrow {}", narrowName(options.narrow))
-                          : std::string{};
+  const auto narrow =
+      !state.tutorial && options.narrow != NarrowMode::Off
+          ? tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow)))
+          : std::string{};
   const auto judgeMode = state.tutorial ? JudgeMode::Default : options.judgeMode;
-  const char *judgeLabel = judgeMode == JudgeMode::Fixed   ? "Fixed"
-                           : judgeMode == JudgeMode::Strict ? "Strict"
-                                                           : "";
+  const char *judgeLabel = judgeMode == JudgeMode::Fixed ? tr(TextId::ModeFixed)
+                           : judgeMode == JudgeMode::Strict
+                               ? tr(TextId::ModeStrict)
+                               : "";
   std::array optionLabels{
-      TextLabel{!state.tutorial && options.mirror ? "Mirror" : "", muted},
+      TextLabel{!state.tutorial && options.mirror ? tr(TextId::ModeMirror) : "",
+                muted},
       TextLabel{narrow, muted},
-      TextLabel{!state.tutorial && options.bleed ? "Bleed" : "",
+      TextLabel{!state.tutorial && options.bleed ? tr(TextId::ModeBleed) : "",
                 optionWarningAccent},
       TextLabel{judgeLabel, judgeModeAccent(judgeMode)},
   };
@@ -89,9 +109,10 @@ bool actionButton(const char *id, const char *label, Icon type,
                 primary ? accent : IM_COL32(237, 247, 251, 255), type);
   return clicked;
 }
-bool choice(const char *label, bool selected, ImVec2 dimensions) {
+bool choice(const char *id, const char *label, bool selected,
+            ImVec2 dimensions) {
   const auto p = ImGui::GetCursorScreenPos();
-  const bool clicked = ImGui::InvisibleButton(label, dimensions);
+  const bool clicked = ImGui::InvisibleButton(id, dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   selectionSurface(draw, p, {p.x + dimensions.x, p.y + dimensions.y},
                    IM_COL32(149, 237, 239, 255), selected,
@@ -148,7 +169,7 @@ bool iconButton(const char *id, Icon type, ImVec2 dimensions) {
   return clicked;
 }
 bool difficulty(const char *id, std::string_view name, int level, bool selected,
-                ImVec2 dimensions) {
+                ImVec2 dimensions, Texts tr) {
   const auto p = ImGui::GetCursorScreenPos();
   const bool available = level >= 0;
   ImGui::BeginDisabled(!available);
@@ -162,7 +183,7 @@ bool difficulty(const char *id, std::string_view name, int level, bool selected,
   draw.AddRectFilled({p.x + unit(12), p.y + unit(12)},
                      {p.x + unit(30), p.y + unit(14)},
                      available ? color : IM_COL32(117, 128, 142, 80));
-  const auto label = difficultyDisplayName(name);
+  const auto label = difficultyDisplayName(name, tr);
   draw.AddText(titleFont, unit(13), {p.x + unit(12), p.y + unit(22)},
                available ? color : IM_COL32(117, 128, 142, 140), label.c_str());
   const auto number = available ? std::format("{:02}", level) : "—";
@@ -202,7 +223,7 @@ bool optionButton(const char *id, const char *title, Icon type,
        accent ? IM_COL32_WHITE : IM_COL32(145, 166, 180, 255), label);
   return clicked;
 }
-bool playButton(ImVec2 dimensions) {
+bool playButton(ImVec2 dimensions, const char *label) {
   const auto p = ImGui::GetCursorScreenPos();
   const bool clicked = ImGui::InvisibleButton("##play", dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
@@ -210,7 +231,7 @@ bool playButton(ImVec2 dimensions) {
   draw.AddRectFilled(
       p, edge, IM_COL32(109, 209, 216, ImGui::IsItemHovered() ? 245 : 220),
       unit(4));
-  buttonContent(draw, p, dimensions, "开始", 24, IM_COL32(6, 42, 53, 255),
+  buttonContent(draw, p, dimensions, label, 24, IM_COL32(6, 42, 53, 255),
                 Icon::Play);
   return clicked;
 }

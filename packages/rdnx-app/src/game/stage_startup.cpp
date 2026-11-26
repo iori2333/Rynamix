@@ -31,14 +31,17 @@ bool StartupStage::ready() const {
 
 StartupContent StartupStage::takeContent() { return loading_.get(); }
 
-void StartupStage::draw(Renderer &renderer, bool loaded, float opacity) const {
+void StartupStage::draw(Renderer &renderer, bool loaded, float opacity,
+                        Texts tr) const {
   constexpr float width = 560;
   const float height = width * logo_.h / logo_.w;
   renderer.drawTexture(
       logo_, (1280 - width) / 2, 320 - height / 2, width, height,
       Color::white().withAlpha(static_cast<Uint8>(opacity * 255)));
   auto *draw = ImGui::GetForegroundDrawList();
-  const char *label = !loaded ? "加载中…" : activated_ ? "" : "点击屏幕开始";
+  const char *label = !loaded      ? tr(TextId::Loading)
+                      : activated_ ? ""
+                                   : tr(TextId::TapToStart);
   const float pulse = loaded ? .7f + .2f * std::sin(elapsed_ * 2.5) : .65f;
   const ImVec2 size = ImGui::CalcTextSize(label);
   const auto center = ui::position(640, 535);

@@ -29,5 +29,6 @@ inline void heading(const char *eyebrow, const char *title) {
   ImGui::PopFont();
   ImGui::Dummy(size(0, 8));
 }
-bool choice(const char *label, bool selected, ImVec2 dimensions);
+bool choice(const char *id, const char *label, bool selected,
+            ImVec2 dimensions);
 } // namespace dnx::ui

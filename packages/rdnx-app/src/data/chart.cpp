@@ -10,29 +10,19 @@
 
 namespace dnx {
 
-const char *levelNameStr(LevelName l) {
-  switch (l) {
-  case LevelName::Basic:
-    return "Casual";
-  case LevelName::Normal:
-    return "Normal";
-  case LevelName::Hard:
-    return "Hard";
-  case LevelName::Mega:
-    return "Mega";
-  case LevelName::Giga:
-    return "Giga";
-  case LevelName::Tera:
-    return "Tera";
-  case LevelName::WaveTest:
-    return "Wave Test";
-  }
-  return "?";
-}
-
-std::string difficultyDisplayName(std::string_view name) {
-  if (name == "BASIC") {
-    return levelNameStr(LevelName::Basic);
+std::string difficultyDisplayName(std::string_view name, Texts tr) {
+  constexpr std::array labels{
+      std::pair{"BASIC", TextId::DifficultyCasual},
+      std::pair{"NORMAL", TextId::DifficultyNormal},
+      std::pair{"HARD", TextId::DifficultyHard},
+      std::pair{"MEGA", TextId::DifficultyMega},
+      std::pair{"GIGA", TextId::DifficultyGiga},
+      std::pair{"TERA", TextId::DifficultyTera},
+      std::pair{"WAVE_TEST", TextId::DifficultyWaveTest}};
+  for (const auto &[difficulty, label] : labels) {
+    if (canonicalDifficulty(name) == difficulty) {
+      return tr(label);
+    }
   }
   std::string label(name);
   bool first = true;

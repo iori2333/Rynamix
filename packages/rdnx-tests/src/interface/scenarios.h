@@ -26,3 +26,4 @@ void runChartMedia(dnx::App &app, const std::filesystem::path &settingsFile);
 void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile);
 void runBgaFilter(dnx::App &app, const std::filesystem::path &settingsFile);
 void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile);
+void runLocalization(dnx::App &app, const std::filesystem::path &settingsFile);

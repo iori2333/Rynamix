@@ -10,7 +10,9 @@ namespace {
 constexpr ImU32 white = IM_COL32(237, 247, 251, 255);
 constexpr ImU32 muted = IM_COL32(156, 178, 193, 255);
 constexpr ImU32 accent = IM_COL32(146, 236, 235, 255);
-constexpr std::array sectionNames{"人物", "背景", "前景装饰", "称号"};
+constexpr std::array sectionNames{
+    TextId::DecorationCharacter, TextId::DecorationBackground,
+    TextId::DecorationForeground, TextId::DecorationTitle};
 
 void picture(ImDrawList &draw, const Texture &texture, ImVec2 anchor,
              float scale, float alignY, ImU32 tint = white) {
@@ -45,6 +47,7 @@ bool DecorationStage::processInput(const PointerInput::Event &event) {
 }
 
 void DecorationStage::draw(App &app, float characterRate) {
+  const auto tr = app.state().settings.texts();
   ++frame_;
   if (thumbnails_.size() > 80) {
     std::erase_if(thumbnails_, [&](const auto &entry) {
@@ -60,7 +63,7 @@ void DecorationStage::draw(App &app, float characterRate) {
                    ImGuiWindowFlags_NoScrollWithMouse);
   ImGui::SetCursorPos(ui::size(36, 27));
   ImGui::PushFont(nullptr, 32);
-  ImGui::TextUnformatted("装扮");
+  ImGui::TextUnformatted(tr(TextId::Decorations));
   ImGui::PopFont();
   auto &draw = *ImGui::GetWindowDrawList();
   draw.AddLine(ui::position(36, 83), ui::position(1244, 83),
@@ -74,7 +77,7 @@ void DecorationStage::draw(App &app, float characterRate) {
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(6, 6));
   ImGui::BeginChild("##decorationCatalog", ui::size(600, 580));
   for (const auto slot : decorationSlots) {
-    drawSection(app, slot, sectionNames[slotIndex(slot)]);
+    drawSection(app, slot, tr(sectionNames[slotIndex(slot)]));
   }
   ImGui::EndChild();
   ImGui::PopStyleVar();
@@ -102,6 +105,7 @@ void DecorationStage::drawPreview(App &app, float characterRate) {
 
 void DecorationStage::drawHealth(App &app) {
   const auto &state = app.state();
+  const auto tr = state.settings.texts();
   const auto slot = slotIndex(DecorationSlot::Character);
   const auto *character = selectedDecoration(
       state.library.decorations[slot], state.settings.decorations.paths[slot]);
@@ -112,7 +116,7 @@ void DecorationStage::drawHealth(App &app) {
   draw.AddRectFilled(origin, bottom, IM_COL32(13, 23, 34, 128));
   draw.AddText(ImGui::GetFont(), ui::unit(18),
                {origin.x + ui::unit(14), origin.y + ui::unit(10)}, white,
-               "角色效果");
+               tr(TextId::CharacterEffects));
   struct Effect {
     const char *label;
     int percent;
@@ -120,10 +124,11 @@ void DecorationStage::drawHealth(App &app) {
     bool increaseIsBeneficial = true;
   };
   const auto &[perfect, good, miss] = ui::judgmentStyles;
-  const std::array effects{Effect{"Health", health.max},
-                           Effect{"Perfect", health.perfect, perfect.color},
-                           Effect{"Good", health.good, good.color},
-                           Effect{"Miss", health.miss, miss.color, false}};
+  const std::array effects{
+      Effect{tr(TextId::EffectHealth), health.max},
+      Effect{tr(perfect.label), health.perfect, perfect.color},
+      Effect{tr(good.label), health.good, good.color},
+      Effect{tr(miss.label), health.miss, miss.color, false}};
   constexpr ImU32 red = IM_COL32(255, 111, 125, 255);
   const float columnWidth =
       (bottom.x - origin.x - ui::unit(28)) / effects.size();
@@ -148,6 +153,7 @@ void DecorationStage::drawSection(App &app, DecorationSlot slot,
   auto &st = app.state();
   const auto &entries = st.library.decorations[index];
   auto &path = st.settings.decorations.paths[index];
+  const auto emptyLabel = st.settings.texts()(TextId::NoDecoration);
   const auto *selected = selectedDecoration(entries, path);
   auto &expanded = expanded_[index];
   constexpr int columns = 6;
@@ -194,7 +200,8 @@ void DecorationStage::drawSection(App &app, DecorationSlot slot,
           ImGui::SameLine(0, gap);
         }
         ImGui::PushID(item);
-        if (drawTile(st.render, entry, entry == selected, tileSize)) {
+        if (drawTile(st.render, entry, entry == selected, tileSize,
+                     emptyLabel)) {
           path = entry ? entry->descriptor.path() : std::string{};
           app.saveSettings();
         }
@@ -207,7 +214,8 @@ void DecorationStage::drawSection(App &app, DecorationSlot slot,
 }
 
 bool DecorationStage::drawTile(Renderer &renderer, const DecorationEntry *entry,
-                               bool selected, ImVec2 size) {
+                               bool selected, ImVec2 size,
+                               const char *emptyLabel) {
   const auto origin = ImGui::GetCursorScreenPos();
   const bool pressed = ImGui::InvisibleButton("##tile", size);
   const ImVec2 end{origin.x + size.x, origin.y + size.y};
@@ -238,7 +246,7 @@ bool DecorationStage::drawTile(Renderer &renderer, const DecorationEntry *entry,
                  {artCenter.x + radius, artCenter.y + radius},
                  selected ? accent : muted, 0, ui::unit(2));
   }
-  const char *name = entry ? entry->name.c_str() : "无";
+  const char *name = entry ? entry->name.c_str() : emptyLabel;
   const float textSize = ui::unit(14);
   const float textWidth =
       ImGui::GetFont()->CalcTextSizeA(textSize, FLT_MAX, 0, name).x;

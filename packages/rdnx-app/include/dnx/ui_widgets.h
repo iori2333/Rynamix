@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/text.h"
 #include "dnx/ui.h"
 #include <algorithm>
 #include <array>
@@ -32,13 +33,13 @@ enum class Icon {
   Count
 };
 struct JudgmentStyle {
-  const char *label;
+  TextId label;
   ImU32 color;
 };
 inline constexpr std::array judgmentStyles{
-    JudgmentStyle{"PERFECT", IM_COL32(255, 221, 153, 255)},
-    JudgmentStyle{"GOOD", IM_COL32(143, 237, 172, 255)},
-    JudgmentStyle{"MISS", IM_COL32(255, 133, 150, 255)},
+    JudgmentStyle{TextId::JudgmentPerfect, IM_COL32(255, 221, 153, 255)},
+    JudgmentStyle{TextId::JudgmentGood, IM_COL32(143, 237, 172, 255)},
+    JudgmentStyle{TextId::JudgmentMiss, IM_COL32(255, 133, 150, 255)},
 };
 void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    const char *label, float fontSize, ImU32 color,
@@ -54,7 +55,7 @@ void icon(ImDrawList &draw, Icon type, ImVec2 center, float radius,
           ImU32 color);
 bool iconButton(const char *id, Icon type, ImVec2 dimensions);
 bool difficulty(const char *id, std::string_view name, int level, bool selected,
-                ImVec2 dimensions);
+                ImVec2 dimensions, Texts tr);
 bool optionButton(const char *id, const char *title, Icon type,
                   ImVec2 dimensions, const char *label, ImU32 accent);
 inline constexpr ImU32 optionAccent = IM_COL32(158, 239, 233, 255);
@@ -91,5 +92,5 @@ bool cycleOption(const char *id, const char *title, Icon iconType,
   return true;
 }
 
-bool playButton(ImVec2 dimensions);
+bool playButton(ImVec2 dimensions, const char *label);
 } // namespace dnx::ui

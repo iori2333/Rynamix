@@ -32,6 +32,7 @@ target_sources(rdnx-test-interface PRIVATE
   src/interface/chart_media.cpp
   src/interface/system_audio.cpp
   src/interface/tutorial.cpp
+  src/interface/localization.cpp
 )
 add_test(NAME rdnx_lifecycle COMMAND rdnx-test-interface --lifecycle)
 add_test(NAME viewer_pause COMMAND rdnx-test-interface --pause)
@@ -44,6 +45,8 @@ add_test(NAME rdnx_tutorial COMMAND rdnx-test-interface --tutorial)
 set_tests_properties(rdnx_tutorial PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 add_test(NAME rdnx_system_audio COMMAND rdnx-test-interface --system-audio)
 set_tests_properties(rdnx_system_audio PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+add_test(NAME rdnx_localization COMMAND rdnx-test-interface --localization)
+set_tests_properties(rdnx_localization PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 add_test(NAME rdnx_bga_filter COMMAND rdnx-test-interface --bga-filter)
 set_tests_properties(rdnx_bga_filter PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 

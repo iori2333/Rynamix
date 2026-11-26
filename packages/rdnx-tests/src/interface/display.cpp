@@ -18,6 +18,8 @@
 #include <string_view>
 
 namespace {
+constexpr float languageRowHeight = 100;
+
 ImGuiWindow &scrollWindow(std::string_view name) {
   for (auto *window : ImGui::GetCurrentContext()->Windows) {
     if (window->Active &&
@@ -61,9 +63,11 @@ void exerciseTouchUi(dnx::App &app) {
   auto &settings = scrollWindow("/##settingsOptions");
   const float percent = app.state().settings.gameplayBackgroundTransparency;
   now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 300, 336, now - 60 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_MOTION, 315, 210, now - 30 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_UP, 315, 210, now);
+  finger(app, SDL_EVENT_FINGER_DOWN, 300, 336 + languageRowHeight,
+         now - 60 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_MOTION, 315, 210 + languageRowHeight,
+         now - 30 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_UP, 315, 210 + languageRowHeight, now);
   app.runFor(.06);
   expect(settings.Scroll.y > 60 &&
              app.state().settings.gameplayBackgroundTransparency == percent,
@@ -73,10 +77,11 @@ void exerciseTouchUi(dnx::App &app) {
   ImGui::SetScrollY(&settings, 0);
   app.runFor(.06);
   now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 300, 336, now);
-  finger(app, SDL_EVENT_FINGER_MOTION, 850, 343, now + 20 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_DOWN, 300, 336 + languageRowHeight, now);
+  finger(app, SDL_EVENT_FINGER_MOTION, 850, 343 + languageRowHeight,
+         now + 20 * SDL_NS_PER_MS);
   app.runFor(.06);
-  finger(app, SDL_EVENT_FINGER_UP, 850, 343, SDL_GetTicksNS());
+  finger(app, SDL_EVENT_FINGER_UP, 850, 343 + languageRowHeight, SDL_GetTicksNS());
   app.runFor(.06);
   expect(settings.Scroll.y == 0 &&
              app.state().settings.gameplayBackgroundTransparency > .65f,
@@ -88,7 +93,7 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
   app.setFrameMode(FrameMode::Fps60, false);
   exerciseTouchUi(app);
-  click(app, 300, 336, true);
+  click(app, 300, 336 + languageRowHeight, true);
   const float transparency =
       app.state().settings.gameplayBackgroundTransparency;
   expect(transparency > .15f && transparency < .3f,
@@ -97,8 +102,10 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
              ViewerSettings::load(settingsFile).gameplayBackgroundTransparency -
              transparency) < .001f,
          "background transparency persists after editing");
-  click(app, 930, 429, true);
+  click(app, 930, 429 + languageRowHeight, true);
   expect(!app.state().settings.apFcIndicator, "AP/FC switch accepts touch");
+  ImGui::SetScrollY(&scrollWindow("/##settingsOptions"), languageRowHeight);
+  app.runFor(.06);
   click(app, 632, 526);
   expect(app.state().settings.particleDetail == ParticleDetail::Less,
          "reduced particle option accepts mouse input");

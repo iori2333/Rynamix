@@ -26,7 +26,7 @@ private:
   void drawHealth(App &app);
   void drawSection(App &app, DecorationSlot slot, const char *title);
   bool drawTile(Renderer &renderer, const DecorationEntry *entry, bool selected,
-                ImVec2 size);
+                ImVec2 size, const char *emptyLabel);
 
   static constexpr Point previewTop{36, 104};
   static constexpr Point previewBottom{620, 570};

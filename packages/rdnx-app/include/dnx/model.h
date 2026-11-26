@@ -5,6 +5,7 @@
 // from so the code stays traceable to the original.
 #pragma once
 
+#include "dnx/text.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -44,8 +45,8 @@ enum class LevelName : int {
   WaveTest = 6,
 };
 
-const char *levelNameStr(LevelName l);
-std::string difficultyDisplayName(std::string_view name);
+std::string difficultyDisplayName(std::string_view name,
+                                  Texts tr = Texts(defaultLanguage));
 constexpr std::string_view canonicalDifficulty(std::string_view name) {
   // The replay database and existing song files use BASIC for this level.
   return name == "CASUAL" ? "BASIC" : name;

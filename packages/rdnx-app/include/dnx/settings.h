@@ -3,6 +3,7 @@
 #include "dnx/frame_mode.h"
 #include "dnx/game_options.h"
 #include "dnx/library_selection.h"
+#include "dnx/text.h"
 #include <filesystem>
 #include <string>
 
@@ -22,6 +23,8 @@ struct ViewerSettings {
   bool chordHighlight = false;
   bool chainCenterPattern = true;
   DecorationSelection decorations;
+  Language language = defaultLanguage;
+  Texts texts() const { return Texts(language); }
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;
 };

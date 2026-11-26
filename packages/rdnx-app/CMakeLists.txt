@@ -16,6 +16,7 @@ add_library(rdnx-app STATIC
   src/data/note_geometry.cpp
   src/data/replay.cpp
   src/data/settings.cpp
+  src/data/text.cpp
   src/game/app.cpp
   src/game/decoration_motion.cpp
   src/game/input.cpp

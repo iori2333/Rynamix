@@ -43,7 +43,8 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("librarySelection", LibrarySelection{}),
           data.value("chordHighlight", false),
           data.value("chainCenterPattern", true),
-          data.value("decorations", DecorationSelection{})};
+          data.value("decorations", DecorationSelection{}),
+          parseLanguage(data.value("language", std::string{}))};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
@@ -59,7 +60,8 @@ void ViewerSettings::save(const std::filesystem::path &file) const {
                                    {"librarySelection", librarySelection},
                                    {"chordHighlight", chordHighlight},
                                    {"chainCenterPattern", chainCenterPattern},
-                                   {"decorations", decorations}}
+                                   {"decorations", decorations},
+                                   {"language", languageTag(language)}}
                         .dump(2) +
                     '\n';
   platform::writeFile(

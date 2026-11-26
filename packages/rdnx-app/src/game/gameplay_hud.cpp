@@ -85,29 +85,29 @@ void drawSongProgress(ImDrawList &draw, const Canvas &canvas, const Texture &bod
                 canvas.position(tip + headAfter, height));
   draw.PopClipRect();
 }
-const char *tutorialHint(double bars) {
+TextId tutorialHint(double bars) {
   if (bars < 4) {
-    return "跟随演示，认识三面轨道";
+    return TextId::TutorialIntro;
   }
   if (bars < 9) {
-    return "单点音符：到达判定线时点击";
+    return TextId::TutorialTap;
   }
   if (bars < 13) {
-    return "长按音符：持续按住，直到尾端";
+    return TextId::TutorialHold;
   }
   if (bars < 18) {
-    return "滑动音符：跟随音符连续滑动";
+    return TextId::TutorialChain;
   }
   if (bars < 21) {
-    return "接下来，观察右侧轨道";
+    return TextId::TutorialSideIntro;
   }
   if (bars < 25) {
-    return "右侧轨道：在侧边判定线上点击或长按";
+    return TextId::TutorialRight;
   }
   if (bars < 29.5) {
-    return "左侧滑轨：跟随音符上下移动滑块";
+    return TextId::TutorialMixer;
   }
-  return "教程完成，音乐结束后返回";
+  return TextId::TutorialEnd;
 }
 
 } // namespace
@@ -183,23 +183,23 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   const float statusWidth = ui::drawGameModeSummary(
       draw, st, rightEdge, footerCenter, ui::TextAlignment::Right);
 
+  const auto tr = st.settings.texts();
+  const char *title =
+      st.tutorial ? tr(TextId::Tutorial) : st.chart.songName.c_str();
   const float titleWidth =
-      ImGui::GetFont()
-          ->CalcTextSizeA(ui::unit(28), FLT_MAX, 0, st.chart.songName.c_str())
-          .x;
+      ImGui::GetFont()->CalcTextSizeA(ui::unit(28), FLT_MAX, 0, title).x;
   const float maxTitleWidth =
       std::min(950.f, rightEdge - statusWidth - 2 * footerMargin);
   const float titleSize =
       28 * std::min(1.f, ui::unit(maxTitleWidth) / titleWidth);
   const auto difficulty =
       st.tutorial
-          ? std::string(tutorialHint(st.nowBars))
-          : std::format("{} {}", difficultyDisplayName(st.chart.difficulty),
+          ? std::string(tr(tutorialHint(st.nowBars)))
+          : std::format("{} {}", difficultyDisplayName(st.chart.difficulty, tr),
                         st.chart.level);
-  const auto infoY =
-      ui::textPairY(st.chart.songName, titleSize, difficulty, 18, footerCenter,
-                    10, nullptr, ui::titleFont);
-  label(draw, footerMargin, infoY[0], titleSize, white, st.chart.songName);
+  const auto infoY = ui::textPairY(title, titleSize, difficulty, 18,
+                                   footerCenter, 10, nullptr, ui::titleFont);
+  label(draw, footerMargin, infoY[0], titleSize, white, title);
   label(draw, footerMargin, infoY[1], 18,
         st.tutorial ? muted : ui::difficultyColor(st.chart.difficulty),
         difficulty, ui::titleFont);
