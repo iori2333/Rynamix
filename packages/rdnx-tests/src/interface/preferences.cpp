@@ -19,13 +19,12 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
   nlohmann::json legacy = GameOptions{};
   legacy.erase("preferBottomInOverlap");
-  legacy.erase("originalFrameJudgment");
   legacy.erase("judgeMode");
   legacy.erase("accel");
   legacy.erase("characterHealth");
   const auto defaults = legacy.get<GameOptions>();
-  expect(!defaults.preferBottomInOverlap && !defaults.originalFrameJudgment,
-         "missing judgment settings default to off");
+  expect(!defaults.preferBottomInOverlap,
+         "missing overlap preference defaults to off");
   expect(defaults.judgeMode == JudgeMode::Default,
          "older settings use Default judge mode");
   expect(!defaults.accel, "older settings use linear approach movement");
@@ -33,7 +32,7 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
          "older settings enable character health by default");
   legacy["preferClosestNote"] = false;
   const auto migrated = legacy.get<GameOptions>();
-  expect(migrated.preferBottomInOverlap && !migrated.originalFrameJudgment,
+  expect(migrated.preferBottomInOverlap,
          "a saved legacy overlap preference keeps its behavior");
   app.setFrameMode(FrameMode::Fps60, false);
   app.runFor(.06);

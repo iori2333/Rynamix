@@ -235,10 +235,6 @@ void SettingsStage::drawAudioAndChartSettings(App &app) {
   const auto tr = st.settings.texts();
   ImGui::Separator();
   ImGui::TextDisabled("%s", tr(TextId::Judgment));
-  ImGui::TextUnformatted(tr(TextId::OriginalFrameJudgment));
-  ImGui::TextWrapped("%s", tr(TextId::OriginalFrameHint));
-  toggle(app, "originalFrameJudgment",
-         st.settings.gameOptions.originalFrameJudgment);
   ImGui::TextUnformatted(tr(TextId::PreferBottom));
   ImGui::TextWrapped("%s", tr(TextId::PreferBottomHint));
   toggle(app, "preferBottomInOverlap",

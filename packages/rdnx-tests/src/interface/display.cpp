@@ -145,18 +145,12 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   click(app, 335, 256, true);
   saved = ViewerSettings::load(settingsFile);
   expect(app.state().settings.gameOptions.preferBottomInOverlap &&
-             saved.gameOptions.preferBottomInOverlap &&
-             !saved.gameOptions.originalFrameJudgment,
-         "bottom priority can be enabled independently and saved");
-  click(app, 335, 126, true);
-  expect(app.state().settings.gameOptions.originalFrameJudgment &&
-             ViewerSettings::load(settingsFile).gameOptions.originalFrameJudgment,
-         "original frame judgment can also be enabled and saved");
+             saved.gameOptions.preferBottomInOverlap,
+         "bottom priority can be enabled and saved");
   click(app, 1135, 654);
   saved = ViewerSettings::load(settingsFile);
-  expect(!saved.gameOptions.originalFrameJudgment &&
-             !saved.gameOptions.preferBottomInOverlap,
-         "restore defaults turns both judgment options off");
+  expect(!saved.gameOptions.preferBottomInOverlap,
+         "restore defaults turns bottom priority off");
   auto &state = app.state();
   ImGui::NewFrame();
   const auto plain = ui::textPairY("An", 28, "Casual 3", 18, 650, 10,

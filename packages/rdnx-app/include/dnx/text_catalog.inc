@@ -26,8 +26,6 @@ LOCALIZED(SoftwareRenderer, "Software rendering", "软件渲染", "軟體繪圖"
 LOCALIZED(AutomaticBackend, "Automatic (current: {})", "自动（当前 {}）", "自動（目前為 {}）", "自動（現在: {}）")
 LOCALIZED(BackendRestartHint, "Current: {}. Restart the game to apply changes.", "当前 {}，更改后重启应用生效", "目前為 {}，變更後需重新啟動遊戲", "現在: {}。変更はゲームの再起動後に適用されます。")
 LOCALIZED(Judgment, "Judgment", "判定", "判定", "判定")
-LOCALIZED(OriginalFrameJudgment, "Original frame-based judgment", "原版帧判定", "原版逐幀判定", "原作のフレーム単位判定")
-LOCALIZED(OriginalFrameHint, "Inputs in the same frame share a judgment time and the same early-hit limits.", "同一游戏帧使用同一个判定时刻，并共用提前命中的限制。", "同一遊戲畫格使用同一個判定時刻，並共用提前命中的限制。", "同じフレームの入力は判定時刻と早押し制限を共有します。")
 LOCALIZED(PreferBottom, "Prefer the bottom lane in overlaps", "重叠区底部优先", "重疊區底部優先", "重複範囲で下レーンを優先")
 LOCALIZED(PreferBottomHint, "When enabled, the bottom lane is checked first. Otherwise the closer note in time takes priority. Notes at the same time can both be hit.", "开启时先检查底轨，关闭时优先判时间更近的音符。同刻可双判。", "開啟時先檢查底部軌道，關閉時優先判定時間較近的音符。同一時刻可同時判定。", "オンの場合は下レーンを先に確認し、オフの場合は判定時刻が近いノーツを優先します。同時刻のノーツは両方判定できます。")
 LOCALIZED(AudioAndChart, "Audio and charts", "音频与谱面", "音訊與譜面", "音声と譜面")

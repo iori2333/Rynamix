@@ -402,8 +402,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
                     [&](std::size_t index, const Note &note,
                         const InputDecision &decision) {
                       if (!time || note.time == *time) {
-                        applyDecision(side, index, note, decision,
-                                      options.originalFrameJudgment || !time);
+                        applyDecision(side, index, note, decision, !time);
                       }
                     });
   };
@@ -508,9 +507,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
         closestTime = padDistance < centerDistance ? pad->time : center->time;
       }
     }
-    if (!options.originalFrameJudgment) {
-      guard = {};
-    }
+    guard = {};
     if (centerRect) {
       judgeTouch(NoteSide::Center, *centerRect, true, closestTime);
     }
@@ -541,9 +538,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
       for (const auto *touch : contested) {
         processPress(*touch, false);
       }
-      if (!options.originalFrameJudgment) {
-        guard = {};
-      }
+      guard = {};
       for (const auto &touch : samples) {
         // A press already evaluated the piano Chain for this pointer.
         if (touch.began || std::ranges::any_of(samples, [&](const auto &press) {
@@ -572,21 +567,18 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     }
   };
   auto samples = std::span(touches);
-  if (!options.originalFrameJudgment) {
-    while (!samples.empty() && samples.front().timestamp < frameTime) {
-      const auto time = samples.front().timestamp;
-      const auto end =
-          std::ranges::find_if(samples, [time](const WorldTouch &sample) {
-            return sample.timestamp != time;
-          });
-      const auto count = static_cast<std::size_t>(end - samples.begin());
-      sampleBars = st.nowBars - static_cast<double>(frameTime - time) /
-                                    SDL_NS_PER_SECOND * barsPerSecond;
-      processSample(samples.first(count));
-      samples = samples.subspan(count);
-    }
+  while (!samples.empty() && samples.front().timestamp < frameTime) {
+    const auto time = samples.front().timestamp;
+    const auto end =
+        std::ranges::find_if(samples, [time](const WorldTouch &sample) {
+          return sample.timestamp != time;
+        });
+    const auto count = static_cast<std::size_t>(end - samples.begin());
+    sampleBars = st.nowBars - static_cast<double>(frameTime - time) /
+                                  SDL_NS_PER_SECOND * barsPerSecond;
+    processSample(samples.first(count));
+    samples = samples.subspan(count);
   }
-  // Original frame judgment feeds the whole frame through this one batch.
   sampleBars = st.nowBars;
   processSample(samples);
   for (auto &captured : mixerPointers_) {

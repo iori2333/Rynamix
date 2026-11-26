@@ -95,7 +95,6 @@ int main() try {
   settings.librarySelection.chartId = "replay-map";
   settings.gameOptions.autoplay.mode = AutoMode::Off;
   settings.gameOptions.preferBottomInOverlap = false;
-  settings.gameOptions.originalFrameJudgment = true;
   settings.gameOptions.judgeMode = JudgeMode::Fixed;
   settings.save(settingsPath);
 
@@ -167,7 +166,6 @@ int main() try {
   const auto database = directory.path / "replays.sqlite3";
   app.setStage(0);
   app.state().settings.gameOptions.preferBottomInOverlap = true;
-  app.state().settings.gameOptions.originalFrameJudgment = false;
   app.state().settings.gameOptions.judgeMode = JudgeMode::Strict;
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   app.runFor(.1);

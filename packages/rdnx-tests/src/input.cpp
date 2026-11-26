@@ -135,8 +135,7 @@ int main() try {
   app.runFor(0);
 
   auto &options = app.state().settings.gameOptions;
-  expect(!options.preferBottomInOverlap && !options.originalFrameJudgment,
-         "both judgment options default to off");
+  expect(!options.preferBottomInOverlap, "bottom priority defaults to off");
   options.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadSelectedChart(), "manual chart loads");
   const auto &note = app.state().chart.notes.front();
@@ -326,37 +325,14 @@ int main() try {
     press(10, overlapY, now - 4 * SDL_NS_PER_MS);
     app.runFor(0);
   };
-  options.preferBottomInOverlap = true;
-  startOverlap(1, 1.015625f, .99);
-  pressBothInFrame();
-  expect(bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
-         "distinct event timestamps keep the early hits separate in event mode");
-
-  options.originalFrameJudgment = true;
-  startOverlap(1, 1.015625f, .99);
-  pressBothInFrame();
-  expect(bottomResult() == Judgment::Perfect && !padResult(),
-         "original frame judgment shares the early hit limit across touches");
-  state.nowBars = 1.015625;
-  press(10, overlapY, SDL_GetTicksNS());
-  app.runFor(0);
-  expect(padResult() == Judgment::Perfect,
-         "the next frame can hit the note skipped by the earlier press");
-
-  options.preferBottomInOverlap = false;
-  startOverlap(1, 1.015625f, .99);
-  pressBothInFrame();
-  expect(bottomResult() == Judgment::Perfect && !padResult(),
-         "overlap priority still respects the original frame hit limit");
-  state.nowBars = 1.015625 + state.windows.miss + .01;
-  app.runFor(0);
-  expect(padResult() == Judgment::Miss, "a skipped note misses when it expires");
-
-  startOverlap(1, 1, .99);
-  press(10, overlapY, SDL_GetTicksNS());
-  app.runFor(0);
-  expect(bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
-         "one overlap press still hits both lanes at the exact same chart time");
+  for (bool preferBottom : {false, true}) {
+    options.preferBottomInOverlap = preferBottom;
+    startOverlap(1, 1.015625f, .99);
+    pressBothInFrame();
+    expect(bottomResult() == Judgment::Perfect &&
+               padResult() == Judgment::Perfect,
+           "distinct event timestamps keep both early hits across overlap rules");
+  }
 
   options.preferBottomInOverlap = true;
   startOverlap(1, 1.015625f, 1.02);
@@ -364,8 +340,8 @@ int main() try {
   press(11, -420, earlier);
   press(10, overlapY, earlier);
   app.runFor(0);
-  expect(bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
-         "original frame judgment uses the frame time and allows both late hits");
+  expect(bottomResult() == Judgment::Perfect && !padResult(),
+         "same-time early presses share the limit even in a later render frame");
 
   app.shutdown();
   std::filesystem::remove(settingsFile);
