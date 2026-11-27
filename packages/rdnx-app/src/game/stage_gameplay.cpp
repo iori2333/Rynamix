@@ -236,6 +236,9 @@ void GameplayStage::enter(AppState &st) {
   notes_.load(st.render, !chordHighlights_[0].empty() ||
                              !chordHighlights_[1].empty() ||
                              !chordHighlights_[2].empty());
+  if (st.settings.showMeasureGuides) {
+    notes_.prepareMeasureGuides(st.chart);
+  }
   lastNoteBars_ = st.chart.lastNoteTime();
   restart(st);
   const auto tr = st.settings.texts();
@@ -835,6 +838,10 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
 
   const auto barTime = st.chart.barDurationSeconds();
   const bool accel = !st.tutorial && st.settings.gameOptions.accel;
+  if (!preparing && st.settings.showMeasureGuides) {
+    notes_.drawMeasureGuides(r, st.layout, st.chart, st.nowBars, dropSpeed,
+                            accel, lastNoteBars_);
+  }
   const auto drawNotes = [&](NoteSide side, NoteLayer layer) {
     notes_.draw(r, notesFor(st.chart, side), side, st.layout, visualBars,
                 st.windows.perfect, dropSpeed, st.chart.barPerMin,

@@ -22,6 +22,7 @@ struct ViewerSettings {
   LibrarySelection librarySelection;
   bool chordHighlight = false;
   bool chainCenterPattern = true;
+  bool showMeasureGuides = false;
   DecorationSelection decorations;
   Language language = defaultLanguage;
   Texts texts() const { return Texts(language); }

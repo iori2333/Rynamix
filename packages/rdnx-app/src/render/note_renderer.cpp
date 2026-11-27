@@ -6,6 +6,16 @@
 
 namespace dnx {
 namespace {
+NoteMovement noteMovement(const Layout &layout, NoteSide side, bool hold,
+                          float dropSpeed, bool accel) {
+  auto movement = side == NoteSide::Center ? layout.pianoMovement()
+                                          : layout.sideMovement(hold);
+  // CMP_RegionPad.setNoteList replaces the serialized speeds at runtime.
+  movement.enterSpeed = movement.exitSpeed = 2.f * dropSpeed;
+  movement.accel = accel;
+  return movement;
+}
+
 // Coordinates here are note-local: X spans the note, Y follows its travel axis.
 SDL_FPoint screenNotePoint(Point origin, NoteSide side, float scale, float x,
                            float y) {
@@ -66,6 +76,81 @@ void NoteRenderer::load(Renderer &renderer, bool chordCue) {
     holdChordFill_ = renderer.loadImage(hold / "note-hold-fill-chord.png");
   }
 }
+void NoteRenderer::prepareMeasureGuides(const Chart &chart) {
+  measureGuideTimes_.clear();
+  for (const auto *notes : {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
+    for (const auto &note : *notes) {
+      if (note.type == NoteType::Bar && std::isfinite(note.time)) {
+        measureGuideTimes_.push_back(note.time);
+      }
+    }
+  }
+  std::ranges::sort(measureGuideTimes_);
+  const auto duplicates = std::ranges::unique(measureGuideTimes_);
+  measureGuideTimes_.erase(duplicates.begin(), duplicates.end());
+}
+
+void NoteRenderer::drawMeasureGuides(Renderer &renderer, const Layout &layout,
+                                     const Chart &chart, double now,
+                                     float dropSpeed, bool accel,
+                                     double lastNote) const {
+  if (!(dropSpeed > 0) || !std::isfinite(dropSpeed) || !std::isfinite(now)) {
+    return;
+  }
+  const auto piano =
+      noteMovement(layout, NoteSide::Center, false, dropSpeed, accel);
+  const auto side =
+      noteMovement(layout, NoteSide::Right, false, dropSpeed, accel);
+  const double visibleEnd = now + 1.0 / piano.enterSpeed;
+  const float scale = renderer.logicalH() / 1080.f;
+  const float width = renderer.logicalW();
+  const float centerX = width / 2;
+  const bool showLeft = chart.leftRegion != RegionType::None;
+  const bool showRight = chart.rightRegion != RegionType::None;
+  const float sideInnerX = layout.sideLineCoreInnerX() * scale;
+  const float pianoLeft =
+      showLeft ? std::max(0.f, std::ceil(centerX - sideInnerX)) : 0.f;
+  const float pianoRight =
+      showRight ? std::min(width, std::floor(centerX + sideInnerX))
+                : width;
+  const auto screenY = [scale](float y) { return (540.f - y) * scale; };
+  const float sideTop =
+      screenY(layout.sideLine.center.y + layout.sideLine.size.y / 2);
+  const float sideHeight = screenY(layout.pianoLineCoreTop()) - sideTop;
+  constexpr float thickness = 3.f;
+  const auto draw = [&](double time) {
+    const float y = piano.at(time, now, 0).y;
+    const float approach = (piano.start.y - y) / (piano.start.y - piano.end.y);
+    const auto opacity =
+        std::clamp(std::min(approach * 6.f, (1.f - approach) * 12.f), 0.f, 1.f);
+    const auto color =
+        Color::white().withAlpha(static_cast<Uint8>(opacity * 128.f));
+    renderer.fillRect(pianoLeft, screenY(y) - thickness / 2,
+                      pianoRight - pianoLeft, thickness, color);
+    const float sideOffset = side.at(time, now, 0).x * scale;
+    if (showLeft) {
+      renderer.fillRect(centerX - sideOffset - thickness / 2, sideTop,
+                        thickness, sideHeight, color);
+    }
+    if (showRight) {
+      renderer.fillRect(centerX + sideOffset - thickness / 2, sideTop,
+                        thickness, sideHeight, color);
+    }
+  };
+  if (measureGuideTimes_.empty()) {
+    const double end = std::min(visibleEnd, lastNote);
+    const double first = std::ceil(std::max(0., now));
+    for (double time = first; time <= end; time += 1.) {
+      draw(time);
+    }
+    return;
+  }
+  for (auto it = std::ranges::lower_bound(measureGuideTimes_, now);
+       it != measureGuideTimes_.end() && *it <= visibleEnd; ++it) {
+    draw(*it);
+  }
+}
+
 void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
                         NoteSide side, const Layout &layout, double now,
                         float perfectWindow, float dropSpeed, float barPerMin,
@@ -78,10 +163,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
   }
   const bool center = side == NoteSide::Center;
   const bool hold = layer == NoteLayer::Hold;
-  auto movement = center ? layout.pianoMovement() : layout.sideMovement(hold);
-  // CMP_RegionPad.setNoteList replaces the serialized speeds at runtime.
-  movement.enterSpeed = movement.exitSpeed = 2.f * dropSpeed;
-  movement.accel = accel;
+  const auto movement = noteMovement(layout, side, hold, dropSpeed, accel);
   for (const auto &note : notes) {
     if (note.type == NoteType::Sub || note.type == NoteType::Bar) {
       continue;

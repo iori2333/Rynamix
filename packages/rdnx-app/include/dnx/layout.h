@@ -21,6 +21,8 @@ class Layout {
 public:
   void load(const ResourceId &file);
   float pianoWidth() const { return pianoWidth_; }
+  float pianoLineCoreTop() const;
+  float sideLineCoreInnerX() const;
   NoteMovement pianoMovement() const;
   NoteMovement sideMovement(bool hold) const;
 

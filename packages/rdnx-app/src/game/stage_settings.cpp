@@ -199,6 +199,8 @@ void SettingsStage::drawDisplaySettings(App &app) {
   toggle(app, "chordHighlight", st.settings.chordHighlight);
   ImGui::TextUnformatted(tr(TextId::ChainPattern));
   toggle(app, "chainCenterPattern", st.settings.chainCenterPattern);
+  ImGui::TextUnformatted(tr(TextId::MeasureGuides));
+  toggle(app, "showMeasureGuides", st.settings.showMeasureGuides);
   ImGui::TextUnformatted(tr(TextId::RendererBackend));
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   const bool automaticBackend = st.settings.rendererBackend == "auto";

@@ -112,6 +112,65 @@ int main() try {
              "a missed hold release remains visible while its fade runs");
       judgments = {};
     }
+    Chart measureChart;
+    measureChart.notes = {{NoteId{0}, NoteType::Tap, 3}};
+    measureChart.leftRegion = RegionType::Pad;
+    measureChart.rightRegion = RegionType::Mixer;
+    auto guidePixel = [&](double time, NoteSide side, int across,
+                          bool accel = false) {
+      constexpr double now = 1.75;
+      const bool piano = side == NoteSide::Center;
+      auto movement =
+          piano ? layout.pianoMovement() : layout.sideMovement(false);
+      movement.enterSpeed = 2;
+      movement.accel = accel;
+      const auto position = movement.at(time, now, 0);
+      const float scale = renderer.logicalH() / 1080.f;
+      const float x = side == NoteSide::Left ? -position.x : position.x;
+      const SDL_Rect area = piano
+                                ? SDL_Rect{across, int((540 - position.y) * scale) - 1, 1, 3}
+                                : SDL_Rect{int((960 + x) * scale) - 1, across, 3, 1};
+      renderer.beginFrame(Color::rgb(0, 0, 0));
+      draw.drawMeasureGuides(renderer, layout, measureChart, now, 1, accel,
+                            measureChart.lastNoteTime());
+      const ImageSurface surface(SDL_RenderReadPixels(renderer.handle(), &area));
+      expect(bool(surface), "the measure guide region can be read");
+      Uint8 brightness = 0;
+      for (int i = 0; i < 3; ++i) {
+        SDL_Color color{};
+        SDL_ReadSurfacePixel(surface.get(), piano ? 0 : i, piano ? i : 0,
+                             &color.r, &color.g, &color.b, &color.a);
+        brightness = std::max(brightness, color.r);
+      }
+      return brightness;
+    };
+    draw.prepareMeasureGuides(measureChart);
+    expect(guidePixel(2, NoteSide::Center, 76) >= 120 &&
+               guidePixel(2, NoteSide::Center, 1203, true) >= 120 &&
+               guidePixel(2, NoteSide::Center, 72) == 0 &&
+               guidePixel(2, NoteSide::Center, 1207, true) == 0,
+           "piano guides reach the visible side lines on both rails");
+    expect(guidePixel(2, NoteSide::Left, 2) >= 120 &&
+               guidePixel(2, NoteSide::Right, 620, true) >= 120 &&
+               guidePixel(2, NoteSide::Right, 650) == 0,
+           "side guides follow notes from the screen top to the piano line");
+    measureChart.rightRegion = RegionType::None;
+    expect(guidePixel(2, NoteSide::Right, 200) == 0 &&
+               guidePixel(2, NoteSide::Left, 200) >= 120 &&
+               guidePixel(2, NoteSide::Center, 1278, true) >= 120,
+           "only enabled side lanes display guides");
+    measureChart.notesLeft = {{NoteId{0}, NoteType::Bar, 2.125f},
+                              {NoteId{1}, NoteType::Bar, 4}};
+    draw.prepareMeasureGuides(measureChart);
+    const auto authored = guidePixel(2.125, NoteSide::Center, 640);
+    expect(authored > 0 && guidePixel(2, NoteSide::Center, 640) == 0 &&
+               measureChart.lastNoteTime() == 3,
+           "authored guides replace generated guides and stay outside note timing");
+    measureChart.notesRight = {{NoteId{0}, NoteType::Bar, 2.125f}};
+    draw.prepareMeasureGuides(measureChart);
+    expect(guidePixel(2.125, NoteSide::Center, 640) == authored,
+           "shared markers from multiple tracks draw one guide");
+
     FieldRenderer field;
     field.load(renderer);
     Chart chart;

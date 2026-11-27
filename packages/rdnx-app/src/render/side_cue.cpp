@@ -19,7 +19,7 @@ void SideCue::reset(std::span<const Note> notes, double now, double lead) {
   lastSpawn_ = -10;
   age_.reset();
   while (cursor_ < notes.size() && notes[cursor_].time - now <= lead) {
-    if (notes[cursor_].time > now) {
+    if (notes[cursor_].type != NoteType::Bar && notes[cursor_].time > now) {
       lastSpawn_ = now;
     }
     ++cursor_;
@@ -32,6 +32,10 @@ void SideCue::update(std::span<const Note> notes, double now, double dt,
   }
   while (cursor_ < notes.size()) {
     const auto &note = notes[cursor_];
+    if (note.type == NoteType::Bar) {
+      ++cursor_;
+      continue;
+    }
     // CMP_RegionPad.updateNoteTime @ 0x14627F4; Mixer @ 0x14606B4.
     if (note.type != NoteType::Sub && note.time - now < lead + 1 &&
         now - lastSpawn_ > lead + 1) {

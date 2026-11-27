@@ -3,6 +3,7 @@
 #include "dnx/gameplay_ending.h"
 #include "dnx/hit_effects.h"
 #include "dnx/note_renderer.h"
+#include "dnx/stage_gameplay.h"
 #include "dnx/stage_results.h"
 #include "dnx/ui.h"
 #include "dnx/ui_text.h"
@@ -112,6 +113,11 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   auto saved = ViewerSettings::load(settingsFile);
   expect(!saved.apFcIndicator && saved.particleDetail == ParticleDetail::Less,
          "display options persist together");
+  expect(!saved.showMeasureGuides, "measure guides start off");
+  app.state().settings.showMeasureGuides = true;
+  app.saveSettings();
+  expect(ViewerSettings::load(settingsFile).showMeasureGuides,
+         "the measure guide preference survives saving and loading");
   click(app, 1030, 526, true);
   expect(app.state().settings.particleDetail == ParticleDetail::Off,
          "particle off option accepts touch");
@@ -120,6 +126,7 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(saved.apFcIndicator && saved.particleDetail == ParticleDetail::More,
          "restore defaults resets both display options");
   expect(saved.chainCenterPattern, "Chain center artwork is enabled by default");
+  expect(!saved.showMeasureGuides, "restore defaults turns measure guides off");
   SDL_Event motion{};
   motion.type = SDL_EVENT_MOUSE_MOTION;
   motion.motion.windowID =
@@ -318,6 +325,39 @@ void runDisplay(dnx::App &app, const std::filesystem::path &settingsFile) {
             transparent = backgroundPixel(1);
   expect(opaque > half && half > 0 && transparent == 0,
          "gameplay background fades continuously to black");
+
+  state.settings.showMeasureGuides = true;
+  state.chart.barPerMin = 45;
+  state.chart.timeOffset = .25f;
+  state.chart.notes = {{NoteId{0}, NoteType::Bar, .5f},
+                       {NoteId{1}, NoteType::Tap, 3.f, 2, 1}};
+  state.chart.notesLeft.clear();
+  state.chart.notesRight.clear();
+  state.chart.leftRegion = state.chart.rightRegion = RegionType::None;
+  GameplayStage gameplay;
+  gameplay.enter(state);
+  const auto guideVisible = [&](double leadInRemaining) {
+    state.playing = leadInRemaining == 0;
+    state.render.beginFrame(Color::rgb(0, 0, 0));
+    ImGui::NewFrame();
+    gameplay.draw(state, leadInRemaining);
+    ImGui::EndFrame();
+    const SDL_Rect area{100, 100, 1, 300};
+    const ImageSurface strip(SDL_RenderReadPixels(state.render.handle(), &area));
+    expect(bool(strip), "the measure guide region can be read");
+    for (int y = 0; y < strip->h; ++y) {
+      SDL_Color color{};
+      SDL_ReadSurfacePixel(strip.get(), 0, y, &color.r, &color.g, &color.b,
+                           &color.a);
+      if (color.r > 0) {
+        return true;
+      }
+    }
+    return false;
+  };
+  expect(!guideVisible(.2) && guideVisible(0),
+         "measure guides first appear when the lead-in ends");
+
   app.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("display settings, background, pulse and particle render "

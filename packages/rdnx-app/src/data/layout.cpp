@@ -37,6 +37,16 @@ void Layout::load(const ResourceId &file) {
   hitFlash.mixerPivot = point(flash.at("mixerPivot"));
 }
 
+float Layout::pianoLineCoreTop() const {
+  constexpr float coreHalfWidth = .085f;
+  return pianoLine.center.y + coreHalfWidth * pianoLine.size.y;
+}
+
+float Layout::sideLineCoreInnerX() const {
+  constexpr float coreHalfWidth = 10.f / 156.f;
+  return sideLine.center.x - coreHalfWidth * sideLine.size.x;
+}
+
 NoteMovement Layout::pianoMovement() const {
   return {{0, pianoTravel_.x},
           {0, pianoLine.center.y},

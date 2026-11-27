@@ -155,9 +155,7 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   const SDL_FColor shade{0, 0, 0, layout.shadeOpacity};
   const std::array solidShade{ColorStop{0, shade}, ColorStop{1, shade}};
   drawStrip(renderer, layout.bottomShade, Axis::Y, solidShade);
-  constexpr float pianoCoreHalfWidth = .085f;
-  const float pianoCoreTop = layout.pianoLine.center.y +
-                             pianoCoreHalfWidth * layout.pianoLine.size.y;
+  const float pianoCoreTop = layout.pianoLineCoreTop();
   drawLine(renderer, pianoLine_, layout.pianoLine, false);
   for (bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;

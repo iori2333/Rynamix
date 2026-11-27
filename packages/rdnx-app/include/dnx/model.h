@@ -90,14 +90,12 @@ struct Chart {
   }
   float lastNoteTime() const {
     float m = 0;
-    for (auto &n : notes) {
-      m = n.time > m ? n.time : m;
-    }
-    for (auto &n : notesLeft) {
-      m = n.time > m ? n.time : m;
-    }
-    for (auto &n : notesRight) {
-      m = n.time > m ? n.time : m;
+    for (const auto *track : {&notes, &notesLeft, &notesRight}) {
+      for (const auto &note : *track) {
+        if (note.type != NoteType::Bar) {
+          m = std::max(m, note.time);
+        }
+      }
     }
     return m;
   }

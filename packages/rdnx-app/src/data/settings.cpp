@@ -43,6 +43,7 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("librarySelection", LibrarySelection{}),
           data.value("chordHighlight", false),
           data.value("chainCenterPattern", true),
+          data.value("showMeasureGuides", false),
           data.value("decorations", DecorationSelection{}),
           parseLanguage(data.value("language", std::string{}))};
 }
@@ -60,6 +61,7 @@ void ViewerSettings::save(const std::filesystem::path &file) const {
                                    {"librarySelection", librarySelection},
                                    {"chordHighlight", chordHighlight},
                                    {"chainCenterPattern", chainCenterPattern},
+                                   {"showMeasureGuides", showMeasureGuides},
                                    {"decorations", decorations},
                                    {"language", languageTag(language)}}
                         .dump(2) +
