@@ -60,6 +60,61 @@ example.music-pack.zip
 
 `bga` 使用视频路径。空字符串保留 BGA 分类但使用封面，共享背景可通过 `package:bga/<文件名>` 引用包根目录的文件。单曲装扮可使用可选的 `decorations` 字段。 [视频规则](bga.md) · [装扮格式](decorations.md)
 
+## 段位清单（提案）
+
+曲包可在 `package.json` 增加可选的 `ranks` 字符串数组，成员为包内唯一的段位 ID。每个 ID 对应 `ranks/<段位 ID>/rank.json`，目录名与清单的 `id` 完全一致。段位键为 `<包 ID>/<段位 ID>`，在段位集合中解析。段位与歌曲可以在同一个包内并存。纯段位包保留必填的 `"songs": []`。例如 Wave Test 包可以在 `ranks` 声明 `_wavetest_s1c1` 至 `_wavetest_s1c12`，每个 ID 使用独立目录。
+
+```text
+example.music-pack.zip
+  package.json
+  preview/shared.ogg
+  ranks/example.rank/rank.json
+  ranks/example.rank/cover.png
+```
+
+在这个示例的 `package.json` 中加入 `"ranks": ["example.rank"]`。
+
+```json
+{
+  "schemaVersion": 1,
+  "id": "example.rank",
+  "name": "示例段位",
+  "author": "示例作者",
+  "defaultOrder": 10,
+  "level": 6,
+  "cover": "cover.png",
+  "preview": "package:preview/shared.ogg",
+  "stages": [
+    {
+      "packageId": "example.base-pack",
+      "songId": "example.first-song",
+      "chartId": "example.first-song.normal"
+    },
+    {
+      "packageId": "example.music-pack",
+      "songId": "example.song",
+      "chartId": "example.song.normal"
+    }
+  ]
+}
+```
+
+| 字段 | 语义 |
+| --- | --- |
+| `schemaVersion` | 必填。段位清单格式版本，独立于曲包发布版本 |
+| `id`、`name` | 必填。段位标识与显示名称 |
+| `cover`、`preview` | 必填。单个资源路径，分别用于选段封面和试听。普通路径相对于段位目录，`package:<路径>` 相对于段位所属包的根目录，可供同包段位共享 |
+| `author` | 可选。段位编排作者 |
+| `defaultOrder` | 可选。包内默认顺序，省略时排在最后，同值按段位 ID 决定顺序 |
+| `level` | 可选。段位显示等级，由内容作者指定 |
+| `stages` | 必填。非空的有序关卡数组，允许重复引用同一首歌或同一张谱面 |
+
+每关的 `packageId` 和 `songId` 引用已安装包中的歌曲，同包引用也写完整包 ID。`chartId` 对应目标 `song.json` 中一项 `charts[].id`，用于选中具体谱面。每关的谱面、完整音频、背景和时序均沿用目标歌曲的资源与既有难度选择逻辑。段位自有媒体只有用于展示的封面和试听。
+
+加载完当前可用的内置包与外部包后，再按 ID 解析段位引用。缺少包、歌曲或指定谱面时，保留段位的展示信息并标为不可开始，同时指出缺失的关卡及引用。段位顺序和关卡顺序独立，游玩依照 `stages` 的数组顺序。
+
+向后兼容的扩展可增加可选字段。旧读取器可忽略未知的展示字段。改变游玩行为且必须理解的扩展采用新的 `schemaVersion`，读取器遇到不支持的版本时将该段位标为不可开始。此节描述数据格式与预期加载行为。
+
 ## 谱面 JSON
 
 谱面含歌曲与谱面标识 `song`、`songId`、`mapId`，难度 `difficulty`、`level`，时间 `barPerMin`、`timeOffset`，侧轨类型 `leftRegion`、`rightRegion`，以及三组 `notes`、`notesLeft`、`notesRight`。难度名使用大写，如 `NORMAL` 或 `MEGA`。`BASIC` 与 `CASUAL` 表示 Casual 并归入同一个难度。

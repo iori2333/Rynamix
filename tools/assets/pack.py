@@ -140,8 +140,9 @@ def read_library(source, stack, bundles=None):
         seen.add(id)
         root = f"packages/{id}/songs"
         package = {key: manifest[key] for key in ("id", "name", "author", "version")}
-        if "decorations" in manifest:
-            package["decorations"] = manifest["decorations"]
+        for key in ("decorations", "ranks"):
+            if key in manifest:
+                package[key] = manifest[key]
         packages.append({**package, "root": root, "manifest": f"res://packages/{id}/package.json",
                          "directory": directory})
         for song_id in manifest["songs"]:
@@ -183,8 +184,23 @@ def collect(source, manifest, selectors, all_songs, stack, package_ids=(), inclu
         if all_songs or package["id"] in package_ids:
             files.update(f"packages/{package['id']}/{path}"
                          for path in decoration_resources(package["directory"], package))
+            for rank_id in package.get("ranks", ()):
+                if decoration_path(rank_id).name != rank_id:
+                    raise ValueError(f"Invalid rank ID: {rank_id}")
+                rank_path = PurePosixPath("ranks", rank_id, "rank.json")
+                rank = read_json(package["directory"].joinpath(*rank_path.parts))
+                base = PurePosixPath("packages", package["id"])
+                files.add((base / rank_path).as_posix())
+                for key in ("cover", "preview"):
+                    media = rank[key]
+                    if media.startswith("package:"):
+                        path = base / decoration_path(media.removeprefix("package:"))
+                    else:
+                        path = base / rank_path.parent / decoration_path(media)
+                    files.add(path.as_posix())
         else:
             package.pop("decorations", None)
+            package.pop("ranks", None)
     return dependency_closure(source, files, {package["id"]: package["directory"] for package in library["packages"]}), library
 
 
@@ -231,8 +247,9 @@ def build(source, manifest, output, selectors, all_songs=False, package_ids=(), 
 def package_manifest(metadata, songs):
     manifest = {key: metadata[key] for key in ("id", "name", "author", "version")}
     manifest["songs"] = [song["id"] for song in sorted(songs, key=lambda song: (song.get("defaultOrder", float("inf")), song["id"]))]
-    if "decorations" in metadata:
-        manifest["decorations"] = metadata["decorations"]
+    for key in ("decorations", "ranks"):
+        if key in metadata:
+            manifest[key] = metadata[key]
     return manifest
 
 

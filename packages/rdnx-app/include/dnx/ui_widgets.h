@@ -30,6 +30,7 @@ enum class Icon {
   Background,
   ChevronUp,
   ChevronDown,
+  Rank,
   Count
 };
 struct JudgmentStyle {
@@ -92,5 +93,5 @@ bool cycleOption(const char *id, const char *title, Icon iconType,
   return true;
 }
 
-bool playButton(ImVec2 dimensions, const char *label);
+bool playButton(ImVec2 dimensions, const char *label, bool available = true);
 } // namespace dnx::ui

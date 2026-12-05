@@ -8,6 +8,7 @@
 
 #include "dnx/app_state.h"
 #include "dnx/frame_pacer.h"
+#include "dnx/grade_badge.h"
 #include "dnx/interface.h"
 #include "dnx/input.h"
 #include "dnx/judgment.h"
@@ -22,10 +23,11 @@ class GameplayStage;
 class SettingsStage;
 class DecorationStage;
 class ResultsStage;
+enum class ResultAction;
 class StartupStage;
 struct StartupContent;
 enum class StartupMode { Direct, Interactive };
-enum class Stage { SongSelect, Gameplay, Settings, Results, Startup, Decorations };
+enum class Stage { SongSelect, Gameplay, Settings, Results, Startup, Decorations, RankSelect };
 
 class App {
 public:
@@ -49,7 +51,8 @@ public:
   void runFor(double seconds);
 
   // Jumps straight to the gameplay stage with the given song/chart.
-  bool loadChartAt(int songIndex, int chartIndex);
+  bool loadChartAt(int songIndex, int chartIndex,
+                   std::optional<ReplayId> replayId = std::nullopt);
 
   AppState &state() { return state_; }
   bool loadSelectedChart();
@@ -69,11 +72,11 @@ public:
   void togglePlayback();
   void restartPlayback();
   void startSelected();
-  bool startReplay(Replay replay);
+  void toggleRankSelect();
+  bool startReplay(ReplayId id);
   // A lookup without candidate records can omit the content hash.
   ReplayChart replayChartFor(const SongEntry &song, const ChartRef &ref) const;
   std::vector<ReplaySummary> replaysFor(const ReplayChart &chart) const;
-  std::optional<Replay> replayFor(const ReplayChart &chart, ReplayId id) const;
   void startTutorial();
   void retryResult();
   const ResultsStage &results() const { return *results_; }
@@ -81,7 +84,12 @@ public:
   void setStage(Stage target);
 
 private:
-  enum class Entry { Current, Selection, Retry, Tutorial, Replay };
+  enum class Entry { Current, Selection, Retry, Tutorial, Replay, Rank };
+  void drawRankSelect();
+  void playRankPreview();
+  void startRank(bool replay = false);
+  std::string rankKey() const;
+  std::optional<std::pair<int, int>> resolveRankStage(const RankStageRef &ref) const;
   void loadTutorial();
   void leaveTutorial();
   void attachChartAudio();
@@ -96,6 +104,7 @@ private:
   void handleLifecycle(platform::LifecycleEvent event);
   void runLoop(std::optional<double> seconds);
   std::filesystem::path replayDatabase() const;
+  std::optional<Replay> takeRecordedReplay();
 
   AppState state_;
   std::unique_ptr<SongSelectStage> select_;
@@ -114,7 +123,21 @@ private:
   Entry pendingEntry_ = Entry::Current;
   int pendingSong_ = -1;
   int pendingChart_ = 0;
-  std::optional<Replay> pendingReplay_;
+  std::optional<ReplayId> pendingReplay_;
+  std::size_t selectedRank_ = 0;
+  std::optional<std::size_t> selectedRankStage_;
+  std::optional<std::size_t> rankPackage_;
+  ResourceId rankPreview_;
+  BackgroundDisplay rankBackground_ = BackgroundDisplay::Bga;
+  std::vector<std::pair<int, int>> rankStages_;
+  std::vector<Score> rankScores_;
+  std::vector<Replay> rankRecording_;
+  bool replayingRank_ = false;
+  std::string rankScoreKey_;
+  std::optional<RankReplayScore> rankBest_;
+  GradeBadge rankReplayGrade_;
+  std::size_t rankStage_ = 0;
+  bool rankFailed_ = false;
   Interface interface_;
   PointerInput input_;
   FramePacer framePacer_;

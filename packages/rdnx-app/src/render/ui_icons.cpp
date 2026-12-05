@@ -49,6 +49,23 @@ void icon(ImDrawList &draw, Icon type, ImVec2 center, float radius,
   if (radius <= 0 || (color & IM_COL32_A_MASK) == 0) {
     return;
   }
+  if (type == Icon::Rank) {
+    const auto point = [&](float x, float y) {
+      return ImVec2{center.x + x * radius, center.y + y * radius};
+    };
+    const float stroke = radius * .14f;
+    draw.AddQuad(point(-.53f, -.72f), point(.53f, -.72f), point(.32f, .08f),
+                 point(-.32f, .08f), color, stroke);
+    draw.AddLine(point(-.53f, -.48f), point(-.90f, -.48f), color, stroke);
+    draw.AddLine(point(-.90f, -.48f), point(-.72f, -.03f), color, stroke);
+    draw.AddLine(point(-.72f, -.03f), point(-.32f, .08f), color, stroke);
+    draw.AddLine(point(.53f, -.48f), point(.90f, -.48f), color, stroke);
+    draw.AddLine(point(.90f, -.48f), point(.72f, -.03f), color, stroke);
+    draw.AddLine(point(.72f, -.03f), point(.32f, .08f), color, stroke);
+    draw.AddLine(point(0, .08f), point(0, .66f), color, stroke);
+    draw.AddLine(point(-.43f, .66f), point(.43f, .66f), color, stroke);
+    return;
+  }
   const auto &io = ImGui::GetIO();
   auto &cache = *static_cast<IconCache *>(io.UserData);
   const auto index = static_cast<std::size_t>(type);

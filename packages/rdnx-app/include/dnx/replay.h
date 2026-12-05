@@ -2,6 +2,7 @@
 
 #include "dnx/input.h"
 #include "dnx/model.h"
+#include <array>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -37,6 +38,7 @@ struct ReplayChart {
   bool operator==(const ReplayChart &) const = default;
 };
 
+// Identifies a song_replay row. Rank records reference the same rows.
 enum class ReplayId : std::int64_t {};
 
 struct ReplaySummary {
@@ -46,22 +48,38 @@ struct ReplaySummary {
   JudgeMode judgeMode = JudgeMode::Default;
 };
 
-struct Replay {
+struct ReplayData {
   ReplayChart chart;
   std::uint32_t chartSignature = 0;
-  ReplaySummary summary;
-  double rate = 1;
   std::vector<ReplayFrame> frames;
+};
+
+struct Replay {
+  ReplayData data;
+  ReplaySummary summary;
 };
 
 std::uint32_t replayChartSignature(const Chart &chart);
 std::string replayChartHash(std::span<const std::uint8_t> chartBytes);
-bool createReplayDatabaseIfMissing(const std::filesystem::path &database);
+bool initializeReplayDatabase(const std::filesystem::path &database);
 bool hasReplayCandidates(const std::filesystem::path &database,
                          const ReplayChart &chart);
 std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
                                        const ReplayChart &chart);
-std::optional<Replay> loadReplay(const std::filesystem::path &database,
-                                 const ReplayChart &chart, ReplayId id);
-void saveReplay(const std::filesystem::path &database, const Replay &replay);
+std::optional<ReplayData> loadReplay(const std::filesystem::path &database,
+                                     const ReplayChart &chart, ReplayId id);
+void saveReplays(const std::filesystem::path &database,
+                 std::span<const Replay> replays,
+                 const std::string &rankKey = {});
+struct RankReplayScore {
+  struct Stage {
+    ReplayId replayId;
+    ReplayScore score;
+  };
+  ReplayScore total;
+  std::vector<Stage> stages;
+};
+std::optional<RankReplayScore>
+rankReplayScore(const std::filesystem::path &database,
+                const std::string &rankKey);
 } // namespace dnx

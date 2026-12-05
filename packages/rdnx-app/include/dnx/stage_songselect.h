@@ -8,6 +8,7 @@
 #include "dnx/replay.h"
 #include "dnx/resources.h"
 #include <array>
+#include <imgui.h>
 #include <string>
 #include <vector>
 
@@ -19,6 +20,31 @@ namespace dnx {
 class App;
 struct AppState;
 struct GameOptions;
+
+namespace selectUi {
+bool beginPage(const char *id, const char *columns, Texts tr);
+void endPage();
+bool beginFilter(const char *popup, const char *label, const std::string &count,
+                 bool active);
+bool filterChoice(const char *label, bool selected);
+void endFilter();
+void drawInformation(const std::string &name, const std::string &subtitle,
+                     const std::string &metadata, float width, float height,
+                     float remainingHeight);
+bool drawGameOptions(GameOptions &options, float width, bool hasBga, Texts tr,
+                     bool rank = false);
+struct PreviewFooter {
+  float y, height, width, playX, replayX;
+  ImVec2 popupAnchor;
+};
+PreviewFooter previewFooter(float y, float height);
+bool drawFooter(const PreviewFooter &footer, const char *label, bool available);
+bool beginReplayMenu(ImVec2 anchor);
+void drawScoreCard(Renderer &renderer, float y, float height, float width,
+                   int score, const std::optional<std::array<int, 3>> &judgments,
+                   Texts tr, JudgeMode judgeMode, GradeBadge &badge,
+                   Grade grade, double elapsed);
+} // namespace selectUi
 
 class SongSelectStage {
 public:
@@ -56,8 +82,6 @@ private:
   void drawSongInformation(const AppState &st, const SongEntry &song,
                            float width, float height);
   bool drawDifficulties(const SongEntry &song, float width, Texts tr);
-  bool drawGameOptions(GameOptions &options, float width, bool hasBga,
-                       Texts tr);
   bool drawPreview(App &app);
   void drawBestReplay(Renderer &renderer, float footerY, float playHeight,
                       float availableWidth, Texts tr);
@@ -66,8 +90,8 @@ private:
   void reorder(AppState &st);
   void loadSelection(AppState &st, double fadeIn = 0);
 
-  int song_ = 0;  // index into visible_
-  int chart_ = 0; // index into the song's charts
+  int song_ = 0;                   // index into visible_
+  int chart_ = 0;                  // index into the song's charts
   std::string selectedDifficulty_; // Retained while no songs match the filter.
   double elapsed_ = 0;
   DecorationView decoration_;

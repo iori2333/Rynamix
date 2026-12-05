@@ -53,11 +53,25 @@ struct MusicPackage {
   bool builtIn = true;
 };
 
+struct RankStageRef {
+  std::string packageId, songId, chartId;
+};
+
+struct RankEntry {
+  std::string id, name;
+  std::size_t packageIndex;
+  double order;
+  int level;
+  ResourceId cover, preview;
+  std::vector<RankStageRef> stages;
+};
+
 struct Library {
   ResourceId root; // library resource root
   std::vector<SongEntry> songs;
   std::vector<MusicPackage> packages;
   DecorationCatalog decorations{};
+  std::vector<RankEntry> ranks{};
 
   // Resolves a song-relative path into the resource namespace.
   ResourceId resolve(const SongEntry &s, const std::string &rel) const;

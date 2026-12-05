@@ -5,6 +5,8 @@
     "res://data/tutorial.json",
     "res://audio/hit.ogg",
     "res://audio/result.ogg",
+    "res://audio/rank_pass.ogg",
+    "res://audio/rank_fail.ogg",
     "res://audio/intro_loop.ogg",
     "res://audio/dead.ogg",
     "res://audio/no_event.ogg",

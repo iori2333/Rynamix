@@ -47,6 +47,7 @@ public:
   }
   const Score &score() const { return score_; }
   const Health &health() const { return health_; }
+  void carryHealth(int value) { health_.current = value; }
   int combo() const { return combo_; }
   bool failed() const { return bleed_ && health_.current == 0; }
 

@@ -1,20 +1,37 @@
 #pragma once
 #include "dnx/grade_badge.h"
 #include "dnx/model.h"
+#include <optional>
+#include <span>
+#include <vector>
 
 namespace dnx {
 struct AppState;
+struct RankEntry;
+struct SongEntry;
 enum class ResultAction { None, Retry, Library };
 class ResultsStage {
 public:
   void enter(AppState &state, const Score &score, bool failed);
+  void enterRank(AppState &state, const RankEntry &rank,
+                 std::span<const Score> stages, bool failed);
   void update(double dt);
-  ResultAction draw(AppState &state) const;
+  ResultAction draw(AppState &state);
+  ResourceId rankCover(const AppState &state) const;
   const Score &score() const { return score_; }
   bool failed() const { return failed_; }
 
 private:
+  void prepare(AppState &state, Grade grade);
+  void drawRankStageSelector(AppState &state);
+  const SongEntry *rankStageSong(const AppState &state,
+                                 std::size_t index) const;
   Score score_;
+  std::int64_t points_ = 0;
+  const RankEntry *rank_ = nullptr;
+  std::vector<Score> stageScores_;
+  std::optional<std::size_t> selectedStage_;
+  Grade overallGrade_ = Grade::F;
   bool failed_ = false;
   GradeBadge grade_;
   double elapsed_ = 0;

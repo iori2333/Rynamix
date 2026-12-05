@@ -1,6 +1,7 @@
 #include "dnx/music_package.h"
 #include "dnx/json.h"
 #include "dnx/platform.h"
+#include "dnx/print.h"
 #include <algorithm>
 #include <format>
 #include <stdexcept>
@@ -71,6 +72,38 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
   library.packages.push_back({id, data.at("name"), data.at("author"),
                               data.at("version"), songsRoot, builtIn});
   readDecorationCatalog(library.decorations, manifest.parent(), data);
+  if (const auto ranks = data.find("ranks"); ranks != data.end()) {
+    for (const auto &value : *ranks) {
+      try {
+        const auto rankId = value.get<std::string>();
+        const auto root = manifest.parent() / "ranks" / rankId;
+        const auto rank = readJson(root / "rank.json");
+        if (rank.at("schemaVersion") != 1 || rank.at("id") != rankId) {
+          throw std::invalid_argument("Unsupported rank version or mismatched ID");
+        }
+        const auto media = [&](std::string_view key) {
+          const auto path = rank.at(key).get<std::string>();
+          constexpr std::string_view shared = "package:";
+          return path.starts_with(shared)
+                     ? manifest.parent() / std::string_view(path).substr(shared.size())
+                     : root / path;
+        };
+        RankEntry entry{rankId, rank.at("name"), packageIndex,
+                        rank.value("defaultOrder", std::numeric_limits<double>::max()),
+                        rank.value("level", -1), media("cover"), media("preview"), {}};
+        for (const auto &stage : rank.at("stages")) {
+          entry.stages.push_back({stage.at("packageId"), stage.at("songId"),
+                                  stage.at("chartId")});
+        }
+        if (entry.stages.empty()) {
+          throw std::invalid_argument("Rank has no stages");
+        }
+        library.ranks.push_back(std::move(entry));
+      } catch (const std::exception &error) {
+        dnx::println(stderr, "load rank in {}: {}", id, error.what());
+      }
+    }
+  }
   for (const auto &songId : data.at("songs")) {
     const auto root = songsRoot / songId.get<std::string>();
     const auto manifest = readJson(root / "song.json");

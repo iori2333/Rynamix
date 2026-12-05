@@ -220,7 +220,7 @@ void GameplayStage::loadHud(AppState &st) {
 void GameplayStage::enter(AppState &st) {
   loadHud(st);
   field_.load(st.render);
-  const auto &options = st.settings.gameOptions;
+  const auto &options = st.gameOptions();
   const bool bleed = !st.tutorial && options.bleed;
   const auto slot = slotIndex(DecorationSlot::Character);
   const auto *character =
@@ -241,6 +241,9 @@ void GameplayStage::enter(AppState &st) {
   }
   lastNoteBars_ = st.chart.lastNoteTime();
   restart(st);
+  if (st.rankHealth) {
+    judgments_.carryHealth(*st.rankHealth);
+  }
   const auto tr = st.settings.texts();
   const auto title =
       st.tutorial ? tr.format(TextId::TutorialWindowTitle, tr(TextId::Tutorial))
@@ -262,11 +265,10 @@ void GameplayStage::restart(AppState &st) {
     SDL_Time now = 0;
     SDL_GetCurrentTime(&now);
     recording_.emplace();
-    recording_->chart = st.replayChart;
-    recording_->chartSignature = replayChartSignature(st.chart);
+    recording_->data.chart = st.replayChart;
+    recording_->data.chartSignature = replayChartSignature(st.chart);
     recording_->summary.playedAt = now / static_cast<SDL_Time>(SDL_NS_PER_MS);
-    recording_->summary.judgeMode = st.settings.gameOptions.judgeMode;
-    recording_->rate = st.gameRate();
+    recording_->summary.judgeMode = st.gameOptions().judgeMode;
   }
 }
 void GameplayStage::seek(AppState &st, double bars) {
@@ -288,7 +290,7 @@ void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
   ending_.preload(st.render, kind);
   if (recording_) {
     if (kind == EndingKind::Failed || judgments_.score().total == 0 ||
-        recording_->frames.empty()) {
+        recording_->data.frames.empty()) {
       recording_.reset();
     } else {
       const auto &score = judgments_.score();
@@ -312,7 +314,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
 
   const auto touches = frameTouches(st.render, input, frameTime);
   const double barsPerSecond = st.chart.barPerMin / 60.0 * st.gameRate();
-  const auto &options = st.settings.gameOptions;
+  const auto &options = st.gameOptions();
   HitGuard guard;
   double sampleBars = st.nowBars;
   auto applyDecision = [&](NoteSide side, std::size_t index, const Note &note,
@@ -765,7 +767,7 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
     st.nowBars = nowBars;
     st.playing = playing && replayFrame_ < frames.size();
   } else {
-    if (recording_ && recording_->frames.size() == maxReplayFrames) {
+    if (recording_ && recording_->data.frames.size() == maxReplayFrames) {
       recording_.reset();
     }
     if (recording_) {
@@ -777,7 +779,7 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
                               ? frameTime - event.timestamp
                               : 0;
       }
-      recording_->frames.push_back(std::move(frame));
+      recording_->data.frames.push_back(std::move(frame));
     }
     judgeFrame(st, input, interactive, dt, frameTime);
   }
@@ -837,7 +839,7 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
               judgments_.score().worstJudgment(), st.settings.apFcIndicator);
 
   const auto barTime = st.chart.barDurationSeconds();
-  const bool accel = !st.tutorial && st.settings.gameOptions.accel;
+  const bool accel = !st.tutorial && st.gameOptions().accel;
   if (!preparing && st.settings.showMeasureGuides) {
     notes_.drawMeasureGuides(r, st.layout, st.chart, st.nowBars, dropSpeed,
                             accel, lastNoteBars_);

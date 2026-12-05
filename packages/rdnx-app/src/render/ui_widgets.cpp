@@ -23,7 +23,7 @@ float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
   constexpr auto gold = IM_COL32(255, 220, 145, 255);
   constexpr float fontSize = 16;
   constexpr float rowGap = 8;
-  const auto &options = state.settings.gameOptions;
+  const auto &options = state.gameOptions();
   const auto tr = state.settings.texts();
   const char *status = "";
   if (state.tutorial) {
@@ -221,16 +221,20 @@ bool optionButton(const char *id, const char *title, Icon type,
        accent ? IM_COL32_WHITE : IM_COL32(145, 166, 180, 255), label);
   return clicked;
 }
-bool playButton(ImVec2 dimensions, const char *label) {
+bool playButton(ImVec2 dimensions, const char *label, bool available) {
   const auto p = ImGui::GetCursorScreenPos();
+  ImGui::BeginDisabled(!available);
   const bool clicked = ImGui::InvisibleButton("##play", dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   const ImVec2 edge{p.x + dimensions.x, p.y + dimensions.y};
   draw.AddRectFilled(
-      p, edge, IM_COL32(109, 209, 216, ImGui::IsItemHovered() ? 245 : 220),
+      p, edge, available ? IM_COL32(109, 209, 216, ImGui::IsItemHovered() ? 245 : 220)
+                         : IM_COL32(72, 90, 103, 190),
       unit(4));
-  buttonContent(draw, p, dimensions, label, 24, IM_COL32(6, 42, 53, 255),
+  buttonContent(draw, p, dimensions, label, 24,
+                available ? IM_COL32(6, 42, 53, 255) : IM_COL32(174, 190, 197, 255),
                 Icon::Play);
+  ImGui::EndDisabled();
   return clicked;
 }
 } // namespace dnx::ui

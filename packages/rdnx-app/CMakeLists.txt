@@ -31,6 +31,7 @@ add_library(rdnx-app STATIC
   src/game/stage_settings.cpp
   src/game/stage_startup.cpp
   src/game/stage_songselect.cpp
+  src/game/stage_rankselect.cpp
   src/render/field_renderer.cpp
   src/render/bga_video.cpp
   src/render/decoration_view.cpp

@@ -42,7 +42,7 @@ void usage() {
       "  --assets SOURCE      resource directory or .rpak archive\n"
       "  --packages DIR       external music package directory\n"
       "  --stage N            0 = song select, 1 = gameplay, 2 = settings, "
-      "4 = startup\n"
+      "4 = startup, 6 = rank select\n"
       "  --song N             song index in the library index\n"
       "  --chart N            chart index within that song\n"
       "  --bars T             start gameplay at bar T\n"
@@ -79,8 +79,10 @@ dnx::Stage parseStage(std::string_view value) {
     return dnx::Stage::Settings;
   case 4:
     return dnx::Stage::Startup;
+  case 6:
+    return dnx::Stage::RankSelect;
   default:
-    die("--stage expects 0, 1, 2 or 4");
+    die("--stage expects 0, 1, 2, 4 or 6");
   }
 }
 

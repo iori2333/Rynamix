@@ -153,7 +153,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   constexpr auto muted = IM_COL32(163, 188, 201, 255);
   const auto canvas = gameplayCanvas(st.render);
   hudGradient(draw, canvas, 0, 1280, {0, 0, 0, 144 / 255.f});
-  if (!st.tutorial && st.settings.gameOptions.bleed) {
+  if (!st.tutorial && st.gameOptions().bleed) {
     const float halfWidth = 640 * health.fraction();
     hudGradient(draw, canvas, 640 - halfWidth, 640 + halfWidth,
                 {210 / 255.f, 24 / 255.f, 38 / 255.f, 96 / 255.f},

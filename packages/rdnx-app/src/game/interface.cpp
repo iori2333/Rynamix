@@ -125,9 +125,10 @@ void Interface::drawNavigation(App &app) {
   const bool settings = stage == Stage::Settings;
   const bool decorations = stage == Stage::Decorations;
   const bool library = stage == Stage::SongSelect;
+  const bool ranks = stage == Stage::RankSelect;
   const float target = ui::target(72);
   const float gap = library ? ui::unit(8) : 0;
-  const float width = library ? 2 * target + gap : target;
+  const float width = library ? 3 * target + 2 * gap : target;
   const float scale = ui::unit(1);
   navigationBounds_ = {1256 - width / scale, 8, width / scale, target / scale};
   const auto edge = ui::position(1256, 8);
@@ -137,6 +138,17 @@ void Interface::drawNavigation(App &app) {
   ImGui::Begin("##navigation", nullptr,
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
   ImGui::SetCursorPos({0, 0});
+  if (library || ranks) {
+    if (ui::iconButton("##rankNavigation", ranks ? ui::Icon::Back : ui::Icon::Rank,
+                       {target, target})) {
+      app.toggleRankSelect();
+    }
+    if (ranks) {
+      ImGui::End();
+      return;
+    }
+    ImGui::SameLine(0, gap);
+  }
   if (library) {
     if (ui::iconButton("##decorations", ui::Icon::Background,
                        {target, target})) {

@@ -236,8 +236,8 @@ struct Score {
            static_cast<int>(static_cast<float>(kGoodWeight) * good / total);
   }
   // CGameSetting::getGrade @ 0x136b2bc
-  Grade grade() const {
-    int s = value();
+  Grade grade() const { return gradeForValue(value()); }
+  static Grade gradeForValue(int s) {
     if (s > 999999) {
       return Grade::O;
     }

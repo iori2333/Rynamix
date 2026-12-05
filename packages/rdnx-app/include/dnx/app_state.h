@@ -30,20 +30,27 @@ struct AppState {
   double playbackRate = 1.0;
 
   ViewerSettings settings;
+  std::optional<GameOptions> rankOptions;
+  std::optional<int> rankHealth;
   ReplayChart replayChart;
-  std::optional<Replay> replay;
+  std::optional<ReplayData> replay;
   std::optional<TextId> replayError;
 
   int currentSong = -1;
   int currentChart = -1;
 
-  double gameRate() const { return replay ? replay->rate : playbackRate; }
+  const GameOptions &gameOptions() const {
+    return rankOptions ? *rankOptions : settings.gameOptions;
+  }
+  double gameRate() const {
+    return rankOptions ? 1.0 : playbackRate;
+  }
   AutoPlayOptions effectiveAutoplayOptions() const {
     if (tutorial) {
       return {AutoMode::FullAuto};
     }
     return replay ? AutoPlayOptions{AutoMode::Off}
-                  : settings.gameOptions.autoplay;
+                  : gameOptions().autoplay;
   }
 };
 
