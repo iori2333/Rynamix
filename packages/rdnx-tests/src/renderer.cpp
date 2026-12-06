@@ -25,17 +25,6 @@ makeWindow(const char *title) {
 int main() try {
   using namespace dnx;
   expect(SDL_Init(SDL_INIT_VIDEO), "video initializes");
-  const auto drivers = Renderer::availableDrivers();
-  expect(!drivers.empty(), "SDL enumerates at least one render driver");
-
-  for (const auto &driver : drivers) {
-    auto window = makeWindow("renderer driver");
-    Renderer renderer;
-    expect(renderer.init(window.get(), 320, 180, driver),
-           "each advertised driver either initializes or falls back safely");
-    expect(!renderer.driverName().empty(), "fallback reports an active driver");
-    renderer.shutdown();
-  }
 
   {
     auto window = makeWindow("renderer fallback");

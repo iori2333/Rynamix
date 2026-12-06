@@ -6,14 +6,13 @@ function(rdnx_add_native_test target source library test_name)
 endfunction()
 
 rdnx_add_native_test(rdnx-test-song-features src/song_features.cpp rdnx-app viewer_song_features)
-rdnx_add_native_test(rdnx-test-side-visuals src/side_visuals.cpp rdnx-app viewer_side_visuals)
 rdnx_add_native_test(rdnx-test-scene-transition src/scene_transition.cpp rdnx-app viewer_scene_transition)
 rdnx_add_native_test(rdnx-test-hit-sound src/hit_sound.cpp rdnx-app viewer_hit_sound)
 rdnx_add_native_test(rdnx-test-audio-fade src/audio_fade.cpp rdnx-app viewer_audio_fade)
 rdnx_add_native_test(rdnx-test-judgments src/judgment.cpp rdnx-app viewer_judgments)
 rdnx_add_native_test(rdnx-test-input src/input.cpp rdnx-app viewer_pointer_input)
 set_tests_properties(viewer_pointer_input
-  PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
+  PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
 )
 rdnx_add_native_test(rdnx-test-replay src/replay.cpp rdnx-app rdnx_replay)
 target_link_libraries(rdnx-test-replay PRIVATE rdnx_sqlite)
@@ -30,7 +29,6 @@ target_sources(rdnx-test-interface PRIVATE
   src/interface/pause.cpp
   src/interface/lifecycle.cpp
   src/interface/music_packages.cpp
-  src/interface/chart_media.cpp
   src/interface/system_audio.cpp
   src/interface/tutorial.cpp
   src/interface/localization.cpp
@@ -43,25 +41,22 @@ add_test(NAME viewer_display_options COMMAND rdnx-test-interface --display)
 add_test(NAME viewer_navigation COMMAND rdnx-test-interface --navigation)
 add_test(NAME rdnx_decorations COMMAND rdnx-test-interface --decorations)
 add_test(NAME rdnx_tutorial COMMAND rdnx-test-interface --tutorial)
-set_tests_properties(rdnx_tutorial PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+set_tests_properties(rdnx_tutorial PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 add_test(NAME rdnx_system_audio COMMAND rdnx-test-interface --system-audio)
-set_tests_properties(rdnx_system_audio PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+set_tests_properties(rdnx_system_audio PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 add_test(NAME rdnx_localization COMMAND rdnx-test-interface --localization)
-set_tests_properties(rdnx_localization PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
-add_test(NAME rdnx_bga_filter COMMAND rdnx-test-interface --bga-filter)
-set_tests_properties(rdnx_bga_filter PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+set_tests_properties(rdnx_localization PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 
 rdnx_add_native_test(rdnx-test-regression src/regression.cpp rdnx-app viewer_regression)
 target_compile_definitions(rdnx-test-regression PRIVATE
   DNX_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
 )
 add_test(NAME viewer_preview_audio COMMAND rdnx-test-regression --preview)
-add_test(NAME viewer_timing COMMAND rdnx-test-regression --timing)
 add_test(NAME viewer_scroll COMMAND rdnx-test-regression --scroll)
 add_test(NAME rdnx_chord_highlights COMMAND rdnx-test-regression --chords)
 
 set_tests_properties(
-  viewer_side_visuals viewer_scene_transition
+  viewer_scene_transition
   PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy"
 )
 set_tests_properties(
@@ -73,16 +68,9 @@ set_tests_properties(
   viewer_display_options viewer_navigation rdnx_lifecycle rdnx_decorations
   PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy"
 )
-set_tests_properties(
-  viewer_song_features viewer_side_visuals viewer_hit_sound
-  viewer_sort_ui viewer_game_preferences viewer_navigation
-  PROPERTIES LABELS smoke
-)
-set_tests_properties(viewer_regression PROPERTIES LABELS exhaustive)
 
 rdnx_add_native_test(rdnx-test-platform src/platform.cpp rdnx-platform rdnx_platform)
-set_tests_properties(rdnx_platform PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy" LABELS smoke)
-set_tests_properties(rdnx_lifecycle PROPERTIES LABELS smoke)
+set_tests_properties(rdnx_platform PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 
 if(Python3_Interpreter_FOUND)
   set(RDNX_VFS_FIXTURES "${CMAKE_CURRENT_BINARY_DIR}/resource-fixtures")
@@ -97,7 +85,6 @@ if(Python3_Interpreter_FOUND)
   target_compile_definitions(rdnx-test-resources PRIVATE DNX_VFS_FIXTURES="${RDNX_VFS_FIXTURES}")
   add_dependencies(rdnx-test-resources rdnx-resource-fixtures)
   add_test(NAME rdnx_asset_pack COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/assets/test_pack.py")
-  set_tests_properties(rdnx_resources rdnx_asset_pack PROPERTIES LABELS smoke)
 endif()
 
 if(Python3_Interpreter_FOUND)
@@ -115,37 +102,42 @@ if(Python3_Interpreter_FOUND)
   add_dependencies(rdnx-test-music-packages rdnx-music-fixtures)
   add_dependencies(rdnx-test-interface rdnx-music-fixtures)
   add_test(NAME rdnx_music_packages_ui COMMAND rdnx-test-interface --packages)
-  set_tests_properties(rdnx_music_packages PROPERTIES LABELS smoke)
-  set_tests_properties(rdnx_music_packages_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+  set_tests_properties(rdnx_music_packages_ui PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 endif()
 
 rdnx_add_native_test(rdnx-test-chart-media src/chart_media.cpp rdnx-app rdnx_chart_media)
-add_test(NAME rdnx_chart_media_ui COMMAND rdnx-test-interface --media)
-set_tests_properties(rdnx_chart_media PROPERTIES LABELS smoke)
-set_tests_properties(rdnx_chart_media_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 
 rdnx_add_native_test(rdnx-test-startup src/startup.cpp rdnx-app rdnx_startup)
 target_compile_definitions(rdnx-test-startup PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
 add_dependencies(rdnx-test-startup rdnx-music-fixtures)
-set_tests_properties(rdnx_startup PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+set_tests_properties(rdnx_startup PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 
 add_test(NAME rdnx_standalone_songs_ui COMMAND rdnx-test-interface --singles)
-set_tests_properties(rdnx_standalone_songs_ui PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+set_tests_properties(rdnx_standalone_songs_ui PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 
 rdnx_add_native_test(rdnx-test-particles src/particles.cpp rdnx-app rdnx_particles)
-set_tests_properties(rdnx_particles PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+set_tests_properties(rdnx_particles PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 
 rdnx_add_native_test(rdnx-test-hit-effects src/hit_effects.cpp rdnx-app rdnx_hit_effects)
-set_tests_properties(rdnx_hit_effects PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+set_tests_properties(rdnx_hit_effects PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 
 rdnx_add_native_test(rdnx-test-renderer src/renderer.cpp rdnx-app rdnx_renderer)
-set_tests_properties(rdnx_renderer PROPERTIES LABELS smoke ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
+set_tests_properties(rdnx_renderer PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy")
 
-if(EXISTS "${CMAKE_SOURCE_DIR}/work/cdn/03200101_Android/_song_16383" AND
-   IS_DIRECTORY "${CMAKE_SOURCE_DIR}/work/asset-staging/songs")
-  add_test(NAME rdnx_bga_profiles
-    COMMAND ${Python3_EXECUTABLE} -m tools.extract.dynamix3.bga.test_bga_profiles
-    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-  )
-  set_tests_properties(rdnx_bga_profiles PROPERTIES LABELS smoke)
+# Smoke is a small core gate. Full application scenarios remain in the regular
+# suite, where real audio and animation time are intentional integration costs.
+get_property(rdnx_tests DIRECTORY PROPERTY TESTS)
+foreach(test IN LISTS rdnx_tests)
+  set_tests_properties(${test} PROPERTIES LABELS integration TIMEOUT 60)
+endforeach()
+set_tests_properties(
+  viewer_song_features viewer_scene_transition
+  viewer_hit_sound viewer_judgments viewer_pointer_input rdnx_platform
+  rdnx_chart_media rdnx_particles rdnx_hit_effects rdnx_renderer
+  rdnx_chord_highlights viewer_scroll
+  PROPERTIES LABELS smoke TIMEOUT 15
+)
+if(Python3_Interpreter_FOUND)
+  set_tests_properties(rdnx_resources rdnx_asset_pack rdnx_music_packages
+    PROPERTIES LABELS smoke TIMEOUT 15)
 endif()

@@ -38,9 +38,6 @@ int main() try {
     sound.play();
     const auto single = render();
     expect(energy(single) > .01, "hit sample is audible");
-    expect(std::ranges::all_of(single.begin() + 4000, single.end(),
-                               [](float sample) { return sample == 0; }),
-           "short hit finishes without a lingering tail");
     sound.play();
     sound.play();
     const auto chord = render();

@@ -57,7 +57,43 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 ```sh
 cmake --build build --target format-check
 ctest --test-dir build -L smoke --output-on-failure
-ctest --test-dir build -R 'viewer_timing|viewer_scroll|rdnx_replay|rdnx_decorations' --output-on-failure
+ctest --test-dir build -L integration --output-on-failure
 ```
 
-`format` 和 `format-check` 处理 `packages/` 内的 C/C++ 源文件。少量代表性谱面用于快速回归，依赖完整曲库的测试使用 `exhaustive` 标签。
+`format` 和 `format-check` 处理 `packages/` 内的 C/C++ 源文件。`smoke` 只运行核心逻辑、资源包与指针输入检查；`integration` 保留完整 UI、生命周期、启动、回放和真实音频播放回归。测试有明确超时，完整套件可用 `ctest --test-dir build --output-on-failure` 运行。主测试包只验证游戏实现和打包内容，不固定某个原始曲目的校准偏移、音频时长或 UI 装饰颜色。
+
+原始素材的提取、转换和版本对齐测试留在 `tools/`，不由游戏 CTest 注册。例如，具备原始素材缓存及 Python 依赖时，可在仓库根目录手动运行 `python -m tools.extract.dynamix3.bga.test_bga_profiles`。
+
+
+### 测试保留依据与覆盖归属
+
+清理以能发现的故障为依据，而不是以执行时间、断言数量或标签作为完成标准。下表列出主测试包的覆盖归属；一个功能的计算规则在逻辑测试中验证，UI 只验证必要的输入接线和跨页面状态交接。
+
+| 保留入口 | 独立验证价值 |
+| --- | --- |
+| `viewer_judgments` | 判定边界、重叠输入优先级、Hold 释放、血量、评分及帧率无关性；也承担乱序/缺失音符 ID 查找 |
+| `viewer_pointer_input` | SDL 鼠标/多指输入转换、坐标缩放、取消与生命周期事件的接线 |
+| `viewer_song_features` | 合成曲库排序、Unicode 与相同键排序、Narrow 对中心/时间/Hold 链接的保持 |
+| `viewer_scroll`、`rdnx_chord_highlights` | 不同 BPM 的等时运动、速度选项、同时音符高亮规则 |
+| `viewer_scene_transition` | 异步准备门控、首帧准备与前景合成；直接推进时间而非真实等待 |
+| `rdnx_resources`、`rdnx_asset_pack` | 资源打包往返、目录/压缩包字节一致、独立流定位、命名空间及覆盖优先级 |
+| `rdnx_music_packages`、`rdnx_chart_media` | 合成 ZIP/目录夹具的发现、同名隔离、筛选、单曲及逐难度媒体解析与无效输入 |
+| `rdnx_platform`、`rdnx_renderer` | 平台文件/生命周期适配、无效渲染驱动的可用回退；不逐一探测本机全部驱动 |
+| `viewer_hit_sound` | 离线混音的并发、增益、停止与复用；不固定原始音效尾部长度 |
+| `viewer_audio_fade`、`viewer_preview_audio`、`viewer_regression` | 实际音频淡入淡出、预解码复用、采样率、暂停/seek/EOF/循环，以及少量打包谱面的 Hold 引用完整性 |
+| `rdnx_particles` | 缓存与新建 profile 的渲染等价、淘汰、倒退 seek 和参数修改；是实现优化的等价性验证，不是美术快照 |
+| `rdnx_hit_effects` | Hold 中断/首部 Miss 产生反馈，而尾部不重复产生反馈；不在测试中重写容量、排序与寿命算法 |
+| `viewer_interface` | 成功结算等待曲目结束、切换结果 BGM、重试恢复完整歌曲；不再包办选项、暂停、失败和重复通关 |
+| `viewer_pause`、`rdnx_lifecycle` | 玩家暂停/继续/重试/返回，以及系统挂起后的不同音频恢复策略 |
+| `viewer_game_preferences`、`viewer_display_options` | 设置迁移、实际控件输入、保存/重启、触摸滑动与 slider 手势互斥 |
+| `viewer_sort_ui`、`viewer_navigation` | 排序/搜索保留选择、难度继承、导航与缩放后的触摸输入；排序计算由逻辑测试负责 |
+| `rdnx_decorations` | 合成描述符的动画/碰撞状态机、装饰页面切换和选择持久化；不固定角色、标题及 ImGui 内部绘制顺序 |
+| `rdnx_localization` | 语言切换、保存标签往返、格式化可用性与打包字体缺字；不固定翻译文案 |
+| `rdnx_music_packages_ui`、`rdnx_standalone_songs_ui` | 筛选/搜索控件与资源加载、选择跨重启恢复；不截取渲染文本验证排版文案 |
+| `rdnx_tutorial`、`rdnx_startup` | 首次启动路由、教程选项隔离、重试/退出/自然完成；不固定原始教程音符数量和音频校准值 |
+| `rdnx_system_audio` | 空选曲回退 BGM 和失败音效与歌曲并行播放；不固定某个素材版本的时长 |
+| `rdnx_replay` | 触摸记录与重放、签名/原始字节完整性、数据库关联/排名/保留规则、不重复保存；不固定 glyph 数量、颜色和滚动条样式 |
+
+已删除 `side_visuals.cpp` 的原始闪烁时刻、Hold 透明度曲线、轨道交界逐像素和小节线坐标快照；其独立的音符 ID 查找边界合并进判定测试。显示测试中的音符美术、文字基线和粒子亮度组合扫描也已删除。装饰目录逐条动画扫描、周年标题形状、指定角色血量和 ImGui 顶点/滚动几何断言不再作为主仓库契约。主测试包没有原始素材转换测试注册；此类实验由对应 `tools/` 模块独立运行。
+
+真实时间等待仅保留在需要操作真实 SDL 音频、启动/转场或播放器状态交接的集成路径。重复的第二次成功通关、第二次失败/普通结算和第三次教程退出流程已移除。新增测试应归入上述故障归属，避免在多个端到端流程中再次验证同一规则。

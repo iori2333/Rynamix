@@ -20,11 +20,6 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(app.loadSelectedChart(), "default library selection loads");
   const int selected = app.state().currentSong,
             chart = app.state().currentChart;
-  expect(app.state().library.songs[selected].defaultOrder ==
-             std::ranges::max_element(app.state().library.songs, {},
-                                      &dnx::SongEntry::defaultOrder)
-                 ->defaultOrder,
-         "Dynamix default order comes from the original SongList Index");
   app.setStage(dnx::Stage::SongSelect);
   app.runFor(.06);
   app.state().audio.seek(1);
@@ -33,7 +28,8 @@ void runSorting(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId),
          "sort button opens the four-choice popup");
   click(app, 470, 213, true);
-  expect(app.stage() == dnx::Stage::SongSelect && app.state().audio.isLooping() &&
+  expect(app.stage() == dnx::Stage::SongSelect &&
+             app.state().audio.isLooping() &&
              app.state().audio.position() > position,
          "sorting keeps the active preview playing");
   expect(app.loadSelectedChart() && app.state().currentSong == selected &&

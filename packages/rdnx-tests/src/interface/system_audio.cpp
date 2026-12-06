@@ -1,5 +1,5 @@
-#include "scenarios.h"
 #include "dnx/gameplay_ending.h"
+#include "scenarios.h"
 #include <cmath>
 #include <imgui.h>
 #include <print>
@@ -13,8 +13,9 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.runFor(.1);
   auto &audio = app.state().audio;
   expect(!app.loadSelectedChart() && audio.isPlaying() && audio.isLooping() &&
-             std::abs(audio.duration() - 70.191) < .01,
-         "an empty search loops the original no_event BGM");
+             audio.duration() > 0,
+         "an empty search keeps a playable looping fallback");
+  const double fallbackDuration = audio.duration();
   const double position = audio.position();
   ImGui::GetIO().AddInputCharactersUTF8("x");
   app.runFor(.12);
@@ -30,7 +31,7 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(app.loadSelectedChart(), "matching a song restores the selection");
   app.setStage(dnx::Stage::SongSelect);
   expect(audio.isPlaying() && audio.isLooping() &&
-             std::abs(audio.duration() - 70.191) > .01,
+             std::abs(audio.duration() - fallbackDuration) > .01,
          "selecting a song replaces no_event with the song preview");
   auto &state = app.state();
   state.settings.gameOptions.bleed = true;
@@ -48,10 +49,8 @@ void runSystemAudio(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(audio.isPlaying() && audio.position() > songPosition,
          "the dead sound does not replace or pause the song");
   app.runFor(GameplayEnding::failedDuration + .6);
-  expect(app.stage() == dnx::Stage::Results && !audio.isLoaded() && audio.isFailureSoundPlaying(),
-         "dead retains its tail on the silent failed result page");
-  app.runFor(1.3);
-  expect(!audio.isFailureSoundPlaying(), "dead plays once without looping");
+  expect(app.stage() == dnx::Stage::Results && !audio.isLoaded(),
+         "failure results unload the song without starting result BGM");
   app.shutdown();
   std::filesystem::remove(settingsFile);
   std::println("empty selection music and failure sound checks passed");

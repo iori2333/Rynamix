@@ -34,35 +34,15 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   waitForGameplayPlayback(app);
   expect(app.stage() == dnx::Stage::Gameplay && state.tutorial && state.playing,
          "the settings touch button starts the tutorial");
-  expect(state.chart.mapId == "_map_tutorial" &&
-             state.chart.notes.size() == 68 &&
-             state.chart.notesLeft.size() == 32 &&
-             state.chart.notesRight.size() == 8,
-         "all three original tutorial tracks load");
-  expect(state.chart.notes.front().position == 3.5f &&
-             state.chart.notes.front().width == 1.f &&
-             state.chart.leftRegion == RegionType::Mixer &&
-             state.chart.rightRegion == RegionType::Pad,
-         "the tutorial ignores Mirror and Narrow without changing its notes");
-  expect(std::abs(state.audio.duration() - 71.262) < .01 &&
-             !state.audio.isLooping() && state.playbackRate == 1,
-         "the tutorial audio plays once at its original speed");
-  expect(std::abs(audioSeconds(5, state.chart) - 10.49324) < .002 &&
-             std::abs(audioSeconds(24, state.chart) - 50.14494) < .002,
-         "the first and later tutorial taps align with the audio transients");
-  app.runFor(0);
-  for (const auto point :
-       {SDL_Point{320, 180}, SDL_Point{640, 180}, SDL_Point{960, 180}}) {
-    const SDL_Rect area{point.x, point.y, 1, 1};
-    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
-        SDL_RenderReadPixels(state.render.handle(), &area), SDL_DestroySurface);
-    SDL_Color pixel;
-    expect(SDL_ReadSurfacePixel(surface.get(), 0, 0, &pixel.r, &pixel.g,
-                                &pixel.b, &pixel.a),
-           "tutorial background pixels can be read");
-    expect(pixel.r == 0 && pixel.g == 0 && pixel.b == 0,
-           "the tutorial background stays black with background opacity off");
-  }
+  const auto source = loadChart(gameAssets / "data/tutorial.json");
+  expect(state.chart.mapId == source.mapId && !state.chart.notes.empty() &&
+             state.chart.notes.front().position ==
+                 source.notes.front().position &&
+             state.chart.notes.front().width == source.notes.front().width,
+         "tutorial loading bypasses the user's Mirror and Narrow modifiers");
+  expect(state.audio.duration() > 0 && !state.audio.isLooping() &&
+             state.playbackRate == 1,
+         "tutorial playback has audio and overrides the user's playback speed");
   app.seekBars(state.chart.lastNoteTime() + .5);
   app.runFor(.15);
   expect(app.stage() == dnx::Stage::Gameplay && state.playing &&
@@ -72,13 +52,15 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   click(app, 640, 48);
   click(app, 732, 48, true);
   waitForGameplayPlayback(app);
-  expect(app.stage() == dnx::Stage::Gameplay && state.tutorial && state.playing &&
-             state.chart.mapId == "_map_tutorial" && state.audio.position() < 1,
+  expect(app.stage() == dnx::Stage::Gameplay && state.tutorial &&
+             state.playing && state.chart.mapId == "_map_tutorial" &&
+             state.audio.position() < 1,
          "tutorial retry restarts the tutorial instead of the selected song");
   click(app, 640, 48);
   click(app, 548, 48, true);
-  expect(app.stage() == dnx::Stage::Settings && !state.tutorial && !state.chartLoaded &&
-             state.audio.isPlaying() && state.audio.isLooping(),
+  expect(app.stage() == dnx::Stage::Settings && !state.tutorial &&
+             !state.chartLoaded && state.audio.isPlaying() &&
+             state.audio.isLooping(),
          "the tutorial pause back button returns directly to settings");
   expect(nlohmann::json(options) == savedOptions &&
              nlohmann::json(state.settings.librarySelection) ==
@@ -97,28 +79,16 @@ void runTutorial(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.runFor(1.1);
   settle();
   waitForGameplayPlayback(app);
-  expect(state.tutorial && app.stage() == dnx::Stage::Gameplay, "the tutorial can be replayed");
+  expect(state.tutorial && app.stage() == dnx::Stage::Gameplay,
+         "the tutorial can be replayed");
   app.seekBars(chartBars(state.audio.duration() - .15, state.chart));
   app.runFor(1.3);
-  expect(app.stage() == dnx::Stage::Settings && !state.tutorial && state.audio.isLooping() &&
-             state.library.songs.size() == songCount,
+  expect(app.stage() == dnx::Stage::Settings && !state.tutorial &&
+             state.audio.isLooping() && state.library.songs.size() == songCount,
          "music completion returns to settings without results or a new "
          "library entry");
-  settle();
-  app.startTutorial();
-  app.runFor(1.1);
-  settle();
-  waitForGameplayPlayback(app);
-  click(app, 640, 48);
-  click(app, 548, 48, true);
-  settle();
-  expect(app.stage() == dnx::Stage::Settings && !state.tutorial && !state.playing,
-         "the tutorial pause back button exits to settings");
-  expect(nlohmann::json(options) == savedOptions &&
-             nlohmann::json(state.settings.librarySelection) == savedSelection,
-         "repeated tutorial sessions preserve the user's settings");
   app.shutdown();
   std::filesystem::remove(settingsFile);
-  std::println("tutorial entry, black background, music, retry and direct "
+  std::println("tutorial entry, option isolation, music, retry and direct "
                "settings return checks passed");
 }

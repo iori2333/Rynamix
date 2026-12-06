@@ -39,14 +39,6 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
          "a saved legacy overlap preference keeps its behavior");
   app.setFrameMode(FrameMode::Fps60, false);
   app.runFor(.06);
-  const auto bleedHighlighted = [] {
-    return std::ranges::any_of(ImGui::GetDrawData()->CmdLists, [](const auto *list) {
-      return std::ranges::any_of(list->VtxBuffer, [](const auto &vertex) {
-        return vertex.col == IM_COL32(255, 130, 139, 255);
-      });
-    });
-  };
-  expect(!bleedHighlighted(), "the first Bleed option uses the neutral palette");
   expect(app.state().settings.gameOptions.autoplay.mode == AutoMode::Off,
          "new settings start with Auto off");
   expect(app.state().settings.gameOptions.characterHealth,
@@ -55,7 +47,6 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   expect(!ViewerSettings::load(settingsFile).gameOptions.characterHealth,
          "Character uses the first tile on the second row and saves OFF");
   click(app, 760, 483);
-  expect(bleedHighlighted(), "active Bleed uses the red accent");
   click(app, 760, 421, true);
   click(app, 947, 421);
   click(app, 1130, 421, true);
@@ -80,15 +71,18 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
              .00001f,
          "loading gameplay applies the selected Judge mode");
   const bool hasBga = !state.library.songs.at(state.currentSong)
-                           .charts.at(state.currentChart).media.bga.empty();
+                           .charts.at(state.currentChart)
+                           .media.bga.empty();
   auto &background = state.settings.gameOptions.backgroundDisplay;
   background = BackgroundDisplay::Off;
   click(app, 580, 421);
-  expect(background == (hasBga ? BackgroundDisplay::Bga : BackgroundDisplay::Image),
+  expect(background ==
+             (hasBga ? BackgroundDisplay::Bga : BackgroundDisplay::Image),
          "the first row cycles to the first available background");
   if (hasBga) {
     click(app, 580, 421);
-    expect(background == BackgroundDisplay::Image, "background switches to IMAGE");
+    expect(background == BackgroundDisplay::Image,
+           "background switches to IMAGE");
   }
   click(app, 580, 421);
   expect(background == BackgroundDisplay::Off, "background returns to OFF");
@@ -117,7 +111,8 @@ void runPreferences(dnx::App &app, const std::filesystem::path &settingsFile) {
   reopened.runFor(.2);
   expect(ViewerSettings::load(settingsFile).gameOptions.narrow ==
              NarrowMode::Percent50,
-         "a touch on the first visible frame cycles and saves restored Narrow mode");
+         "a touch on the first visible frame cycles and saves restored Narrow "
+         "mode");
   click(reopened, 947, 483);
   expect(ViewerSettings::load(settingsFile).gameOptions.judgeMode ==
              JudgeMode::Default,

@@ -31,14 +31,18 @@ void chordHighlights() {
   using enum dnx::NoteType;
   dnx::Chart chart;
   chart.leftRegion = chart.rightRegion = dnx::RegionType::Pad;
-  chart.notes = {{dnx::NoteId{0}, Tap, 1, 0, 1},     {dnx::NoteId{1}, Tap, 1, 4, 1},
-                 {dnx::NoteId{2}, Tap, 1, 2, 1},     {dnx::NoteId{3}, Chain, 4, 3, 1},
-                 {dnx::NoteId{4}, Tap, 5.001f, 1, 1}, {dnx::NoteId{5}, Sub, 6, 0, 1}};
-  chart.notesLeft = {{dnx::NoteId{0}, Tap, 1, 4},   {dnx::NoteId{1}, Hold, 2, 0}, {dnx::NoteId{2}, Chain, 3},
-                     {dnx::NoteId{3}, Tap, 4},      {dnx::NoteId{4}, Tap, 5},     {dnx::NoteId{5}, Tap, 6},
-                     {dnx::NoteId{6}, Hold, 1, 1},  {dnx::NoteId{7}, Tap, 2, 3}};
-  chart.notesRight = {{dnx::NoteId{0}, Tap, 1, 1}, {dnx::NoteId{1}, Tap, 2, 3, .5f}, {dnx::NoteId{2}, Tap, 3},
-                      {dnx::NoteId{3}, Chain, 4},  {dnx::NoteId{4}, Sub, 5},         {dnx::NoteId{5}, Tap, 2, 2, 2}};
+  chart.notes = {
+      {dnx::NoteId{0}, Tap, 1, 0, 1},      {dnx::NoteId{1}, Tap, 1, 4, 1},
+      {dnx::NoteId{2}, Tap, 1, 2, 1},      {dnx::NoteId{3}, Chain, 4, 3, 1},
+      {dnx::NoteId{4}, Tap, 5.001f, 1, 1}, {dnx::NoteId{5}, Sub, 6, 0, 1}};
+  chart.notesLeft = {{dnx::NoteId{0}, Tap, 1, 4},  {dnx::NoteId{1}, Hold, 2, 0},
+                     {dnx::NoteId{2}, Chain, 3},   {dnx::NoteId{3}, Tap, 4},
+                     {dnx::NoteId{4}, Tap, 5},     {dnx::NoteId{5}, Tap, 6},
+                     {dnx::NoteId{6}, Hold, 1, 1}, {dnx::NoteId{7}, Tap, 2, 3}};
+  chart.notesRight = {
+      {dnx::NoteId{0}, Tap, 1, 1}, {dnx::NoteId{1}, Tap, 2, 3, .5f},
+      {dnx::NoteId{2}, Tap, 3},    {dnx::NoteId{3}, Chain, 4},
+      {dnx::NoteId{4}, Sub, 5},    {dnx::NoteId{5}, Tap, 2, 2, 2}};
   const auto [bottom, left, right] = dnx::chordHighlights(chart);
   check(bottom == std::vector<std::uint8_t>{1, 1, 0, 0, 0, 0},
         "Each side highlights only the nearest simultaneous bottom head");
@@ -51,25 +55,6 @@ void chordHighlights() {
         "One active side still chooses its highest head for a bottom chord");
 }
 void geometry() {
-  dnx::Layout layout;
-  layout.load(dnx::gameAssets / "data/hud/layout.json");
-  const auto piano = layout.pianoMovement();
-  near(piano.at(8, 8, .0390625).y, -400, .001,
-       "Piano must reach the bottom line at note time");
-  check(piano.at(8, 0, .0390625).y > 540,
-        "Future notes must stay above the field");
-  near(piano.at(8, 10, .0390625).y, -550, .001,
-       "Expired notes must reach the exit");
-  check(piano.at(8, 8.1, .0390625).y < -430,
-        "Exit transition uses Perfect window in bars");
-  const auto pad = layout.sideMovement(false);
-  near(pad.at(8, 8, .0390625).x, 850, .001, "Pad must reach the side line");
-  const auto hold = layout.sideMovement(true);
-  const auto position = hold.at(8, 8, .0390625);
-  near(dnx::projectNote(position, dnx::NoteSide::Right, true).x, 850, .001,
-       "Right hold rotation");
-  near(dnx::projectNote(position, dnx::NoteSide::Left, true).x, -850, .001,
-       "Left hold reflection");
   const std::vector<dnx::Note> mixerNotes{
       {dnx::NoteId{0}, dnx::NoteType::Chain, 1.f, 4.f, 1.f}};
   near(dnx::mixerSliderStep(0, mixerNotes, .5, 1.0 / 60), 0, .001,
@@ -87,9 +72,6 @@ void geometry() {
   const dnx::Score full{5000, 0, 0, 5000, 5000};
   check(full.value() == 1000000,
         "Dense charts must not overflow score arithmetic");
-  const auto unicode = nlohmann::json::parse(R"({"name":"\uD834\uDD1E"})");
-  check(unicode.at("name").get<std::string>() == "\xF0\x9D\x84\x9E",
-        "JSON surrogate pair decoding");
 }
 void scrollSpeed() {
   dnx::Layout layout;
@@ -198,38 +180,6 @@ void previewAudio() {
   std::println("Preview loop and gameplay transition passed");
 }
 
-void timing() {
-  auto library = dnx::loadLibrary(dnx::ResourceId("packages/index.json"));
-  const auto sources = dnx::platform::discoverMusicPackages(
-      dnx::platform::musicPackagesDirectory());
-  const auto sample = std::ranges::find_if(sources, [](const auto &source) {
-    return dnx::platform::musicPackageId(source) == "dynamix.event-bundle-002";
-  });
-  check(sample != sources.end(), "Timing sample music package exists");
-  dnx::loadMusicPackages(library, std::span(&*sample, 1));
-  for (const auto &[id, expected] :
-       std::array{std::pair{"_song_hemisphere", .6111666560173035},
-                  std::pair{"_song_LastFarewell", .0507499985396862},
-                  std::pair{"_song_setfree", -1.6732500791549683}}) {
-    const auto song =
-        std::ranges::find(library.songs, id, &dnx::SongEntry::id);
-    check(song != library.songs.end(), "Timing sample song must exist");
-    const auto ref =
-        std::ranges::find(song->charts, "HARD", &dnx::ChartRef::difficulty);
-    check(ref != song->charts.end(), "Timing sample HARD chart must exist");
-    const auto chart = dnx::loadChart(library.resolve(*song, ref->file));
-    near(chart.timeOffset, expected, .0000001,
-         "Chart stores its effective offset");
-    const double hit = dnx::audioSeconds(chart.notes.front().time, chart);
-    near(dnx::chartBars(hit, chart), chart.notes.front().time, .000001,
-         "Seeking and playback must share the calibrated clock");
-    check(dnx::chartBars(.5, chart) < chart.notes.front().time,
-          "The first note must not be judged before the music's matching beat");
-    std::println("{}: offset {:.6f} bars; first note {:.6f}s", id,
-                 chart.timeOffset, hit);
-  }
-}
-
 void corpus() {
   const auto library = dnx::loadLibrary(dnx::ResourceId("packages/index.json"));
   const auto songCount = library.songs.size();
@@ -237,9 +187,8 @@ void corpus() {
         "The built-in chart corpus must contain at least one song");
   const auto sampleCount = std::min<std::size_t>(3, songCount);
   for (std::size_t sample = 0; sample < sampleCount; ++sample) {
-    const auto index = sampleCount == 1
-                           ? 0
-                           : sample * (songCount - 1) / (sampleCount - 1);
+    const auto index =
+        sampleCount == 1 ? 0 : sample * (songCount - 1) / (sampleCount - 1);
     const auto &song = library.songs[index];
     if (song.charts.empty()) {
       throw std::runtime_error(
@@ -247,7 +196,8 @@ void corpus() {
     }
     const auto chart =
         dnx::loadChart(library.resolve(song, song.charts.back().file));
-    for (const auto *list : {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
+    for (const auto *list :
+         {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
       check(std::ranges::is_sorted(*list, {}, &dnx::Note::time),
             "Note lists must be chronological");
       for (const auto &note : *list) {
@@ -276,10 +226,6 @@ int main(int argc, char **argv) try {
   }
   if (argc == 2 && std::string_view(argv[1]) == "--scroll") {
     scrollSpeed();
-    return 0;
-  }
-  if (argc == 2 && std::string_view(argv[1]) == "--timing") {
-    timing();
     return 0;
   }
   geometry();

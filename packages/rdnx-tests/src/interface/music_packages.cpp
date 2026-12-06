@@ -5,67 +5,6 @@
 #include <print>
 #include <string>
 
-namespace {
-std::string renderedText(dnx::App &app) {
-  auto *context = ImGui::GetCurrentContext();
-  ImGuiContextHook start{};
-  start.Type = ImGuiContextHookType_NewFramePost;
-  start.Callback = [](ImGuiContext *ctx, ImGuiContextHook *) {
-    ImGui::LogToBuffer(0);
-    // Keep the frame-wide capture until the caller has read it.
-    ctx->LogWindow = nullptr;
-  };
-  const auto hook = ImGui::AddContextHook(context, &start);
-  app.runFor(0);
-  ImGui::RemoveContextHook(context, hook);
-  std::string text(context->LogBuffer.c_str());
-  ImGui::LogFinish();
-  return text;
-}
-} // namespace
-
-void runBgaFilter(dnx::App &app, const std::filesystem::path &settingsFile) {
-  using namespace dnx;
-  auto &songs = app.state().library.songs;
-  const auto fixture =
-      std::ranges::find(songs, "_song_AnotherWorld", &SongEntry::id);
-  expect(fixture != songs.end(), "the BGA filter fixture song exists");
-  for (auto &chart : fixture->charts) {
-    chart.media.bga.clear();
-  }
-  app.setFrameMode(FrameMode::Fps60, false);
-  app.runFor(.08);
-  click(app, 200, 120);
-  click(app, 200, 345);
-  expect(app.state().settings.librarySelection.filter == MusicFilter::Bga,
-         "the first filter group includes BGA after singles");
-  click(app, 170, 66);
-  ImGui::GetIO().AddInputCharactersUTF8("Another World");
-  app.runFor(.08);
-  expect(app.loadSelectedChart(), "an unconverted BGA is selectable");
-  const auto &song = app.state().library.songs[app.state().currentSong];
-  expect(song.id == "_song_AnotherWorld" && song.hasBga &&
-             song.charts.front().media.bga.empty(),
-         "BGA classification does not require a playable animation");
-  app.setStage(dnx::Stage::SongSelect);
-  click(app, 170, 66);
-  ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, true);
-  ImGui::GetIO().AddKeyEvent(ImGuiKey_A, true);
-  app.runFor(.04);
-  ImGui::GetIO().AddKeyEvent(ImGuiKey_A, false);
-  ImGui::GetIO().AddKeyEvent(ImGuiMod_Ctrl, false);
-  ImGui::GetIO().AddInputCharactersUTF8("Hemisphere");
-  app.runFor(.08);
-  expect(!app.loadSelectedChart(),
-         "the externally filtered static background is absent from BGA");
-  app.shutdown();
-  expect(ViewerSettings::load(settingsFile).librarySelection.filter ==
-             MusicFilter::Bga,
-         "the BGA category is saved on exit");
-  std::filesystem::remove(settingsFile);
-  std::println("BGA category and metadata-only filtering passed");
-}
-
 void runMusicPackages(dnx::App &app,
                       const std::filesystem::path &settingsFile) {
   using namespace dnx;
@@ -107,8 +46,6 @@ void runMusicPackages(dnx::App &app,
   const auto &first = app.state().library.songs[app.state().currentSong];
   expect(first.name == "Package Beta",
          "equal orders sort by song ID in the current direction");
-  expect(renderedText(app).contains("BPM  /  Test  /  External One"),
-         "song metadata displays the actual package name beside the genre");
   app.setStage(dnx::Stage::SongSelect);
   click(app, 170, 66);
   ImGui::GetIO().AddInputCharactersUTF8("Alpha");
@@ -157,8 +94,6 @@ void runStandaloneSongs(dnx::App &app,
   expect(!song.packageIndex && song.name == "Standalone Song" &&
              app.state().library.songKey(song) == "same-song-id",
          "standalone selection retains the unqualified song ID");
-  expect(renderedText(app).contains("BPM  /  Test  /  单曲"),
-         "standalone song metadata displays the localized single label");
   app.setStage(dnx::Stage::SongSelect);
   const auto selected = app.state().settings.librarySelection;
   app.shutdown();

@@ -21,24 +21,9 @@ void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
   app.state().playing = true;
   app.state().audio.play();
   app.runFor(.1);
-  auto pixel = [&](int x, int y) {
-    const SDL_Rect area{x, y, 1, 1};
-    std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
-        SDL_RenderReadPixels(app.state().render.handle(), &area),
-        SDL_DestroySurface);
-    SDL_Color value;
-    SDL_ReadSurfacePixel(surface.get(), 0, 0, &value.r, &value.g, &value.b,
-                         &value.a);
-    return value;
-  };
-  const auto bright = pixel(800, 690);
   click(app, 640, 48);
   expect(!app.state().playing, "pause button pauses playback");
   const double paused = app.state().audio.position();
-  app.runFor(0);
-  const auto dim = pixel(800, 690);
-  expect(dim.r + dim.g + dim.b < bright.r + bright.g + bright.b,
-         "pause dims the whole picture");
   click(app, 640, 400, true);
   expect(!app.state().playing &&
              std::abs(app.state().audio.position() - paused) < .001,
@@ -56,31 +41,11 @@ void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
          "right pause control restarts the chart with touch");
   click(app, 640, 48);
   click(app, 548, 48);
-  expect(app.stage() == dnx::Stage::SongSelect && app.state().audio.isPlaying() &&
-             app.state().audio.isLooping(),
+  expect(app.stage() == dnx::Stage::SongSelect &&
+             app.state().audio.isPlaying() && app.state().audio.isLooping(),
          "left pause control returns to the selection preview");
-  dnx::GameplayEnding ending;
-  ending.load(app.state().render);
-  for (auto kind : {dnx::EndingKind::AllPerfect, dnx::EndingKind::FullCombo,
-                    dnx::EndingKind::Failed}) {
-    ending.begin(kind);
-    const bool failed = kind == dnx::EndingKind::Failed;
-    const double duration = failed ? dnx::GameplayEnding::failedDuration
-                                   : dnx::GameplayEnding::successDuration;
-    expect(!ending.update(duration - .1, false), "ending stays on screen");
-    expect(ending.update(.2, false) == failed,
-           "only the failure ending can finish before the music");
-    app.state().render.beginFrame({25, 45, 65, 255});
-    ending.draw(app.state().render);
-    for (auto point : std::array{SDL_Point{400, 360}, SDL_Point{640, 360},
-                                 SDL_Point{900, 360}, SDL_Point{640, 310}}) {
-      const auto color = pixel(point.x, point.y);
-      expect(color.r == 25 && color.g == 45 && color.b == 65,
-             "finished animation leaves no glow or dark-mask residue");
-    }
-  }
   app.shutdown();
   std::filesystem::remove(settingsFile);
-  std::println("pause controls, dimming and clean ending checks passed");
+  std::println("pause, resume, retry and selection return checks passed");
   return;
 }

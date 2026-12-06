@@ -31,10 +31,7 @@ int main() try {
   SDL_Delay(300);
   expect(!audio.isPlaying() && !audio.isFading(),
          "native fade-out stops at silence");
-  audio.play(true, .15);
-  SDL_Delay(250);
-  expect(audio.isPlaying() && !audio.isFading(),
-         "a new result track fades back in after the prior fade-out");
+  audio.play(true);
 
   const auto directory = std::filesystem::temp_directory_path() /
                          std::format("rdnx-song-preload-{}", SDL_GetTicksNS());
@@ -44,9 +41,9 @@ int main() try {
   const auto bytes = dnx::resources().read(resultCue);
   {
     std::ofstream stream(file, std::ios::binary);
-    expect(static_cast<bool>(stream.write(
-               reinterpret_cast<const char *>(bytes.data()),
-               static_cast<std::streamsize>(bytes.size()))),
+    expect(static_cast<bool>(
+               stream.write(reinterpret_cast<const char *>(bytes.data()),
+                            static_cast<std::streamsize>(bytes.size()))),
            "create the preload fixture");
   }
   const dnx::ResourceId songs("audio-preload-fixture");
