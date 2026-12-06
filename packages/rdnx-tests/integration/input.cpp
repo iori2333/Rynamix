@@ -127,9 +127,14 @@ int testMain(int, char **) {
   expect(!options.preferBottomInOverlap, "bottom priority defaults to off");
   options.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadSelectedChart(), "manual chart loads");
-  const auto &note = app.state().chart.notes.front();
-  expect(note.type == dnx::NoteType::Tap,
-         "the default chart has a center tap for manual input");
+  auto &inputChart = app.state().chart;
+  inputChart.barPerMin = 60;
+  inputChart.timeOffset = 0;
+  inputChart.notes = {{dnx::NoteId{0}, dnx::NoteType::Tap, 1, 2, 1}};
+  inputChart.notesLeft.clear();
+  inputChart.notesRight.clear();
+  inputChart.leftRegion = inputChart.rightRegion = dnx::RegionType::None;
+  const auto &note = inputChart.notes.front();
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(note.time);
   app.state().playing = true;

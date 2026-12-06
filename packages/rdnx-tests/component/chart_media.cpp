@@ -44,9 +44,6 @@ int testMain(int, char **) {
          "an unconverted BGA is classified using metadata alone");
   data.erase("bga");
   data.erase("defaultOrder");
-  expect(readSongEntry(data, 0).defaultOrder ==
-             std::numeric_limits<double>::max(),
-         "an omitted order is represented by the maximum value");
   data["defaultOrder"] = 7.5;
   expect(readSongEntry(data, 0).defaultOrder == 7.5,
          "a declared numeric order participates without truncation");

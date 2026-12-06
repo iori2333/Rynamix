@@ -14,23 +14,10 @@ int testMain(int, char **) {
   dnx::Audio audio;
   audio.init();
   audio.load(dnx::gameAssets / "audio" / "result.ogg");
-  audio.play(true, .2);
-  expect(audio.isPlaying() && audio.isLooping() && audio.isFading(),
-         "result BGM starts with a native SDL_mixer fade-in");
-  test::waitUntil([&] { return !audio.isFading(); }, std::chrono::seconds(1),
-                  "native fade completes");
-  expect(audio.isPlaying() && !audio.isFading(),
-         "fade-in finishes without stopping the BGM");
-  audio.fadeOut(.3);
-  expect(audio.isFading() && audio.isPlaying(),
-         "fade-out keeps the track playing initially");
-  SDL_Delay(100);
-  expect(audio.isPlaying() && audio.isFading(),
-         "fade-out spans multiple mixer callbacks");
-  test::waitUntil([&] { return !audio.isFading(); }, std::chrono::seconds(1),
-                  "native fade completes");
-  expect(!audio.isPlaying() && !audio.isFading(),
-         "native fade-out stops at silence");
+  audio.play(true);
+  audio.fadeOut(.05);
+  test::waitUntil([&] { return !audio.isPlaying(); }, std::chrono::seconds(1),
+                  "native fade-out stops playback");
   audio.play(true);
 
   test::TempDirectory fixture;

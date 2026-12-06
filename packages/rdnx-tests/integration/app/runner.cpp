@@ -5,16 +5,14 @@
 #include <string_view>
 
 namespace {
-enum class Fixture { packaged, packages, singles };
 struct Scenario {
   std::string_view argument;
   void (*run)(dnx::App &, const std::filesystem::path &);
-  Fixture fixture;
   std::string_view contract;
 };
 constexpr auto scenarios = std::array{
-#define RDNX_APP_CASE(name, function, fixture, contract)                       \
-  Scenario{"--" #name, function, Fixture::fixture, contract},
+#define RDNX_APP_CASE(name, function, contract)                                \
+  Scenario{"--" #name, function, contract},
 #include "app_cases.inc"
 #undef RDNX_APP_CASE
 };
@@ -31,13 +29,8 @@ int testMain(int argc, char **argv) {
                                           &Scenario::argument);
   expect(selected != scenarios.end(),
          "unknown application contract; use --list");
-  std::optional<std::filesystem::path> packages;
-  if (selected->fixture != Fixture::packaged) {
-    packages = std::filesystem::path(DNX_MUSIC_FIXTURES) /
-               (selected->fixture == Fixture::singles ? "singles" : "external");
-  }
   std::println("contract: {}", selected->contract);
-  test::AppFixture fixture(packages);
+  test::AppFixture fixture;
   selected->run(fixture.app, fixture.settingsFile);
   return 0;
 }

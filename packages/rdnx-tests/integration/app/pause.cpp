@@ -1,38 +1,34 @@
 #include "scenarios.h"
-#include <cmath>
-#include <print>
 
-void runPause(dnx::App &app, const std::filesystem::path &settingsFile) {
-  expect(app.loadChartAt(sampleSong(app), 0), "pause sample loads");
-  app.setFrameMode(dnx::FrameMode::Fps60, false);
-  app.setStage(dnx::Stage::Gameplay);
-  app.state().playing = true;
-  app.state().audio.play();
-  app.runFor(.1);
+void runPause(dnx::App &app, const std::filesystem::path &) {
+  const int song = sampleSong(app);
+  auto start = [&] {
+    expect(app.loadChartAt(song, 0), "pause sample loads");
+    app.setStage(dnx::Stage::Gameplay);
+    app.state().playing = true;
+    app.state().audio.play();
+    app.runFor(.1);
+  };
+  start();
   click(app, 640, 48);
-  expect(!app.state().playing, "pause button pauses playback");
-  const double paused = app.state().audio.position();
-  click(app, 640, 400, true);
-  expect(!app.state().playing &&
-             std::abs(app.state().audio.position() - paused) < .001,
-         "playfield touch cannot resume paused playback");
+  expect(!app.state().playing && !app.state().audio.isPlaying(),
+         "pause control stops gameplay and audio");
   click(app, 640, 48, true);
-  expect(app.state().playing, "center button resumes playback");
-  click(app, 640, 48);
-  click(app, 732, 48, true);
-  expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing &&
-             !app.state().audio.isPlaying(),
-         "retry from pause shows the lead-in again");
-  waitForGameplayPlayback(app);
-  expect(app.stage() == dnx::Stage::Gameplay && app.state().playing &&
-             app.state().audio.position() < 1,
-         "right pause control restarts the chart with touch");
+  expect(app.state().playing && app.state().audio.isPlaying(),
+         "resume control restores gameplay and audio");
   click(app, 640, 48);
   click(app, 548, 48);
-  expect(app.stage() == dnx::Stage::SongSelect &&
-             app.state().audio.isPlaying() && app.state().audio.isLooping(),
-         "left pause control returns to the selection preview");
+  expect(app.stage() == dnx::Stage::SongSelect && app.state().audio.isLooping(),
+         "pause exit restores song selection and preview");
+  start();
+  click(app, 640, 48);
+  click(app, 732, 48, true);
+  const auto &score = app.judgments().score();
+  expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing &&
+             !app.state().audio.isPlaying() &&
+             score.perfect + score.good + score.miss == 0,
+         "pause retry resets the run into the silent lead-in");
+  // Lead-in playback is covered by startup. Do not wait through it a second
+  // time.
   app.shutdown();
-  std::println("pause, resume, retry and selection return checks passed");
-  return;
 }

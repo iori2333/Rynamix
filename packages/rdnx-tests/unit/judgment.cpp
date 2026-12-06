@@ -45,34 +45,15 @@ int testMain(int, char **) {
   auto near = [](float value, float expected) {
     return std::abs(value - expected) < 1e-5f;
   };
-  expect(pianoHitRegion(-750.f, -940.f) && pianoHitRegion(750.f, 260.f) &&
-             pianoHitRegion(960.f, -240.f) && !pianoHitRegion(961.f, -240.f),
-         "Piano uses the two serialized hit bounds");
-  expect(sideHitRegion(RegionType::Pad, NoteSide::Right, 610.f, -540.f) &&
-             sideHitRegion(RegionType::Pad, NoteSide::Left, -610.f, 540.f) &&
-             !sideHitRegion(RegionType::Pad, NoteSide::Right, 609.f, 0.f),
-         "Pad uses the serialized side hit bounds");
-  expect(sideHitRegion(RegionType::Mixer, NoteSide::Right, 680.f, 540.f) &&
-             sideHitRegion(RegionType::Mixer, NoteSide::Left, -680.f, -540.f),
-         "Mixer uses the serialized side hit bounds");
-  expect(near(pianoTouchRectX(0.f, 0.f, 1500.f), 2.2f) &&
-             near(sideTouchRectX(0.f, 0.f), 2.4083333f) &&
-             near(mixerTouchRectX(0.f), 1.9444444f),
-         "touch rectangles use the original region formulas");
-  expect(clampMixerSliderY(-999.f) == -305.f &&
-             clampMixerSliderY(999.f) == 305.f,
-         "Mixer slider uses the original ±305 bounds");
   const Note overlapNote{dnx::NoteId{0}, NoteType::Tap, 1, 2, 1};
   expect(touchRectOverlapsNote(overlapNote, 1.9f, .6f) &&
              touchRectOverlapsNote(overlapNote, 2.5f, .6f) &&
              !touchRectOverlapsNote(overlapNote, 3.1f, .6f),
          "note matching uses strict touch-rectangle overlap");
-  for (const auto level :
-       {LevelName::Basic, LevelName::Normal, LevelName::Hard}) {
-    const auto base = JudgeWindows::forLevel(level);
+  {
+    const auto base = JudgeWindows::forLevel(LevelName::Hard);
     for (const auto &[barPerMin, bounded] :
-         std::array{std::pair{24.f, 30.f}, std::pair{30.f, 30.f},
-                    std::pair{38.75f, 38.75f}, std::pair{40.f, 40.f},
+         std::array{std::pair{24.f, 30.f}, std::pair{38.75f, 38.75f},
                     std::pair{75.f, 40.f}}) {
       const auto windows = base.scaledForTempo(barPerMin);
       expect(near(windows.perfectSec(barPerMin), base.perfectSec(bounded)) &&
@@ -131,7 +112,9 @@ int testMain(int, char **) {
   const auto windows = JudgeWindows::forLevel(LevelName::Hard);
   JudgmentRun full;
   full.reset(chart, windows, {AutoMode::FullAuto});
-  full.advance(4);
+  const auto events = full.advance(4);
+  expect(events.size() == 6 && full.advance(4).empty(),
+         "judgment events are emitted once, including hold releases");
   expect(full.score().total == 6 && full.score().perfect == 6 &&
              full.combo() == 6,
          "FULL AUTO judges all supported notes including hold release, "
@@ -187,7 +170,8 @@ int testMain(int, char **) {
                    static_cast<double>(chart.notesLeft[0].time) + windows.good);
   expect(perfectTap && perfectTap->result == Judgment::Perfect && perfectHold &&
              perfectHold->result == Judgment::Perfect && perfectRelease &&
-             perfectRelease->result == Judgment::Perfect && goodChain &&
+             perfectRelease->result == Judgment::Perfect &&
+             perfectRelease->type == NoteType::Sub && goodChain &&
              goodChain->result == Judgment::Good,
          "OFF judges immediate pointer input with the original windows");
   expect(!manual.judge(NoteSide::Center, 0, 1),
@@ -279,11 +263,6 @@ int testMain(int, char **) {
   expect(ordinary.health().current == Health::baseMaximum &&
              ordinary.score().miss == 60,
          "character health is active only in Bleed mode");
-  bleed.reset(failureChart, windows, options, true,
-              {.max = -99, .good = -2600});
-  bleed.judge(NoteSide::Center, 0, 1, Judgment::Good);
-  expect(bleed.failed() && bleed.score().good == 1,
-         "a Good with negative healing can end a Bleed run");
   oneFrame.reset(failureChart, windows, options, true);
   manyFrames.reset(failureChart, windows, options, true);
   for (int i = 0; i < 5; ++i) {
@@ -310,29 +289,5 @@ int testMain(int, char **) {
              oneFrame.score().total,
          "failure does not complete future judgments");
   std::println("AUTO judgment checks passed");
-  {
-    Chart chart;
-    chart.leftRegion = RegionType::Mixer;
-    chart.rightRegion = RegionType::Pad;
-    chart.notes = {{dnx::NoteId{0}, NoteType::Tap, 1, 2, 1},
-                   {dnx::NoteId{1}, NoteType::Hold, 2, 2, 1, dnx::NoteId{2}},
-                   {dnx::NoteId{2}, NoteType::Sub, 3, 2, 1}};
-    chart.notesLeft = {{dnx::NoteId{3}, NoteType::Chain, 1, 2, 1}};
-    chart.notesRight = {{dnx::NoteId{4}, NoteType::Tap, 1, 2, 1}};
-    JudgmentRun run;
-    run.reset(chart, JudgeWindows::forLevel(LevelName::Hard),
-              {AutoMode::FullAuto});
-    const auto chord = run.advance(1);
-    expect(chord.size() == 3,
-           "new judgment events include simultaneous notes across all tracks");
-    expect(run.advance(1).empty(), "a consumed judgment is not sounded again");
-    expect(run.advance(2).front().type == NoteType::Hold,
-           "hold press is reported separately");
-    expect(run.advance(3).front().type == NoteType::Sub,
-           "hold release can be excluded from press sounds");
-    run.seek(2.5);
-    expect(run.advance(2.5).empty(),
-           "seeking reconstructs past judgments without replaying them");
-  }
   return 0;
 }

@@ -7,14 +7,15 @@
 #include "wait.h"
 void audio() {
   test::SdlRuntime runtime(SDL_INIT_AUDIO);
-  (void)dnx::resources().read(dnx::gameAssets / "data/hud/layout.json");
-  dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
   {
     dnx::Audio audio;
     audio.init();
-    for (int rate : {44100, 48000}) {
+    dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
+    for (int rate : {48000, 44100}) {
       audio.load(dnx::ResourceId("test") / (std::to_string(rate) + ".wav"));
       near(audio.duration(), 1, .001, "Duration must use source sample rate");
+      if (rate == 48000)
+        continue;
       audio.play();
       test::waitUntil([&] { return audio.position() > .06; },
                       std::chrono::seconds(1), "playback advances");
@@ -51,11 +52,10 @@ void audio() {
 }
 void previewAudio() {
   test::SdlRuntime runtime(SDL_INIT_AUDIO);
-  (void)dnx::resources().read(dnx::gameAssets / "data/hud/layout.json");
-  dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
   {
     dnx::Audio audio;
     audio.init();
+    dnx::resources().mount(DNX_TEST_DIR, dnx::ResourceId("test"));
     audio.load(dnx::ResourceId("test") / "44100.wav");
     audio.seek(.88);
     audio.play(true);

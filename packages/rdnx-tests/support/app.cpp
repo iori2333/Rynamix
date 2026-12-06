@@ -2,10 +2,9 @@
 #include <algorithm>
 int sampleSong(dnx::App &app) {
   const auto &songs = app.state().library.songs;
-  const auto sample =
-      std::ranges::find(songs, "_song_hemisphere", &dnx::SongEntry::id);
-  expect(sample != songs.end(),
-         "Hemisphere exists in the built-in music package");
+  const auto sample = std::ranges::find_if(
+      songs, [](const auto &song) { return !song.charts.empty(); });
+  expect(sample != songs.end(), "packaged content contains a playable song");
   return static_cast<int>(sample - songs.begin());
 }
 void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
@@ -14,10 +13,9 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
         app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),
         "scene transition releases the next input");
   }
-  // Gameplay controls and decoration panels animate after release. Keep their
+  // Gameplay controls animate after release. Keep their
   // settling interval; ordinary menu controls only need input/render frames.
-  const bool animatedControl = app.stage() == dnx::Stage::Gameplay ||
-                               app.stage() == dnx::Stage::Decorations;
+  const bool animatedControl = app.stage() == dnx::Stage::Gameplay;
   SDL_Event event{};
   event.type = SDL_EVENT_MOUSE_MOTION;
   event.motion.windowID =
@@ -47,12 +45,6 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
         "scene transition releases the next input");
   }
 }
-void waitForGameplayPlayback(dnx::App &app) {
-  test::waitFor(
-      app, [&] { return app.state().playing; }, std::chrono::seconds(5),
-      "gameplay starts after the lead-in");
-}
-
 void finger(dnx::App &app, SDL_EventType type, float x, float y,
             Uint64 timestamp) {
   auto *window = SDL_GetRenderWindow(app.state().render.handle());
