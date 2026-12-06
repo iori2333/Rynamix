@@ -77,6 +77,7 @@ struct RankReplayScore {
     ReplayScore score;
   };
   ReplayScore total;
+  std::int64_t playedAt = 0;
   std::vector<Stage> stages;
 };
 std::optional<RankReplayScore>

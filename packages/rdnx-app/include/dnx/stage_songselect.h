@@ -40,10 +40,10 @@ struct PreviewFooter {
 PreviewFooter previewFooter(float y, float height);
 bool drawFooter(const PreviewFooter &footer, const char *label, bool available);
 bool beginReplayMenu(ImVec2 anchor);
+bool replayEntry(const ReplaySummary &replay, Texts tr);
 void drawScoreCard(Renderer &renderer, float y, float height, float width,
-                   int score, const std::optional<std::array<int, 3>> &judgments,
-                   Texts tr, JudgeMode judgeMode, GradeBadge &badge,
-                   Grade grade, double elapsed);
+                   const ReplayScore &score, Texts tr, JudgeMode judgeMode,
+                   GradeBadge &badge, double elapsed);
 } // namespace selectUi
 
 class SongSelectStage {

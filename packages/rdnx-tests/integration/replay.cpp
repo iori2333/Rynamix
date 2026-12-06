@@ -45,6 +45,7 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
   first.data.chart = {"package/first", "first", "normal", std::string(64, 'a'),
                       "NORMAL"};
   first.summary.result = {700000, 70, 2, 3, Grade::C};
+  first.summary.playedAt = 1796500000000;
   first.data.frames.push_back({});
   auto second = first;
   second.data.chart = {"package/second", "second", "hard", std::string(64, 'b'),
@@ -69,11 +70,15 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
   saveReplays(database, std::array{betterSong, lowerRank}, rank);
   const auto result = rankReplayScore(database, rank);
   expect(result && result->total.score == 1640000 &&
+             result->total.grade == Grade::A &&
+             result->playedAt == first.summary.playedAt &&
              result->total.perfect == 160 && result->total.good == 7 &&
              result->total.miss == 4,
          "rank summary adds judgments from its linked song replays");
   expect(
       result->stages.size() == 2 &&
+          result->stages.front().score.grade == Grade::C &&
+          result->stages.back().score.grade == Grade::S &&
           result->stages.front().replayId == linkedId &&
           loadReplay(database, second.data.chart,
                      result->stages.back().replayId),

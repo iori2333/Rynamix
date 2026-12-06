@@ -349,7 +349,7 @@ rankReplayScore(const std::filesystem::path &database,
   }
   const auto query = prepare(db.get(), R"sql(
     SELECT r.score, r.grade, r.perfect, r.good, r.miss,
-           s.id, s.score, s.grade, s.perfect, s.good, s.miss
+           s.id, s.score, s.grade, s.perfect, s.good, s.miss, r.played_at_ms
       FROM rank_replay r, json_each(r.song_replay_ids) stage
       LEFT JOIN song_replay s ON s.id = stage.value
      WHERE r.rank_key = ?1 ORDER BY stage.key
@@ -362,6 +362,7 @@ rankReplayScore(const std::filesystem::path &database,
       throw std::runtime_error("Missing rank song replay");
     }
     result.total = readScore(query.get(), 0);
+    result.playedAt = sqlite3_column_int64(query.get(), 11);
     result.stages.push_back({ReplayId{sqlite3_column_int64(query.get(), 5)},
                              readScore(query.get(), 6)});
   }

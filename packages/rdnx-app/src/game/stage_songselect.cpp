@@ -786,17 +786,16 @@ void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
     return;
   }
   const auto &summary = replays_.front();
-  const auto &best = summary.result;
-  selectUi::drawScoreCard(renderer, footerY, playHeight, availableWidth, best.score,
-                          std::array{best.perfect, best.good, best.miss},
-                          tr, summary.judgeMode, replayGrade_, best.grade, elapsed_);
+  selectUi::drawScoreCard(renderer, footerY, playHeight, availableWidth,
+                          summary.result, tr, summary.judgeMode, replayGrade_,
+                          elapsed_);
 }
 
-void selectUi::drawScoreCard(Renderer &renderer, float footerY, float playHeight,
-                            float availableWidth, int total,
-                            const std::optional<std::array<int, 3>> &judgments,
-                            Texts tr, JudgeMode judgeMode, GradeBadge &badge,
-                            Grade grade, double elapsed) {
+void selectUi::drawScoreCard(Renderer &renderer, float footerY,
+                             float playHeight, float availableWidth,
+                             const ReplayScore &result, Texts tr,
+                             JudgeMode judgeMode, GradeBadge &badge,
+                             double elapsed) {
   if (availableWidth <= 0) {
     return;
   }
@@ -810,7 +809,7 @@ void selectUi::drawScoreCard(Renderer &renderer, float footerY, float playHeight
   const float scale = std::min(1.f, size.x / ui::unit(192));
   const float badgeSize = ui::unit(44 * scale);
   const float centerY = position.y + size.y / 2;
-  badge.load(renderer, grade);
+  badge.load(renderer, result.grade);
   Point center;
   float right;
   if (SDL_RenderCoordinatesFromWindow(renderer.handle(),
@@ -821,7 +820,7 @@ void selectUi::drawScoreCard(Renderer &renderer, float footerY, float playHeight
     badge.draw(renderer, center, 2 * (right - center.x), elapsed);
   }
   const auto color = badge.textColor();
-  const auto score = std::format("{:07d}", total);
+  const auto score = std::format("{:07d}", result.score);
   const float fontSize = 30 * scale;
   const auto bounds = ui::textBounds(score, fontSize, ui::titleFont);
   ImGui::GetWindowDrawList()->AddText(
@@ -836,12 +835,9 @@ void selectUi::drawScoreCard(Renderer &renderer, float footerY, float playHeight
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
   if (ImGui::BeginPopup("##replayScore")) {
     ImGui::PushFont(ui::titleFont, 22);
-    std::array<std::string, 3> values{"—", "—", "—"};
-    if (judgments) {
-      std::ranges::transform(*judgments, values.begin(), [](int count) {
-        return std::to_string(count);
-      });
-    }
+    const std::array values{std::to_string(result.perfect),
+                            std::to_string(result.good),
+                            std::to_string(result.miss)};
     float valueWidth = ui::unit(36);
     for (const auto &value : values) {
       valueWidth = std::max(valueWidth, ImGui::CalcTextSize(value.c_str()).x);
@@ -887,6 +883,31 @@ bool selectUi::beginReplayMenu(ImVec2 anchor) {
   return opened;
 }
 
+bool selectUi::replayEntry(const ReplaySummary &replay, Texts tr) {
+  SDL_DateTime date{};
+  const auto when =
+      SDL_TimeToDateTime(replay.playedAt * static_cast<SDL_Time>(SDL_NS_PER_MS),
+                         &date, true)
+          ? std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", date.year,
+                        date.month, date.day, date.hour, date.minute,
+                        date.second)
+          : std::string(tr(TextId::UnknownTime));
+  const auto label =
+      std::format("{}   {:07d}\n{}", std::to_underlying(replay.result.grade),
+                  replay.result.score, when);
+  const auto position = ImGui::GetCursorScreenPos();
+  const bool pressed =
+      ImGui::Selectable(label.c_str(), false, 0, {0, ui::target(58)});
+  if (const auto accent = ui::judgeModeAccent(replay.judgeMode)) {
+    const auto *name = tr(judgeModeText(replay.judgeMode));
+    const float x =
+        ImGui::GetItemRectMax().x - ui::unit(12) - ImGui::CalcTextSize(name).x;
+    ImGui::GetWindowDrawList()->AddText(
+        {x, position.y + ImGui::GetTextLineHeight()}, accent, name);
+  }
+  return pressed;
+}
+
 void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
   const auto tr = app.state().settings.texts();
   if (selectUi::beginReplayMenu(anchor)) {
@@ -905,29 +926,8 @@ void SongSelectStage::drawReplayMenu(App &app, ImVec2 anchor) {
       ImGui::TextDisabled("%s", highScore.c_str());
       for (std::size_t i = 0; i < replays_.size(); ++i) {
         const auto &replay = replays_[i];
-        SDL_DateTime date{};
-        const auto when =
-            SDL_TimeToDateTime(replay.playedAt *
-                                   static_cast<SDL_Time>(SDL_NS_PER_MS),
-                               &date, true)
-                ? std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", date.year,
-                              date.month, date.day, date.hour, date.minute,
-                              date.second)
-                : std::string(tr(TextId::UnknownTime));
-        const auto label = std::format("{}   {:07d}\n{}",
-                                       std::to_underlying(replay.result.grade),
-                                       replay.result.score, when);
         ImGui::PushID(static_cast<int>(i));
-        const auto position = ImGui::GetCursorScreenPos();
-        const bool pressed =
-            ImGui::Selectable(label.c_str(), false, 0, {0, ui::target(58)});
-        if (const auto accent = ui::judgeModeAccent(replay.judgeMode)) {
-          const auto *name = tr(judgeModeText(replay.judgeMode));
-          const float x = ImGui::GetItemRectMax().x - ui::unit(12) -
-                          ImGui::CalcTextSize(name).x;
-          ImGui::GetWindowDrawList()->AddText(
-              {x, position.y + ImGui::GetTextLineHeight()}, accent, name);
-        }
+        const bool pressed = selectUi::replayEntry(replay, tr);
         ImGui::PopID();
         if (pressed) {
           try {

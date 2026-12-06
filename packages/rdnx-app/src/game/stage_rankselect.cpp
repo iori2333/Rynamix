@@ -291,14 +291,13 @@ void App::drawRankSelect() {
     const ReplayScore *score = &rankBest_->total;
     if (selectedRankStage_) {
       const auto i = *selectedRankStage_;
-      score = i < rankBest_->stages.size() ? &rankBest_->stages[i].score : nullptr;
+      score =
+          i < rankBest_->stages.size() ? &rankBest_->stages[i].score : nullptr;
     }
     if (score) {
       selectUi::drawScoreCard(state_.render, footerY, playHeight,
-                              footer.replayX - ui::unit(44), score->score,
-                              std::array{score->perfect, score->good, score->miss},
-                              tr, JudgeMode::Default,
-                              rankReplayGrade_, score->grade,
+                              footer.replayX - ui::unit(44), *score, tr,
+                              JudgeMode::Default, rankReplayGrade_,
                               SDL_GetTicks() / 1000.0);
     }
   }
@@ -307,9 +306,13 @@ void App::drawRankSelect() {
   if (selectUi::beginReplayMenu(footer.popupAnchor)) {
     ImGui::TextUnformatted(tr(TextId::Replays));
     if (rankBest_) {
-      const auto label = tr.format(TextId::ReplayHighScore, rankBest_->total.score);
+      const auto highScore =
+          tr.format(TextId::ReplayHighScore, rankBest_->total.score);
+      ImGui::TextDisabled("%s", highScore.c_str());
+      const ReplaySummary summary{.playedAt = rankBest_->playedAt,
+                                  .result = rankBest_->total};
       ImGui::BeginDisabled(!available);
-      if (selectUi::filterChoice(label.c_str(), false)) {
+      if (selectUi::replayEntry(summary, tr)) {
         startRank(true);
       }
       ImGui::EndDisabled();
