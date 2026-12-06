@@ -100,6 +100,9 @@ def dependency_closure(source, roots, package_directories, standalone_package=No
             if "decorations" in data:
                 pending.extend(str(PurePosixPath(path).parent / asset)
                                for asset in decoration_resources(file.parent, data))
+            for reward in data.get("rewards", ()):
+                pending.extend(str(PurePosixPath(path).parent / asset)
+                               for asset in decoration_resources(file.parent, reward))
             for video in relative_resources(data):
                 if shared := package_bga(video):
                     if len(parts) >= 5 and parts[0] == "packages" and parts[2] == "songs":

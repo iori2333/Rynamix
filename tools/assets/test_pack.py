@@ -248,12 +248,30 @@ class PackTests(unittest.TestCase):
                             if file.is_file():
                                 archive.write(file, file.relative_to(package).as_posix())
                     (package / "package.json").unlink()
+            package = source / "packages/first"
+            metadata = json.loads((package / "package.json").read_text())
+            metadata["ranks"] = ["test-rank"]
+            write_json(package / "package.json", metadata)
+            rank = package / "ranks/test-rank"
+            write_json(rank / "rank.json", {
+                "id": "test-rank", "cover": "cover.png", "preview": "preview.ogg",
+                "rewards": [{"grade": "B", "decorations": {"titles": ["reward"]}}]})
+            write_json(rank / "decorations/titles/reward/decoration.json",
+                       {"id": "reward", "image": "badge.png"})
+            (rank / "cover.png").write_bytes(b"cover")
+            (rank / "preview.ogg").write_bytes(b"preview")
+            (rank / "decorations/titles/reward/badge.png").write_bytes(b"reward")
             manifest = root / "roots.json"
             write_json(manifest, {"resources": []})
             output = root / "resources.rpak"
             build(source, manifest, output, [], package_ids=["first"])
             with zipfile.ZipFile(output) as archive:
                 descriptor = json.loads(archive.read("packages/first/package.json"))
+                self.assertEqual(archive.read(
+                    "packages/first/ranks/test-rank/decorations/titles/reward/badge.png"), b"reward")
+                self.assertIn(
+                    "packages/first/ranks/test-rank/decorations/titles/reward/decoration.json",
+                    archive.namelist())
                 self.assertEqual(descriptor["decorations"], {"titles": ["item"]})
                 self.assertEqual(archive.read("packages/first/decorations/titles/item/frame.png"), b"first")
                 self.assertEqual(archive.read("packages/first/decorations/titles/item/idle.png"), b"first")

@@ -57,6 +57,11 @@ struct RankStageRef {
   std::string packageId, songId, chartId;
 };
 
+struct RankReward {
+  std::optional<Grade> grade;
+  DecorationCatalog decorations;
+};
+
 struct RankEntry {
   std::string id, name;
   std::size_t packageIndex;
@@ -64,7 +69,12 @@ struct RankEntry {
   int level;
   ResourceId cover, preview;
   std::vector<RankStageRef> stages;
+  std::vector<RankReward> rewards;
 };
+
+bool applyRankRewards(DecorationCatalog &catalog, const RankEntry &rank,
+                      std::optional<Grade> grade,
+                      std::vector<std::string> &unlocked);
 
 struct Library {
   ResourceId root; // library resource root

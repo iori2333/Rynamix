@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 namespace dnx {
 inline constexpr std::size_t maxReplayFrames = 1'000'000;
@@ -68,7 +69,7 @@ std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
                                        const ReplayChart &chart);
 std::optional<ReplayData> loadReplay(const std::filesystem::path &database,
                                      const ReplayChart &chart, ReplayId id);
-void saveReplays(const std::filesystem::path &database,
+ReplayScore saveReplays(const std::filesystem::path &database,
                  std::span<const Replay> replays,
                  const std::string &rankKey = {});
 struct RankReplayScore {
@@ -83,4 +84,6 @@ struct RankReplayScore {
 std::optional<RankReplayScore>
 rankReplayScore(const std::filesystem::path &database,
                 const std::string &rankKey);
+std::unordered_map<std::string, Grade>
+rankReplayGrades(const std::filesystem::path &database);
 } // namespace dnx

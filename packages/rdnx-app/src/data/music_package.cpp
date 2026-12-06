@@ -90,13 +90,31 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
         };
         RankEntry entry{rankId, rank.at("name"), packageIndex,
                         rank.value("defaultOrder", std::numeric_limits<double>::max()),
-                        rank.value("level", -1), media("cover"), media("preview"), {}};
+                        rank.value("level", -1), media("cover"), media("preview"), {}, {}};
         for (const auto &stage : rank.at("stages")) {
           entry.stages.push_back({stage.at("packageId"), stage.at("songId"),
                                   stage.at("chartId")});
         }
         if (entry.stages.empty()) {
           throw std::invalid_argument("Rank has no stages");
+        }
+        for (const auto &reward :
+             rank.value("rewards", nlohmann::json::array())) {
+          std::optional<Grade> grade;
+          const auto threshold = reward.value("grade", nlohmann::json{});
+          if (!threshold.is_null()) {
+            const auto value = threshold.get<std::string>();
+            if (!value.empty()) {
+              if (value.size() != 1 ||
+                  !gradeAtLeast(static_cast<Grade>(value.front()), Grade::F)) {
+                throw std::invalid_argument("Invalid rank reward grade");
+              }
+              grade = static_cast<Grade>(value.front());
+            }
+          }
+          DecorationCatalog decorations;
+          readDecorationCatalog(decorations, root, reward);
+          entry.rewards.push_back({grade, std::move(decorations)});
         }
         library.ranks.push_back(std::move(entry));
       } catch (const std::exception &error) {
@@ -112,6 +130,31 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
     library.songs.push_back(std::move(song));
     readDecorationCatalog(library.decorations, root, manifest);
   }
+}
+bool applyRankRewards(DecorationCatalog &catalog, const RankEntry &rank,
+                      std::optional<Grade> grade,
+                      std::vector<std::string> &unlocked) {
+  bool changed = false;
+  for (const auto &reward : rank.rewards) {
+    for (std::size_t slot = 0; slot < catalog.size(); ++slot) {
+      for (const auto &decoration : reward.decorations[slot]) {
+        const auto path = decoration.descriptor.path();
+        const bool owned = std::ranges::find(unlocked, path) != unlocked.end();
+        if (!owned && !(grade && (!reward.grade ||
+                                  gradeAtLeast(*grade, *reward.grade)))) {
+          continue;
+        }
+        if (!owned) {
+          unlocked.push_back(path);
+          changed = true;
+        }
+        if (!selectedDecoration(catalog[slot], path)) {
+          catalog[slot].push_back(decoration);
+        }
+      }
+    }
+  }
+  return changed;
 }
 void loadMusicPackages(Library &library,
                        std::span<const std::filesystem::path> sources) {

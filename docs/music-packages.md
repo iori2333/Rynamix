@@ -60,7 +60,7 @@ example.music-pack.zip
 
 `bga` 使用视频路径。空字符串保留 BGA 分类但使用封面，共享背景可通过 `package:bga/<文件名>` 引用包根目录的文件。单曲装扮可使用可选的 `decorations` 字段。 [视频规则](bga.md) · [装扮格式](decorations.md)
 
-## 段位清单（提案）
+## 段位清单
 
 曲包可在 `package.json` 增加可选的 `ranks` 字符串数组，成员为包内唯一的段位 ID。每个 ID 对应 `ranks/<段位 ID>/rank.json`，目录名与清单的 `id` 完全一致。段位键为 `<包 ID>/<段位 ID>`，在段位集合中解析。段位与歌曲可以在同一个包内并存。纯段位包保留必填的 `"songs": []`。例如 Wave Test 包可以在 `ranks` 声明 `_wavetest_s1c1` 至 `_wavetest_s1c12`，每个 ID 使用独立目录。
 
@@ -114,6 +114,25 @@ example.music-pack.zip
 加载完当前可用的内置包与外部包后，再按 ID 解析段位引用。缺少包、歌曲或指定谱面时，保留段位的展示信息并标为不可开始，同时指出缺失的关卡及引用。段位顺序和关卡顺序独立，游玩依照 `stages` 的数组顺序。
 
 向后兼容的扩展可增加可选字段。旧读取器可忽略未知的展示字段。改变游玩行为且必须理解的扩展采用新的 `schemaVersion`，读取器遇到不支持的版本时将该段位标为不可开始。此节描述数据格式与预期加载行为。
+
+### 段位奖励
+
+`rank.json` 可声明按评级发放的装扮奖励。评级门槛包含该评级，使用段位内各关均分评定。所有达到门槛的奖励都会获得，重复通关会保留此前获得的奖励。`grade` 省略、为 `null` 或空字符串时，表示任意评级通关即可获得。Bleed 失败会直接跳过奖励处理。
+
+```json
+{
+  "rewards": [
+    {"grade": null, "decorations": {"titles": ["example-title-1"]}},
+    {"grade": "A", "decorations": {"titles": ["example-title-2"]}},
+    {"grade": "S", "decorations": {"titles": ["example-title-3"]}},
+    {"grade": "X", "decorations": {"titles": ["example-title-4"]}}
+  ]
+}
+```
+
+奖励中的 `decorations` 复用装扮声明格式，路径从当前段位目录解析。例如第一项位于 `ranks/<段位 ID>/decorations/titles/example-title-1/decoration.json`，图片相对于装扮定义。包级和歌曲级装扮声明沿用原有解析方式。
+
+Wave Test 的 12 个段位各有四档称号，通关、A、S、X 分别对应素材后缀 1、2、3、4。达到 X、Y 或 O 时获得四档称号。手动通关后奖励加入装扮列表，回放和失败结果不会发放奖励。获得记录保存在设置的 `unlockedDecorations` 中，启动时也会根据已有段位最高成绩补发，移除回放记录后仍保留已获得称号。
 
 ## 谱面 JSON
 

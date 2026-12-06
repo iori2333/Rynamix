@@ -23,6 +23,10 @@ ID 可使用小写英文字母、数字、下划线和连字符。游戏从清�
 
 静态装扮可以只写 `{"id": "example-background", "image": "example-background.png"}`。可选的 `preview` 用于选择列表缩略图，`images` 可列出装扮图片。人物可定义 `titlePosition` 和 `backgroundPosition` 锚点。前景使用背景锚点的平面位置，深度取相反数。`spriteTransforms` 可按图片路径指定 `[x, y, ux, uy, vx, vy]`，分别记录左上角和两条边向量，坐标 Y 向下。
 
+## 段位称号
+
+段位可在 `rank.json` 的 `rewards` 中声明评级门槛及装扮。达到门槛的称号加入装扮页，可按普通称号选择和保存。获得更高档位时，同时获得该段位已达到的所有低档位奖励。称号素材存放在对应段位目录内。 [段位奖励](music-packages.md#段位奖励)
+
 ## 动画
 
 ```json

@@ -45,7 +45,8 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("chainCenterPattern", true),
           data.value("showMeasureGuides", false),
           data.value("decorations", DecorationSelection{}),
-          parseLanguage(data.value("language", std::string{}))};
+          parseLanguage(data.value("language", std::string{})),
+          data.value("unlockedDecorations", std::vector<std::string>{})};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
@@ -63,7 +64,8 @@ void ViewerSettings::save(const std::filesystem::path &file) const {
                                    {"chainCenterPattern", chainCenterPattern},
                                    {"showMeasureGuides", showMeasureGuides},
                                    {"decorations", decorations},
-                                   {"language", languageTag(language)}}
+                                   {"language", languageTag(language)},
+                                   {"unlockedDecorations", unlockedDecorations}}
                         .dump(2) +
                     '\n';
   platform::writeFile(

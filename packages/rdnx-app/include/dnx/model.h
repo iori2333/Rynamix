@@ -207,6 +207,13 @@ enum class Grade : char {
   F = 'F',
 };
 
+constexpr bool gradeAtLeast(Grade value, Grade minimum) {
+  constexpr std::string_view order = "FEDCBASXYO";
+  const auto actual = order.find(static_cast<char>(value));
+  const auto required = order.find(static_cast<char>(minimum));
+  return actual != order.npos && required != order.npos && actual >= required;
+}
+
 struct Score {
   static constexpr int kPerfectWeight = 920000;
   static constexpr int kGoodWeight = 552000;

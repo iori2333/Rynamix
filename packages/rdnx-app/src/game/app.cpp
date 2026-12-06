@@ -158,6 +158,25 @@ void App::acceptContent(StartupContent content) {
   });
   state_.layout = std::move(content.layout);
   state_.libraryLoaded = true;
+  std::unordered_map<std::string, Grade> grades;
+  try {
+    grades = rankReplayGrades(replayDatabase());
+  } catch (const std::exception &error) {
+    dnx::println(stderr, "read rank reward progress: {}", error.what());
+  }
+  bool rewardsChanged = false;
+  for (const auto &rank : state_.library.ranks) {
+    const auto key =
+        state_.library.packages[rank.packageIndex].id + "/" + rank.id;
+    const auto saved = grades.find(key);
+    const auto grade =
+        saved == grades.end() ? std::nullopt : std::optional{saved->second};
+    rewardsChanged |= applyRankRewards(state_.library.decorations, rank, grade,
+                                       state_.settings.unlockedDecorations);
+  }
+  if (rewardsChanged) {
+    saveSettings();
+  }
   dnx::println(stderr, "library: {} songs, {} charts",
                state_.library.songs.size(), chartCount(state_.library));
 }
@@ -636,8 +655,16 @@ void App::step(double dt) {
             try {
               const bool completed =
                   !rankFailed_ && rankRecording_.size() == rankStages_.size();
-              saveReplays(replayDatabase(), rankRecording_,
-                          completed ? rankKey() : std::string{});
+              const auto result =
+                  saveReplays(replayDatabase(), rankRecording_,
+                              completed ? rankKey() : std::string{});
+              if (completed &&
+                  applyRankRewards(state_.library.decorations,
+                                   state_.library.ranks.at(selectedRank_),
+                                   result.grade,
+                                   state_.settings.unlockedDecorations)) {
+                saveSettings();
+              }
               rankScoreKey_.clear();
             } catch (const std::exception &error) {
               dnx::println(stderr, "save rank replay: {}", error.what());

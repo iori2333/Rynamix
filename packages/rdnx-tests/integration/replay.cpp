@@ -132,7 +132,7 @@ int testMain(int, char **) {
   const auto pack = directory.path / "music" / "replay.test";
   write(pack / "package.json", R"({
     "id":"replay.test", "name":"Replay test", "author":"Test",
-    "version":"1.0", "songs":["sample"]
+    "version":"1.0", "songs":["sample"], "ranks":["test-rank"]
   })");
   write(pack / "songs/sample/song.json", R"({
     "id":"sample", "name":"Replay Test", "author":"Test", "genre":"Test",
@@ -150,6 +150,31 @@ int testMain(int, char **) {
       {"m_id":2,"m_type":3,"m_time":0.55,"m_position":2,"m_width":1,"m_subId":-1}]
   })");
 
+  const auto rankRoot = pack / "ranks/test-rank";
+  nlohmann::json rewards = nlohmann::json::array();
+  for (int i = 0; i < 4; ++i) {
+    const auto id = "reward-" + std::to_string(i + 1);
+    write(rankRoot / "decorations/titles" / id / "decoration.json",
+          nlohmann::json{{"id", id}, {"name", id}}.dump());
+    rewards.push_back({{"grade", i == 0 ? nlohmann::json(nullptr) : nlohmann::json(std::string(1, "BASX"[i]))},
+                       {"decorations", {{"titles", {id}}}}});
+  }
+  write(rankRoot / "rank.json",
+        nlohmann::json{{"schemaVersion", 1}, {"id", "test-rank"},
+                       {"name", "Test rank"}, {"cover", ""}, {"preview", ""},
+                       {"stages", {{{"packageId", "replay.test"},
+                                    {"songId", "sample"},
+                                    {"chartId", "replay-map"}}}},
+                       {"rewards", rewards}}.dump());
+  const auto progress = directory.path / "replays.sqlite3";
+  initializeReplayDatabase(progress);
+  Replay historical;
+  historical.data.chart = {"replay.test/sample", "sample", "replay-map",
+                            std::string(64, 'a'), "NORMAL"};
+  historical.data.frames.push_back({});
+  historical.summary.result = {960000, 100, 1, 0, Grade::X};
+  saveReplays(progress, std::span(&historical, 1), "replay.test/test-rank");
+
   constexpr std::string_view songKey = "replay.test/sample";
   const auto settingsPath = directory.path / "settings.json";
   ViewerSettings settings;
@@ -164,6 +189,17 @@ int testMain(int, char **) {
   expect(app.init(ResourceId("packages/index.json"), settingsPath,
                   directory.path / "music"),
          "app initializes");
+  expect(app.state().settings.unlockedDecorations.size() == 4 &&
+             ViewerSettings::load(settingsPath).unlockedDecorations.size() == 4,
+         "startup awards and persists every tier earned by historical rank clears");
+  const auto &titles = app.state().library.decorations[slotIndex(DecorationSlot::Title)];
+  for (int i = 1; i <= 4; ++i) {
+    const auto path = "replay.test/ranks/test-rank/decorations/titles/reward-" +
+                      std::to_string(i) + "/decoration.json";
+    expect(selectedDecoration(titles, path) != nullptr,
+           "earned rank titles reuse the ordinary decoration catalog");
+  }
+
   expect(app.loadSelectedChart() && app.state().chart.mapId == "replay-map",
          "select the replay fixture");
   app.setStage(dnx::Stage::Gameplay);

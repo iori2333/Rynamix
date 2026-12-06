@@ -6,6 +6,7 @@ rdnx_native(rdnx-test-song-features unit/song_features.cpp rdnx-app viewer_song_
 rdnx_native(rdnx-test-timing unit/timing.cpp rdnx-app rdnx_timing unit timing smoke clock-inverse-and-bpm-independent-travel)
 rdnx_native(rdnx-test-scene-transition unit/scene_transition.cpp rdnx-app viewer_scene_transition unit startup smoke asynchronous-scene-preparation-gate)
 rdnx_native(rdnx-test-settings unit/settings.cpp rdnx-app rdnx_settings_schema unit settings smoke legacy-settings-migration)
+rdnx_native(rdnx-test-rank-rewards unit/rank_rewards.cpp rdnx-app rdnx_rank_rewards unit rewards smoke cumulative-persistent-rank-rewards)
 
 # Components: test native adapters or packaged resource contracts directly.
 rdnx_native(rdnx-test-hit-sound component/hit_sound.cpp rdnx-app viewer_hit_sound component audio smoke offline-hit-mixing)

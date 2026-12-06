@@ -373,10 +373,31 @@ rankReplayScore(const std::filesystem::path &database,
   return result;
 }
 
-void saveReplays(const std::filesystem::path &database,
-                 std::span<const Replay> replays, const std::string &rankKey) {
+std::unordered_map<std::string, Grade>
+rankReplayGrades(const std::filesystem::path &database) {
+  const auto db = openDatabase(database, false);
+  if (!db) {
+    return {};
+  }
+  const auto query =
+      prepare(db.get(), "SELECT rank_key, grade FROM rank_replay");
+  std::unordered_map<std::string, Grade> result;
+  int status;
+  while ((status = sqlite3_step(query.get())) == SQLITE_ROW) {
+    const auto *key =
+        reinterpret_cast<const char *>(sqlite3_column_text(query.get(), 0));
+    const auto *grade = sqlite3_column_text(query.get(), 1);
+    result.emplace(key, static_cast<Grade>(grade[0]));
+  }
+  require(db.get(), status, SQLITE_DONE);
+  return result;
+}
+
+ReplayScore saveReplays(const std::filesystem::path &database,
+                        std::span<const Replay> replays,
+                        const std::string &rankKey) {
   if (replays.empty()) {
-    return;
+    return {};
   }
   std::vector<std::vector<std::uint8_t>> inputs;
   std::vector<ReplayChart> charts;
@@ -479,5 +500,6 @@ void saveReplays(const std::filesystem::path &database,
   }
   trimReplays(db.get(), charts);
   exec(db.get(), "COMMIT");
+  return total;
 }
 } // namespace dnx

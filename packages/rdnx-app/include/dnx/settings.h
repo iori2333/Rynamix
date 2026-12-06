@@ -25,6 +25,7 @@ struct ViewerSettings {
   bool showMeasureGuides = false;
   DecorationSelection decorations;
   Language language = defaultLanguage;
+  std::vector<std::string> unlockedDecorations;
   Texts texts() const { return Texts(language); }
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;
