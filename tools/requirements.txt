@@ -1,0 +1,11 @@
+UnityPy==1.25.4
+TypeTreeGeneratorAPI==0.0.10
+Pillow==13.0.0
+requests==2.34.2
+mutagen==1.48.1
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+lz4==4.4.5
+moderngl==5.13.0
+trimesh==5.2.2

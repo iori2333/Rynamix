@@ -29,6 +29,11 @@ __pycache__/
 /bundles/
 work/
 
+# Authored asset inputs are supplied separately from the source repository.
+/tools/assets/authored/
+/tools/assets/ranks/
+/tools/assets/tutorial.json
+
 # ---- editor --------------------------------------------------------------
 .vscode/
 .idea/

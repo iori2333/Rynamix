@@ -344,6 +344,30 @@ class PackTests(unittest.TestCase):
             self.assertEqual(descriptor["songs"], ["test"])
             self.assertEqual(descriptor["author"], "Dynamix")
             self.assertEqual(json.loads((bundles / "unclassified/songs/test/song.json").read_bytes())["id"], "test")
+            # Rebuilding songs must preserve authored rank declarations.
+            descriptor["ranks"] = ["existing-rank"]
+            write_json(bundles / "unclassified/package.json", descriptor)
+            prepare(source, output, manifest, bundles)
+            self.assertEqual(json.loads((bundles / "unclassified/package.json").read_bytes())["ranks"], ["existing-rank"])
+
+    def test_prepare_installs_a_rank_only_package(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "staging"
+            package = source / "rank-packages/dynamix.wave-test"
+            write_json(source / "library.json", {"songs": []})
+            write_json(package / "ranks.json", {"ranks": ["rank"]})
+            write_json(package / "ranks/rank/rank.json", {"id": "rank"})
+            (package / "preview").mkdir()
+            (package / "preview/shared.ogg").write_bytes(b"preview")
+            manifest = Path(temporary) / "roots.json"
+            write_json(manifest, {"resources": []})
+            output = Path(temporary) / "runtime"
+            prepare(source, output, manifest, Path(temporary) / "bundles")
+            installed = output / "packages/dynamix.wave-test"
+            self.assertEqual(json.loads((installed / "package.json").read_bytes())["ranks"], ["rank"])
+            self.assertEqual((installed / "preview/shared.ogg").read_bytes(), b"preview")
+            self.assertEqual(json.loads((output / "packages/index.json").read_bytes())["packages"],
+                             ["res://packages/dynamix.wave-test/package.json"])
 
     def test_selective_core_and_external_archives(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -77,7 +77,7 @@ single["audio"] = single["preview"] = "audio/test.wav"
 with zipfile.ZipFile(singles / "standalone.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
     archive.writestr("song.json", json.dumps(single, indent=2))
     archive.writestr("maps/chart.json", json.dumps(chart(single["name"]), indent=2))
-    archive.write(Path(__file__).with_name("44100.wav"), "audio/test.wav")
+    archive.write(Path(sys.argv[2]), "audio/test.wav")
 write_files(singles / "loose.single", {
     "song.json": song("Loose Single", "loose-song-id"),
     "maps/chart.json": chart("Loose Single"),

@@ -2,6 +2,44 @@
 
 这里的脚本使用本地提取产物或已经准备好的运行素材。游戏读取的目录、资源 URI 和清单格式见 [运行资源](../../docs/resources.md) 与 [音乐包格式](../../docs/music-packages.md)。
 
+## 从零初始化和最小 E2E
+
+在干净 clone 中初始化 [构建依赖](../../README.md#构建)，创建并激活 Python 虚拟环境，然后安装统一依赖：
+
+```sh
+python -m pip install -r tools/requirements.txt
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DRDNX_BUILD_BGA_TOOL=ON
+cmake --build build
+```
+
+以下独立素材输入不随仓库分发，运行前需要另行提供到指定位置：
+
+- `tools/assets/authored/`：SVG 图标和多押贴图。
+- `tools/assets/ranks/dynamix.wave-test/`：12 个段位定义及奖励声明。
+- `tools/assets/tutorial.json`：教程文案和已校准偏移。
+
+这些路径已加入 `.gitignore`，后续再完善分发方式。
+
+准备 FFmpeg（含 libx265）、vgmstream-cli 和 Il2CppDumper。APK 目录须包含 `base.apk`、
+`split_config.arm64_v8a.apk`、`split_UnityDataAssetPack.apk`。以下命令在仓库根目录执行；Windows 的渲染器加 `.exe`：
+
+```sh
+python tools/assets/bootstrap.py --apk-dir APK_DIRECTORY --il2cppdumper IL2CPPDUMPER --vgmstream VGMSTREAM --song _song_Stardust --song _song_Nanohemu --song _song_playaday --renderer build/bin/rdnx-render-bga --bga-song _song_Surrealism --bga-preview-seconds 2 --bga-fps 30
+cmake --build build --target pack-assets
+ctest --test-dir build --output-on-failure --parallel 4
+python -m tools.extract.dynamix3.library.test_download_bundles
+python -m tools.bga.test_video
+```
+
+这个最小流程只下载指定歌曲、12 个段位引用的歌曲和相应共享依赖，使用完整公共资源清单，用 2 秒 Surrealism BGA 短片验证渲染、安装与打包，
+以及三套完整结束演出，不需要已有 `assets/v1`、`bundles` 或 CDN 缓存。省略 `--song` 时提取整个曲库。
+`--bga-song` 可以重复指定；未指定的 BGA 不出片。省略 `--bga-preview-seconds` 时生成完整视频。
+短片清单会标记 `previewSeconds`，随后正常出片时自动重渲染，不会把验证短片作为完整视频复用。下载失败会中止流程。
+Il2CppDumper 在临时副本中关闭按键等待，不修改原工具配置。
+
+要让 CTest 也验证归档挂载，在构建时将 `RDNX_RESOURCE_SOURCE` 设置为最终 `build/bin/resources.rpak` 的绝对路径。
+原始素材版本的完整 BGA profile 回归仍需下载对应曲目的源缓存，见 [BGA 工具](../bga/README.md)。
+
 ## 初始化运行目录
 
 ```sh
@@ -10,6 +48,10 @@ python tools/assets/zip_bundles.py
 ```
 
 `prepare.py` 读取 `work/asset-staging/library.json` 和公共资源清单，将原始歌曲归入 `assets/v1/packages/` 与外部曲包目录。目录和包 ID 来自 `package_catalog.json`。`zip_bundles.py` 将外部包目录生成同名 ZIP，把源目录移到 `work/bundles-before-zip-*`。已有构建使用的内置树可能包含额外歌曲和谱面。想在单独目录预演时，给 `prepare.py` 指定 `--output` 和 `--bundles`，并让 ZIP 工具扫描对应的曲包目录。
+
+另行提供的图标和多押贴图位于 `authored/`，不从已有运行目录反向读取。
+`work/asset-staging/rank-packages/<包ID>/ranks.json` 声明待安装的段位，资源位于同级 `ranks/` 和 `preview/`。
+重新整理已有曲包时保留其 `ranks` 与 `decorations`；有新段位提取结果时使用新的段位清单。
 
 ## 增量安装
 

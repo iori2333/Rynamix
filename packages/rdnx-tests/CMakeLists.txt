@@ -1,3 +1,4 @@
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 include(cmake/Contracts.cmake)
 
 # Rules: no SDL initialization, music catalogue, renderer or wall-clock waits.
@@ -17,24 +18,12 @@ rdnx_native(rdnx-test-chart-media component/chart_media.cpp rdnx-app rdnx_chart_
 rdnx_native(rdnx-test-platform component/platform.cpp rdnx-platform rdnx_platform component platform smoke platform-io-and-lifecycle-translation)
 
 if(Python3_Interpreter_FOUND)
-  set(RDNX_VFS_FIXTURES "${CMAKE_CURRENT_BINARY_DIR}/resource-fixtures")
-  add_custom_command(
-    OUTPUT "${RDNX_VFS_FIXTURES}/resources.rpak"
-    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/data/make_resources.py" "${RDNX_VFS_FIXTURES}"
-    DEPENDS data/make_resources.py VERBATIM)
-  add_custom_target(rdnx-resource-fixtures DEPENDS "${RDNX_VFS_FIXTURES}/resources.rpak")
+  get_target_property(RDNX_VFS_FIXTURES rdnx-resource-fixtures RDNX_FIXTURE_DIRECTORY)
   rdnx_native(rdnx-test-resources component/resources.cpp rdnx-platform rdnx_resources component resources smoke vfs-stream-isolation-and-mount-priority)
   target_compile_definitions(rdnx-test-resources PRIVATE DNX_VFS_FIXTURES="${RDNX_VFS_FIXTURES}")
   add_dependencies(rdnx-test-resources rdnx-resource-fixtures)
-  rdnx_case(rdnx_asset_pack "${Python3_EXECUTABLE}" component resources smoke archive-pack-roundtrip
-    "${CMAKE_SOURCE_DIR}/tools/assets/test_pack.py")
 
-  set(RDNX_MUSIC_FIXTURES "${CMAKE_CURRENT_BINARY_DIR}/music-zip-fixtures")
-  add_custom_command(
-    OUTPUT "${RDNX_MUSIC_FIXTURES}/external/external.one.zip"
-    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/data/make_music_packages.py" "${RDNX_MUSIC_FIXTURES}"
-    DEPENDS data/make_music_packages.py data/44100.wav VERBATIM)
-  add_custom_target(rdnx-music-fixtures DEPENDS "${RDNX_MUSIC_FIXTURES}/external/external.one.zip")
+  get_target_property(RDNX_MUSIC_FIXTURES rdnx-music-fixtures RDNX_FIXTURE_DIRECTORY)
   rdnx_native(rdnx-test-music-packages component/music_packages.cpp rdnx-app rdnx_music_packages component library smoke package-discovery-namespace-and-precedence)
   target_compile_definitions(rdnx-test-music-packages PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
   add_dependencies(rdnx-test-music-packages rdnx-music-fixtures)

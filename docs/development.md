@@ -101,6 +101,8 @@ ctest --test-dir build --output-on-failure -j 4
 
 真实音频条件使用 `waitUntil`，应用状态条件使用 `waitFor` 泵送帧，两者均有截止时间；暂停期间时钟不变化等负向断言保留必要观察间隔。非时间契约不通过固定长等待验证。
 
-`packages/rdnx-tests/CMakeLists.txt` 是唯一登记入口，生成 CTest 标签、超时、`test-catalog.tsv` 和应用分发表。CMake 拒绝缺少分类/契约、重复契约、未注册源码和 unit 的直接运行时依赖。登记约束只保证组织一致，不能替代测试价值判断。`build/bin/rdnx-test-app --list`（Windows 加 `.exe`）列出剩余 3 个应用场景；未知参数直接失败。
+`packages/rdnx-tests/CMakeLists.txt` 登记游戏原生测试，生成 CTest 标签、超时、`test-catalog.tsv` 和应用分发表。CMake 拒绝缺少分类/契约、重复契约、未注册源码和 unit 的直接运行时依赖。登记约束只保证组织一致，不能替代测试价值判断。`build/bin/rdnx-test-app --list`（Windows 加 `.exe`）列出剩余 3 个应用场景；未知参数直接失败。
+
+离线工具的构建开关统一由 `tools/CMakeLists.txt` 管理。资源打包、`rdnx_asset_pack` 工具测试及资源夹具生成在 `tools/assets/`，BGA 渲染器及其测试在 `tools/bga/`。游戏测试通过夹具目标依赖读取生成目录，生成脚本位于 `tools/assets/fixtures/`；测试音频原件保留在 `packages/rdnx-tests/data/`。
 
 原始素材提取、转换和版本对齐实验留在 `tools/`，不由主 CTest 注册。例如，具备缓存及依赖时独立运行 `python -m tools.extract.dynamix3.bga.test_bga_profiles`。
