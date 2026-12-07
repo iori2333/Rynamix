@@ -1,5 +1,6 @@
 #include "dnx/hit_sound.h"
 #include <SDL3_mixer/SDL_mixer.h>
+#include <array>
 #include <stdexcept>
 #include <vector>
 
@@ -14,39 +15,50 @@ constexpr auto hitTag = "note-hit";
 } // namespace
 struct HitSound::Impl {
   MIX_Mixer *mixer;
-  std::unique_ptr<MIX_Audio, decltype(&MIX_DestroyAudio)> sound{
-      nullptr, MIX_DestroyAudio};
   using Voice = std::unique_ptr<MIX_Track, decltype(&MIX_DestroyTrack)>;
-  std::vector<Voice> voices;
+  struct Sample {
+    std::unique_ptr<MIX_Audio, decltype(&MIX_DestroyAudio)> sound{
+        nullptr, MIX_DestroyAudio};
+    std::vector<Voice> voices;
+    std::size_t nextVoice = 0;
+  };
+  std::array<Sample, 2> samples;
   float volume = 1;
-  std::size_t nextVoice = 0;
   explicit Impl(MIX_Mixer *value) : mixer(value) {}
 };
-HitSound::HitSound(MIX_Mixer *mixer, const ResourceId &file)
+HitSound::HitSound(MIX_Mixer *mixer, const ResourceId &tap,
+                   const ResourceId &chain)
     : impl_(std::make_unique<Impl>(mixer)) {
-  impl_->sound.reset(
-      MIX_LoadAudio_IO(mixer, resources().open(file).release(), true, true));
-  require(impl_->sound != nullptr);
-  for (int i = 0; i < 2; ++i) {
-    Impl::Voice voice{MIX_CreateTrack(mixer), MIX_DestroyTrack};
-    require(voice != nullptr);
-    require(MIX_SetTrackAudio(voice.get(), impl_->sound.get()));
-    require(MIX_TagTrack(voice.get(), hitTag));
-    impl_->voices.push_back(std::move(voice));
+  const std::array files{tap, chain};
+  for (std::size_t index = 0; index < files.size(); ++index) {
+    auto &sample = impl_->samples[index];
+    sample.sound.reset(MIX_LoadAudio_IO(
+        mixer, resources().open(files[index]).release(), true, true));
+    require(sample.sound != nullptr);
+    for (int i = 0; i < 2; ++i) {
+      Impl::Voice voice{MIX_CreateTrack(mixer), MIX_DestroyTrack};
+      require(voice != nullptr);
+      require(MIX_SetTrackAudio(voice.get(), sample.sound.get()));
+      require(MIX_TagTrack(voice.get(), hitTag));
+      sample.voices.push_back(std::move(voice));
+    }
   }
 }
 HitSound::~HitSound() = default;
-void HitSound::play() {
+void HitSound::play(NoteType type) {
   if (impl_->volume == 0) {
     return;
   }
-  auto *track = impl_->voices[impl_->nextVoice].get();
-  impl_->nextVoice = (impl_->nextVoice + 1) % impl_->voices.size();
+  auto &sample = impl_->samples[type == NoteType::Chain ? 1 : 0];
+  auto *track = sample.voices[sample.nextVoice].get();
+  sample.nextVoice = (sample.nextVoice + 1) % sample.voices.size();
   require(MIX_PlayTrack(track, 0));
 }
 void HitSound::stop() {
   require(MIX_StopTag(impl_->mixer, hitTag, 0));
-  impl_->nextVoice = 0;
+  for (auto &sample : impl_->samples) {
+    sample.nextVoice = 0;
+  }
 }
 void HitSound::setVolume(float volume) {
   impl_->volume = volume;

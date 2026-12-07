@@ -116,11 +116,13 @@ void SettingsStage::draw(App &app) {
                  {ui::unit(160), footerHeight})) {
     const auto selection = st.settings.librarySelection;
     auto decorations = std::move(st.settings.decorations);
+    auto unlocked = std::move(st.settings.unlockedDecorations);
     const auto language = st.settings.language;
     st.settings = {};
     st.settings.language = language;
     st.settings.librarySelection = selection;
     st.settings.decorations = std::move(decorations);
+    st.settings.unlockedDecorations = std::move(unlocked);
     app.applySettings(true);
   }
   ImGui::End();
@@ -247,24 +249,20 @@ void SettingsStage::drawAudioAndChartSettings(App &app) {
          st.settings.gameOptions.preferBottomInOverlap);
   ImGui::Separator();
   ImGui::TextDisabled("%s", tr(TextId::AudioAndChart));
-  ImGui::TextUnformatted(tr(TextId::MasterVolume));
-  float percent = st.settings.volume * 100;
-  if (slider(app, "##volume", percent, 0, 100, "%.0f%%")) {
-    st.settings.volume = percent / 100;
-    app.applySettings(false);
-  }
-  if (ImGui::IsItemDeactivatedAfterEdit()) {
-    app.saveSettings();
-  }
-  ImGui::TextUnformatted(tr(TextId::EffectsVolume));
-  float effectPercent = st.settings.hitSoundVolume * 100;
-  if (slider(app, "##hitSoundVolume", effectPercent, 0, 100, "%.0f%%")) {
-    st.settings.hitSoundVolume = effectPercent / 100;
-    app.applySettings(false);
-  }
-  if (ImGui::IsItemDeactivatedAfterEdit()) {
-    app.saveSettings();
-  }
+  const auto volume = [&](TextId label, const char *id, float &value) {
+    ImGui::TextUnformatted(tr(label));
+    float percent = value * 100;
+    if (slider(app, id, percent, 0, 100, "%.0f%%")) {
+      value = percent / 100;
+      app.applySettings(false);
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+      app.saveSettings();
+    }
+  };
+  volume(TextId::MasterVolume, "##volume", st.settings.volume);
+  volume(TextId::BgmVolume, "##bgmVolume", st.settings.bgmVolume);
+  volume(TextId::EffectsVolume, "##hitSoundVolume", st.settings.hitSoundVolume);
   ImGui::TextUnformatted(tr(TextId::ScrollSpeed));
   if (slider(app, "##scrollSpeed", st.settings.scrollSpeed, .2f, 3.f, "%.2f")) {
     app.applySettings(false);

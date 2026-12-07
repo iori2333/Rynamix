@@ -19,7 +19,8 @@ int testMain(int, char **) {
     std::unique_ptr<MIX_Mixer, decltype(&MIX_DestroyMixer)> mixer(
         MIX_CreateMixer(&spec), MIX_DestroyMixer);
     expect(mixer != nullptr, "offline mixer starts");
-    HitSound sound(mixer.get(), gameAssets / "audio" / "hit.ogg");
+    HitSound sound(mixer.get(), gameAssets / "audio" / "hit.ogg",
+                    gameAssets / "audio" / "hit_chain.ogg");
     auto render = [&] {
       std::vector<float> pcm(4800);
       expect(MIX_Generate(mixer.get(), pcm.data(),
@@ -31,27 +32,43 @@ int testMain(int, char **) {
       return std::inner_product(pcm.begin(), pcm.end(), pcm.begin(), 0.0);
     };
     sound.setVolume(.25f);
-    sound.play();
+    sound.play(NoteType::Tap);
     const auto single = render();
     expect(energy(single) > 0, "hit sample is audible");
-    sound.play();
-    sound.play();
+    sound.play(NoteType::Tap);
+    sound.play(NoteType::Tap);
     const auto chord = render();
     expect(
         std::abs(energy(chord) / energy(single) - 4) < .01,
         "simultaneous notes mix independently without cutting each other off");
+    sound.play(NoteType::Chain);
+    const auto chain = render();
+    expect(energy(chain) > 0 && chain != single,
+           "Chain has its own audible sample");
+    sound.play(NoteType::Hold);
+    const auto hold = render();
+    expect(hold == single, "Tap and Hold share the same sample");
+    sound.play(NoteType::Tap);
+    sound.play(NoteType::Chain);
+    const auto mixed = render();
+    double error = 0;
+    for (std::size_t i = 0; i < mixed.size(); ++i) {
+      error += std::abs(mixed[i] - single[i] - chain[i]);
+    }
+    expect(error < .01, "Tap and Chain voices mix independently");
     sound.setVolume(.125f);
-    sound.play();
+    sound.play(NoteType::Tap);
     expect(std::abs(energy(render()) / energy(single) - .25) < .01,
            "sound slider changes native mixer gain");
     sound.setVolume(0);
-    sound.play();
+    sound.play(NoteType::Tap);
     expect(energy(render()) == 0, "zero sound volume is silent");
     sound.setVolume(.25f);
-    sound.play();
+    sound.play(NoteType::Tap);
+    sound.play(NoteType::Chain);
     sound.stop();
     expect(energy(render()) == 0, "stopping clears all active hit voices");
-    sound.play();
+    sound.play(NoteType::Tap);
     expect(energy(render()) > 0, "hit voices can be reused after stopping");
   }
   MIX_Quit();

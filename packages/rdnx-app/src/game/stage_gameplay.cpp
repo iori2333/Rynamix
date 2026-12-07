@@ -340,7 +340,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
       guard.addFast(note.time, true);
     }
     if (event->result != Judgment::Miss) {
-      st.audio.hitSound().play();
+      st.audio.hitSound().play(event->type);
     }
     if (event->type != NoteType::Hold || event->result == Judgment::Miss) {
       return;
@@ -621,7 +621,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
           judgments_.judge(hold->side,
                            hold->tailIndex, st.nowBars, Judgment::Perfect);
       if (event && event->result != Judgment::Miss) {
-        st.audio.hitSound().play();
+        st.audio.hitSound().play(event->type);
       }
       hold = holds_.erase(hold);
       continue;
@@ -675,7 +675,7 @@ void GameplayStage::processInput(AppState &st, const PointerInput &input,
     const auto event = judgments_.judge(hold->side,
                                         hold->tailIndex, st.nowBars, grade);
     if (event && event->result != Judgment::Miss) {
-      st.audio.hitSound().play();
+      st.audio.hitSound().play(event->type);
     }
     hold = holds_.erase(hold);
   }
@@ -695,7 +695,7 @@ void GameplayStage::judgeFrame(AppState &st, const PointerInput &input,
   }
   for (const auto &event : judgments_.advance(st.nowBars)) {
     if (event.result != Judgment::Miss && event.type != NoteType::Sub) {
-      st.audio.hitSound().play();
+      st.audio.hitSound().play(event.type);
     }
   }
   if (!st.playing) {

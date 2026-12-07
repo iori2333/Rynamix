@@ -78,6 +78,9 @@ void exerciseTouchUi(dnx::App &app) {
 void runSettings(dnx::App &app, const std::filesystem::path &settingsFile) {
   using namespace dnx;
   exerciseTouchUi(app);
+  app.state().settings.bgmVolume = .35f;
+  app.state().settings.hitSoundVolume = .65f;
+  app.applySettings(true);
   const auto transparency = app.state().settings.gameplayBackgroundTransparency;
   near(ViewerSettings::load(settingsFile).gameplayBackgroundTransparency,
        transparency, .001, "dragged setting persists");
@@ -100,5 +103,9 @@ void runSettings(dnx::App &app, const std::filesystem::path &settingsFile) {
          "changed game options survive restart");
   near(reopened.state().settings.gameplayBackgroundTransparency, transparency,
        .001, "changed display setting survives restart");
+  near(reopened.state().settings.bgmVolume, .35, .001,
+       "BGM volume survives restart independently of sound effects");
+  near(reopened.state().settings.hitSoundVolume, .65, .001,
+       "effect volume survives restart independently of BGM");
   reopened.shutdown();
 }

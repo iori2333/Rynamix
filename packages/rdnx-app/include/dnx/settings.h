@@ -26,6 +26,7 @@ struct ViewerSettings {
   DecorationSelection decorations;
   Language language = defaultLanguage;
   std::vector<std::string> unlockedDecorations;
+  float bgmVolume = 1.f;
   Texts texts() const { return Texts(language); }
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;

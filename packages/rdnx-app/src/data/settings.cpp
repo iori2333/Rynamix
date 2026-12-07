@@ -46,12 +46,14 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("showMeasureGuides", false),
           data.value("decorations", DecorationSelection{}),
           parseLanguage(data.value("language", std::string{})),
-          data.value("unlockedDecorations", std::vector<std::string>{})};
+          data.value("unlockedDecorations", std::vector<std::string>{}),
+          data.value("bgmVolume", 1.f)};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
                                    {"rendererBackend", rendererBackend},
                                    {"volume", volume},
+                                   {"bgmVolume", bgmVolume},
                                    {"scrollSpeed", scrollSpeed},
                                    {"apFcIndicator", apFcIndicator},
                                    {"particleDetail", particleDetail},

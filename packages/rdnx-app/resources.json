@@ -4,6 +4,7 @@
     "res://data/hud/layout.json",
     "res://data/tutorial.json",
     "res://audio/hit.ogg",
+    "res://audio/hit_chain.ogg",
     "res://audio/result.ogg",
     "res://audio/rank_pass.ogg",
     "res://audio/rank_fail.ogg",

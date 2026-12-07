@@ -71,7 +71,8 @@ void Audio::init() {
   impl_->track.reset(MIX_CreateTrack(impl_->mixer.get()));
   require(impl_->track != nullptr);
   impl_->hitSound = std::make_unique<HitSound>(
-      impl_->mixer.get(), gameAssets / "audio" / "hit.ogg");
+      impl_->mixer.get(), gameAssets / "audio" / "hit.ogg",
+      gameAssets / "audio" / "hit_chain.ogg");
   impl_->failureSound.reset(MIX_LoadAudio_IO(
       impl_->mixer.get(),
       resources().open(gameAssets / "audio" / "dead.ogg").release(), true,
@@ -183,6 +184,13 @@ void Audio::seek(double seconds) {
 }
 void Audio::setVolume(float volume) {
   require(MIX_SetMixerGain(impl_->mixer.get(), volume));
+}
+void Audio::setBgmVolume(float volume) {
+  require(MIX_SetTrackGain(impl_->track.get(), volume));
+}
+void Audio::setEffectsVolume(float volume) {
+  impl_->hitSound->setVolume(volume);
+  require(MIX_SetTrackGain(impl_->failureTrack.get(), volume));
 }
 void Audio::setRate(double rate) {
   impl_->rate = rate;

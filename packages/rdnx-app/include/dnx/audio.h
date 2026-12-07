@@ -20,6 +20,8 @@ public:
   void unload();
   void setRate(double rate);
   void setVolume(float volume);
+  void setBgmVolume(float volume);
+  void setEffectsVolume(float volume);
   HitSound &hitSound();
   void playFailureSound();
   bool isFailureSoundPlaying() const;

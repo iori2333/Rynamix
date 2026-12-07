@@ -33,6 +33,7 @@ LOCALIZED(PreferBottom, "Prefer the bottom lane in overlaps", "重叠区底部�
 LOCALIZED(PreferBottomHint, "When enabled, the bottom lane is checked first. Otherwise the closer note in time takes priority. Notes at the same time can both be hit.", "开启时先检查底轨，关闭时优先判时间更近的音符。同刻可双判。", "開啟時先檢查底部軌道，關閉時優先判定時間較近的音符。同一時刻可同時判定。", "オンの場合は下レーンを先に確認し、オフの場合は判定時刻が近いノーツを優先します。同時刻のノーツは両方判定できます。")
 LOCALIZED(AudioAndChart, "Audio and charts", "音频与谱面", "音訊與譜面", "音声と譜面")
 LOCALIZED(MasterVolume, "Master volume", "主音量", "主音量", "マスター音量")
+LOCALIZED(BgmVolume, "BGM volume", "BGM音量", "BGM音量", "BGM音量")
 LOCALIZED(EffectsVolume, "Sound effect volume", "音效音量", "音效音量", "効果音の音量")
 LOCALIZED(ScrollSpeed, "Note scroll speed", "音符流速", "音符流速", "ノーツ速度")
 

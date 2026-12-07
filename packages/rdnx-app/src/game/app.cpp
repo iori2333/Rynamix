@@ -117,7 +117,8 @@ bool App::init(const ResourceId &libraryIndex,
   }
   framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
   state_.audio.setVolume(state_.settings.volume);
-  state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
+  state_.audio.setBgmVolume(state_.settings.bgmVolume);
+  state_.audio.setEffectsVolume(state_.settings.hitSoundVolume);
   dnx::println(stderr, "renderer ready: {}", state_.render.driverName());
 
   interface_.init(state_.render);
@@ -278,7 +279,8 @@ void App::applySettings(bool persist) {
     framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
   }
   state_.audio.setVolume(state_.settings.volume);
-  state_.audio.hitSound().setVolume(state_.settings.hitSoundVolume);
+  state_.audio.setBgmVolume(state_.settings.bgmVolume);
+  state_.audio.setEffectsVolume(state_.settings.hitSoundVolume);
   if (persist) {
     saveSettings();
   }
