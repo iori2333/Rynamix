@@ -389,6 +389,100 @@ int testMain(int, char **) {
       bottomResult() == Judgment::Perfect && !padResult(),
       "same-time early presses share the limit even in a later render frame");
 
+  // Sakura Fubuki MEGA right-hand three-Hold pattern. The same positions
+  // recur two sixteenth-note steps later, inside the Default Miss window.
+  options.preferBottomInOverlap = false;
+  state.chart.leftRegion = state.chart.rightRegion = dnx::RegionType::None;
+  state.chart.notesRight.clear();
+  state.chart.barPerMin = 43.75;
+  state.windows = dnx::JudgeWindows::forLevel(dnx::LevelName::Hard)
+                      .scaledForTempo(state.chart.barPerMin);
+  constexpr float nextChord = 1.125f;
+  state.chart.notes = {
+      {dnx::NoteId{20}, NoteType::Hold, 1, 2.4f, 1, dnx::NoteId{23}},
+      {dnx::NoteId{21}, NoteType::Hold, 1, 3.3f, 1.2f, dnx::NoteId{24}},
+      {dnx::NoteId{22}, NoteType::Hold, 1, 4.4f, 1, dnx::NoteId{25}},
+      {dnx::NoteId{23}, NoteType::Sub, 1.0625f, 2.4f, 1},
+      {dnx::NoteId{24}, NoteType::Sub, 1.0625f, 3.3f, 1.2f},
+      {dnx::NoteId{25}, NoteType::Sub, 1.0625f, 4.4f, 1},
+      {dnx::NoteId{26}, NoteType::Hold, nextChord, 4.4f, 1, dnx::NoteId{27}},
+      {dnx::NoteId{27}, NoteType::Sub, 1.1875f, 4.4f, 1}};
+  auto holdPress = [&](SDL_FingerID id, float position, Uint64 time) {
+    const auto x = (position / 5.f - .5f) * state.layout.pianoWidth();
+    auto down =
+        fingerEvent(SDL_EVENT_FINGER_DOWN, (x + 960) / 1920, 940.f / 1080);
+    down.tfinger.windowID = windowId(app);
+    down.tfinger.fingerID = id;
+    down.common.timestamp = time;
+    auto up = down;
+    up.type = SDL_EVENT_FINGER_UP;
+    expect(SDL_PushEvent(&down) && SDL_PushEvent(&up), "queue a Hold press");
+  };
+  auto startHolds = [&] {
+    app.setStage(dnx::Stage::Gameplay);
+    app.seekBars(1);
+    state.playing = true;
+  };
+  for (bool splitFrames : {false, true}) {
+    startHolds();
+    const auto holdTime = SDL_GetTicksNS();
+    holdPress(20, 2.9f, holdTime - 10 * SDL_NS_PER_MS);
+    holdPress(21, 4.45f, holdTime - 8 * SDL_NS_PER_MS);
+    if (splitFrames) {
+      app.runFor(0);
+    }
+    holdPress(22, 4.9f,
+              splitFrames ? SDL_GetTicksNS() : holdTime - 2 * SDL_NS_PER_MS);
+    app.runFor(0);
+    const auto holds = run.track(NoteSide::Center);
+    expect(
+        holds[0].result == Judgment::Perfect &&
+            holds[1].result == Judgment::Perfect &&
+            holds[2].result == Judgment::Perfect,
+        "three fingers hit all heads, including the two covered by one finger");
+    expect(!holds[6].result,
+           "the redundant third press leaves the later Hold pending");
+
+    state.nowBars = nextChord;
+    holdPress(22, 4.9f, SDL_GetTicksNS());
+    app.runFor(0);
+    expect(holds[6].result == Judgment::Perfect,
+           "a distinct on-time press can still hit the later Hold");
+  }
+
+  // Remove the nearer overlapping group to keep this press unambiguous.
+  state.chart.notes.erase(state.chart.notes.begin(),
+                          state.chart.notes.begin() + 6);
+  startHolds();
+  holdPress(22, 4.9f, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(run.track(NoteSide::Center).front().result == Judgment::Miss,
+         "an unambiguous press in the early Miss band still misses");
+
+  // The narrow opening and ending streams repeat this exact pair.
+  state.chart.notes = {
+      {dnx::NoteId{30}, NoteType::Hold, 1, .85f, .5f, dnx::NoteId{32}},
+      {dnx::NoteId{31}, NoteType::Hold, 1.0625f, .15f, .5f, dnx::NoteId{33}},
+      {dnx::NoteId{32}, NoteType::Sub, 1.0625f, .85f, .5f},
+      {dnx::NoteId{33}, NoteType::Sub, 1.125f, .15f, .5f}};
+  constexpr double barsPerMillisecond = 43.75 / 60000;
+  for (bool splitFrames : {false, true}) {
+    startHolds();
+    const auto now = SDL_GetTicksNS();
+    state.nowBars = 1 + .0625 - 48 * barsPerMillisecond;
+    holdPress(20, 1.1f, now - 38 * SDL_NS_PER_MS);
+    if (splitFrames) {
+      app.runFor(0);
+    }
+    holdPress(21, .61f, SDL_GetTicksNS());
+    app.runFor(0);
+    const auto narrow = run.track(NoteSide::Center);
+    expect(narrow[0].result == Judgment::Perfect &&
+               narrow[1].result == Judgment::Perfect,
+           "a direct Hold press keeps its scope when it also grazes the "
+           "preceding Hold");
+  }
+
   app.shutdown();
   std::println("pointer input conversion and touch deduplication passed");
   return 0;

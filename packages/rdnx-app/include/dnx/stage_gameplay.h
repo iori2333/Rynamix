@@ -3,7 +3,7 @@
 #include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
 #include "dnx/hit_effects.h"
-#include "dnx/input.h"
+#include "dnx/manual_judgment.h"
 #include "dnx/note_renderer.h"
 #include "dnx/replay.h"
 #include <array>
@@ -26,16 +26,7 @@ public:
   const JudgmentRun &judgments() const { return judgments_; }
 
 private:
-  struct HoldState {
-    NoteSide side;
-    std::size_t headIndex;
-    std::size_t tailIndex;
-    int unheldFrames;
-  };
-
   void loadHud(AppState &state);
-  void processInput(AppState &state, const PointerInput &input, double dt,
-                    Uint64 frameTime);
   void beginEnding(AppState &state, EndingKind kind);
   void judgeFrame(AppState &state, const PointerInput &input, bool interactive,
                   double dt, Uint64 frameTime);
@@ -46,8 +37,7 @@ private:
   GameplayEnding ending_;
   JudgmentRun judgments_;
   ChordHighlights chordHighlights_;
-  std::vector<HoldState> holds_;
-  std::array<std::optional<PointerInput::Id>, 2> mixerPointers_;
+  ManualJudgment manualJudgment_;
   bool hudLoaded_ = false;
   double lastNoteBars_ = 0;
   bool audioFadeStarted_ = false;
