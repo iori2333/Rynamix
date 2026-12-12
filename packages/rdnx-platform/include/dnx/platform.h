@@ -1,9 +1,10 @@
 #pragma once
 
-#include <SDL3/SDL.h>
+#include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -26,11 +27,17 @@ discoverMusicPackages(const std::filesystem::path &directory);
 FileBytes readFile(const std::filesystem::path &file);
 void writeFile(const std::filesystem::path &file,
                std::span<const std::uint8_t> bytes);
-SDL_Window *createWindow(std::string_view title, int width, int height);
-#ifdef SDL_PLATFORM_OPENHARMONY
-enum class GameScene { Ended = 0, Startup = 1, Menu = 4, Loading = 5, Playing = 7 };
-void reportGameScene(GameScene scene);
-#endif
+
+// Same epoch and resolution as the timestamps on pointer events.
+using Ticks = std::chrono::duration<std::uint64_t, std::nano>;
+Ticks ticks();
+
+struct LocalDateTime {
+  int year, month, day, hour, minute, second;
+};
+std::optional<LocalDateTime> localTime(std::chrono::milliseconds unixTime);
+int compareUtf8IgnoreCase(const std::string &left, const std::string &right);
+std::uint32_t crc32(std::span<const std::uint8_t> bytes);
 
 class LifecycleMonitor {
 public:

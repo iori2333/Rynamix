@@ -50,7 +50,7 @@ void DecorationStage::update(double dt) {
   motion_.update(dt);
 }
 
-bool DecorationStage::processInput(const PointerInput::Event &event) {
+bool DecorationStage::processInput(const PointerFrame::Event &event) {
   return motion_.process(event, !preview_.empty());
 }
 

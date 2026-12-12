@@ -52,7 +52,7 @@ public:
   Texture createImage(const ResourceId &file);
 
   SDL_Window *window() const { return win_; }
-  SDL_Renderer *handle() const;
+  render::Viewport viewport() const { return device_->canvas().viewport(); }
   const render::Device &device() const { return *device_; }
   render::Device &device() { return *device_; }
   render::Canvas &canvas() { return device_->canvas(); }

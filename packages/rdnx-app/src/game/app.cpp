@@ -4,8 +4,10 @@
 #include "dnx/platform.h"
 #include "dnx/print.h"
 #include "dnx/resources.h"
+#include "dnx/window.h"
 
 #include <SDL3/SDL.h>
+#include <cstdint>
 
 #include <algorithm>
 #include <stdexcept>
@@ -747,7 +749,7 @@ void App::drawFrame() {
   if (startupReveal_) {
     state_.render.fillRect(
         0, 0, canvas::width, canvas::height,
-        {255, 255, 255, static_cast<Uint8>((1 - opacity) * 255)});
+        {255, 255, 255, static_cast<std::uint8_t>((1 - opacity) * 255)});
   }
   const bool layered = opacity < 1;
   if (layered) {
@@ -871,8 +873,8 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
   }
 }
 void App::runLoop(std::optional<double> seconds) {
-  Uint64 previous = SDL_GetTicksNS();
-  const Uint64 start = previous;
+  auto previous = platform::ticks();
+  const auto start = previous;
   double nextReport = .5;
   std::uint64_t frames = 0;
   if (seconds) {
@@ -882,16 +884,16 @@ void App::runLoop(std::optional<double> seconds) {
   }
   while (!quit_) {
     processEvents();
-    const Uint64 now = SDL_GetTicksNS();
+    const auto now = platform::ticks();
     const double dt =
-        resetClock_ ? 0 : static_cast<double>(now - previous) / 1000000000.0;
+        resetClock_ ? 0 : std::chrono::duration<double>(now - previous).count();
     resetClock_ = false;
     previous = now;
     step(dt);
     render();
     ++frames;
     const double elapsed =
-        static_cast<double>(SDL_GetTicksNS() - start) / 1000000000.0;
+        std::chrono::duration<double>(platform::ticks() - start).count();
     if (seconds && elapsed >= nextReport) {
       const auto &score = state_.session.judgments().score();
       dnx::println(stderr,

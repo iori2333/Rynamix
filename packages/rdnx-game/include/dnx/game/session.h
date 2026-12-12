@@ -78,7 +78,6 @@ public:
   std::optional<double> backgroundTime() const;
 
 private:
-  friend struct SessionTestAccess;
   void judgeFrame(const PointerFrame &pointers, bool interactive, double dt,
                   std::uint64_t timestampNs, double bars, bool playing,
                   StepOutput &out);

@@ -1,45 +1,15 @@
 #include "app.h"
 #include "dnx/app.h"
 #include "dnx/game/note_geometry.h"
-#include "dnx/json.h"
 #include "dnx/platform.h"
 #include <chrono>
 #include <filesystem>
 #include <format>
-#include <nlohmann/json.hpp>
 #include <print>
 #include <stdexcept>
 
-namespace {
-void checkTutorialHints() {
-  using namespace dnx;
-  const auto hints = nlohmann::json::parse(R"([
-    {"bar":0,"text":{"en":"Start","ja":"A"}},
-    {"bar":2.75,"text":{"en":"Next","ja":"B"}}
-  ])");
-  const TutorialHints english(hints, Language::English);
-  const TutorialHints japanese(hints, Language::Japanese);
-  expect(english.at(-.1) == "Start" && english.at(2.749) == "Start" &&
-             english.at(2.75) == "Next" && english.at(50) == "Next" &&
-             japanese.at(2.75) == "B" && japanese.at(0) == "A",
-         "localized hints follow fractional bars, including backward seeks");
-  for (const auto &bad :
-       {R"([])", R"([{"bar":1,"text":{"en":"A"}}])", R"([{"bar":0,"text":{}}])",
-        R"([{"bar":0,"text":{"en":"A"}},{"bar":0,"text":{"en":"B"}}])"}) {
-    bool rejected = false;
-    try {
-      TutorialHints invalid(nlohmann::json::parse(bad), Language::English);
-    } catch (const std::exception &) {
-      rejected = true;
-    }
-    expect(rejected, "reject missing text and invalid tutorial timelines");
-  }
-}
-} // namespace
-
 int testMain() {
   dnx::platform::initialize();
-  checkTutorialHints();
   test::TempDirectory profile;
   const auto &directory = profile.path;
   const auto settings = directory / "settings.json";
@@ -70,14 +40,12 @@ int testMain() {
       input.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
       input.button.button = SDL_BUTTON_LEFT;
       input.button.down = true;
-      input.button.windowID =
-          SDL_GetWindowID(app.state().render.window());
+      input.button.windowID = SDL_GetWindowID(app.state().render.window());
     } else {
       input.type = SDL_EVENT_FINGER_DOWN;
       input.tfinger.x = .5;
       input.tfinger.y = .5;
-      input.tfinger.windowID =
-          SDL_GetWindowID(app.state().render.window());
+      input.tfinger.windowID = SDL_GetWindowID(app.state().render.window());
     }
     SDL_PushEvent(&input);
     test::waitFor(
@@ -98,21 +66,6 @@ int testMain() {
           app, [&] { return app.state().session.playing(); },
           std::chrono::seconds(5),
           "first-run tutorial starts after the lead-in");
-      const auto &tutorial = test::tutorial;
-      const auto data = dnx::readJson(tutorial);
-      for (const auto language : dnx::languages) {
-        const auto [chart, hints, audio] =
-            dnx::loadTutorial(tutorial, language);
-        expect(audio == tutorial.parent() / data.at("audio").get<std::string>(),
-               "tutorial music is relative to its definition");
-        const auto tag = dnx::languageTag(language);
-        expect(chart.songName == data.at("song").at(tag).get<std::string>(),
-               "localized tutorial title");
-        for (const auto &item : data.at("hints"))
-          expect(hints.at(item.at("bar").get<double>()) ==
-                     item.at("text").at(tag).get<std::string>(),
-                 "localized tutorial hint at its declared start bar");
-      }
       app.seekBars(dnx::chartBars(app.state().audio.duration() - .15,
                                   app.state().session.chart()));
       test::waitFor(

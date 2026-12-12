@@ -1,14 +1,17 @@
 #include "dnx/video_decoder.h"
-#include "video_planes.h"
+#include "common/video_planes.h"
+#include <SDL3/SDL_system.h>
 #include <algorithm>
 #include <fcntl.h>
 #include <jni.h>
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaExtractor.h>
 #include <media/NdkMediaFormat.h>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <unistd.h>
+#include <utility>
 
 namespace dnx::platform {
 namespace {
@@ -162,7 +165,7 @@ private:
     if (color != p010 && color != nv12) {
       throw std::runtime_error("Unsupported Android BGA output pixel format");
     }
-    pixelFormat_ = color == p010 ? SDL_PIXELFORMAT_P010 : SDL_PIXELFORMAT_NV12;
+    pixelFormat_ = color == p010 ? VideoFormat::P010 : VideoFormat::NV12;
     codedWidth_ = value(format, "width", codedWidth_);
     codedHeight_ = value(format, "height", codedHeight_);
     left_ = value(format, "crop-left");
@@ -227,7 +230,7 @@ private:
   double duration_ = 0;
   int codedWidth_ = 0, codedHeight_ = 0, width_ = 0, height_ = 0;
   int left_ = 0, top_ = 0, stride_ = 0, rows_ = 0;
-  SDL_PixelFormat pixelFormat_ = SDL_PIXELFORMAT_UNKNOWN;
+  VideoFormat pixelFormat_ = VideoFormat::Unknown;
   bool inputEnded_ = false, outputEnded_ = false;
 };
 } // namespace

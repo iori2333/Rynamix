@@ -47,7 +47,11 @@ if(BUILD_TESTING)
   set_property(TARGET rdnx-theme-fixtures PROPERTY RDNX_FIXTURE_DIRECTORY "${theme_fixtures}")
 
   set(app_archive "${CMAKE_CURRENT_BINARY_DIR}/fixtures/app.zip")
-  set(test_font "${PROJECT_SOURCE_DIR}/third_party/imgui/misc/fonts/Roboto-Medium.ttf")
+  set(test_font "${CMAKE_CURRENT_BINARY_DIR}/fixtures/font.ttf")
+  configure_file("${PROJECT_SOURCE_DIR}/third_party/imgui/misc/fonts/Roboto-Medium.ttf"
+    "${test_font}" COPYONLY)
+  add_library(rdnx-font-fixture INTERFACE)
+  target_compile_definitions(rdnx-font-fixture INTERFACE RDNX_TEST_FONT="${test_font}")
   add_custom_command(
     OUTPUT "${app_archive}"
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/make_app.py"

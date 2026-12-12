@@ -1,5 +1,6 @@
 #include "dnx/stage_gameplay.h"
 #include "dnx/app_state.h"
+#include "dnx/platform.h"
 #include <format>
 #include <utility>
 
@@ -70,12 +71,12 @@ void GameplayStage::resetPresentation(AppState &st) {
     st.audio.seek(audioSeconds(st.session.nowBars(), chart));
   playfield_.seek(st.session, st.settings.scrollSpeed);
   if (st.session.recording()) {
-    SDL_Time now = 0;
-    SDL_GetCurrentTime(&now);
+    const auto now = std::chrono::system_clock::now().time_since_epoch();
     recording_.emplace();
     recording_->data.chart = st.replayChart;
     recording_->data.chartSignature = replayChartSignature(chart);
-    recording_->summary.playedAt = now / static_cast<SDL_Time>(SDL_NS_PER_MS);
+    recording_->summary.playedAt =
+        std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
     recording_->summary.judgeMode = st.gameOptions().judgeMode;
   }
 }
@@ -105,7 +106,8 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
   hud_.update(!session.playing() && !session.ending().active(), dt);
   if (!st.chartLoaded)
     return false;
-  game::FrameInput frame{input, dt, SDL_GetTicksNS(), interactive, {}, {}};
+  game::FrameInput frame{input,       dt, platform::ticks().count(),
+                         interactive, {}, {}};
   if (st.audio.isLoaded())
     frame.audio = {st.audio.position(), st.audio.duration(),
                    st.audio.isPlaying()};

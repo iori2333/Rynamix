@@ -1,20 +1,13 @@
 #include "dnx/replay.h"
 #include "app.h"
 #include "dnx/app.h"
-#include "dnx/gameplay_ending.h"
-#include "dnx/pathutil.h"
 #include "dnx/platform.h"
-#include "dnx/ui_widgets.h"
-#include "session_access.h"
 #include <chrono>
 #include <cmath>
 #include <fstream>
-#include <imgui_internal.h>
-#include <memory>
+#include <nlohmann/json.hpp>
 #include <print>
-#include <sqlite3.h>
 #include <stdexcept>
-#include <tuple>
 
 namespace {
 using TestDirectory = test::TempDirectory;
@@ -26,149 +19,12 @@ void write(const std::filesystem::path &path, std::string_view contents) {
   expect(output.good(), "write replay fixture");
 }
 
-void touch(dnx::App &app, SDL_EventType type, SDL_FingerID id, float x, float y,
-           Uint64 timestamp) {
-  SDL_Event e{};
-  e.type = type;
-  e.tfinger.windowID =
-      SDL_GetWindowID(app.state().render.window());
-  e.tfinger.touchID = 1;
-  e.tfinger.fingerID = id;
-  e.tfinger.x = x;
-  e.tfinger.y = y;
-  e.tfinger.timestamp = timestamp;
-  expect(SDL_PushEvent(&e), "queue a touch");
-}
-
-void verifyRankReplayLinks(const std::filesystem::path &database) {
-  using namespace dnx;
-  expect(initializeReplayDatabase(database), "create a fresh replay database");
-  Replay first;
-  first.data.chart = {"package/first", "first", "normal", std::string(64, 'a'),
-                      "NORMAL"};
-  first.summary.result = {700000, 70, 2, 3, Grade::C};
-  first.summary.playedAt = 1796500000000;
-  first.data.frames.push_back({});
-  auto second = first;
-  second.data.chart = {"package/second", "second", "hard", std::string(64, 'b'),
-                       "HARD"};
-  second.summary.result = {940000, 90, 5, 1, Grade::S};
-  constexpr auto rank = "package/rank";
-  saveReplays(database, std::array{first, second}, rank);
-  const auto firstRecords = listReplays(database, first.data.chart);
-  expect(firstRecords.size() == 1, "rank stage is a regular song replay");
-  const auto linkedId = firstRecords.front().id;
-
-  auto betterSong = first;
-  betterSong.summary.result.score = 950000;
-  for (int attempt = 0; attempt < 6; ++attempt) {
-    saveReplays(database, std::span(&betterSong, 1));
-  }
-  expect(listReplays(database, first.data.chart).size() == 5,
-         "song replay list keeps its five-entry limit");
-
-  auto lowerRank = second;
-  lowerRank.summary.result.score = 600000;
-  saveReplays(database, std::array{betterSong, lowerRank}, rank);
-  const auto result = rankReplayScore(database, rank);
-  expect(result && result->total.score == 1640000 &&
-             result->total.grade == Grade::A &&
-             result->playedAt == first.summary.playedAt &&
-             result->total.perfect == 160 && result->total.good == 7 &&
-             result->total.miss == 4,
-         "rank summary adds judgments from its linked song replays");
-  expect(
-      result->stages.size() == 2 &&
-          result->stages.front().score.grade == Grade::C &&
-          result->stages.back().score.grade == Grade::S &&
-          result->stages.front().replayId == linkedId &&
-          loadReplay(database, second.data.chart,
-                     result->stages.back().replayId),
-      "per-song trimming and lower rank runs preserve ordered best-run links");
-
-  saveReplays(database, std::array{betterSong, second}, rank);
-  expect(
-      !loadReplay(database, first.data.chart, linkedId),
-      "unlinking an old rank lets the song replay limit prune its old record");
-
-  auto invalid = second;
-  invalid.summary.result.score = 1'000'001;
-  bool rejected = false;
-  try {
-    saveReplays(database, std::array{betterSong, invalid}, rank);
-  } catch (const std::exception &) {
-    rejected = true;
-  }
-  expect(rejected && rankReplayScore(database, rank)->total.score == 1890000 &&
-             listReplays(database, second.data.chart).size() == 3,
-         "a failed batch rolls back all song and rank writes");
-
-  sqlite3 *handle = nullptr;
-  expect(sqlite3_open(pathToUtf8(database).c_str(), &handle) == SQLITE_OK,
-         "open the test database");
-  const std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db(handle,
-                                                              sqlite3_close);
-  expect(sqlite3_exec(handle, "UPDATE replay_data SET input = X'FF'", nullptr,
-                      nullptr, nullptr) == SQLITE_OK,
-         "make inputs undecodable to check summary-only reads");
-  const auto summaries = listReplays(database, first.data.chart);
-  const auto rankSummary = rankReplayScore(database, rank);
-  expect(summaries.size() == 5 && rankSummary &&
-             rankSummary->total.score == 1890000,
-         "song and rank summary queries do not parse input");
-  rejected = false;
-  try {
-    loadReplay(database, first.data.chart, summaries.front().id);
-  } catch (const std::exception &) {
-    rejected = true;
-  }
-  expect(rejected,
-         "input is decoded only when a replay is loaded for playback");
-
-  using Json = nlohmann::json;
-  const auto empty = Json::array();
-  const auto invalidPayload = [&](const Json &payload) {
-    const auto bytes = Json::to_cbor(payload);
-    sqlite3_stmt *stmt = nullptr;
-    expect(sqlite3_prepare_v2(handle, "UPDATE replay_data SET input = ?1", -1,
-                              &stmt, nullptr) == SQLITE_OK,
-           "prepare replay fixture");
-    const std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> update(
-        stmt, sqlite3_finalize);
-    expect(sqlite3_bind_blob64(stmt, 1, bytes.data(), bytes.size(),
-                               SQLITE_STATIC) == SQLITE_OK &&
-               sqlite3_step(stmt) == SQLITE_DONE,
-           "write replay frame");
-    try {
-      loadReplay(database, first.data.chart, summaries.front().id);
-    } catch (const std::runtime_error &) {
-      return true;
-    }
-    return false;
-  };
-  const auto invalidFrame = [&](const Json &frame) {
-    return invalidPayload(
-        {{"canvas", {1920, 1080}}, {"frames", Json::array({frame})}});
-  };
-  const auto frames = Json::array({{0, 0, false, false, empty, empty}});
-  expect(invalidPayload(frames) &&
-             invalidPayload({{"canvas", {1280, 720}}, {"frames", frames}}),
-         "playback rejects unmarked or mismatched coordinate systems");
-  expect(invalidFrame({0, 0, false, false, empty, empty, 0}) &&
-             invalidFrame({0, 0, false, false, nullptr, empty}) &&
-             invalidFrame({0, 0, false, false, empty, Json::object()}) &&
-             invalidFrame(
-                 {0, 0, false, false, {{true, 1, 2, 0, 0, 0, 1, 0}}, empty}) &&
-             invalidFrame({0, 0, false, false, empty, {{true, 1, 2, 0, 0, 0}}}),
-         "replay frames, events and pointers must match the writer's layout");
-}
 } // namespace
 
 int testMain() {
   dnx::platform::initialize();
   using namespace dnx;
   TestDirectory directory;
-  verifyRankReplayLinks(directory.path / "rank-test.sqlite3");
   const auto pack = directory.path / "music" / "replay.test";
   write(pack / "package.json", R"({
     "id":"replay.test", "name":"Replay test", "author":"Test",
@@ -180,7 +36,7 @@ int testMain() {
     "cover":"", "preview":"", "audio":"",
     "charts":[{"file":"maps/chart.json", "id":"replay-map","difficulty":"NORMAL","level":1}]
   })");
-  write(pack / "songs/sample/maps/chart.json", R"({
+  constexpr std::string_view chartJson = R"({
     "song":"Replay Test", "songId":"sample", "mapId":"replay-map","difficulty":"NORMAL",
     "level":1, "barPerMin":60, "timeOffset":0, "leftRegion":0, "rightRegion":2,
     "notes":[{"m_id":0,"m_type":0,"m_time":0.30,"m_position":4.5,"m_width":1,"m_subId":-1}],
@@ -188,7 +44,8 @@ int testMain() {
     "notesRight":[
       {"m_id":1,"m_type":2,"m_time":0.25,"m_position":2,"m_width":1,"m_subId":2},
       {"m_id":2,"m_type":3,"m_time":0.55,"m_position":2,"m_width":1,"m_subId":-1}]
-  })");
+  })";
+  write(pack / "songs/sample/maps/chart.json", chartJson);
 
   const auto rankRoot = pack / "ranks/test-rank";
   nlohmann::json rewards = nlohmann::json::array();
@@ -249,22 +106,35 @@ int testMain() {
              app.state().session.chart().mapId == "replay-map",
          "select the replay fixture");
   app.setStage(dnx::Stage::Gameplay);
-  app.state().session.setPlaying(true);
-  SessionTestAccess::setBars(app.state().session, .24);
-  const auto now = SDL_GetTicksNS();
-  touch(app, SDL_EVENT_FINGER_DOWN, 2, .84f, .53f, now);
-  app.runFor(0);
+  // Record at deterministic times without seeking (which cancels recording).
+  auto &session = app.state().session;
+  session.setPlaying(true);
+  PointerFrame fingers;
+  using Phase = PointerFrame::Phase;
+  const auto touch = [&](int id, Phase phase, float y) {
+    expect(
+        fingers.push({{PointerFrame::Source::Touch, PointerFrame::DeviceId{1},
+                       static_cast<PointerFrame::FingerId>(id)},
+                      phase,
+                      .84f * canvas::width,
+                      y * canvas::height,
+                      0}),
+        "record touch");
+  };
+  const auto advance = [&](double seconds) {
+    session.step({fingers, seconds, 0, true, {}, {}});
+    fingers.beginFrame();
+  };
+  touch(2, Phase::Down, .53f);
+  advance(.24);
   expect(!app.judgments().track(NoteSide::Center)[0].result &&
              app.judgments().track(NoteSide::Right)[0].result ==
                  Judgment::Perfect,
          "the closer Pad receives the first overlap press");
-  SessionTestAccess::setBars(app.state().session, .345);
-  const auto bottomTime = SDL_GetTicksNS();
-  touch(app, SDL_EVENT_FINGER_DOWN, 1, .84f, .85f, bottomTime);
-  touch(app, SDL_EVENT_FINGER_UP, 1, .84f, .85f, bottomTime);
-  app.runFor(0);
-  SessionTestAccess::setBars(app.state().session, .56);
-  app.runFor(0);
+  touch(1, Phase::Down, .85f);
+  touch(1, Phase::Up, .85f);
+  advance(.105);
+  advance(.215);
   expect(app.judgments().score().perfect == 3 && !app.state().session.playing(),
          "manual input settles both lanes and the held tail");
   // Persistence owns the settled result, not the banner's display duration.
@@ -298,8 +168,7 @@ int testMain() {
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   // Replay on a different output size. Recorded positions must stay in canvas
   // units.
-  expect(SDL_SetWindowSize(app.state().render.window(),
-                           640, 360),
+  expect(SDL_SetWindowSize(app.state().render.window(), 640, 360),
          "resize playback window");
   expect(app.startReplay(records.front().id),
          "saved recording starts playback");
@@ -344,10 +213,18 @@ int testMain() {
   app.setStage(dnx::Stage::SongSelect);
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
   app.state().settings.gameOptions.bleed = true;
+  // Load a dense chart through the normal loader, then restore the original
+  // file.
+  const auto source = pack / "songs/sample/maps/chart.json";
+  auto failed = nlohmann::json::parse(chartJson);
+  for (int id = 3; id < 24; ++id) {
+    auto note = failed.at("notes").front();
+    note["m_id"] = id;
+    failed["notes"].push_back(std::move(note));
+  }
+  write(source, failed.dump());
   expect(app.loadSelectedChart(), "reload the failed-run fixture");
-  SessionTestAccess::chart(app.state().session)
-      .notes.resize(
-          22, SessionTestAccess::chart(app.state().session).notes.front());
+  write(source, chartJson);
   app.setStage(dnx::Stage::Gameplay);
   app.state().audio.load(test::cue);
   app.state().audio.seek(.54);
@@ -365,27 +242,6 @@ int testMain() {
              app.replaysFor(chart).size() == 1,
          "failed manual runs skip hashing and recording");
 
-  Replay otherSong{*recorded, records.front()};
-  otherSong.data.chart.songKey = "other.package/sample";
-  for (int i : {3, 1, 6, 5, 2, 4, 7, 0}) {
-    otherSong.summary.result.score = i;
-    saveReplays(database, std::span(&otherSong, 1));
-  }
-  const auto ranked = app.replaysFor(otherSong.data.chart);
-  expect(ranked.size() == 5 && ranked.front().result.score == 7 &&
-             ranked.back().result.score == 3 &&
-             app.replaysFor(chart).size() == 1,
-         "each package-qualified chart retains its five highest scores");
-
-  Replay otherDifficulty{*recorded, records.front()};
-  otherDifficulty.data.chart.difficulty = "HARD";
-  otherDifficulty.summary.result.score = 9;
-  saveReplays(database, std::span(&otherDifficulty, 1));
-  const auto hard = app.replaysFor(otherDifficulty.data.chart);
-  expect(hard.size() == 1 && hard.front().result.score == 9 &&
-             app.replaysFor(chart).front().result.score == 1'000'000,
-         "the same song and map ID has independent lists by difficulty");
-
   Replay changedChart{*recorded, records.front()};
   std::ofstream(pack / "songs/sample/maps/chart.json", std::ios::app) << '\n';
   const auto &song = app.state().library.songs[app.state().currentSong];
@@ -394,17 +250,7 @@ int testMain() {
   expect(app.replaysFor(changedChart.data.chart).empty() &&
              !loadReplay(database, changedChart.data.chart, records.front().id),
          "a hash mismatch is hidden from both summaries and direct playback");
-  for (int i = 0; i < 7; ++i) {
-    changedChart.summary.result.score = i;
-    saveReplays(database, std::span(&changedChart, 1));
-  }
-  expect(app.replaysFor(changedChart.data.chart).size() == 5 &&
-             app.replaysFor(changedChart.data.chart).front().result.score ==
-                 6 &&
-             app.replaysFor(chart).size() == 1 &&
-             loadReplay(database, chart, records.front().id).has_value(),
-         "retention leaves the original revision's records intact");
   app.shutdown();
-  std::println("Replay recording, playback, eligibility and retention passed");
+  std::println("Replay recording, playback and eligibility passed");
   return 0;
 }

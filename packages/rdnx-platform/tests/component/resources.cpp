@@ -10,19 +10,30 @@ namespace {
 void checkStreams(const dnx::ResourceId &id) {
   auto first = dnx::resources().open(id);
   auto second = dnx::resources().open(id);
-  expect(SDL_GetIOSize(first.get()) == 256, "stream reports its entry size");
-  expect(SDL_SeekIO(first.get(), -3, SDL_IO_SEEK_END) == 253,
-         "stream seeks from the entry end");
+  expect(first.size() == 256, "stream reports its entry size");
+  first.seek(-3, std::ios_base::end);
+  expect(first.tell() == 253, "stream seeks from the entry end");
   std::array<std::uint8_t, 3> bytes{};
-  expect(SDL_ReadIO(first.get(), bytes.data(), bytes.size()) == bytes.size() &&
+  expect(first.read(std::as_writable_bytes(std::span(bytes))) == bytes.size() &&
              bytes == std::array<std::uint8_t, 3>{253, 254, 255},
          "stream reads the tail after seeking");
-  expect(SDL_SeekIO(first.get(), -256, SDL_IO_SEEK_CUR) == 0,
-         "stream rewinds relative to its current position");
-  expect(SDL_SeekIO(second.get(), 100, SDL_IO_SEEK_SET) == 100 &&
-             SDL_TellIO(first.get()) == 0,
+  expect(first.read(std::as_writable_bytes(std::span(bytes))) == 0,
+         "read at EOF");
+  first.seek(-256, std::ios_base::cur);
+  expect(first.tell() == 0, "stream rewinds relative to its current position");
+  bool invalidSeek = false;
+  try {
+    first.seek(-1);
+  } catch (const std::out_of_range &) {
+    invalidSeek = true;
+  }
+  expect(invalidSeek && first.tell() == 0,
+         "out-of-range seeks leave position unchanged");
+  second.seek(100);
+  expect(second.tell() == 100 && first.tell() == 0,
          "independent handles preserve independent positions");
-  expect(SDL_ReadIO(second.get(), bytes.data(), bytes.size()) == bytes.size() &&
+  expect(second.read(std::as_writable_bytes(std::span(bytes))) ==
+                 bytes.size() &&
              bytes == std::array<std::uint8_t, 3>{100, 101, 102},
          "a second handle reads the selected range");
 }
@@ -38,7 +49,14 @@ int testMain() {
   auto &vfs = resources();
   const std::filesystem::path fixtures(DNX_VFS_FIXTURES);
   vfs.useSource(fixtures / "loose");
-  const auto loose = vfs.read(id);
+  const auto loose = vfs.read(id, 256);
+  bool oversized = false;
+  try {
+    (void)vfs.read(id, 255);
+  } catch (const std::length_error &) {
+    oversized = true;
+  }
+  expect(oversized, "size limit checked before allocation");
   checkStreams(id);
   expect(vfs.read(ResourceId("empty.bin")).empty(), "empty resources load");
   const ResourceId looseOnly("loose-only.txt");

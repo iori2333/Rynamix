@@ -1,23 +1,11 @@
-#include "dnx/platform.h"
-#include "dnx/resources.h"
+#include "common/mobile.h"
 #include "platform_internal.h"
 #include <algorithm>
 #include <jni.h>
 #include <physfs.h>
-#include <string>
 
 namespace {
 thread_local Uint64 touchTime = 0;
-
-bool SDLCALL timestampTouch(void *, SDL_Event *event) {
-  if (touchTime && (event->type == SDL_EVENT_FINGER_DOWN ||
-                    event->type == SDL_EVENT_FINGER_MOTION ||
-                    event->type == SDL_EVENT_FINGER_UP ||
-                    event->type == SDL_EVENT_FINGER_CANCELED)) {
-    event->common.timestamp = touchTime;
-  }
-  return true;
-}
 
 void audioHint(JNIEnv *env, jstring value, const char *hint) {
   if (value) {
@@ -51,9 +39,6 @@ Java_dev_rynamix_RynamixActivity_configureAudio(JNIEnv *env, jclass,
 }
 
 namespace dnx::platform {
-std::filesystem::path musicPackagesDirectory() {
-  return settingsFile().parent_path() / "music-packages";
-}
 bool initializeVfs() {
   auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
@@ -62,25 +47,12 @@ bool initializeVfs() {
   env->DeleteLocalRef(activity);
   return result;
 }
-void mountDefaultResources(Vfs &vfs) { vfs.mountArchive(DNX_RESOURCE_SOURCE); }
 
-void initializeNativeProcess() {}
-SDL_Window *createWindow(std::string_view title, int width, int height) {
-  SDL_SetEventFilter(timestampTouch, nullptr);
+void initializeNativeProcess() {
   SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-  const std::string name(title);
-  return SDL_CreateWindow(name.c_str(), width, height,
-                          SDL_WINDOW_FULLSCREEN |
-                              SDL_WINDOW_HIGH_PIXEL_DENSITY);
 }
-LifecycleEvent classifyLifecycleEvent(const SDL_Event &event) {
-  switch (event.type) {
-  case SDL_EVENT_WILL_ENTER_BACKGROUND:
-    return LifecycleEvent::Suspend;
-  case SDL_EVENT_DID_ENTER_FOREGROUND:
-    return LifecycleEvent::Resume;
-  default:
-    return LifecycleEvent::None;
-  }
+
+std::uint64_t touchTimestamp(std::uint64_t timestamp) {
+  return touchTime ? touchTime : timestamp;
 }
 } // namespace dnx::platform

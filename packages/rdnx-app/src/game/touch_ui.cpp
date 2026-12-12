@@ -1,7 +1,10 @@
 #include "dnx/touch_ui.h"
 #include "dnx/ui.h"
+#include "dnx/window.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <imgui_internal.h>
 
 namespace dnx::ui {
@@ -65,12 +68,13 @@ bool TouchUi::processEvent(const SDL_Event &event, SDL_Window *window) {
     }
     const auto timestamp = event.common.timestamp;
     const auto &touch = event.tfinger;
-    int width, height;
-    if (!SDL_GetWindowSize(window, &width, &height)) {
+    const auto size = platform::windowMetrics(window);
+    if (!size) {
       cancel();
       return true;
     }
-    const ImVec2 point{touch.x * width, touch.y * height};
+    const auto position = size->touchToWindow(touch.x, touch.y);
+    const ImVec2 point{position.x, position.y};
     if (event.type == SDL_EVENT_FINGER_DOWN && gesture_ == Gesture::Idle) {
       touch_ = touch.touchID;
       finger_ = touch.fingerID;
@@ -113,7 +117,7 @@ bool TouchUi::processEvent(const SDL_Event &event, SDL_Window *window) {
   }
 }
 
-void TouchUi::down(ImVec2 point, Uint64 timestamp) {
+void TouchUi::down(ImVec2 point, std::uint64_t timestamp) {
   origin_ = previous_ = point;
   previousTime_ = lastDragTime_ = timestamp;
   pressedWindow_ = windowAt(point);
@@ -136,7 +140,7 @@ void TouchUi::down(ImVec2 point, Uint64 timestamp) {
   gesture_ = Gesture::Pending;
 }
 
-void TouchUi::move(ImVec2 point, Uint64 timestamp) {
+void TouchUi::move(ImVec2 point, std::uint64_t timestamp) {
   if (gesture_ == Gesture::Idle || gesture_ == Gesture::Canceled) {
     return;
   }
@@ -164,8 +168,8 @@ void TouchUi::move(ImVec2 point, Uint64 timestamp) {
   const float delta = previous_.y - point.y;
   scrollBy(delta);
   if (timestamp > previousTime_) {
-    const float elapsed =
-        static_cast<float>(timestamp - previousTime_) / SDL_NS_PER_SECOND;
+    const auto deltaTime = std::chrono::nanoseconds(timestamp - previousTime_);
+    const float elapsed = std::chrono::duration<float>(deltaTime).count();
     const float instant = std::clamp(delta / elapsed, -unit(6000), unit(6000));
     velocity_ =
         elapsed > .1f || velocity_ == 0
@@ -179,7 +183,7 @@ void TouchUi::move(ImVec2 point, Uint64 timestamp) {
   previousTime_ = timestamp;
 }
 
-void TouchUi::up(ImVec2 point, Uint64 timestamp) {
+void TouchUi::up(ImVec2 point, std::uint64_t timestamp) {
   if (gesture_ == Gesture::Pending && tapAllowed_ &&
       windowAt(point) == pressedWindow_) {
     const float slop = std::max(unit(8), 4.f);
@@ -192,7 +196,9 @@ void TouchUi::up(ImVec2 point, Uint64 timestamp) {
     pointerButton(point, false);
   }
   if (gesture_ != Gesture::Scroll ||
-      timestamp > lastDragTime_ + 90 * SDL_NS_PER_MS) {
+      (timestamp > lastDragTime_ &&
+       std::chrono::nanoseconds(timestamp - lastDragTime_) >
+           std::chrono::milliseconds(90))) {
     stopScroll();
   }
   gesture_ = Gesture::Idle;

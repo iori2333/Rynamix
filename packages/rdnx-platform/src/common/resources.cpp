@@ -1,8 +1,10 @@
 #include "dnx/resources.h"
 #include "dnx/pathutil.h"
 #include "platform_internal.h"
+#include <SDL3/SDL_iostream.h>
 #include <physfs.h>
 #include <stdexcept>
+#include <utility>
 
 namespace dnx {
 namespace {
@@ -11,39 +13,12 @@ void requirePhysics(bool success) {
     throw std::runtime_error(PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
   }
 }
-Sint64 SDLCALL streamSize(void *data) {
-  return PHYSFS_fileLength(static_cast<PHYSFS_File *>(data));
-}
-Sint64 SDLCALL streamSeek(void *data, Sint64 offset, SDL_IOWhence whence) {
-  auto *file = static_cast<PHYSFS_File *>(data);
-  const auto base = whence == SDL_IO_SEEK_SET   ? 0
-                    : whence == SDL_IO_SEEK_CUR ? PHYSFS_tell(file)
-                                                : PHYSFS_fileLength(file);
-  if (!PHYSFS_seek(file, base + offset)) {
-    SDL_SetError("%s", PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-    return -1;
-  }
-  return PHYSFS_tell(file);
-}
-std::size_t SDLCALL streamRead(void *data, void *buffer, std::size_t size,
-                               SDL_IOStatus *status) {
-  auto *file = static_cast<PHYSFS_File *>(data);
-  const auto count = PHYSFS_readBytes(file, buffer, size);
-  if (count < 0) {
-    SDL_SetError("%s", PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-    *status = SDL_IO_STATUS_ERROR;
-    return 0;
-  }
-  if (static_cast<std::size_t>(count) < size) {
-    *status = SDL_IO_STATUS_EOF;
-  }
-  return static_cast<std::size_t>(count);
-}
-bool SDLCALL streamClose(void *data) {
-  return PHYSFS_close(static_cast<PHYSFS_File *>(data)) != 0;
-}
+struct CloseArchive {
+  void operator()(SDL_IOStream *stream) const { SDL_CloseIO(stream); }
+};
+using ArchiveInput = std::unique_ptr<SDL_IOStream, CloseArchive>;
 struct ArchiveStream {
-  ResourceStream stream;
+  ArchiveInput stream;
   std::string source;
   PHYSFS_Io io{};
 };
@@ -52,7 +27,7 @@ ArchiveStream &archive(PHYSFS_Io *io) {
   return *static_cast<ArchiveStream *>(io->opaque);
 }
 PHYSFS_Io *openArchive(const std::string &source) {
-  ResourceStream stream(SDL_IOFromFile(source.c_str(), "rb"));
+  ArchiveInput stream(SDL_IOFromFile(source.c_str(), "rb"));
   if (!stream) {
     PHYSFS_setErrorCode(PHYSFS_ERR_IO);
     return nullptr;
@@ -153,32 +128,63 @@ bool Vfs::exists(const ResourceId &id) {
   ensureMounted();
   return PHYSFS_exists(id.path().c_str()) != 0;
 }
+struct ResourceStream::Impl {
+  explicit Impl(const ResourceId &id)
+      : file(PHYSFS_openRead(id.path().c_str()), PHYSFS_close) {
+    if (!file)
+      throw std::runtime_error(
+          id.uri() + ": " + PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+    const auto length = PHYSFS_fileLength(file.get());
+    requirePhysics(length >= 0);
+    if (!std::in_range<std::size_t>(length))
+      throw std::length_error(id.uri() + ": resource too large");
+    size = static_cast<std::size_t>(length);
+  }
+  std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> file;
+  std::size_t size;
+};
+
+ResourceStream::ResourceStream(const ResourceId &id)
+    : impl_(std::make_unique<Impl>(id)) {}
+ResourceStream::~ResourceStream() = default;
+ResourceStream::ResourceStream(ResourceStream &&) noexcept = default;
+ResourceStream &ResourceStream::operator=(ResourceStream &&) noexcept = default;
+
+std::size_t ResourceStream::size() const { return impl_->size; }
+std::size_t ResourceStream::tell() const {
+  const auto position = PHYSFS_tell(impl_->file.get());
+  requirePhysics(position >= 0);
+  return static_cast<std::size_t>(position);
+}
+void ResourceStream::seek(std::int64_t offset, std::ios_base::seekdir origin) {
+  const auto base =
+      static_cast<std::int64_t>(origin == std::ios_base::end   ? size()
+                                : origin == std::ios_base::cur ? tell()
+                                                               : 0);
+  if (offset < -base || offset > static_cast<std::int64_t>(size()) - base)
+    throw std::out_of_range("Resource seek outside entry");
+  requirePhysics(PHYSFS_seek(impl_->file.get(), base + offset));
+}
+std::size_t ResourceStream::read(std::span<std::byte> buffer) {
+  if (buffer.empty())
+    return 0;
+  const auto count =
+      PHYSFS_readBytes(impl_->file.get(), buffer.data(), buffer.size());
+  requirePhysics(count >= 0);
+  if (static_cast<std::size_t>(count) < buffer.size() && tell() != size())
+    throw std::runtime_error("Truncated resource");
+  return static_cast<std::size_t>(count);
+}
 ResourceStream Vfs::open(const ResourceId &id) {
   ensureMounted();
-  auto *file = PHYSFS_openRead(id.path().c_str());
-  if (!file) {
-    throw std::runtime_error(id.uri() + ": " +
-                             PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-  }
-  SDL_IOStreamInterface interface{};
-  SDL_INIT_INTERFACE(&interface);
-  interface.size = streamSize;
-  interface.seek = streamSeek;
-  interface.read = streamRead;
-  interface.close = streamClose;
-  ResourceStream stream(SDL_OpenIO(&interface, file));
-  if (!stream) {
-    PHYSFS_close(file);
-    throw std::runtime_error(SDL_GetError());
-  }
-  return stream;
+  return ResourceStream(id);
 }
-ResourceBytes Vfs::read(const ResourceId &id) {
+ResourceBytes Vfs::read(const ResourceId &id, std::size_t limit) {
   auto stream = open(id);
-  ResourceBytes bytes(static_cast<std::size_t>(SDL_GetIOSize(stream.get())));
-  if (SDL_ReadIO(stream.get(), bytes.data(), bytes.size()) != bytes.size()) {
-    throw std::runtime_error(id.uri() + ": " + SDL_GetError());
-  }
+  if (stream.size() > limit)
+    throw std::length_error(id.uri() + ": resource exceeds size limit");
+  ResourceBytes bytes(stream.size());
+  stream.read(std::as_writable_bytes(std::span(bytes)));
   return bytes;
 }
 } // namespace dnx

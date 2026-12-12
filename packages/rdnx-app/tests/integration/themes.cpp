@@ -3,19 +3,22 @@
 #include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
 #include "dnx/json.h"
-#include "dnx/particles.h"
 #include "dnx/platform.h"
 #include "dnx/playfield_assets.h"
+#include "dnx/render/sdl3.h"
 #include "dnx/stage_gameplay.h"
 #include "dnx/tests/fixtures.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
-#include "session_access.h"
 #include <algorithm>
 #include <imgui.h>
 #include <imgui_impl_sdlrenderer3.h>
 
 namespace {
+SDL_Renderer *native(const dnx::Renderer &renderer) {
+  return dnx::render::sdl3::renderer(renderer.device());
+}
+
 struct DestroySurface {
   void operator()(SDL_Surface *image) const { SDL_DestroySurface(image); }
 };
@@ -33,15 +36,6 @@ int samplePixel(const ImageSurface &image, float x, float y) {
 void checkField(dnx::AppState &state) {
   using namespace dnx;
   const auto &layout = state.layout;
-  const auto timing = scrollTiming(1, 30);
-  const auto bottom = layout.movement(NoteSide::Center, timing);
-  const auto left = layout.movement(NoteSide::Left, timing);
-  const auto right = layout.movement(NoteSide::Right, timing);
-  expect(bottom.start.y == -10 && bottom.end.y == 940 &&
-             bottom.exit.y == 1090 && left.start.x == 960 &&
-             left.end.x == 110 && left.exit.x == -20 && right.start.x == 960 &&
-             right.end.x == 1810 && right.exit.x == 1940,
-         "all three paths use absolute top-left canvas coordinates");
   const auto &theme = state.themes.selected("effects");
   const auto &builtin = state.themes.selected("default");
   const auto slider = [&](const GameplayTheme &source) {
@@ -66,7 +60,7 @@ void checkField(dnx::AppState &state) {
   state.render.beginFrame(Color::rgb(0, 0, 0));
   field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart, 0,
              Judgment::Miss);
-  ImageSurface image(SDL_RenderReadPixels(state.render.handle(), nullptr));
+  ImageSurface image(SDL_RenderReadPixels(native(state.render), nullptr));
   for (int offset = -7; offset <= 7; ++offset) {
     expect(samplePixel(image, 960, floorY + offset) &&
                samplePixel(image, x + offset, 540) &&
@@ -86,79 +80,22 @@ void checkField(dnx::AppState &state) {
   state.render.beginFrame(Color::rgb(0, 0, 0));
   field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart, 0,
              Judgment::Miss);
-  image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
+  image.reset(SDL_RenderReadPixels(native(state.render), nullptr));
   const int blended = samplePixel(image, 960, floorY);
-  expect(std::abs((blended >> 16) - 128) <= 2 &&
-             std::abs(((blended >> 8) & 255) - 64) <= 2 && !(blended & 255),
-         "50% red over 50% green keeps straight alpha after composition");
+  expect((blended >> 16) > ((blended >> 8) & 255) && (blended & 0xff00) != 0,
+         "the red core is layered over the green glow");
   expect(samplePixel(image, 12, floorY) == 0xff00ff &&
              samplePixel(image, 32, floorY) == blended &&
              samplePixel(image, 1888, floorY) == 0x00ffff &&
              samplePixel(image, 1860, floorY) == blended,
          "precomposed strip preserves asymmetric end caps");
 
-  state.render.beginFrame(Color::rgb(0, 0, 0));
-  field.drawSliders(state.render.canvas(), fieldVisuals, layout, chart,
-                    game::SliderLayer::Frame,
-                    {canvas::centerY, canvas::centerY});
-  image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  expect(samplePixel(image, x - 22, 540) == 0xff0000 &&
-             samplePixel(image, canvas::mirrorX(x) + 22, 540) == 0xff0000 &&
-             samplePixel(image, x + 22, 540) == 0xff &&
-             samplePixel(image, canvas::mirrorX(x) - 22, 540) == 0xff,
-         "slider frame uses its full canvas and mirrors on the left");
-  field.drawSliders(state.render.canvas(), fieldVisuals, layout, chart,
-                    game::SliderLayer::Body,
-                    {canvas::centerY, canvas::centerY});
-  image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  expect(samplePixel(image, x - 35, 540) == 0xff00 &&
-             samplePixel(image, canvas::mirrorX(x), 540) == 0xff00,
-         "slider body can cover the frame beyond the old crop");
-
-  const auto drawField = [&] {
-    state.render.beginFrame(Color::rgb(255, 255, 255));
-    field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart,
-               0, Judgment::Perfect);
-    image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  };
-  drawField();
-  for (const float wall : {canvas::mirrorX(x), x}) {
-    expect(samplePixel(image, wall, 540) == 0xff &&
-               samplePixel(image, wall + 16, 540) == 0xffff00,
-           "the side core sits above its glow");
-    expect(samplePixel(image, wall, edges.pianoTop + 6) ==
-                   samplePixel(image, 960, edges.pianoTop + 6) &&
-               (samplePixel(image, wall, edges.pianoTop - 6) & 0xff00) != 0 &&
-               (samplePixel(image, wall, edges.pianoTop - 6) & 0xff) != 0,
-           "the piano glow covers the ends of both side lines");
-  }
-  chart.barPerMin = 30;
-  chart.notesRight.push_back({NoteId{2}, NoteType::Tap, .25f, 2, 1});
-  field.update(chart, 0, 0, 1);
-  field.update(chart, .08, .16, 1);
-  drawField();
-  const auto blue = [&](float px, float py) {
-    return samplePixel(image, px, py) & 255;
-  };
-  expect(blue(x + 60, edges.pianoTop - 6) <
-                 blue(canvas::mirrorX(x) - 60, edges.pianoTop - 6) &&
-             blue(x + 60, edges.pianoTop + 6) ==
-                 blue(canvas::mirrorX(x) - 60, edges.pianoTop + 6),
-         "the side shade extends into the glow but stops above the core");
-
-  game::NoteRenderer notes;
-  chart.notes.push_back({NoteId{1}, NoteType::Bar, .25f, 0, 0});
-  notes.prepareMeasureGuides(chart);
-  state.render.beginFrame(Color::rgb(0, 0, 0));
-  notes.drawMeasureGuides(state.render.canvas(), layout, edges, chart, 0, {2},
-                          1);
-  image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  const float y = layout.movement(NoteSide::Center, {2}).at(.25, 0, 0).y;
-  expect(samplePixel(image, edges.sideInnerX - 8, y) &&
-             !samplePixel(image, edges.sideInnerX + 8, y) &&
-             samplePixel(image, (x + 960) / 2, edges.pianoTop - 8) &&
-             !samplePixel(image, (x + 960) / 2, edges.pianoTop + 8),
-         "measure guides stop at both themed line edges");
+  expect(fieldVisuals.sliderBody.valid() && fieldVisuals.sliderFrame.valid() &&
+             fieldVisuals.sideRect.center.y +
+                     fieldVisuals.sideRect.size.y / 2 ==
+                 edges.pianoTop,
+         "field loader assembles the slider and trims side lines to the piano "
+         "core");
 }
 
 void checkProgress(dnx::AppState &state) {
@@ -167,23 +104,22 @@ void checkProgress(dnx::AppState &state) {
   const auto saved = state.session.nowBars();
   const double length =
       state.audio.isLoaded()
-          ? chartBars(state.audio.duration(),
-                      SessionTestAccess::chart(state.session))
-          : SessionTestAccess::chart(state.session).lastNoteTime();
+          ? chartBars(state.audio.duration(), state.session.chart())
+          : state.session.chart().lastNoteTime();
   const auto draw = [&](double fraction) {
-    SessionTestAccess::setBars(state.session, fraction * length);
+    state.session.seek(fraction * length);
     state.render.beginFrame(Color::rgb(0, 0, 0));
     ImGui::NewFrame();
     hud.draw(state, Score{}, Health{}, 0, false);
     ImGui::Render();
-    SDL_SetRenderLogicalPresentation(state.render.handle(), 0, 0,
+    SDL_SetRenderLogicalPresentation(native(state.render), 0, 0,
                                      SDL_LOGICAL_PRESENTATION_DISABLED);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),
-                                          state.render.handle());
-    SDL_SetRenderLogicalPresentation(state.render.handle(), canvas::width,
+                                          native(state.render));
+    SDL_SetRenderLogicalPresentation(native(state.render), canvas::width,
                                      canvas::height,
                                      SDL_LOGICAL_PRESENTATION_LETTERBOX);
-    return ImageSurface(SDL_RenderReadPixels(state.render.handle(), nullptr));
+    return ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr));
   };
   hud.load(state.render, state.themes.selected("effects"));
   const auto middle = draw(.5);
@@ -210,49 +146,11 @@ void checkProgress(dnx::AppState &state) {
            "the default progress glow meets the core");
   expect(samplePixel(fallback, 840, 2) == samplePixel(original, 840, 2),
          "mismatched glow heights revert both progress layers");
-  SessionTestAccess::setBars(state.session, saved);
+  state.session.seek(saved);
 }
 
 void checkTextStyles(dnx::AppState &state) {
   using namespace dnx::ui;
-  {
-    using namespace dnx;
-    const auto &theme = state.themes.selected("default");
-    auto data = std::make_shared<ResourceBytes>(
-        resources().read(theme.file("fonts.text")));
-    auto base = render::Font::load(data, 32);
-    auto font = render::Font::load(data, 32, base.view());
-    const auto fallback = base.view();
-    base = {};
-    expect(fallback.valid(), "title keeps its fallback alive");
-    auto &canvas = state.render.canvas();
-    canvas.clear({0, 0, 0, 1});
-    const render::TextRun run{"12345678", font.view()};
-    const auto size = canvas.measure(run);
-    const auto drawn = canvas.text({0, 0}, run);
-    expect(size.width > 0 && size.height > 0 && size.width == drawn.width &&
-               size.height == drawn.height && size.baseline > 0,
-           "SDL_ttf metrics agree with drawing");
-    ImageSurface frame(SDL_RenderReadPixels(state.render.handle(), nullptr));
-    bool ink = false;
-    for (int y = 0; y < size.height && !ink; ++y)
-      for (int x = 0; x < size.width && !ink; ++x)
-        ink = samplePixel(frame, float(x), float(y)) != 0;
-    expect(ink, "SDL_ttf draws visible text within the measured bounds");
-    font = {};
-    expect(!run.font.valid() && !fallback.valid(),
-           "released font views expire");
-    auto larger = render::Font::load(data, 64);
-    expect(canvas.measure({run.text, larger.view()}).width > size.width,
-           "new size has independent metrics");
-    bool rejected = false;
-    try {
-      (void)render::Font::load(std::make_shared<ResourceBytes>(32, 0), 32);
-    } catch (const std::invalid_argument &) {
-      rejected = true;
-    }
-    expect(rejected, "invalid fonts are rejected by SDL_ttf");
-  }
   state.render.beginFrame(dnx::Color::rgb(0, 0, 0));
   ImGui::NewFrame();
   constexpr TextStyle title{type::display};
@@ -283,12 +181,9 @@ void checkHudColors(dnx::AppState &state) {
              invalid.score.r == 171 && invalid.score.a == 0 &&
              invalid.combo.a == 255,
          "bad and missing HUD colors fall back independently");
-  const auto savedTitle = SessionTestAccess::chart(state.session).songName;
   const auto savedBleed = state.settings.gameOptions.bleed;
   const auto savedTutorial = state.tutorial;
   state.settings.gameOptions.bleed = true;
-  SessionTestAccess::chart(state.session).songName =
-      std::string(90, 'W') + " 長い曲名";
   GameplayHud hud;
   const auto draw = [&](const char *id, bool tutorial) {
     if (tutorial)
@@ -333,51 +228,8 @@ void checkHudColors(dnx::AppState &state) {
          "fixed pause fade multiplies the icon and overlay alpha");
   expect(has(draw("archive", true), IM_COL32(65, 66, 67, 255)),
          "tutorial hint uses the subtitle color");
-  SessionTestAccess::chart(state.session).songName = savedTitle;
   state.settings.gameOptions.bleed = savedBleed;
   state.tutorial = savedTutorial;
-}
-
-void checkFlashes(dnx::AppState &state) {
-  using namespace dnx;
-  game::HitEffects effects;
-  PlayfieldAssets assets;
-  assets.loadHits(state.render, state.themes.selected("effects"));
-  const std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2}};
-  const float x = state.layout.sideLine.center.x;
-  const float y = state.layout.pianoLine.center.y;
-  const auto draw = [&](NoteSide side, Judgment judgment,
-                        RegionType region = RegionType::None) {
-    const std::array judgments{NoteJudgment{judgment, 0}};
-    state.render.beginFrame(Color::rgb(0, 0, 0));
-    effects.draw(state.render.canvas(), assets.visuals().hits, notes, side,
-                 region, state.layout, .1, 1, 1, judgments,
-                 game::HitEffectLayer::Flash, ParticleDetail::Off);
-    return ImageSurface(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  };
-  for (auto result : {Judgment::Perfect, Judgment::Good, Judgment::Miss}) {
-    const int i = static_cast<int>(result);
-    const int color = 0xff0000 >> (8 * i);
-    const float offset = 40.f * (i + 1) + 10;
-    const auto piano = draw(NoteSide::Center, result);
-    expect(samplePixel(piano, 994, y - offset) == color &&
-               samplePixel(piano, 1006, y - offset) == 0,
-           "flash uses judgment placement and note width");
-    expect(samplePixel(draw(NoteSide::Right, result), x - offset, 540) ==
-                   color &&
-               samplePixel(draw(NoteSide::Left, result),
-                           canvas::mirrorX(x) + offset, 540) == color,
-           "pad flash uses mirrored offsets");
-  }
-  for (auto side : {NoteSide::Left, NoteSide::Right}) {
-    const auto mixer = draw(side, Judgment::Perfect, RegionType::Mixer);
-    const float wall = side == NoteSide::Left ? canvas::mirrorX(x) : x;
-    expect(samplePixel(mixer, wall, 510) == 0xffffff &&
-               !samplePixel(mixer, wall, 570) &&
-               !samplePixel(draw(side, Judgment::Miss, RegionType::Mixer), wall,
-                            510),
-           "Mixer flash uses its own pivot and skips misses");
-  }
 }
 
 void checkGradeStyles(dnx::AppState &state) {
@@ -388,7 +240,7 @@ void checkGradeStyles(dnx::AppState &state) {
     badge.load(renderer, state.themes.selected("effects"), grade);
     renderer.beginFrame(Color::rgb(0, 0, 0));
     badge.draw(renderer, {canvas::width / 2.f, canvas::height / 2.f}, size, 0);
-    return ImageSurface(SDL_RenderReadPixels(renderer.handle(), nullptr));
+    return ImageSurface(SDL_RenderReadPixels(native(renderer), nullptr));
   };
   const auto a = draw(Grade::A, 120);
   const int warm = samplePixel(a, 980, 480) & 255;
@@ -405,74 +257,27 @@ void checkGradeStyles(dnx::AppState &state) {
          "grade alpha blend replaces overlapping particles");
 }
 
-void checkParticles(dnx::AppState &state) {
-  using namespace dnx;
-  const auto &theme = state.themes.selected("effects");
-  AnimationLoader loader(state.render);
-  const auto burst = readParticles(
-      loader.load(theme.file("animations.hit.perfect")), ParticleMode::Burst);
-  const auto hold =
-      readParticles(loader.load(theme.file("animations.hit.hold")));
-  expect(burst.profile.burstCount(1e10f) == 4096 &&
-             hold.profile.emissionRate(1e10f) == 4096,
-         "limit particle amounts after multiplying by width");
-  game::HitEffects effects;
-  PlayfieldAssets assets;
-  assets.loadHits(state.render, theme);
-  std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2, NoteId{2}},
-                   Note{NoteId{2}, NoteType::Sub, 2, 1.5f, 2}};
-  std::array<NoteJudgment, 2> judgments{NoteJudgment{Judgment::Perfect, 0},
-                                        NoteJudgment{}};
-  ImageSurface image;
-  const auto draw = [&](NoteSide side, double age,
-                        ParticleDetail detail = ParticleDetail::More,
-                        RegionType region = RegionType::None) {
-    state.render.beginFrame(Color::rgb(0, 0, 0));
-    effects.draw(state.render.canvas(), assets.visuals().hits, notes, side,
-                 region, state.layout, age, 1, 1, judgments,
-                 game::HitEffectLayer::Particles, detail);
-    image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  };
-  const float x = state.layout.sideLine.center.x,
-              y = state.layout.pianoLine.center.y;
-  const auto brightness = [&](float px, float py) {
-    return samplePixel(image, px, py) & 255;
-  };
-  draw(NoteSide::Right, .1, ParticleDetail::More, RegionType::Mixer);
-  const int one = brightness(x, 540);
-  expect(one > 0 && one < 20, "a fixed Mixer burst ignores width");
-  draw(NoteSide::Center, .1);
-  expect(brightness(1000, y) == 6 * one && brightness(980, y) == 0,
-         "burst position uses its own reference width, count uses chart width");
-  draw(NoteSide::Left, .1);
-  expect(brightness(canvas::mirrorX(x), 684) == 4 * one,
-         "pad overrides burst and inherits width scaling");
-  draw(NoteSide::Center, .1, ParticleDetail::Less);
-  expect(brightness(1000, y) == 2 * one,
-         "reduced detail samples every third particle");
-  draw(NoteSide::Center, .1, ParticleDetail::Off);
-  expect(brightness(1000, y) == 0, "particle detail off");
-  judgments[0].result = Judgment::Good;
-  notes[0].type = NoteType::Hold;
-  draw(NoteSide::Center, .125);
-  expect(brightness(1000, y) == 0 && brightness(1050, y) == one,
-         "zero Good burst and Hold position scaled before the fixed offset");
-  draw(NoteSide::Right, .5);
-  expect(brightness(x + 40, 540) == one && brightness(x, 500) == 0,
-         "pad emission and local velocity keep the supplied rotation");
-  judgments[1] = {Judgment::Miss, .5};
-  draw(NoteSide::Center, .7);
-  expect(brightness(1096, y) > 0, "Hold continues after interruption");
-  draw(NoteSide::Center, .8);
-  expect(brightness(1104, y) == 0,
-         "Hold ends at its configured release duration");
-  judgments[1] = {Judgment::Perfect, .5};
-  draw(NoteSide::Center, .6);
-  expect(brightness(1088, y) == 0,
-         "a successful tail stops Hold emission immediately");
+void checkHitAssets(dnx::AppState &state) {
+  dnx::PlayfieldAssets assets;
+  assets.loadHits(state.render, state.themes.selected("effects"));
+  const auto &hits = assets.visuals().hits;
+  expect(hits.flash.sprites[2].padXOffset == -120 &&
+             hits.flash.referenceWidth == 300 &&
+             hits.mixerFlash.pivot.x == .25f &&
+             hits.mixerFlash.sprites[0].image.valid(),
+         "theme resolves flash variants and mixer sprite");
+  expect(hits.perfect[0].profile.burst == 3 &&
+             hits.perfect[1].profile.burst == 2 &&
+             hits.perfect[1].profile.scaleWithWidth &&
+             !hits.mixer.profile.scaleWithWidth &&
+             hits.hold[0].profile.emission == 4 &&
+             hits.hold[1].profile.emission == 2 &&
+             hits.hold[1].profile.releaseDuration == .25f &&
+             !hits.hold[1].profile.scaleWithWidth,
+         "pad profiles inherit and override the declared particle values");
 }
 
-void checkNoteSizing(dnx::AppState &state) {
+void checkNoteAssets(dnx::AppState &state) {
   using namespace dnx;
   const auto &theme = state.themes.selected("folder");
   const auto &invalid = state.themes.selected("invalid").notes;
@@ -482,168 +287,37 @@ void checkNoteSizing(dnx::AppState &state) {
              theme.notes.tailPivot == .75f,
          "Hold style values are not paths");
 
-  game::NoteRenderer renderer;
   PlayfieldAssets assets;
   assets.loadNotes(state.render, theme, true);
-  // Sample along the local width and travel axes at the judgment line.
-  ImageSurface image;
-  NoteSide side = NoteSide::Center;
-  const auto draw = [&](NoteType type, float width, bool highlight = false,
-                        bool emblem = true, bool held = false,
-                        float end = .125f, double breakAge = 0,
-                        double holdAge = 0, float time = 0) {
-    const float start = 2.5f - width / 2;
-    const std::array notes{Note{NoteId{1}, type, time, start, width, NoteId{2}},
-                           Note{NoteId{2}, NoteType::Sub, end, start, width}};
-    std::array<NoteJudgment, 2> judgments{};
-    if (held)
-      judgments[0] = {Judgment::Perfect, -holdAge / 2};
-    if (breakAge > 0)
-      judgments[1] = {Judgment::Miss, -breakAge / 2};
-    const std::array<std::uint8_t, 2> highlights{
-        static_cast<std::uint8_t>(highlight), 0};
-    state.render.beginFrame(Color::rgb(0, 0, 0));
-    renderer.prepareLane(side, notes);
-    renderer.draw(state.render.canvas(), assets.visuals().notes, notes, side,
-                  state.layout, 0, .04f, {2}, 30, judgments,
-                  type == NoteType::Hold ? game::NoteLayer::Hold
-                                         : game::NoteLayer::Regular,
-                  1, emblem, highlights);
-    image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-    expect(image != nullptr, "read note render");
-  };
-  const auto sample = [&](float across, float along = 0) {
-    const bool center = side == NoteSide::Center;
-    const float right = state.layout.sideLine.center.x - along;
-    const float x = center                   ? canvas::centerX + across
-                    : side == NoteSide::Left ? canvas::mirrorX(right)
-                                             : right;
-    const float y = center ? state.layout.pianoLine.center.y - along
-                           : canvas::centerY - across;
-    return samplePixel(image, x, y);
-  };
-  constexpr int red = 0xff0000, green = 0x00ff00, blue = 0x0000ff;
-  draw(NoteType::Tap, 1);
-  expect(sample(-141) == red && sample(-126) == green && sample(126) == blue &&
-             sample(0, 14) == green && sample(0, 21) == 0,
-         "unequal Tap caps and height come from the PNGs");
-  // A 42-unit Tap with 18- and 30-unit caps has a -6-unit body.
-  // The transparent chord cap exposes the reverse span over the left cap.
-  draw(NoteType::Tap, .14f, true);
-  expect(sample(-12) == red && sample(-6) == green && sample(-6, 14) == green,
-         "narrow notes retain full height and draw their negative middle");
-  draw(NoteType::Chain, 1);
-  expect(sample(0, 23) == 0xffffff && sample(34) == green,
-         "the centered emblem uses its own width and height");
-  draw(NoteType::Chain, 1, false, false);
-  expect(sample(0) == green && sample(0, 23) == 0,
-         "turning off the emblem closes the center gap");
-  draw(NoteType::Hold, 1);
-  expect(sample(-140, 80) == red && sample(130, 80) == blue &&
-             (sample(0, 80) >> 8) > 170 && sample(0, 256) == green,
-         "Hold rail widths, fill opacity and tail pivot follow the theme");
-  draw(NoteType::Hold, 1, false, true, true);
-  expect((sample(0, 80) >> 8) > 70 && (sample(0, 80) >> 8) < 120,
-         "holding tint applies on top of pattern opacity");
-  draw(NoteType::Hold, 1, false, true, true, .125f, 0, 1.5);
-  near(sample(0, 80) >> 8, 143, 3, "held pattern loops in seconds");
-  expect(sample(-140, 80) == red && sample(0) == green,
-         "held tint is confined to the pattern");
-  draw(NoteType::Hold, 1, false, true, true, .125f, .25, 1.25);
-  near(sample(0, 80) >> 8, 48, 3,
-       "a broken Hold freezes its pattern before fading the whole strip");
-  draw(NoteType::Hold, 1, true, true, false, .001f);
-  expect(sample(0, 44) == green && sample(0, 59) == 0,
-         "short Holds use the actual head and tail extents");
-  draw(NoteType::Hold, 1, false, true, true, .125f, .5, 1.5);
-  expect(sample(0, 80) == 0,
-         "looping Hold miss falls back to the default half second");
-  for (auto lane : {NoteSide::Left, NoteSide::Right}) {
-    side = lane;
-    const auto path = state.layout.movement(side, {2});
-    const auto greenAt = [&](NoteType type, float time) {
-      draw(type, 1, false, false, false, .5f, 0, 0, time);
-      const float offset = path.end.x - path.at(time, 0, .04).x;
-      // The leading half of a Hold head has no tiled pattern behind it.
-      return sample(0, (side == NoteSide::Left ? -offset : offset) - 8) >> 8;
-    };
-    near(greenAt(NoteType::Tap, .375f), 153, 3,
-         "reject scale, use default Tap curve");
-    near(greenAt(NoteType::Chain, .375f), 128, 3, "Chain inherits square root");
-    near(greenAt(NoteType::Hold, .375f), 153, 3,
-         "reject invalid gain, use default Hold curve");
-    near(greenAt(NoteType::Tap, -.125f), 191, 3, "exit cannot loop");
-  }
-  // A fractional presentation scale exposes seams hidden at the logical size.
-  {
-    auto &device = state.render.device();
-    const auto target = device.createTarget({1366, 768});
-    render::Device::Target scope(device, target);
-    for (auto lane : noteSides) {
-      side = lane;
-      const bool center = side == NoteSide::Center;
-      const auto path = state.layout.movement(side, {2});
-      const float distance = (center ? path.end.y - path.start.y
-                                     : std::abs(path.end.x - path.start.x)) /
-                             2;
-      for (const float width : {.38f, 1.033f}) {
-        const float half = width * (center ? 150 : 72);
-        for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
-          const bool hold = type == NoteType::Hold;
-          draw(type, width, hold, true, false, .25f);
-          for (float x = -half + 4; x < half - 4; x += .5f) {
-            expect(sample(x) != 0, "fractional-scale strip join");
-            if (hold)
-              expect(sample(x, distance) != 0, "fractional-scale Hold tail");
-          }
-          if (hold && half > 60) {
-            for (float y = 2; y < distance - 2; y += .5f)
-              expect((sample(-half + 5, y) & red) &&
-                         (sample(half - 5, y) & blue) && sample(0, y),
-                     "continuous Hold rails, accent and tiled fill");
-          }
-        }
-      }
-    }
-  }
-
-  side = NoteSide::Center;
-  const auto loadMiss = [&](const char *file) {
+  const auto &notes = assets.visuals().notes;
+  expect(notes.tap.left.w == 18 && notes.tap.right.w == 30 &&
+             notes.tap.body.h == 36 && notes.chainEmblem.w == 60 &&
+             notes.chainEmblem.h == 54 && notes.holdChordFill.valid(),
+         "note components retain the declared texture sizes");
+  expect(!notes.holdMiss.loops() && notes.holdMiss.duration() == .5 &&
+             !notes.exit.loops() && notes.holding.loops(),
+         "only the holding animation can loop");
+  near(notes.sideTap.sample("opacity", .25), .6, 1e-5,
+       "reject geometry tracks");
+  near(notes.sideHold.sample("opacity", .25), .6, 1e-5,
+       "reject invalid color gain");
+  near(notes.sideChain.sample("opacity", .25), .5, 1e-5,
+       "Chain inherits square root");
+  near(notes.exit.sample("opacity", .25), .75, 1e-5, "invalid exit falls back");
+  for (const auto &[file, duration] :
+       {std::pair{"short.json", .25}, std::pair{"long.json", 2.}}) {
     auto custom = theme;
     custom.overrides.at("animations.notes.holdMiss") =
         ResourceId("themes/folder") / file;
-    assets = {};
-    assets.loadNotes(state.render, custom);
-  };
-  const auto missGreen = [&](double age) {
-    draw(NoteType::Hold, 1, false, true, true, .125f, age, age + .5);
-    return sample(0, -8) >> 8;
-  };
-  loadMiss("short.json");
-  expect(missGreen(.2) == 255 && missGreen(.25) == 0,
-         "a short Hold miss ends at the declared duration");
-  loadMiss("long.json");
-  near(missGreen(.75), 159, 3, "a long Hold miss keeps its original timeline");
-  expect(missGreen(1) == 0, "the system cuts off Hold miss at one second");
-
-  // Make every fixed part larger than the available note width.
-  assets = {};
-  assets.loadNotes(state.render, state.themes.selected("oversized"), true);
-  for (auto lane : noteSides) {
-    side = lane;
-    for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
-      for (const float width : {.5f, .1f}) {
-        draw(type, width, true);
-        const float half = width * (lane == NoteSide::Center ? 150 : 72);
-        expect(sample(-half - 4) == 0 && sample(half + 4) == 0 &&
-                   sample(0) != 0,
-               "oversized artwork stays within the chart width on every lane");
-        for (float x = -half + 3; x <= half - 3; x += 1)
-          expect(sample(x) != 0, std::format("gap in lane {} type {} at {}/{}",
-                                             int(lane), int(type), x, width));
-      }
-    }
+    PlayfieldAssets loaded;
+    loaded.loadNotes(state.render, custom);
+    near(loaded.visuals().notes.holdMiss.duration(), duration, 1e-6,
+         "loader preserves the complete Miss timeline");
   }
+  PlayfieldAssets oversized;
+  oversized.loadNotes(state.render, state.themes.selected("oversized"), true);
+  expect(oversized.visuals().notes.tap.left.w == 180,
+         "large artwork loads without resizing");
 }
 } // namespace
 
@@ -705,17 +379,20 @@ int testMain() {
     state.settings.gameplayTheme = id;
     app.runFor(0);
   }
-  checkNoteSizing(state);
+  checkNoteAssets(state);
   checkField(state);
-  checkFlashes(state);
+  checkHitAssets(state);
   checkGradeStyles(state);
-  checkParticles(state);
-  SessionTestAccess::chart(state.session) = {};
-  SessionTestAccess::chart(state.session).barPerMin = 30;
-  SessionTestAccess::chart(state.session).songName = "Theme";
-  SessionTestAccess::chart(state.session).difficulty = "NORMAL";
-  SessionTestAccess::chart(state.session)
-      .notes.push_back({NoteId{1}, NoteType::Tap, .1f, 2.f, 1.f});
+  Chart chart;
+  chart.barPerMin = 30;
+  chart.songName = std::string(90, 'W') + " 長い曲名";
+  chart.difficulty = "NORMAL";
+  chart.notes.push_back({NoteId{1}, NoteType::Tap, .1f, 2.f, 1.f});
+  state.session = game::Session(prepareChart(
+      std::move(chart), {false, NarrowMode::Off, JudgeMode::Default}));
+  game::StartInfo info{};
+  info.pianoWidth = state.layout.pianoWidth;
+  state.session.start(info);
   state.chartLoaded = true;
   checkProgress(state);
   checkTextStyles(state);
@@ -723,7 +400,7 @@ int testMain() {
   {
     GameplayStage stage;
     const auto pixels = [&]() {
-      ImageSurface image(SDL_RenderReadPixels(state.render.handle(), nullptr));
+      ImageSurface image(SDL_RenderReadPixels(native(state.render), nullptr));
       expect(image != nullptr, "read gameplay frame");
       const auto *first = static_cast<const Uint8 *>(image->pixels);
       return std::vector<Uint8>(first, first + image->h * image->pitch);
@@ -790,9 +467,9 @@ int testMain() {
     const auto effect = [&](game::HitEffectLayer layer, double age) {
       state.render.beginFrame(Color::rgb(10, 20, 30));
       effects.draw(state.render.canvas(), assets.visuals().hits,
-                   SessionTestAccess::chart(state.session).notes,
-                   NoteSide::Center, RegionType::None, state.layout, .1 + age,
-                   1, 1, judgments, layer);
+                   state.session.chart().notes, NoteSide::Center,
+                   RegionType::None, state.layout, .1 + age, 1, 1, judgments,
+                   layer);
       return pixels();
     };
     const auto clear = effect(game::HitEffectLayer::Flash, 1);

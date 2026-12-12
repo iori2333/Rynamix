@@ -1,5 +1,5 @@
 #include "dnx/song_order.h"
-#include <SDL3/SDL_stdinc.h>
+#include "dnx/platform.h"
 #include <algorithm>
 #include <utility>
 
@@ -43,12 +43,12 @@ void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
       return a.charts.front().media.duration < b.charts.front().media.duration;
     }
     if (order == SongOrder::Author) {
-      const int authors = SDL_strcasecmp(a.author.c_str(), b.author.c_str());
+      const int authors = platform::compareUtf8IgnoreCase(a.author, b.author);
       if (authors != 0) {
         return authors < 0;
       }
     }
-    const int titles = SDL_strcasecmp(a.name.c_str(), b.name.c_str());
+    const int titles = platform::compareUtf8IgnoreCase(a.name, b.name);
     return titles != 0 ? titles < 0 : byOrder();
   });
 }

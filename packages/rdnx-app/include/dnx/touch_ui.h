@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SDL3/SDL.h>
+#include <cstdint>
 #include <imgui.h>
 #include <vector>
 
@@ -26,9 +27,9 @@ private:
     ImVec2 max;
   };
 
-  void down(ImVec2 position, Uint64 timestamp);
-  void move(ImVec2 position, Uint64 timestamp);
-  void up(ImVec2 position, Uint64 timestamp);
+  void down(ImVec2 position, std::uint64_t timestamp);
+  void move(ImVec2 position, std::uint64_t timestamp);
+  void up(ImVec2 position, std::uint64_t timestamp);
   void stopScroll();
   void scrollBy(float delta);
 
@@ -38,7 +39,7 @@ private:
   ImGuiWindow *pressedWindow_ = nullptr;
   ImGuiWindow *scrollWindow_ = nullptr;
   ImVec2 origin_{}, previous_{};
-  Uint64 previousTime_ = 0, lastDragTime_ = 0;
+  std::uint64_t previousTime_ = 0, lastDragTime_ = 0;
   SDL_TouchID touch_ = 0;
   SDL_FingerID finger_ = 0;
   float scroll_ = 0, velocity_ = 0;

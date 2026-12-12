@@ -51,7 +51,7 @@ public:
   void run();
   void shutdown();
 
-  // Runs a few frames, writes one PNG via SDL_RenderReadPixels, then exits.
+  // Runs a few frames, writes one PNG, then exits.
   // Used to verify layout without a display capture.
 
   // Run the real frame loop for `seconds`, printing the audio position and

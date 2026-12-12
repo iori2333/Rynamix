@@ -1,5 +1,5 @@
 #include "dnx/video_decoder.h"
-#include "video_planes.h"
+#include "common/video_planes.h"
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
@@ -12,9 +12,11 @@
 #include <multimedia/player_framework/native_avsource.h>
 #include <mutex>
 #include <native_buffer/buffer_common.h>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <unistd.h>
+#include <utility>
 
 namespace dnx::platform {
 namespace {
@@ -168,7 +170,7 @@ public:
 
 private:
   struct Layout {
-    SDL_PixelFormat format = SDL_PIXELFORMAT_UNKNOWN;
+    VideoFormat format = VideoFormat::Unknown;
     int stride = 0, rows = 0;
     int left = 0, top = 0;
     int width = 0, height = 0;
@@ -182,16 +184,16 @@ private:
     const auto nativeFormat =
         readInt(format, OH_MD_KEY_VIDEO_NATIVE_BUFFER_FORMAT, -1);
     const auto pixelFormat = readInt(format, OH_MD_KEY_PIXEL_FORMAT, -1);
-    SDL_PixelFormat sdlFormat = SDL_PIXELFORMAT_UNKNOWN;
+    VideoFormat decodedFormat = VideoFormat::Unknown;
     if (nativeFormat == NATIVEBUFFER_PIXEL_FMT_YCBCR_P010) {
-      sdlFormat = SDL_PIXELFORMAT_P010;
+      decodedFormat = VideoFormat::P010;
     } else if (nativeFormat == NATIVEBUFFER_PIXEL_FMT_YCBCR_420_SP ||
                (nativeFormat < 0 && pixelFormat == AV_PIXEL_FORMAT_NV12)) {
-      sdlFormat = SDL_PIXELFORMAT_NV12;
+      decodedFormat = VideoFormat::NV12;
     }
     const int left = readInt(format, OH_MD_KEY_VIDEO_CROP_LEFT);
     const int top = readInt(format, OH_MD_KEY_VIDEO_CROP_TOP);
-    return {sdlFormat,
+    return {decodedFormat,
             readInt(format, OH_MD_KEY_VIDEO_STRIDE),
             readInt(format, OH_MD_KEY_VIDEO_SLICE_HEIGHT),
             left,
@@ -238,14 +240,14 @@ private:
     if (!range.has(frame.seconds))
       return VideoRead::Discarded;
     auto layout = buffer.layout;
-    if (layout.format == SDL_PIXELFORMAT_UNKNOWN || layout.stride <= 0 ||
+    if (layout.format == VideoFormat::Unknown || layout.stride <= 0 ||
         layout.rows <= 0) {
       const Format format(OH_VideoDecoder_GetOutputDescription(decoder_.get()),
                           OH_AVFormat_Destroy);
       if (format)
         layout = outputLayout(format.get());
     }
-    if (layout.format == SDL_PIXELFORMAT_UNKNOWN)
+    if (layout.format == VideoFormat::Unknown)
       throw std::runtime_error("Unsupported HarmonyOS BGA output pixel format");
     const auto *data = OH_AVBuffer_GetAddr(buffer.data);
     const auto capacity = OH_AVBuffer_GetCapacity(buffer.data);

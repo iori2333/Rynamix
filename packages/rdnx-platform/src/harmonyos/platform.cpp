@@ -1,5 +1,4 @@
-#include "dnx/platform.h"
-#include "dnx/resources.h"
+#include "common/mobile.h"
 #include "platform_internal.h"
 #include <algorithm>
 #include <atomic>
@@ -7,7 +6,6 @@
 #include <iterator>
 #include <napi/native_api.h>
 #include <physfs.h>
-#include <string>
 #ifdef RDNX_HARMONY_GAME_PERFORMANCE
 #include <GameServiceKit/game_performance.h>
 #endif
@@ -39,7 +37,8 @@ napi_value initializeGamePerformance(napi_env env, napi_callback_info info) {
                                                               bundleName);
   }
   if (result == GAME_PERFORMANCE_SUCCESS) {
-    result = HMS_GamePerformance_InitParameters_SetAppVersion(parameters, version);
+    result =
+        HMS_GamePerformance_InitParameters_SetAppVersion(parameters, version);
   }
   if (result == GAME_PERFORMANCE_SUCCESS) {
     result = HMS_GamePerformance_Init(parameters);
@@ -48,7 +47,8 @@ napi_value initializeGamePerformance(napi_env env, napi_callback_info info) {
     HMS_GamePerformance_DestroyInitParameters(&parameters);
   }
   gamePerformanceReady.store(result == GAME_PERFORMANCE_SUCCESS);
-  SDL_Log("Game Service Kit initialization result: %d", static_cast<int>(result));
+  SDL_Log("Game Service Kit initialization result: %d",
+          static_cast<int>(result));
 #endif
   return nullptr;
 }
@@ -71,51 +71,28 @@ __attribute__((constructor)) void registerMainModule() {
   napi_module_register(&module);
 }
 
-bool SDLCALL timestampTouch(void *, SDL_Event *event) {
-  switch (event->type) {
-  case SDL_EVENT_FINGER_DOWN:
-  case SDL_EVENT_FINGER_MOTION:
-  case SDL_EVENT_FINGER_UP:
-  case SDL_EVENT_FINGER_CANCELED: {
-    // SDL forwards XComponent's boot-relative nanoseconds. Gameplay uses
-    // SDL's process-relative clock, so translate the age at dispatch.
-    const Uint64 now = SDL_GetTicksNS();
-    timespec nativeTime{};
-    if (clock_gettime(CLOCK_MONOTONIC, &nativeTime) == 0 &&
-        event->common.timestamp != 0) {
-      const Uint64 nativeNow =
-          Uint64(nativeTime.tv_sec) * SDL_NS_PER_SECOND + nativeTime.tv_nsec;
-      const Uint64 age = nativeNow - std::min(nativeNow, event->common.timestamp);
-      event->common.timestamp = now - std::min(now, age);
-    } else {
-      event->common.timestamp = now;
-    }
-    break;
-  }
-  default:
-    break;
-  }
-  return true;
-}
 } // namespace
 
-std::filesystem::path musicPackagesDirectory() {
-  return settingsFile().parent_path() / "music-packages";
+std::uint64_t touchTimestamp(std::uint64_t timestamp) {
+  // XComponent timestamps are boot-relative. Preserve the age at dispatch.
+  const auto now = ticks().count();
+  timespec nativeTime{};
+  if (!timestamp || clock_gettime(CLOCK_MONOTONIC, &nativeTime) != 0)
+    return now;
+  const std::uint64_t nativeNow =
+      std::uint64_t(nativeTime.tv_sec) * SDL_NS_PER_SECOND + nativeTime.tv_nsec;
+  const auto age = nativeNow - std::min(nativeNow, timestamp);
+  return now - std::min(now, age);
 }
+
 bool initializeVfs() { return PHYSFS_init(nullptr) != 0; }
-void mountDefaultResources(Vfs &vfs) { vfs.mountArchive(DNX_RESOURCE_SOURCE); }
 
 void initializeNativeProcess() {
   SDL_SetHint(SDL_HINT_AUDIO_DEVICE_STREAM_ROLE, "Game");
   // OHAudio's fast playback path requires 48 kHz on supported devices.
   SDL_SetHint(SDL_HINT_AUDIO_FREQUENCY, "48000");
 }
-SDL_Window *createWindow(std::string_view title, int width, int height) {
-  SDL_SetEventFilter(timestampTouch, nullptr);
-  const std::string name(title);
-  return SDL_CreateWindow(name.c_str(), width, height,
-                          SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-}
+
 void reportGameScene(GameScene scene) {
 #ifdef RDNX_HARMONY_GAME_PERFORMANCE
   if (!gamePerformanceReady.load()) {
@@ -140,15 +117,5 @@ void reportGameScene(GameScene scene) {
   SDL_Log("Game Service Kit scene %d, result: %d", static_cast<int>(scene),
           static_cast<int>(result));
 #endif
-}
-LifecycleEvent classifyLifecycleEvent(const SDL_Event &event) {
-  switch (event.type) {
-  case SDL_EVENT_WILL_ENTER_BACKGROUND:
-    return LifecycleEvent::Suspend;
-  case SDL_EVENT_DID_ENTER_FOREGROUND:
-    return LifecycleEvent::Resume;
-  default:
-    return LifecycleEvent::None;
-  }
 }
 } // namespace dnx::platform

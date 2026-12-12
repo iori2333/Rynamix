@@ -4,6 +4,7 @@
 #include "dnx/ui_widgets.h"
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <imgui.h>
 
 namespace dnx {
@@ -36,7 +37,7 @@ void StartupStage::draw(Renderer &renderer, bool loaded, float opacity,
   const float height = width * logo_.h / logo_.w;
   renderer.drawTexture(
       logo_, (canvas::width - width) / 2, 480 - height / 2, width, height,
-      Color::white().withAlpha(static_cast<Uint8>(opacity * 255)));
+      Color::white().withAlpha(static_cast<std::uint8_t>(opacity * 255)));
   auto *draw = ImGui::GetForegroundDrawList();
   const char *label = !loaded      ? tr(TextId::Loading)
                       : activated_ ? ""

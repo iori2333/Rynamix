@@ -24,16 +24,19 @@ render::Point point(const Json &data) {
 
 std::vector<render::Point> readPoints(const ResourceId &file) {
   auto stream = resources().open(file);
-  const auto bytes = SDL_GetIOSize(stream.get());
+  const auto bytes = stream.size();
   require(bytes > 0 && bytes <= 16 * 1024 * 1024 && bytes % 8 == 0);
   static_assert(sizeof(render::Point) == 8 && sizeof(float) == 4);
-  std::vector<render::Point> result(static_cast<std::size_t>(bytes) / 8);
-  require(SDL_ReadIO(stream.get(), result.data(), bytes) ==
-          static_cast<std::size_t>(bytes));
+  std::vector<render::Point> result(bytes / sizeof(render::Point));
+  stream.read(std::as_writable_bytes(std::span(result)));
   for (auto &p : result) {
     if constexpr (std::endian::native == std::endian::big) {
-      p.x = SDL_SwapFloatLE(p.x);
-      p.y = SDL_SwapFloatLE(p.y);
+      const auto swap = [](float v) {
+        return std::bit_cast<float>(
+            std::byteswap(std::bit_cast<std::uint32_t>(v)));
+      };
+      p.x = swap(p.x);
+      p.y = swap(p.y);
     }
     require(std::isfinite(p.x) && std::isfinite(p.y));
   }

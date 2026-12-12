@@ -18,25 +18,43 @@ SDL_AssertState SDLCALL reportAssertion(const SDL_AssertData *data, void *) {
 }
 } // namespace
 
+Ticks ticks() { return Ticks{SDL_GetTicksNS()}; }
+
+std::optional<LocalDateTime> localTime(std::chrono::milliseconds unixTime) {
+  using namespace std::chrono;
+  if (unixTime < duration_cast<milliseconds>(nanoseconds::min()) ||
+      unixTime > duration_cast<milliseconds>(nanoseconds::max()))
+    return std::nullopt;
+  SDL_DateTime date{};
+  if (!SDL_TimeToDateTime(duration_cast<nanoseconds>(unixTime).count(), &date,
+                          true))
+    return std::nullopt;
+  return LocalDateTime{date.year, date.month,  date.day,
+                       date.hour, date.minute, date.second};
+}
+
+int compareUtf8IgnoreCase(const std::string &left, const std::string &right) {
+  return SDL_strcasecmp(left.c_str(), right.c_str());
+}
+std::uint32_t crc32(std::span<const std::uint8_t> bytes) {
+  return SDL_crc32(0, bytes.data(), bytes.size());
+}
+
+std::optional<WindowMetrics> windowMetrics(SDL_Window *window) {
+  WindowMetrics size{};
+  if (!SDL_GetWindowSize(window, &size.width, &size.height) ||
+      !SDL_GetWindowSizeInPixels(window, &size.pixelWidth, &size.pixelHeight) ||
+      size.width <= 0 || size.height <= 0 || size.pixelWidth <= 0 ||
+      size.pixelHeight <= 0)
+    return std::nullopt;
+  return size;
+}
+
 void initialize() {
   initializeNativeProcess();
   SDL_SetAssertionHandler(reportAssertion, nullptr);
 }
 
-std::filesystem::path desktopMusicPackagesDirectory() {
-  const auto directory = pathFromUtf8(DNX_MUSIC_PACKAGES_DIR);
-  return directory.is_absolute() ? directory
-                                 : pathFromUtf8(SDL_GetBasePath()) / directory;
-}
-std::filesystem::path themesDirectory() {
-#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_OPENHARMONY)
-  return settingsFile().parent_path() / "themes";
-#else
-  const auto directory = pathFromUtf8(DNX_THEMES_DIR);
-  return directory.is_absolute() ? directory
-                                 : pathFromUtf8(SDL_GetBasePath()) / directory;
-#endif
-}
 std::string packageId(const std::filesystem::path &source) {
   return pathToUtf8(std::filesystem::is_directory(source) ? source.filename()
                                                           : source.stem());
@@ -55,8 +73,8 @@ discoverPackages(const std::filesystem::path &directory,
                                   entry.path());
       }
     } else if (entry.is_regular_file() &&
-               SDL_strcasecmp(pathToUtf8(entry.path().extension()).c_str(),
-                              ".zip") == 0 &&
+               compareUtf8IgnoreCase(pathToUtf8(entry.path().extension()),
+                                     ".zip") == 0 &&
                !std::filesystem::is_directory(directory /
                                               entry.path().stem())) {
       selected.try_emplace(pathToUtf8(entry.path().stem()), entry.path());
@@ -75,12 +93,6 @@ discoverMusicPackages(const std::filesystem::path &directory) {
 std::vector<std::filesystem::path>
 discoverThemes(const std::filesystem::path &directory) {
   return discoverPackages(directory, {"theme.json"});
-}
-
-std::filesystem::path desktopResourceSource() {
-  const auto source = pathFromUtf8(DNX_RESOURCE_SOURCE);
-  return source.is_absolute() ? source
-                              : pathFromUtf8(SDL_GetBasePath()) / source;
 }
 
 std::filesystem::path settingsFile() {
@@ -107,17 +119,7 @@ void writeFile(const std::filesystem::path &file,
     throw std::runtime_error(SDL_GetError());
   }
 }
-SDL_Window *createDesktopWindow(std::string_view title, int width, int height) {
-  const std::string name(title);
-  auto *window =
-      SDL_CreateWindow(name.c_str(), width, height,
-                       SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
-  if (window) {
-    SDL_SetWindowMinimumSize(window, 640, 360);
-    SDL_SetWindowAspectRatio(window, 16.f / 9, 16.f / 9);
-  }
-  return window;
-}
+
 struct LifecycleMonitor::Impl {
   std::mutex mutex;
   std::vector<LifecycleEvent> events;

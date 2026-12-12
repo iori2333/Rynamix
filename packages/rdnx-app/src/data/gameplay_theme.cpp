@@ -50,8 +50,10 @@ Color hudColor(const nlohmann::json &value) {
   const auto result = std::from_chars(text.data() + 1, end, rgba, 16);
   if (result.ec != std::errc{} || result.ptr != end)
     throw std::invalid_argument("invalid HUD color");
-  return {static_cast<Uint8>(rgba >> 24), static_cast<Uint8>(rgba >> 16),
-          static_cast<Uint8>(rgba >> 8), static_cast<Uint8>(rgba)};
+  return {static_cast<std::uint8_t>(rgba >> 24),
+          static_cast<std::uint8_t>(rgba >> 16),
+          static_cast<std::uint8_t>(rgba >> 8),
+          static_cast<std::uint8_t>(rgba)};
 }
 
 void readHudColors(GameplayTheme &theme, const nlohmann::json &hud,
@@ -86,16 +88,7 @@ GameplayTheme readTheme(const std::string &id,
                         const GameplayTheme *base = nullptr) {
   const auto root = themeRoot(id);
   const auto file = root / "theme.json";
-  auto stream = resources().open(file);
-  const auto length = SDL_GetIOSize(stream.get());
-  if (length < 0 || length > 65536) {
-    throw std::invalid_argument("invalid theme manifest size");
-  }
-  std::string manifest(static_cast<std::size_t>(length), '\0');
-  if (SDL_ReadIO(stream.get(), manifest.data(), manifest.size()) !=
-      manifest.size()) {
-    throw std::runtime_error("truncated theme manifest");
-  }
+  const auto manifest = resources().read(file, 65536);
   const auto data = nlohmann::json::parse(manifest);
   const auto &format = data.at("formatVersion");
   if (!format.is_number_integer() || format != 1 || data.at("id") != id) {

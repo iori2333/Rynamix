@@ -6,14 +6,15 @@
 #include <stdexcept>
 
 namespace dnx::platform {
-inline void copyVideoPlanes(VideoFrame &frame, std::span<const Uint8> buffer,
-                            SDL_PixelFormat format, int width, int height,
-                            int left, int top, int stride, int rows) {
+inline void copyVideoPlanes(VideoFrame &frame,
+                            std::span<const std::uint8_t> buffer,
+                            VideoFormat format, int width, int height, int left,
+                            int top, int stride, int rows) {
   if (width <= 0 || height <= 0 || left < 0 || top < 0 || stride <= 0 ||
       rows <= 0 || int64_t{top} + height > rows) {
     throw std::runtime_error("Invalid BGA output layout");
   }
-  const int bytesPerSample = format == SDL_PIXELFORMAT_P010 ? 2 : 1;
+  const int bytesPerSample = format == VideoFormat::P010 ? 2 : 1;
   const auto lumaBytes = int64_t{width} * bytesPerSample;
   const auto chromaPitch = ((int64_t{width} + 1) / 2) * 2 * bytesPerSample;
   const auto chromaRows = (int64_t{height} + 1) / 2;
@@ -30,7 +31,7 @@ inline void copyVideoPlanes(VideoFrame &frame, std::span<const Uint8> buffer,
   }
   auto *pixels =
       frame.mapPixels(width, height, static_cast<int>(chromaPitch), format);
-  const auto copy = [&](Uint8 *target, int64_t source, int64_t length,
+  const auto copy = [&](std::uint8_t *target, int64_t source, int64_t length,
                         int64_t bytes) {
     if (stride == frame.pitch && bytes == stride) {
       std::memcpy(target, buffer.data() + source, length * bytes);

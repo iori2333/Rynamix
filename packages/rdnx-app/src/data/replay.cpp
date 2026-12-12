@@ -1,9 +1,10 @@
 #include "dnx/replay.h"
-#include <SDL3/SDL_stdinc.h>
 #include "dnx/game/canvas.h"
 #include "dnx/pathutil.h"
+#include "dnx/platform.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <picosha2.h>
@@ -154,7 +155,7 @@ void readPayload(ReplayData &result, const json &payload) {
       }
       frame.events.push_back({readPointerId(e),
                               static_cast<PointerFrame::Phase>(phase), x, y,
-                              e.at(6).get<Uint64>()});
+                              e.at(6).get<std::uint64_t>()});
     }
     for (const auto &p : value.at(5)) {
       if (!p.is_array() || p.size() != 5) {
@@ -184,7 +185,7 @@ std::uint32_t replayChartSignature(const Chart &chart) {
     data.push_back(std::move(notes));
   }
   const auto bytes = json::to_cbor(data);
-  return SDL_crc32(0, bytes.data(), bytes.size());
+  return platform::crc32(bytes);
 }
 
 std::string replayChartHash(std::span<const std::uint8_t> chartBytes) {

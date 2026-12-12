@@ -32,21 +32,21 @@ public:
     static std::atomic_uint64_t serial = 0;
     auto input = resources().open(id);
     path = platform::settingsFile().parent_path() /
-           std::format("video-{}-{}{}", SDL_GetTicksNS(),
+           std::format("video-{}-{}{}", platform::ticks().count(),
                        serial.fetch_add(1, std::memory_order_relaxed),
                        videoSuffix(id.path()));
     std::ofstream output(path, std::ios::binary);
     std::array<char, 64 * 1024> buffer;
     while (!stopping.load()) {
-      const auto count = SDL_ReadIO(input.get(), buffer.data(), buffer.size());
+      const auto count = input.read(std::as_writable_bytes(std::span(buffer)));
       output.write(buffer.data(), static_cast<std::streamsize>(count));
       if (!output) {
         throw std::runtime_error("Could not write the BGA cache file");
       }
-      if (count == 0) {
-        if (SDL_GetIOStatus(input.get()) != SDL_IO_STATUS_EOF) {
-          throw std::runtime_error(SDL_GetError());
-        }
+      if (count < buffer.size()) {
+        output.close();
+        if (!output)
+          throw std::runtime_error("Could not close the BGA cache file");
         return true;
       }
     }
@@ -60,14 +60,15 @@ struct DecodedFrame final : platform::VideoFrame {
   explicit DecodedFrame(render::VideoFrame &output) : buffer(output) {}
   render::VideoFrame &buffer;
 
-  Uint8 *mapPixels(int width, int height, int stride,
-                   SDL_PixelFormat format) override {
-    if (format != SDL_PIXELFORMAT_NV12 && format != SDL_PIXELFORMAT_P010)
+  std::uint8_t *mapPixels(int width, int height, int stride,
+                          platform::VideoFormat format) override {
+    if (format != platform::VideoFormat::NV12 &&
+        format != platform::VideoFormat::P010)
       throw std::invalid_argument("Unsupported video frame format");
-    const auto planes =
-        buffer.map(width, height, stride,
-                   format == SDL_PIXELFORMAT_P010 ? render::VideoFormat::P010
-                                                  : render::VideoFormat::NV12);
+    const auto planes = buffer.map(width, height, stride,
+                                   format == platform::VideoFormat::P010
+                                       ? render::VideoFormat::P010
+                                       : render::VideoFormat::NV12);
     pitch = stride;
     uvOffset = planes.uvOffset;
     return planes.pixels;

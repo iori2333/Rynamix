@@ -32,6 +32,22 @@ int testMain() {
   canvas.image(texture.view(), {0, 0, 16, 8}, all);
   expect(device->readPixel(32, 32).g > .9f,
          "Rasterize, scale and upload in memory");
+  const auto layer = [](std::string_view source) {
+    return Image::svg(
+        std::span(reinterpret_cast<const std::uint8_t *>(source.data()),
+                  source.size()),
+        {8, 8});
+  };
+  auto background = layer(
+      R"(<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#00ff00" opacity=".5"/></svg>)");
+  background.overlay(layer(
+      R"(<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#ff0000" opacity=".5"/></svg>)"));
+  auto composite = device->upload(background);
+  canvas.clear(black);
+  canvas.image(composite.view(), {0, 0, 8, 8}, all);
+  const auto blended = device->readPixel(32, 32);
+  near(blended.r, .5, .015, "straight-alpha foreground");
+  near(blended.g, .25, .015, "half the translucent background remains");
   bool rejected = false;
   try {
     (void)Image::png(bytes, 4096);

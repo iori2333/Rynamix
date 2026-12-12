@@ -1,5 +1,6 @@
 #include "dnx/decoration_motion.h"
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <utility>
 
@@ -38,8 +39,8 @@ DecorationMotion::DecorationMotion(Point origin, Point topLeft,
       maximum_{bottomRight.x - halfBody,
                bottomRight.y - halfBody - bodyOffset} {}
 
-bool DecorationMotion::process(const PointerInput::Event &event, bool canGrab) {
-  using enum PointerInput::Phase;
+bool DecorationMotion::process(const PointerFrame::Event &event, bool canGrab) {
+  using enum PointerFrame::Phase;
   if (!grabbed_) {
     if (!canGrab || event.phase != Down ||
         std::abs(event.x - origin_.x) > halfBody ||
@@ -65,7 +66,8 @@ bool DecorationMotion::process(const PointerInput::Event &event, bool canGrab) {
       int count = 0;
       for (const auto &sample : samples_) {
         if (sample.time && sample.time <= event.timestamp &&
-            event.timestamp - sample.time <= 120 * SDL_NS_PER_MS) {
+            std::chrono::nanoseconds(event.timestamp - sample.time) <=
+                std::chrono::milliseconds(120)) {
           sum.x += sample.velocity.x;
           sum.y += sample.velocity.y;
           ++count;
@@ -80,11 +82,13 @@ bool DecorationMotion::process(const PointerInput::Event &event, bool canGrab) {
   return true;
 }
 
-void DecorationMotion::drag(const PointerInput::Event &event) {
+void DecorationMotion::drag(const PointerFrame::Event &event) {
   const Point delta{event.x - pointer_.x, event.y - pointer_.y};
   if (event.timestamp > sampleTime_) {
-    const float seconds = std::max(.001f, float(event.timestamp - sampleTime_) /
-                                              SDL_NS_PER_SECOND);
+    const auto elapsed =
+        std::chrono::nanoseconds(event.timestamp - sampleTime_);
+    const float seconds =
+        std::max(.001f, std::chrono::duration<float>(elapsed).count());
     // Match the three most recent drag samples in CFP_Avator.
     constexpr float speedLimit = 12000;
     samples_[nextSample_] = {

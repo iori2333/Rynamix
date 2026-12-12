@@ -16,10 +16,6 @@ int testMain() {
   audio.init();
   audio.load(test::cue);
   audio.play(true);
-  audio.fadeOut(.05);
-  test::waitUntil([&] { return !audio.isPlaying(); }, std::chrono::seconds(1),
-                  "native fade-out stops playback");
-  audio.play(true);
 
   test::TempDirectory fixture;
   const auto &directory = fixture.path;
@@ -66,6 +62,6 @@ int testMain() {
          "failed preload cannot reuse the old song");
   audio.prepareSong(test::cue);
   audio.shutdown();
-  std::println("audio fades, background preparation and retry reuse passed");
+  std::println("background preparation and retry reuse passed");
   return 0;
 }

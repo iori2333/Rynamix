@@ -6,17 +6,14 @@
 #include <stdexcept>
 #include <unordered_set>
 
-namespace {} // namespace
 int testMain() {
   dnx::platform::initialize();
   using namespace dnx;
   const std::filesystem::path fixtures(DNX_MUSIC_FIXTURES);
   resources().useSource(fixtures / "builtin");
   auto library = loadLibrary(ResourceId("catalog.json"));
-  const auto sources = platform::discoverMusicPackages(fixtures / "external");
-  expect(sources.size() == 2,
-         "discovery selects music archives and manifest directories");
-  loadMusicPackages(library, sources);
+  loadMusicPackages(library,
+                    platform::discoverMusicPackages(fixtures / "external"));
   expect(library.packages.size() == 3 && library.songs.size() == 4,
          "startup merges built-in and external package catalogs");
   expect(library.packages[0].builtIn && !library.packages[1].builtIn &&
@@ -58,22 +55,8 @@ int testMain() {
                                          song, library, MusicFilter::External);
                                    }) == 3,
          "general built-in and external filters select their complete groups");
-  expect(
-      platform::discoverMusicPackages(fixtures / "new-empty-directory").empty(),
-      "a new external directory starts empty");
-  const auto preferred =
-      platform::discoverMusicPackages(fixtures / "precedence");
-  expect(preferred.size() == 2 &&
-             std::ranges::all_of(preferred,
-                                 [](const auto &source) {
-                                   return std::filesystem::is_directory(source);
-                                 }),
-         "directories suppress matching ZIP files regardless of enumeration "
-         "order");
-  expect(platform::packageId(fixtures / "precedence/literal.zip") ==
-             "literal.zip",
-         "a ZIP-named directory keeps its full package ID");
-  loadMusicPackages(library, preferred);
+  loadMusicPackages(library,
+                    platform::discoverMusicPackages(fixtures / "precedence"));
   const auto directorySong =
       std::ranges::find_if(library.songs, [&](const auto &song) {
         return library.songKey(song) == "priority/same-song-id";

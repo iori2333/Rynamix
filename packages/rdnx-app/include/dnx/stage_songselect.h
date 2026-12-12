@@ -53,7 +53,7 @@ public:
   void update(AppState &st, double dt);
   bool draw(App &app);
   void drawDecoration(AppState &st, float characterRate);
-  bool processDecorationInput(const PointerInput::Event &event, bool canGrab);
+  bool processDecorationInput(const PointerFrame::Event &event, bool canGrab);
   void stopDecoration() { decorationMotion_.stop(); }
   void releaseDecoration();
 

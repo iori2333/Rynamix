@@ -1,11 +1,11 @@
 #include "dnx/input.h"
 
 #include "dnx/render.h"
+#include "dnx/window.h"
 
 namespace dnx {
 bool PointerInput::processEvent(const SDL_Event &event,
                                 const Renderer &renderer) {
-  auto converted = event;
   const auto windowId = SDL_GetWindowID(renderer.window());
   Event pointerEvent;
   switch (event.type) {
@@ -13,35 +13,32 @@ bool PointerInput::processEvent(const SDL_Event &event,
   case SDL_EVENT_MOUSE_BUTTON_UP:
     if (event.button.windowID != windowId ||
         event.button.which == SDL_TOUCH_MOUSEID ||
-        event.button.button != SDL_BUTTON_LEFT ||
-        !SDL_ConvertEventToRenderCoordinates(renderer.handle(), &converted)) {
+        event.button.button != SDL_BUTTON_LEFT) {
       return false;
     }
     pointerEvent = {{Source::Mouse, DeviceId{event.button.which}, {}},
                     event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? Phase::Down
                                                               : Phase::Up,
-                    converted.button.x,
-                    converted.button.y,
+                    event.button.x,
+                    event.button.y,
                     event.common.timestamp};
     break;
   case SDL_EVENT_MOUSE_MOTION:
     if (event.motion.windowID != windowId ||
-        event.motion.which == SDL_TOUCH_MOUSEID ||
-        !SDL_ConvertEventToRenderCoordinates(renderer.handle(), &converted)) {
+        event.motion.which == SDL_TOUCH_MOUSEID) {
       return false;
     }
     pointerEvent = {{Source::Mouse, DeviceId{event.motion.which}, {}},
                     Phase::Move,
-                    converted.motion.x,
-                    converted.motion.y,
+                    event.motion.x,
+                    event.motion.y,
                     event.common.timestamp};
     break;
   case SDL_EVENT_FINGER_DOWN:
   case SDL_EVENT_FINGER_MOTION:
   case SDL_EVENT_FINGER_UP:
   case SDL_EVENT_FINGER_CANCELED:
-    if (event.tfinger.windowID != windowId ||
-        !SDL_ConvertEventToRenderCoordinates(renderer.handle(), &converted)) {
+    if (event.tfinger.windowID != windowId) {
       return false;
     }
     pointerEvent = {{Source::Touch, DeviceId{event.tfinger.touchID},
@@ -50,14 +47,28 @@ bool PointerInput::processEvent(const SDL_Event &event,
                     : event.type == SDL_EVENT_FINGER_MOTION   ? Phase::Move
                     : event.type == SDL_EVENT_FINGER_CANCELED ? Phase::Cancel
                                                               : Phase::Up,
-                    converted.tfinger.x,
-                    converted.tfinger.y,
+                    event.tfinger.x,
+                    event.tfinger.y,
                     event.common.timestamp};
     break;
   default:
     return false;
   }
 
+  const auto size = platform::windowMetrics(renderer.window());
+  const auto viewport = renderer.viewport();
+  if (!size || !viewport.valid())
+    return false;
+  if (pointerEvent.id.source == Source::Touch) {
+    const auto point = size->touchToWindow(pointerEvent.x, pointerEvent.y);
+    pointerEvent.x = point.x;
+    pointerEvent.y = point.y;
+  }
+  // Leave positions outside the letterbox unclamped for drag and release.
+  const auto pixel = size->toPixels(pointerEvent.x, pointerEvent.y);
+  const auto logical = viewport.toLogical({pixel.x, pixel.y});
+  pointerEvent.x = logical.x;
+  pointerEvent.y = logical.y;
   return push(pointerEvent);
 }
 } // namespace dnx

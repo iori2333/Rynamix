@@ -1,6 +1,7 @@
 #include "dnx/interface.h"
 #include "dnx/app.h"
 #include "dnx/platform.h"
+#include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
@@ -20,13 +21,10 @@ void Interface::useFonts(const GameplayTheme &theme) {
   }
   auto &io = ImGui::GetIO();
   const auto load = [](const ResourceId &file, render::FontView fallback = {}) {
-    auto stream = resources().open(file);
-    const auto size = SDL_GetIOSize(stream.get());
-    if (size < 1 || size > 64 * 1024 * 1024)
-      throw std::invalid_argument("invalid font size");
-    auto data = std::make_shared<ResourceBytes>(static_cast<std::size_t>(size));
-    if (SDL_ReadIO(stream.get(), data->data(), data->size()) != data->size())
-      throw std::runtime_error(SDL_GetError());
+    auto data = std::make_shared<ResourceBytes>(
+        resources().read(file, 64 * 1024 * 1024));
+    if (data->empty())
+      throw std::invalid_argument("Empty font");
     return LoadedFont{data, render::Font::load(data, ui::type::body, fallback)};
   };
   auto text = theme.load("fonts.text",
@@ -107,9 +105,9 @@ void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
   style.Colors[ImGuiCol_Separator] = {.15f, .22f, .27f, 1};
   style.Colors[ImGuiCol_Border] = {.13f, .21f, .26f, 1};
   baseStyle_ = style;
-  ImGui_ImplSDL3_InitForSDLRenderer(renderer.window(),
-                                    renderer.handle());
-  ImGui_ImplSDLRenderer3_Init(renderer.handle());
+  auto *native = render::sdl3::renderer(renderer.device());
+  ImGui_ImplSDL3_InitForSDLRenderer(renderer.window(), native);
+  ImGui_ImplSDLRenderer3_Init(native);
   ui::loadIcons(renderer);
 }
 void Interface::shutdown() {
@@ -226,12 +224,11 @@ bool Interface::navigationContains(float x, float y) const {
 void Interface::endFrame(Renderer &renderer) {
   touch_.endFrame();
   ImGui::Render();
-  SDL_SetRenderLogicalPresentation(renderer.handle(), 0, 0,
+  auto *native = render::sdl3::renderer(renderer.device());
+  SDL_SetRenderLogicalPresentation(native, 0, 0,
                                    SDL_LOGICAL_PRESENTATION_DISABLED);
-  ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),
-                                        renderer.handle());
-  SDL_SetRenderLogicalPresentation(renderer.handle(), canvas::width,
-                                   canvas::height,
+  ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), native);
+  SDL_SetRenderLogicalPresentation(native, canvas::width, canvas::height,
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 } // namespace dnx

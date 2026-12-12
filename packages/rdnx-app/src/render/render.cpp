@@ -26,9 +26,6 @@ std::vector<std::string> Renderer::availableDrivers() {
 std::string Renderer::driverName() const {
   return device_ ? device_->driverName() : std::string{};
 }
-SDL_Renderer *Renderer::handle() const {
-  return device_ ? render::sdl3::renderer(*device_) : nullptr;
-}
 void Renderer::shutdown() {
   cache_.clear();
   device_.reset();

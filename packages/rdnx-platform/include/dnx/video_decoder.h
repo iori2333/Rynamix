@@ -1,21 +1,21 @@
 #pragma once
 
-#include <SDL3/SDL.h>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <limits>
 #include <memory>
-#include <optional>
-#include <utility>
-#include <vector>
 
 namespace dnx::platform {
+enum class VideoFormat { Unknown, NV12, P010 };
+
 // The decoder writes directly into storage provided by the caller.
 struct VideoFrame {
   double seconds = 0;
   int pitch = 0;
   std::size_t uvOffset = 0;
-  virtual Uint8 *mapPixels(int width, int height, int stride,
-                           SDL_PixelFormat format) = 0;
+  virtual std::uint8_t *mapPixels(int width, int height, int stride,
+                                  VideoFormat format) = 0;
   virtual void unmapPixels() = 0;
 
 protected:

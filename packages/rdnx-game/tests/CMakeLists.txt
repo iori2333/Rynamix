@@ -1,3 +1,7 @@
+rdnx_test(rdnx-test-hit-effects component/hit_effects.cpp rdnx-game rdnx_hit_effects render smoke)
+rdnx_test(rdnx-test-note-renderer component/note_renderer.cpp rdnx-game rdnx_note_renderer render smoke)
+rdnx_test(rdnx-test-field-renderer component/field_renderer.cpp rdnx-game rdnx_field_renderer render smoke)
+rdnx_test(rdnx-test-manual-judgment unit/manual_judgment.cpp rdnx-game rdnx_manual_judgment judgment smoke)
 rdnx_test(rdnx-test-judgments unit/judgment.cpp rdnx-game viewer_judgments judgment smoke)
 rdnx_test(rdnx-test-chart-rules unit/chart_rules.cpp rdnx-game rdnx_chart_rules judgment smoke)
 rdnx_test(rdnx-test-playfield component/playfield.cpp rdnx-game rdnx_playfield render smoke)

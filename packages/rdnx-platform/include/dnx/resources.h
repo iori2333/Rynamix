@@ -1,9 +1,12 @@
 #pragma once
-#include <SDL3/SDL.h>
 #include <compare>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <ios>
+#include <limits>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,10 +32,24 @@ public:
 private:
   std::string path_;
 };
-struct CloseResourceStream {
-  void operator()(SDL_IOStream *stream) const { SDL_CloseIO(stream); }
+class ResourceStream {
+public:
+  ~ResourceStream();
+  ResourceStream(ResourceStream &&) noexcept;
+  ResourceStream &operator=(ResourceStream &&) noexcept;
+  std::size_t size() const;
+  std::size_t tell() const;
+  void seek(std::int64_t offset,
+            std::ios_base::seekdir origin = std::ios_base::beg);
+  // Short reads indicate EOF. IO errors throw.
+  std::size_t read(std::span<std::byte> buffer);
+
+private:
+  friend class Vfs;
+  explicit ResourceStream(const ResourceId &id);
+  struct Impl;
+  std::unique_ptr<Impl> impl_;
 };
-using ResourceStream = std::unique_ptr<SDL_IOStream, CloseResourceStream>;
 using ResourceBytes = std::vector<std::uint8_t>;
 
 class Vfs {
@@ -46,7 +63,9 @@ public:
   void mountArchive(std::string_view source, const ResourceId &point = {});
   ResourceStream open(const ResourceId &id);
   bool exists(const ResourceId &id);
-  ResourceBytes read(const ResourceId &id);
+  ResourceBytes
+  read(const ResourceId &id,
+       std::size_t limit = std::numeric_limits<std::size_t>::max());
 
 private:
   friend Vfs &resources();

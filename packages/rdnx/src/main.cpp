@@ -178,8 +178,8 @@ int main(int argc, char **argv) try {
   }
 
   if (opt.windowSize) {
-    SDL_SetWindowSize(SDL_GetRenderWindow(app.state().render.handle()),
-                      opt.windowSize->first, opt.windowSize->second);
+    SDL_SetWindowSize(app.state().render.window(), opt.windowSize->first,
+                      opt.windowSize->second);
   }
   auto &gameOptions = app.state().settings.gameOptions;
   if (opt.bleed) {

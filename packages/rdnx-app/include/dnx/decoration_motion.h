@@ -1,8 +1,9 @@
 #pragma once
 
+#include "dnx/game/input.h"
 #include "dnx/game/note_geometry.h"
-#include "dnx/input.h"
 #include <array>
+#include <cstdint>
 #include <optional>
 
 namespace dnx {
@@ -12,7 +13,7 @@ public:
   explicit DecorationMotion(Point origin, Point topLeft = {},
                             Point bottomRight = {canvas::width,
                                                  canvas::height});
-  bool process(const PointerInput::Event &event, bool canGrab);
+  bool process(const PointerFrame::Event &event, bool canGrab);
   void update(double seconds);
   void stop();
   Point origin() const { return origin_; }
@@ -22,19 +23,19 @@ public:
 private:
   struct Sample {
     Point velocity{};
-    Uint64 time = 0;
+    std::uint64_t time = 0;
   };
-  void drag(const PointerInput::Event &event);
+  void drag(const PointerFrame::Event &event);
 
   Point origin_;
   Point minimum_;
   Point maximum_;
   Point velocity_{};
   Point pointer_{};
-  std::optional<PointerInput::Id> grabbed_;
+  std::optional<PointerFrame::Id> grabbed_;
   std::array<Sample, 3> samples_{};
   std::size_t nextSample_ = 0;
-  Uint64 sampleTime_ = 0;
+  std::uint64_t sampleTime_ = 0;
   bool moving_ = false;
   bool collision_ = false;
 };

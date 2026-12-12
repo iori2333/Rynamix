@@ -15,7 +15,7 @@ public:
   void enter();
   void leave();
   void update(double dt);
-  bool processInput(const PointerInput::Event &event);
+  bool processInput(const PointerFrame::Event &event);
   void stopMotion() { motion_.stop(); }
   void draw(App &app, float characterRate);
 

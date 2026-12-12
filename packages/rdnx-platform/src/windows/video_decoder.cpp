@@ -145,7 +145,7 @@ public:
       check(device_->CreateTexture2D(&desc, nullptr, &staging_),
             "Create video readback texture");
     }
-    const auto bytesPerSample = pixelFormat_ == SDL_PIXELFORMAT_P010 ? 2 : 1;
+    const auto bytesPerSample = pixelFormat_ == VideoFormat::P010 ? 2 : 1;
     const auto lumaBytes = width_ * bytesPerSample;
     const auto pitch = ((width_ + 1) / 2) * 2 * bytesPerSample;
     auto *pixels = frame.mapPixels(width_, height_, pitch, pixelFormat_);
@@ -158,9 +158,9 @@ public:
       frame.unmapPixels();
       check(status, "Read decoded video frame");
     }
-    const auto *data = static_cast<const Uint8 *>(mapped.pData);
-    const auto copy = [&](Uint8 *destination, const Uint8 *source, UINT rows,
-                          UINT bytes) {
+    const auto *data = static_cast<const std::uint8_t *>(mapped.pData);
+    const auto copy = [&](std::uint8_t *destination, const std::uint8_t *source,
+                          UINT rows, UINT bytes) {
       for (UINT row = 0; row < rows; ++row) {
         std::memcpy(destination + row * frame.pitch,
                     source + row * mapped.RowPitch, bytes);
@@ -202,10 +202,10 @@ private:
     check(actual->GetGUID(MF_MT_SUBTYPE, &type),
           "Read the decoded pixel format");
     if (type == MFVideoFormat_P010) {
-      pixelFormat_ = SDL_PIXELFORMAT_P010;
+      pixelFormat_ = VideoFormat::P010;
       surfaceFormat_ = DXGI_FORMAT_P010;
     } else if (type == MFVideoFormat_NV12) {
-      pixelFormat_ = SDL_PIXELFORMAT_NV12;
+      pixelFormat_ = VideoFormat::NV12;
       surfaceFormat_ = DXGI_FORMAT_NV12;
     } else {
       throw std::runtime_error("Unsupported Windows BGA output pixel format");
@@ -225,7 +225,7 @@ private:
   ComPtr<ID3D11Texture2D> staging_;
   LONGLONG firstTimestamp_ = 0, durationTicks_ = 0;
   UINT32 width_ = 0, height_ = 0, surfaceHeight_ = 0;
-  SDL_PixelFormat pixelFormat_ = SDL_PIXELFORMAT_UNKNOWN;
+  VideoFormat pixelFormat_ = VideoFormat::Unknown;
   DXGI_FORMAT surfaceFormat_ = DXGI_FORMAT_UNKNOWN;
 };
 } // namespace

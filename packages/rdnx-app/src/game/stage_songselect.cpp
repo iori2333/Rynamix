@@ -1,10 +1,12 @@
 #include "dnx/stage_songselect.h"
 #include "dnx/app.h"
 #include "dnx/music_package.h"
+#include "dnx/platform.h"
 #include "dnx/print.h"
 #include "dnx/scene_transition.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
+#include "dnx/window.h"
 #include <array>
 #include <cstdint>
 
@@ -171,7 +173,7 @@ void SongSelectStage::drawDecoration(AppState &st, float characterRate) {
   draw.PopClipRect();
 }
 
-bool SongSelectStage::processDecorationInput(const PointerInput::Event &event,
+bool SongSelectStage::processDecorationInput(const PointerFrame::Event &event,
                                              bool canGrab) {
   return decorationMotion_.process(event, canGrab && !decoration_.empty());
 }
@@ -804,14 +806,17 @@ void selectUi::drawScoreCard(AppState &st, float footerY, float playHeight,
   const float centerY = position.y + size.y / 2;
   auto &renderer = st.render;
   badge.load(renderer, st.theme(), result.grade);
-  Point center;
-  float right;
-  if (SDL_RenderCoordinatesFromWindow(renderer.handle(),
-                                      position.x + badgeSize / 2, centerY,
-                                      &center.x, &center.y) &&
-      SDL_RenderCoordinatesFromWindow(renderer.handle(), position.x + badgeSize,
-                                      centerY, &right, nullptr)) {
-    badge.draw(renderer, center, 2 * (right - center.x), elapsed);
+  const auto viewport = renderer.viewport();
+  if (const auto window = platform::windowMetrics(renderer.window());
+      window && viewport.valid()) {
+    const auto logicalAt = [&](float x) {
+      const auto pixel = window->toPixels(x, centerY);
+      return viewport.toLogical({pixel.x, pixel.y});
+    };
+    const auto center = logicalAt(position.x + badgeSize / 2);
+    const auto right = logicalAt(position.x + badgeSize);
+    badge.draw(renderer, {center.x, center.y}, 2 * (right.x - center.x),
+               elapsed);
   }
   const auto color = badge.textColor();
   const auto score = std::format("{:07d}", result.score);
@@ -877,14 +882,12 @@ bool selectUi::beginReplayMenu(ImVec2 anchor) {
 }
 
 bool selectUi::replayEntry(const ReplaySummary &replay, Texts tr) {
-  SDL_DateTime date{};
-  const auto when =
-      SDL_TimeToDateTime(replay.playedAt * static_cast<SDL_Time>(SDL_NS_PER_MS),
-                         &date, true)
-          ? std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", date.year,
-                        date.month, date.day, date.hour, date.minute,
-                        date.second)
-          : std::string(tr(TextId::UnknownTime));
+  const auto date =
+      platform::localTime(std::chrono::milliseconds(replay.playedAt));
+  const auto when = date ? std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+                                       date->year, date->month, date->day,
+                                       date->hour, date->minute, date->second)
+                         : std::string(tr(TextId::UnknownTime));
   const auto label =
       std::format("{}   {:07d}\n{}", std::to_underlying(replay.result.grade),
                   replay.result.score, when);

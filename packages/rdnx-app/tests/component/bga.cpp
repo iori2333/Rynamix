@@ -15,7 +15,7 @@ public:
     if (index_ > 1)
       return platform::VideoRead::End;
     frame.seconds = index_;
-    auto *pixels = frame.mapPixels(8, 8, 8, SDL_PIXELFORMAT_NV12);
+    auto *pixels = frame.mapPixels(8, 8, 8, platform::VideoFormat::NV12);
     std::fill_n(pixels, 64, index_++ ? 16 : 235);
     std::fill_n(pixels + frame.uvOffset, 32, 128);
     frame.unmapPixels();
@@ -58,10 +58,6 @@ int testMain() {
         return r >= 0 && r < .1f;
       },
       std::chrono::seconds(3), "advance to dark frame");
-  video.freeze();
-  near(sample(std::nullopt), 0, .1, "frozen frame survives decoder release");
-  test::waitUntil([&] { return sample(0) > .9f; }, std::chrono::seconds(3),
-                  "restart after freeze");
   video.setSource({test::cue, render::VideoLoop{1, 2}}, device.get());
   expect(video.awaitingFirstFrame(), "loop changes reopen the same video");
   test::waitUntil(

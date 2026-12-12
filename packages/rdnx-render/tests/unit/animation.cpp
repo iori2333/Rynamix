@@ -76,6 +76,12 @@ int testMain() {
            "reject invalid, interpolated or randomized image indices");
   }
   ParticleProfile profile;
+  profile.burst = 3;
+  profile.emission = 4;
+  profile.scaleWithWidth = true;
+  expect(profile.burstCount(1e10f) == 4096 &&
+             profile.emissionRate(1e10f) == 4096,
+         "particle limits apply after multiplying by width");
   const auto constant = [](float value) {
     Curve curve;
     curve.constant = value;

@@ -1,4 +1,5 @@
 #include "dnx/app.h"
+#include "dnx/platform.h"
 #include "dnx/print.h"
 #include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
@@ -297,7 +298,8 @@ void App::drawRankSelect() {
     if (score) {
       selectUi::drawScoreCard(
           state_, footerY, playHeight, footer.replayX - ui::unit(18), *score,
-          tr, JudgeMode::Default, rankReplayGrade_, SDL_GetTicks() / 1000.0);
+          tr, JudgeMode::Default, rankReplayGrade_,
+          std::chrono::duration<double>(platform::ticks()).count());
     }
   }
   const bool play =
