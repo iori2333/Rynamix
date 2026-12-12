@@ -31,8 +31,6 @@ struct GameOptions {
   BackgroundDisplay backgroundDisplay = BackgroundDisplay::Bga;
   AutoPlayOptions autoplay;
   JudgeMode judgeMode = JudgeMode::Default;
-  bool preferClosestTapInLane = true;
-  bool preferBottomInOverlap = false;
 };
 void to_json(nlohmann::json &data, const GameOptions &options);
 void from_json(const nlohmann::json &data, GameOptions &options);

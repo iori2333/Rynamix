@@ -52,9 +52,7 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
       {"accel", options.accel},
       {"backgroundDisplay", backgroundDisplayValue(options.backgroundDisplay)},
       {"autoMode", autoModeValue(options.autoplay.mode)},
-      {"judgeMode", options.judgeMode},
-      {"preferClosestTapInLane", options.preferClosestTapInLane},
-      {"preferBottomInOverlap", options.preferBottomInOverlap}};
+      {"judgeMode", options.judgeMode}};
 }
 void from_json(const nlohmann::json &data, GameOptions &options) {
   data.at("bleed").get_to(options.bleed);
@@ -67,11 +65,5 @@ void from_json(const nlohmann::json &data, GameOptions &options) {
   options.autoplay.mode =
       parseAutoMode(data.value("autoMode", std::string("off")));
   options.judgeMode = data.value("judgeMode", JudgeMode::Default);
-  options.preferClosestTapInLane = data.value("preferClosestTapInLane", true);
-  options.preferBottomInOverlap =
-      data.contains("preferBottomInOverlap")
-          ? data.at("preferBottomInOverlap").get<bool>()
-          : data.contains("preferClosestNote") &&
-                !data.at("preferClosestNote").get<bool>();
 }
 } // namespace dnx

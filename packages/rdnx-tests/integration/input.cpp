@@ -124,7 +124,6 @@ int testMain(int, char **) {
   app.runFor(0);
 
   auto &options = app.state().settings.gameOptions;
-  expect(!options.preferBottomInOverlap, "bottom priority defaults to off");
   options.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadSelectedChart(), "manual chart loads");
   auto &inputChart = app.state().chart;
@@ -201,50 +200,52 @@ int testMain(int, char **) {
                  dnx::Judgment::Perfect,
          "manual input preserves both pending side Auto judgments");
 
+  auto tapAt = [&](double bars) {
+    state.nowBars = bars;
+    manualTap.common.timestamp = SDL_GetTicksNS();
+    manualRelease.common.timestamp = manualTap.common.timestamp;
+    expect(SDL_PushEvent(&manualTap) && SDL_PushEvent(&manualRelease),
+           "queue a repeated Tap");
+    app.runFor(0);
+  };
   const float tapInterval = (state.windows.perfect + state.windows.good) / 2;
   state.chart.notes = {
       {dnx::NoteId{1}, dnx::NoteType::Tap, 1, 2, 1},
-      {dnx::NoteId{2}, dnx::NoteType::Tap, 1 + tapInterval, 2, 1},
-      {dnx::NoteId{3}, dnx::NoteType::Tap, 1 + 2 * tapInterval, 2, 1},
-      {dnx::NoteId{4}, dnx::NoteType::Tap, 1 + 3 * tapInterval, 2, 1}};
+      {dnx::NoteId{2}, dnx::NoteType::Tap, 1 + tapInterval, 2, 1}};
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(1);
   state.playing = true;
-  for (std::size_t i = 1; i < state.chart.notes.size(); ++i) {
-    state.nowBars = state.chart.notes[i].time;
-    manualTap.common.timestamp = SDL_GetTicksNS();
-    manualRelease.common.timestamp = manualTap.common.timestamp;
-    SDL_PushEvent(&manualTap);
-    SDL_PushEvent(&manualRelease);
-    app.runFor(0);
-    const auto taps = run.track(dnx::NoteSide::Center);
-    expect(taps[i].result == dnx::Judgment::Perfect,
-           "a missed repeated Tap cannot capture a later on-time press");
-    if (i == 1) {
-      expect(!taps.front().result,
-             "the earlier Tap stays pending until expiry");
-    }
-    if (i + 1 < taps.size()) {
-      expect(!taps[i + 1].result,
-             "the press leaves the next timestamp available");
-    }
-  }
-  expect(run.track(dnx::NoteSide::Center).front().result == dnx::Judgment::Miss,
-         "the skipped Tap expires through the normal miss window");
-
-  options.preferClosestTapInLane = false;
-  app.setStage(dnx::Stage::Gameplay);
-  app.seekBars(1 + (state.windows.perfect + tapInterval) / 2);
-  state.playing = true;
-  manualTap.common.timestamp = SDL_GetTicksNS();
-  manualRelease.common.timestamp = manualTap.common.timestamp;
-  SDL_PushEvent(&manualTap);
-  SDL_PushEvent(&manualRelease);
-  app.runFor(0);
+  tapAt(1 + (state.windows.perfect + tapInterval) / 2);
   const auto orderedTaps = run.track(dnx::NoteSide::Center);
   expect(orderedTaps[0].result == dnx::Judgment::Good && !orderedTaps[1].result,
-         "turning off Tap priority allows the older Tap to take the press");
-  options.preferClosestTapInLane = true;
+         "an older playable Tap takes priority over a closer Tap");
+  tapAt(1 + tapInterval);
+  expect(orderedTaps[1].result == dnx::Judgment::Perfect,
+         "a second press hits the next Tap after recovering the older one");
+
+  const float earlyMiss = (state.windows.good + state.windows.miss) / 2;
+  state.chart.notes = {
+      {dnx::NoteId{1}, dnx::NoteType::Tap, 1, 2, 1},
+      {dnx::NoteId{2}, dnx::NoteType::Tap, 1 + earlyMiss, 2, 1},
+      {dnx::NoteId{3}, dnx::NoteType::Tap, 1 + earlyMiss, 2.1f, 1},
+      {dnx::NoteId{4}, dnx::NoteType::Tap, 1 + 2 * earlyMiss, 2, 1}};
+  app.setStage(dnx::Stage::Gameplay);
+  app.seekBars(1 - earlyMiss);
+  state.playing = true;
+  tapAt(1 - earlyMiss);
+  const auto drift = run.track(dnx::NoteSide::Center);
+  expect(drift[0].result == dnx::Judgment::Miss && drift[0].time < 1,
+         "an unambiguous early Tap still records a Miss immediately");
+  tapAt(1);
+  expect(!drift[1].result && !drift[2].result,
+         "an on-time press at the missed Tap cannot consume the next group");
+  tapAt(1 + earlyMiss);
+  expect(drift[1].result == dnx::Judgment::Perfect &&
+             drift[2].result == dnx::Judgment::Perfect && !drift[3].result,
+         "the next press still hits both same-time Taps without drifting");
+  tapAt(1 + 2 * earlyMiss);
+  expect(drift[3].result == dnx::Judgment::Perfect,
+         "the following group is still playable");
 
   state.settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
   state.chart.notes.clear();
@@ -317,19 +318,11 @@ int testMain(int, char **) {
   auto bottomResult = [&] { return run.track(NoteSide::Center)[0].result; };
   auto padResult = [&] { return run.track(NoteSide::Right)[0].result; };
 
-  options.preferBottomInOverlap = true;
-  startOverlap(1.02f, 1, .99);
-  press(10, overlapY, SDL_GetTicksNS());
-  app.runFor(0);
-  expect(bottomResult() == Judgment::Perfect && !padResult(),
-         "bottom priority preserves the original bottom-first rule");
-
-  options.preferBottomInOverlap = false;
   startOverlap(1.02f, 1, .99);
   press(10, overlapY, SDL_GetTicksNS());
   app.runFor(0);
   expect(!bottomResult() && padResult() == Judgment::Perfect,
-         "the closer Pad wins despite the original bottom-first order");
+         "the closer Pad wins in the overlap region");
 
   startOverlap(1, .98f, 1.01);
   press(10, overlapY, SDL_GetTicksNS());
@@ -370,28 +363,14 @@ int testMain(int, char **) {
     press(10, overlapY, now - 4 * SDL_NS_PER_MS);
     app.runFor(0);
   };
-  for (bool preferBottom : {false, true}) {
-    options.preferBottomInOverlap = preferBottom;
-    startOverlap(1, 1.015625f, .99);
-    pressBothInFrame();
-    expect(
-        bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
-        "distinct event timestamps keep both early hits across overlap rules");
-  }
-
-  options.preferBottomInOverlap = true;
-  startOverlap(1, 1.015625f, 1.02);
-  const auto earlier = SDL_GetTicksNS() - 26 * SDL_NS_PER_MS;
-  press(11, -420, earlier);
-  press(10, overlapY, earlier);
-  app.runFor(0);
+  startOverlap(1, 1.015625f, .99);
+  pressBothInFrame();
   expect(
-      bottomResult() == Judgment::Perfect && !padResult(),
-      "same-time early presses share the limit even in a later render frame");
+      bottomResult() == Judgment::Perfect && padResult() == Judgment::Perfect,
+      "distinct event timestamps keep both early hits in the overlap region");
 
   // Sakura Fubuki MEGA right-hand three-Hold pattern. The same positions
   // recur two sixteenth-note steps later, inside the Default Miss window.
-  options.preferBottomInOverlap = false;
   state.chart.leftRegion = state.chart.rightRegion = dnx::RegionType::None;
   state.chart.notesRight.clear();
   state.chart.barPerMin = 43.75;
@@ -482,6 +461,57 @@ int testMain(int, char **) {
            "a direct Hold press keeps its scope when it also grazes the "
            "preceding Hold");
   }
+
+  manualTap.tfinger.x = .5f;
+  manualTap.tfinger.y = 940.f / 1080;
+  manualRelease = manualTap;
+  manualRelease.type = SDL_EVENT_FINGER_UP;
+  // A tap to hit an isolated Chain must stay in the Chain's group.
+  const float afterChain = 1 + (state.windows.good + state.windows.miss) / 2;
+  state.chart.notes = {{dnx::NoteId{40}, NoteType::Chain, 1, 2, 1},
+                       {dnx::NoteId{41}, NoteType::Tap, afterChain, 2, 1}};
+  for (bool slide : {false, true}) {
+    app.setStage(dnx::Stage::Gameplay);
+    app.seekBars(.995);
+    state.playing = true;
+    auto event =
+        fingerEvent(SDL_EVENT_FINGER_DOWN, slide ? .2f : .5f, 940.f / 1080);
+    event.tfinger.windowID = windowId(app);
+    event.tfinger.fingerID = 30;
+    event.common.timestamp = SDL_GetTicksNS();
+    expect(SDL_PushEvent(&event), "queue Chain press");
+    if (slide) {
+      event.type = SDL_EVENT_FINGER_MOTION;
+      event.tfinger.x = .5f;
+      expect(SDL_PushEvent(&event), "queue Chain slide");
+    }
+    event.type = SDL_EVENT_FINGER_UP;
+    expect(SDL_PushEvent(&event), "release Chain finger");
+    app.runFor(0);
+    const auto chain = run.track(NoteSide::Center);
+    expect(chain[0].result == Judgment::Perfect && !chain[1].result,
+           "hitting a Chain does not prematurely Miss a later Tap");
+    tapAt(afterChain);
+    expect(chain[1].result == Judgment::Perfect,
+           "the following Tap still hits when pressed on time");
+  }
+
+  state.chart.notes = {
+      {dnx::NoteId{40}, NoteType::Chain, 1, 2, 1},
+      {dnx::NoteId{41}, NoteType::Tap, 1, 2, 1},
+      {dnx::NoteId{42}, NoteType::Hold, 1, 2, 1, dnx::NoteId{43}},
+      {dnx::NoteId{43}, NoteType::Sub, 1.25f, 2, 1},
+      {dnx::NoteId{44}, NoteType::Tap, afterChain, 2, 1}};
+  app.setStage(dnx::Stage::Gameplay);
+  app.seekBars(.995);
+  state.playing = true;
+  tapAt(.995);
+  const auto stackedHeads = run.track(NoteSide::Center);
+  expect(stackedHeads[0].result == Judgment::Perfect &&
+             stackedHeads[1].result == Judgment::Perfect &&
+             stackedHeads[2].result == Judgment::Perfect &&
+             !stackedHeads[4].result,
+         "one press hits a same-time Chain, Tap and Hold head only");
 
   app.shutdown();
   std::println("pointer input conversion and touch deduplication passed");

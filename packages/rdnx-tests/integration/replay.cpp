@@ -181,7 +181,6 @@ int testMain(int, char **) {
   settings.librarySelection.songKey = songKey;
   settings.librarySelection.chartId = "replay-map";
   settings.gameOptions.autoplay.mode = AutoMode::Off;
-  settings.gameOptions.preferBottomInOverlap = false;
   settings.gameOptions.judgeMode = JudgeMode::Fixed;
   settings.save(settingsPath);
 
@@ -211,8 +210,8 @@ int testMain(int, char **) {
   expect(!app.judgments().track(NoteSide::Center)[0].result &&
              app.judgments().track(NoteSide::Right)[0].result ==
                  Judgment::Perfect,
-         "the saved timing option gives the first overlap press to the Pad");
-  app.state().nowBars = .29;
+         "the closer Pad receives the first overlap press");
+  app.state().nowBars = .345;
   const auto bottomTime = SDL_GetTicksNS();
   touch(app, SDL_EVENT_FINGER_DOWN, 1, .84f, .85f, bottomTime);
   touch(app, SDL_EVENT_FINGER_UP, 1, .84f, .85f, bottomTime);
@@ -244,7 +243,6 @@ int testMain(int, char **) {
          "manual results persist the score, play time and touch state");
 
   app.setStage(dnx::Stage::SongSelect);
-  app.state().settings.gameOptions.preferBottomInOverlap = true;
   app.state().settings.gameOptions.judgeMode = JudgeMode::Strict;
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   expect(app.startReplay(records.front().id),
