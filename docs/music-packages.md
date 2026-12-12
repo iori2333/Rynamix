@@ -54,7 +54,7 @@ example.music-pack.zip
 }
 ```
 
-`defaultOrder` 可省略，排序时使用默认的最大值，同值按歌曲 ID、包 ID 排序。曲名、作者和时长排序初次选择时采用升序，时长取第一张谱面对应的完整音频时长。
+`charts` 必须是非空数组，每项对应一张谱面。`defaultOrder` 可省略，排序时使用默认的最大值，同值按歌曲 ID、包 ID 排序。曲名、作者和时长排序初次选择时采用升序，时长取第一张谱面对应的完整音频时长。
 
 媒体路径相对于歌曲目录。封面支持 PNG、JPEG 和 WebP。时长以秒计。字段 `cover`、`audio`、`preview`、`bpm`、`duration` 和可选的 `bga` 各自支持单值或数组。单值与单元素数组由全难度共享，多元素数组须与 `charts` 等长，按相同下标选择。不同难度使用不同时长的音轨时，`audio` 和 `duration` 均可按谱面顺序提供。
 
@@ -113,7 +113,7 @@ example.music-pack.zip
 
 加载完当前可用的内置包与外部包后，再按 ID 解析段位引用。缺少包、歌曲或指定谱面时，保留段位的展示信息并标为不可开始，同时指出缺失的关卡及引用。段位顺序和关卡顺序独立，游玩依照 `stages` 的数组顺序。
 
-向后兼容的扩展可增加可选字段。旧读取器可忽略未知的展示字段。改变游玩行为且必须理解的扩展采用新的 `schemaVersion`，读取器遇到不支持的版本时将该段位标为不可开始。此节描述数据格式与预期加载行为。
+加载器只接受 `schemaVersion` 为 1 的段位。版本不符或段位 ID 与清单不一致时，加载器跳过该段位并记录错误。
 
 ### 段位奖励
 
@@ -136,7 +136,7 @@ Wave Test 的 12 个段位各有四档称号，通关、A、S、X 分别对应�
 
 ## 谱面 JSON
 
-谱面含歌曲与谱面标识 `song`、`songId`、`mapId`，难度 `difficulty`、`level`，时间 `barPerMin`、`timeOffset`，侧轨类型 `leftRegion`、`rightRegion`，以及三组 `notes`、`notesLeft`、`notesRight`。难度名使用大写，如 `NORMAL` 或 `MEGA`。`BASIC` 与 `CASUAL` 表示 Casual 并归入同一个难度。
+谱面含歌曲与谱面标识 `song`、`songId`、`mapId`，难度 `difficulty`、`level`，时间 `barPerMin`、`timeOffset`，侧轨类型 `leftRegion`、`rightRegion`，以及三组音符数组 `notes`、`notesLeft`、`notesRight`。没有音符的轨道使用 `[]`。难度名使用大写，如 `NORMAL` 或 `MEGA`。`BASIC` 与 `CASUAL` 表示 Casual 并归入同一个难度。
 
 | 字段 | 语义 |
 | --- | --- |

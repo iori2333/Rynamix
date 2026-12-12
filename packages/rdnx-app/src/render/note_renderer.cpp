@@ -53,23 +53,23 @@ void sprite(Renderer &renderer, const Texture &texture, Point origin,
 void NoteRenderer::load(Renderer &renderer, const GameplayTheme &theme,
                         bool chordCue) {
   const auto strip = [&](std::string_view key) {
-    auto [left, body, right] = theme.group<3>(renderer, key);
+    auto [left, body, right] = theme.group<3>(renderer, key, {"left", "body", "right"});
     return NoteStrip{std::move(left), std::move(body), std::move(right)};
   };
   if (!holdPattern_.valid()) {
-    holdPattern_ = theme.image(renderer, "notes.holdPattern");
-    tap_ = strip("notes.tap");
-    chain_ = strip("notes.chain");
-    chainEmblem_ = theme.image(renderer, "notes.chainEmblem");
-    holdHead_ = strip("notes.holdHead");
-    holdTail_ = strip("notes.holdTail");
-    holdRails_ = theme.group<2>(renderer, "notes.holdRails");
+    holdPattern_ = theme.image(renderer, "notes.hold.pattern");
+    tap_ = strip("notes.tap.normal");
+    chain_ = strip("notes.chain.normal");
+    chainEmblem_ = theme.image(renderer, "notes.chain.emblem");
+    holdHead_ = strip("notes.hold.head");
+    holdTail_ = strip("notes.hold.tail");
+    holdRails_ = theme.group<2>(renderer, "notes.hold.rails", {"left", "right"});
   }
   if (chordCue && !holdChordFill_.valid()) {
-    tapChord_ = strip("notes.tapChord");
-    holdChordHead_ = strip("notes.holdHeadChord");
-    holdChordRails_ = theme.group<2>(renderer, "notes.holdRailsChord");
-    holdChordFill_ = theme.image(renderer, "notes.holdChordFill");
+    tapChord_ = strip("notes.tap.chord");
+    holdChordHead_ = strip("notes.hold.headChord");
+    holdChordRails_ = theme.group<2>(renderer, "notes.hold.railsChord", {"left", "right"});
+    holdChordFill_ = theme.image(renderer, "notes.hold.chordFill");
   }
 }
 void NoteRenderer::prepareMeasureGuides(const Chart &chart) {

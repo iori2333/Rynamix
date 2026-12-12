@@ -21,7 +21,6 @@ public:
   GameplayAction draw(AppState &state, double leadInRemaining);
   void restart(AppState &state);
   void seek(AppState &state, double bars);
-  void releaseEndingVideo() { ending_.releaseVideo(); }
   std::optional<Replay> takeReplay();
   bool finishing() const { return ending_.active(); }
   const JudgmentRun &judgments() const { return judgments_; }

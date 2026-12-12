@@ -42,6 +42,9 @@ std::string difficultyDisplayName(std::string_view name, Texts tr) {
 
 namespace {
 std::vector<Note> readNotes(const nlohmann::json &data) {
+  if (!data.is_array()) {
+    throw std::invalid_argument("Expected a chart note array");
+  }
   std::vector<Note> notes;
   notes.reserve(data.size());
   for (const auto &item : data) {
@@ -80,7 +83,8 @@ Library loadLibrary(const ResourceId &indexFile) {
     throw std::invalid_argument("Unsupported library format");
   }
   Library library{indexFile.parent(), {}, {}};
-  for (const auto &manifest : index.at("packages")) {
+  for (const auto &manifest :
+       index.at("packages").get_ref<const nlohmann::json::array_t &>()) {
     loadMusicPackage(library, ResourceId::fromUri(manifest.get<std::string>()),
                      true);
   }

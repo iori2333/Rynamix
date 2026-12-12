@@ -88,12 +88,11 @@ void to_json(nlohmann::json &data, const DecorationSelection &selection) {
   }
 }
 
-void from_json(const nlohmann::json &data, DecorationSelection &selection) {
+void from_json(const nlohmann::json &input, DecorationSelection &selection) {
+  nlohmann::json data = DecorationSelection{};
+  data.update(input);
   for (std::size_t i = 0; i < keys.size(); ++i) {
-    if (const auto value = data.find(keys[i]);
-        value != data.end() && value->is_string()) {
-      value->get_to(selection.paths[i]);
-    }
+    data.at(keys[i]).get_to(selection.paths[i]);
   }
 }
 

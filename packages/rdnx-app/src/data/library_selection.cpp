@@ -16,7 +16,9 @@ void to_json(nlohmann::json &data, const LibrarySelection &selection) {
           {"song", selection.songKey},
           {"chart", selection.chartId}};
 }
-void from_json(const nlohmann::json &data, LibrarySelection &selection) {
+void from_json(const nlohmann::json &input, LibrarySelection &selection) {
+  nlohmann::json data = LibrarySelection{};
+  data.update(input);
   const auto name = data.at("filter").get<std::string>();
   const auto filter = std::ranges::find(filterNames, name);
   if (filter == filterNames.end()) {

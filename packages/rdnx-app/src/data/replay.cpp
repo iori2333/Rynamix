@@ -122,6 +122,10 @@ void readPayload(ReplayData &result, const json &frames) {
   }
   result.frames.reserve(frames.size());
   for (const auto &value : frames) {
+    if (!value.is_array() || value.size() != 6 || !value.at(4).is_array() ||
+        !value.at(5).is_array()) {
+      throw std::runtime_error("Invalid replay frame");
+    }
     ReplayFrame frame;
     value.at(0).get_to(frame.bars);
     value.at(1).get_to(frame.dt);
@@ -132,6 +136,9 @@ void readPayload(ReplayData &result, const json &frames) {
       throw std::runtime_error("Invalid replay clock");
     }
     for (const auto &e : value.at(4)) {
+      if (!e.is_array() || e.size() != 7) {
+        throw std::runtime_error("Invalid replay event fields");
+      }
       const auto phase = e.at(3).get<int>();
       const auto x = e.at(4).get<float>(), y = e.at(5).get<float>();
       if (phase < 0 || phase > static_cast<int>(PointerInput::Phase::Cancel) ||
@@ -143,6 +150,9 @@ void readPayload(ReplayData &result, const json &frames) {
                               e.at(6).get<Uint64>()});
     }
     for (const auto &p : value.at(5)) {
+      if (!p.is_array() || p.size() != 5) {
+        throw std::runtime_error("Invalid replay pointer fields");
+      }
       const auto x = p.at(3).get<float>(), y = p.at(4).get<float>();
       if (!std::isfinite(x) || !std::isfinite(y)) {
         throw std::runtime_error("Invalid replay pointer position");

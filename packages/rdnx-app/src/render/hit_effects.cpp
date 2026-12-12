@@ -1,6 +1,5 @@
 #include "dnx/hit_effects.h"
 #include "dnx/gameplay_theme.h"
-#include "dnx/json.h"
 #include "dnx/resources.h"
 #include <algorithm>
 #include <cmath>
@@ -9,32 +8,41 @@
 
 namespace dnx {
 void HitEffects::load(Renderer &renderer, const GameplayTheme &theme) {
-  flashes_[0] = theme.image(renderer, "effects.perfect");
-  flashes_[1] = theme.image(renderer, "effects.good");
-  flashes_[2] = theme.image(renderer, "effects.miss");
-  mixerFlash_ = theme.image(renderer, "effects.mixer");
-  particle_ = theme.image(renderer, "effects.particle");
-  theme.load("animation.flash", [&](const ResourceId &file) {
-    const auto data = readJson(file);
-    duration_ = data.at("duration");
-    mixerDuration_ = data.at("mixerDuration");
-    endWidth_ = data.at("endWidth");
-    if (!(duration_ > 0 && duration_ <= 5 && mixerDuration_ > 0 &&
-          mixerDuration_ <= 5 && endWidth_ >= 0 && endWidth_ <= 5))
-      throw std::invalid_argument("invalid hit flash animation");
+  AnimationLoader loader(renderer);
+  const auto readFlash = [&](const ResourceId &file, bool mixer) {
+    const auto assets = loader.load(file);
+    Flash flash;
+    flash.clip = AnimationClip::read(assets.definition);
+    if (flash.clip.loops() || flash.clip.duration() > 5)
+      throw std::invalid_argument("invalid hit flash duration");
+    flash.clip.track("scaleX");
+    flash.clip.track("opacity");
+    if (mixer) {
+      flash.images.fill(assets.textures.at("mixer"));
+    } else {
+      flash.images = {assets.textures.at("perfect"), assets.textures.at("good"),
+                      assets.textures.at("miss")};
+    }
+    return flash;
+  };
+  flash_ = theme.load("animations.flash.normal", [&](const ResourceId &file) {
+    return readFlash(file, false);
   });
-  const auto loadPair = [](const ResourceId &file) {
-    const auto data = readJson(file);
-    auto piano = ParticleProfile::read(data);
+  mixerFlash_ =
+      theme.load("animations.flash.mixer",
+                 [&](const ResourceId &file) { return readFlash(file, true); });
+  const auto loadPair = [&](const ResourceId &file) {
+    const auto assets = loader.load(file);
+    auto piano = ParticleProfile::read(assets);
     auto pad = piano;
-    pad.readTransform(data.at("pad"));
+    pad.readTransform(assets.definition.at("pad"));
     return std::array{std::move(piano), std::move(pad)};
   };
-  perfect_ = theme.load("particles.perfect", loadPair);
-  good_ = theme.load("particles.good", loadPair);
-  hold_ = theme.load("particles.hold", loadPair);
-  mixer_ = theme.load("particles.mixer", [](const ResourceId &file) {
-    return ParticleProfile::read(readJson(file));
+  perfect_ = theme.load("animations.hit.perfect", loadPair);
+  good_ = theme.load("animations.hit.good", loadPair);
+  hold_ = theme.load("animations.hit.hold", loadPair);
+  mixer_ = theme.load("animations.hit.mixer", [&](const ResourceId &file) {
+    return ParticleProfile::read(loader.load(file));
   });
   hold_[0].position = hold_[1].position = {0, 0, -150};
   auto &q = hold_[1].quaternion;
@@ -57,7 +65,13 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
   const int particleStep = static_cast<int>(detail);
   const bool center = side == NoteSide::Center;
   const bool mixer = !center && region == RegionType::Mixer;
+  const auto &effect = mixer ? mixerFlash_ : flash_;
+  const auto &animation = effect.clip;
   const std::size_t profileIndex = center ? 0 : 1;
+  const auto profileFor = [&](Judgment result) -> const ParticleProfile & {
+    return mixer ? mixer_
+                 : (result == Judgment::Good ? good_ : perfect_)[profileIndex];
+  };
   const float pianoY = layout.pianoLine.center.y;
   const float sideX = layout.sideLine.center.x;
   // Only the most recent 10/6 events can contribute. Keep that small ordered
@@ -77,8 +91,11 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
         (mixer || (note.type == NoteType::Sub && state.time >= note.time))) {
       continue;
     }
-    const double lifetime = mixer ? mixerDuration_ : duration_;
     const double age = (now - state.time) * barTime / rate;
+    const double lifetime =
+        layer == HitEffectLayer::Flash   ? animation.duration()
+        : state.result == Judgment::Miss ? 0.
+                                         : profileFor(*state.result).maxLife;
     if (age >= 0 && age < lifetime) {
       auto end = active.begin() + activeCount;
       auto position = std::upper_bound(
@@ -102,20 +119,15 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const auto &note = notes[index];
     const auto result = *judgments[index].result;
     const bool miss = result == Judgment::Miss;
-    const bool good = result == Judgment::Good;
     const bool mixerHit = mixer && !miss;
-    const float lifetime =
-        static_cast<float>(mixerHit ? mixerDuration_ : duration_);
     const float age =
         static_cast<float>((now - judgments[index].time) * barTime / rate);
     const float start = noteStart(note, side, layout.pianoWidth());
     const float width = noteWidth(note, side, layout.pianoWidth());
     const float rootScale = mixer ? 1.f : width / 310.f;
-    const float t = age / lifetime;
-    const float shrink = mixer ? 1.f : std::lerp(1.f, endWidth_, t * t);
     if (layer == HitEffectLayer::Flash) {
       const auto grade = static_cast<std::size_t>(result);
-      const auto &image = mixerHit ? mixerFlash_ : flashes_[grade];
+      const auto &image = *effect.images[grade];
       const auto &flash = layout.hitFlash;
       Point origin =
           center ? Point{start + width / 2, pianoY + flash.pianoYOffsets[grade]}
@@ -125,22 +137,20 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
         origin = {sideX, mixerNoteCenter(note)};
       }
       Point size = mixerHit ? flash.mixerSize : flash.sizes[grade];
-      size.x *= rootScale * shrink;
+      size.x *= rootScale * animation.sample("scaleX", age);
       float rotation = center ? 0 : 90;
       if (side == NoteSide::Left) {
         origin.x = -origin.x;
         size.x = -size.x;
         rotation = -90;
       }
-      renderer.drawWorldTexture(image, origin, size,
-                                mixerHit ? flash.mixerPivot : Point{.5f, 0}, rotation,
-                                {1, 1, 1, 1 - t * t});
+      renderer.drawWorldTexture(
+          image, origin, size, mixerHit ? flash.mixerPivot : Point{.5f, 0},
+          rotation,
+          {1, 1, 1, std::clamp(animation.sample("opacity", age), 0.f, 1.f)});
       continue;
     }
-    if (miss) {
-      continue;
-    }
-    const auto &profile = mixer ? mixer_ : (good ? good_ : perfect_)[profileIndex];
+    const auto &profile = profileFor(result);
     const Point emitter = center
                               ? Point{start + width / 2, pianoY}
                               : Point{side == NoteSide::Left ? -sideX : sideX,
@@ -150,12 +160,12 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
                : Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
     const int count =
         mixer ? 20 : static_cast<int>(note.width * (center ? 20 : 10));
-    SDL_SetTextureBlendMode(particle_.tex, SDL_BLENDMODE_ADD);
+    SDL_SetTextureBlendMode(profile.texture->tex, SDL_BLENDMODE_ADD);
     for (int i = 0; i < count; i += particleStep) {
-      profile.draw(renderer, particle_, age,
-                   static_cast<unsigned>(note.id) * 7919u + i, emitter, scale);
+      profile.draw(renderer, age, static_cast<unsigned>(note.id) * 7919u + i,
+                   emitter, scale);
     }
-    SDL_SetTextureBlendMode(particle_.tex, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureBlendMode(profile.texture->tex, SDL_BLENDMODE_BLEND);
   }
   if (layer != HitEffectLayer::Particles || mixer) {
     return;
@@ -201,15 +211,15 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
         static_cast<int>(std::max(0.f, age - holding.maxLife) * emission);
     const int lastParticle =
         static_cast<int>(std::min(age, emissionDuration) * emission);
-    SDL_SetTextureBlendMode(particle_.tex, SDL_BLENDMODE_ADD);
+    SDL_SetTextureBlendMode(holding.texture->tex, SDL_BLENDMODE_ADD);
     for (int i =
              ((firstParticle + particleStep - 1) / particleStep) * particleStep;
          i < lastParticle; i += particleStep) {
-      holding.draw(renderer, particle_, age - i / emission,
+      holding.draw(renderer, age - i / emission,
                    static_cast<unsigned>(note.id) * 104729u + i, emitter,
                    scale);
     }
-    SDL_SetTextureBlendMode(particle_.tex, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureBlendMode(holding.texture->tex, SDL_BLENDMODE_BLEND);
   }
 }
 } // namespace dnx

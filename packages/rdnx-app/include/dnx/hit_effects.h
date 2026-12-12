@@ -21,10 +21,11 @@ public:
             ParticleDetail detail = ParticleDetail::More) const;
 
 private:
-  double duration_ = 0, mixerDuration_ = 0;
-  float endWidth_ = 0;
-  std::array<Texture, 3> flashes_;
-  Texture mixerFlash_, particle_;
+  struct Flash {
+    AnimationClip clip;
+    std::array<std::shared_ptr<Texture>, 3> images;
+  };
+  Flash flash_, mixerFlash_;
   std::array<ParticleProfile, 2> perfect_, good_, hold_;
   ParticleProfile mixer_;
 };

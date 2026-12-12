@@ -37,19 +37,25 @@ ID 可使用小写英文字母、数字、下划线和连字符。游戏从清�
   "start": "idle",
   "actions": {
     "idle": {
-      "frames": [["example-idle-1.png", 0.25], ["example-idle-2.png", 0.25]],
+      "images": ["example-idle-1.png", "example-idle-2.png"],
+      "duration": 0.5,
+      "tracks": {
+        "frame": {"interpolation": "step", "keys": [[0, 0], [0.25, 1]]}
+      },
       "loop": true,
       "edge": "hit-wall"
     },
     "hit-wall": {
-      "frames": [["example-hit-wall.png", 0.2]],
+      "images": ["example-hit-wall.png"],
+      "duration": 0.2,
+      "tracks": {"frame": 0},
       "next": "idle"
     }
   }
 }
 ```
 
-`frames` 是按播放顺序排列的 `[图片, 停留秒数]`。单次动作停在最后一帧。可选的 `start` 指定初始状态，也可提供候选列表。人物动作播放速度随当前曲目 BPM 调整。独立的身体与配件可使用 `layers`，按从后到前排列，每层支持自己的静态图片或动作。
+`frame` 是[动画轨道](animations.md)，取值为 `images` 中从零开始的整数索引，可用常量或 `step` 关键帧。上例在 0.25 秒切到第二张图，0.5 秒时回到第一张。单次动作停在最后一帧。可选的 `start` 指定初始状态，也可提供候选列表。人物动作播放速度随当前曲目 BPM 调整。独立的身体与配件可使用 `layers`，按从后到前排列，每层支持自己的静态图片或动作。
 
 `edge`、`move`、`stop` 和 `next` 分别表示撞边、开始移动、停止移动和动作结束时的切换。可直接写目标状态，或使用 `{"to":"idle","at":1}` 指定在当前周期进度处切换。
 
@@ -57,7 +63,7 @@ ID 可使用小写英文字母、数字、下划线和连字符。游戏从清�
 
 | 字段 | 用途 |
 | --- | --- |
-| `clips` | 按 `name` 命名的帧组。可提供 `frames`，或以 `images` 配合 `sampleRate` |
+| `clips` | 按 `name` 命名的片段，与内联动作使用相同的图片列表和轨道格式 |
 | `clip`、`loop`、`speed` | 状态可引用同一装扮的帧组，可设循环与速度，负速度倒放 |
 | `transitions` | 按顺序尝试状态或层的切换，`to` 是目标，`at` 是退出周期进度 |
 | `when` | 条件须同时满足，如 `["Collision", true]`、`["Moving", false]`、`["Ran", "==", 2]` |

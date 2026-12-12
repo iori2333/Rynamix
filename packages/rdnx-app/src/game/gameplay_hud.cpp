@@ -1,4 +1,5 @@
 #include "dnx/gameplay_hud.h"
+#include "dnx/animation.h"
 #include "dnx/app_state.h"
 #include "dnx/gameplay_theme.h"
 #include "dnx/resources.h"
@@ -114,7 +115,7 @@ TextId tutorialHint(double bars) {
 
 } // namespace
 void GameplayHud::load(Renderer &renderer, const GameplayTheme &theme) {
-  auto [body, head] = theme.group<2>(renderer, "hud.progress");
+  auto [body, head] = theme.group<2>(renderer, "layout.progress", {"body", "head"});
   progressBody_ = std::move(body);
   progressHead_ = std::move(head);
 }
@@ -206,8 +207,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
         st.tutorial ? muted : ui::difficultyColor(st.chart.difficulty),
         difficulty, ui::titleFont);
 
-  const float pauseOpacity =
-      pauseProgress_ * pauseProgress_ * (3 - 2 * pauseProgress_);
+  const float pauseOpacity = smoothStep(pauseProgress_);
   if (interactive) {
     draw.AddRectFilled(canvas.origin, canvas.position(1280, 720),
                        IM_COL32(0, 0, 0, static_cast<int>(145 * pauseOpacity)));

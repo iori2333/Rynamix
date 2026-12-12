@@ -5,7 +5,6 @@
 #include "dnx/print.h"
 #include <SDL3_image/SDL_image.h>
 #include <algorithm>
-#include <ranges>
 #include <stdexcept>
 
 namespace dnx {
@@ -16,24 +15,6 @@ const GameplayTheme &ThemeCatalog::selected(std::string_view id) const {
 
 namespace {
 ResourceId themeRoot(std::string_view id) { return ResourceId("themes") / id; }
-
-ResourceId relativeFile(const ResourceId &root, const std::string &path) {
-  if (path.empty() || path.find_first_of("\\:") != std::string::npos ||
-      path.find('\0') != std::string::npos) {
-    throw std::invalid_argument("invalid theme path");
-  }
-  for (const auto part : std::views::split(std::string_view(path), '/')) {
-    const std::string_view segment(part.begin(), part.end());
-    if (segment.empty() || segment == "." || segment == "..") {
-      throw std::invalid_argument("invalid theme path segment");
-    }
-  }
-  const auto file = root / path;
-  if (!resources().exists(file)) {
-    throw std::invalid_argument("missing " + path);
-  }
-  return file;
-}
 
 GameplayTheme
 readTheme(const std::string &id,
@@ -62,36 +43,33 @@ readTheme(const std::string &id,
     }
   }
   GameplayTheme theme{id, data.at("name").get<std::string>(), defaults, {}};
-  const auto &resources = data.at("resources");
-  if (!resources.is_object()) {
-    throw std::invalid_argument("theme resources must be an object");
-  }
   GameplayTheme::Slots slots;
-  for (const auto &[key, value] : resources.items()) {
-    try {
-      if (defaults && !defaults->contains(key)) {
-        throw std::invalid_argument("unknown theme resource");
-      }
-      GameplayTheme::Files files;
-      if (key == "background.video" && value.is_null()) {
-        files.emplace_back();
-      } else if (value.is_array()) {
-        for (const auto &path : value) {
-          files.push_back(relativeFile(root, path.get<std::string>()));
+  const auto readSection = [&](auto &&self, const nlohmann::json &section,
+                               const std::string &prefix, int depth) -> void {
+    if (!section.is_object() || depth > 4)
+      throw std::invalid_argument("invalid theme section: " + prefix);
+    for (const auto &[part, value] : section.items()) {
+      const auto key = prefix + "." + part;
+      try {
+        if (part.empty() || part.contains('.'))
+          throw std::invalid_argument("invalid theme member");
+        if (value.is_object()) {
+          self(self, value, key, depth + 1);
+          continue;
         }
-      } else {
-        files.push_back(relativeFile(root, value.get<std::string>()));
+        if (defaults && !defaults->contains(key))
+          throw std::invalid_argument("unknown theme resource");
+        slots.emplace(key, relativeFile(root, value.get<std::string>()));
+      } catch (const std::exception &error) {
+        if (!defaults)
+          throw;
+        dnx::println(stderr, "theme {} / {}: {}", id, key, error.what());
       }
-      if (files.empty() ||
-          (defaults && defaults->at(key).size() != files.size())) {
-        throw std::invalid_argument("invalid resource group");
-      }
-      slots.emplace(key, std::move(files));
-    } catch (const std::exception &error) {
-      if (!defaults)
-        throw;
-      dnx::println(stderr, "theme {} / {}: {}", id, key, error.what());
     }
+  };
+  for (const auto section : {"notes", "layout", "fonts", "animations"}) {
+    if (data.contains(section))
+      readSection(readSection, data.at(section), section, 1);
   }
   if (defaults) {
     theme.overrides = std::move(slots);
@@ -155,6 +133,25 @@ Texture loadPng(Renderer &renderer, const ResourceId &file) {
 }
 } // namespace
 
+AnimationAssets AnimationLoader::load(const ResourceId &file) {
+  AnimationAssets assets;
+  assets.definition = readAnimationJson(file);
+  const auto &textures = assets.definition.at("textures");
+  if (!textures.is_object() || textures.empty() || textures.size() > 64)
+    throw std::invalid_argument("invalid animation textures");
+  for (const auto &[key, value] : textures.items()) {
+    const auto path = relativeFile(file.parent(), value.get<std::string>());
+    auto &texture = textures_[path];
+    if (!texture)
+      texture = std::make_shared<Texture>(loadPng(renderer_, path));
+    assets.textures.emplace(key, texture);
+  }
+  if (const auto vertices = assets.definition.find("vertices");
+      vertices != assets.definition.end())
+    assets.vertices = relativeFile(file.parent(), vertices->get<std::string>());
+  return assets;
+}
+
 void GameplayTheme::report(std::string_view key,
                            const std::exception &error) const {
   dnx::println(stderr, "theme {} / {}: {}", id, key, error.what());
@@ -162,8 +159,7 @@ void GameplayTheme::report(std::string_view key,
 
 const ResourceId &GameplayTheme::file(std::string_view key) const {
   const auto it = overrides.find(key);
-  return (it == overrides.end() ? defaults->at(std::string(key)) : it->second)
-      .at(0);
+  return it == overrides.end() ? defaults->at(std::string(key)) : it->second;
 }
 
 Texture GameplayTheme::image(Renderer &renderer, std::string_view key) const {
@@ -172,13 +168,24 @@ Texture GameplayTheme::image(Renderer &renderer, std::string_view key) const {
 }
 
 void GameplayTheme::loadGroup(Renderer &renderer, std::string_view key,
+                              std::span<const std::string_view> parts,
                               std::span<Texture> result) const {
-  withFiles(key, [&](const Files &files) {
-    if (files.size() != result.size())
-      throw std::invalid_argument("wrong texture count");
-    for (std::size_t i = 0; i < files.size(); ++i) {
-      result[i] = loadPng(renderer, files[i]);
+  const auto prefix = std::string(key) + ".";
+  const auto read = [&](const Slots &slots) {
+    for (std::size_t i = 0; i < parts.size(); ++i)
+      result[i] = loadPng(renderer, slots.at(prefix + std::string(parts[i])));
+  };
+  // A strip must come from one package, including its end caps.
+  if (std::ranges::all_of(parts, [&](auto part) {
+        return overrides.contains(prefix + std::string(part));
+      })) {
+    try {
+      read(overrides);
+      return;
+    } catch (const std::exception &error) {
+      report(key, error);
     }
-  });
+  }
+  read(*defaults);
 }
 } // namespace dnx

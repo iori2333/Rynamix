@@ -43,7 +43,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 
 ## 本地数据
 
-设置和回放数据库位于同一个应用数据目录。外部音乐包在移动端存放于该目录的 `music-packages/`，桌面默认扫描仓库根目录 `bundles/`。覆盖安装使用原有的数据目录。
+`settings.json` 和回放数据库位于同一个应用数据目录。没有设置文件或文件内容为 `{}` 时，游戏使用全部默认值。所有字段均可省略，包括 `gameOptions`、`librarySelection` 和 `decorations` 内的单项。例如 `{"gameOptions":{"mirror":true}}` 只启用镜像，其余设置沿用默认值。外部音乐包在移动端存放于该目录的 `music-packages/`，桌面默认扫描仓库根目录 `bundles/`。覆盖安装使用原有的数据目录。
 
 | 平台 | 典型应用数据目录 |
 | --- | --- |
@@ -68,7 +68,7 @@ ctest --test-dir build --output-on-failure -j 4
 
 | 目录 | 保留范围 |
 | --- | --- |
-| `unit/`（5 项） | 判定/评分/血量/Hold 和帧率无关性；排序和 Narrow；时钟逆变换与 BPM 无关运动；设置迁移；异步转场准备门控。使用合成数据，不初始化 SDL、加载素材或真实等待。 |
+| `unit/`（5 项） | 判定/评分/血量/Hold 和帧率无关性；排序和 Narrow；时钟逆变换与 BPM 无关运动；设置读写与缺省值；异步转场准备门控。使用合成数据，不初始化 SDL、加载素材或真实等待。 |
 | `component/`（8 项） | 资源打包和 VFS、曲包命名空间/优先级、媒体解析、平台 IO/生命周期、音频播放/混音/预解码复用。 |
 | `integration/`（7 项） | SDL 输入到判定、回放数据完整性、打包谱面 Hold 引用、首次/再次启动，以及 3 个应用场景：代表性设置保存/重启、系统挂起恢复、玩家暂停/继续/退出/重试。 |
 

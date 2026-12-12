@@ -1,13 +1,15 @@
 #include "dnx/game_options.h"
+#include <algorithm>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace dnx {
-NLOHMANN_JSON_SERIALIZE_ENUM(JudgeMode,
-                             {{JudgeMode::Default, "default"},
-                              {JudgeMode::Fixed, "fixed"},
-                              {JudgeMode::Strict, "strict"}})
+namespace {
+constexpr std::array<std::string_view, 3> judgeModes{"default", "fixed",
+                                                     "strict"};
+}
 
 std::string_view backgroundDisplayValue(BackgroundDisplay display) {
   switch (display) {
@@ -52,18 +54,24 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
       {"accel", options.accel},
       {"backgroundDisplay", backgroundDisplayValue(options.backgroundDisplay)},
       {"autoMode", autoModeValue(options.autoplay.mode)},
-      {"judgeMode", options.judgeMode}};
+      {"judgeMode", judgeModes.at(std::to_underlying(options.judgeMode))}};
 }
-void from_json(const nlohmann::json &data, GameOptions &options) {
+void from_json(const nlohmann::json &input, GameOptions &options) {
+  nlohmann::json data = GameOptions{};
+  data.update(input);
   data.at("bleed").get_to(options.bleed);
-  options.characterHealth = data.value("characterHealth", true);
+  data.at("characterHealth").get_to(options.characterHealth);
   data.at("mirror").get_to(options.mirror);
   data.at("narrow").get_to(options.narrow);
-  options.accel = data.value("accel", false);
-  options.backgroundDisplay = parseBackgroundDisplay(
-      data.value("backgroundDisplay", std::string("bga")));
-  options.autoplay.mode =
-      parseAutoMode(data.value("autoMode", std::string("off")));
-  options.judgeMode = data.value("judgeMode", JudgeMode::Default);
+  data.at("accel").get_to(options.accel);
+  options.backgroundDisplay =
+      parseBackgroundDisplay(data.at("backgroundDisplay").get<std::string>());
+  options.autoplay.mode = parseAutoMode(data.at("autoMode").get<std::string>());
+  const auto name = data.at("judgeMode").get<std::string>();
+  const auto mode = std::ranges::find(judgeModes, name);
+  if (mode == judgeModes.end()) {
+    throw std::invalid_argument("Unknown judge mode: " + name);
+  }
+  options.judgeMode = static_cast<JudgeMode>(mode - judgeModes.begin());
 }
 } // namespace dnx

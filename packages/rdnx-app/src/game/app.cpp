@@ -124,8 +124,7 @@ bool App::init(const ResourceId &libraryIndex,
 
   state_.themes = loadThemes(themes.value_or(platform::themesDirectory()));
   const auto &theme = state_.themes.selected(state_.settings.gameplayTheme);
-  if (!state_.settings.gameplayTheme.empty() &&
-      theme.id != state_.settings.gameplayTheme) {
+  if (theme.id != state_.settings.gameplayTheme) {
     dnx::println(stderr, "theme {} not available, using default",
                  state_.settings.gameplayTheme);
   }
@@ -541,9 +540,6 @@ void App::applyStage(Stage target) {
   if (stage_ == Stage::Decorations && target != Stage::Decorations) {
     decorations_->leave();
   }
-  if (stage_ == Stage::Gameplay && target != Stage::Gameplay) {
-    gameplay_->releaseEndingVideo();
-  }
   gameplayLeadIn_ = 0;
   const bool leavingTutorial = state_.tutorial && target != Stage::Gameplay;
   if (leavingTutorial) {
@@ -743,9 +739,9 @@ void App::drawFrame() {
         (stage_ != Stage::Gameplay || display != BackgroundDisplay::Off)) {
       cover = state_.library.resolve(song, media.cover);
     }
-    if (stage_ == Stage::Gameplay && display == BackgroundDisplay::Bga) {
-      bga = media.bga.empty() ? state_.theme().file("background.video")
-                              : state_.library.resolveBga(song, media.bga);
+    if (stage_ == Stage::Gameplay && display == BackgroundDisplay::Bga &&
+        !media.bga.empty()) {
+      bga = state_.library.resolveBga(song, media.bga);
     }
   }
   std::optional<double> backgroundTime = 0;

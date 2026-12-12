@@ -122,6 +122,35 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
   }
   expect(rejected,
          "input is decoded only when a replay is loaded for playback");
+
+  using Json = nlohmann::json;
+  const auto empty = Json::array();
+  const auto invalidFrame = [&](const Json &frame) {
+    const auto bytes = Json::to_cbor(Json::array({frame}));
+    sqlite3_stmt *stmt = nullptr;
+    expect(sqlite3_prepare_v2(handle, "UPDATE replay_data SET input = ?1", -1,
+                              &stmt, nullptr) == SQLITE_OK,
+           "prepare replay fixture");
+    const std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> update(
+        stmt, sqlite3_finalize);
+    expect(sqlite3_bind_blob64(stmt, 1, bytes.data(), bytes.size(),
+                               SQLITE_STATIC) == SQLITE_OK &&
+               sqlite3_step(stmt) == SQLITE_DONE,
+           "write replay frame");
+    try {
+      loadReplay(database, first.data.chart, summaries.front().id);
+    } catch (const std::runtime_error &) {
+      return true;
+    }
+    return false;
+  };
+  expect(invalidFrame({0, 0, false, false, empty, empty, 0}) &&
+             invalidFrame({0, 0, false, false, nullptr, empty}) &&
+             invalidFrame({0, 0, false, false, empty, Json::object()}) &&
+             invalidFrame(
+                 {0, 0, false, false, {{true, 1, 2, 0, 0, 0, 1, 0}}, empty}) &&
+             invalidFrame({0, 0, false, false, empty, {{true, 1, 2, 0, 0, 0}}}),
+         "replay frames, events and pointers must match the writer's layout");
 }
 } // namespace
 

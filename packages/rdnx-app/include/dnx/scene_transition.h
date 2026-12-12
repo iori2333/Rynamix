@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/animation.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -10,7 +11,7 @@ public:
   static constexpr double outDuration = .35, inDuration = .45;
   static constexpr double menuFadeDuration = .18;
   void begin(float sourceShade, float targetShade, Mode mode = Mode::Scene) {
-    elapsed_ = 0;
+    player_.seek();
     phase_ = Phase::Out;
     prepared_ = false;
     mode_ = mode;
@@ -37,18 +38,18 @@ public:
     if (phase_ == Phase::Preparing) {
       if (prepared_) {
         phase_ = Phase::In;
-        elapsed_ = 0;
+        player_.seek();
       }
       return false;
     }
-    elapsed_ += dt;
-    if (phase_ == Phase::Out && elapsed_ >= fadeOutDuration() &&
+    player_.advance(dt);
+    if (phase_ == Phase::Out && player_.reached(fadeOutDuration()) &&
         (commitReady || keepsBackground())) {
       phase_ = Phase::Preparing;
-      elapsed_ = 0;
+      player_.seek();
       return true;
     }
-    if (phase_ == Phase::In && elapsed_ >= fadeInDuration()) {
+    if (phase_ == Phase::In && player_.reached(fadeInDuration())) {
       phase_ = Phase::Idle;
     }
     return false;
@@ -58,11 +59,11 @@ public:
     case Phase::Idle:
       return 1;
     case Phase::Out:
-      return 1 - ease(elapsed_ / fadeOutDuration());
+      return 1 - smoothStep(player_.elapsed() / fadeOutDuration());
     case Phase::Preparing:
       return 0;
     case Phase::In:
-      return ease(elapsed_ / fadeInDuration());
+      return smoothStep(player_.elapsed() / fadeInDuration());
     }
     std::unreachable();
   }
@@ -70,9 +71,10 @@ public:
     if (phase_ == Phase::Idle) {
       return current;
     }
-    return phase_ == Phase::Out ? std::lerp(sourceShade_, targetShade_,
-                                            ease(elapsed_ / fadeOutDuration()))
-                                : targetShade_;
+    return phase_ == Phase::Out
+               ? std::lerp(sourceShade_, targetShade_,
+                           smoothStep(player_.elapsed() / fadeOutDuration()))
+               : targetShade_;
   }
 
 private:
@@ -83,11 +85,7 @@ private:
   double fadeInDuration() const {
     return mode_ == Mode::Menu ? menuFadeDuration : inDuration;
   }
-  static float ease(double t) {
-    const float p = static_cast<float>(std::clamp(t, 0.0, 1.0));
-    return p * p * (3 - 2 * p);
-  }
-  double elapsed_ = 0;
+  AnimationPlayer player_;
   Phase phase_ = Phase::Idle;
   Mode mode_ = Mode::Scene;
   bool prepared_ = false;

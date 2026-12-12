@@ -27,15 +27,73 @@ def referenced_resources(value):
             yield from referenced_resources(child)
 
 
-def theme_files(manifest):
-    for key, value in manifest["resources"].items():
-        if key == "background.video" and value is None:
-            continue
-        for path in value if isinstance(value, list) else [value]:
-            if (not isinstance(path, str) or any(c in path for c in ("\\", ":", "\0"))
-                    or any(part in ("", ".", "..") for part in path.split("/"))):
-                raise ValueError(f"Invalid theme path: {path}")
-            yield path
+def check_relative_path(path):
+    if (not isinstance(path, str) or any(c in path for c in ("\\", ":", "\0"))
+            or any(part in ("", ".", "..") for part in path.split("/"))):
+        raise ValueError(f"Invalid resource path: {path}")
+    return path
+
+
+def animation_files(root, path):
+    # Mirror readAnimationJson: each base resolves beside the referring file.
+    seen = set()
+    chain = []
+    while True:
+        if path in seen or len(seen) >= 16:
+            raise ValueError(f"Cyclic or too deep animation inheritance: {path}")
+        seen.add(path)
+        yield path
+        data = read_json(root / path)
+        if not isinstance(data, dict):
+            raise ValueError(f"Invalid animation definition: {path}")
+        directory = PurePosixPath(path).parent
+        definitions = data.get("textures", {})
+        if definitions is not None and not isinstance(definitions, dict):
+            raise ValueError(f"Invalid animation textures: {path}")
+        chain.append((directory, definitions, data))
+        if "_base" not in data:
+            break
+        path = (directory / check_relative_path(data["_base"])).as_posix()
+
+    # References are relative to their declaring file. Only package the final bindings.
+    assets = {}
+    for directory, definitions, data in reversed(chain):
+        if definitions is None:
+            assets.clear()
+        else:
+            for name, value in definitions.items():
+                if value is None:
+                    assets.pop(name, None)
+                else:
+                    assets[name] = (directory / check_relative_path(value)).as_posix()
+    yield from assets.values()
+    for directory, _, data in chain:
+        if "vertices" in data:
+            if data["vertices"] is not None:
+                yield (directory / check_relative_path(data["vertices"])).as_posix()
+            break
+
+
+def theme_files(manifest, root=None):
+    def walk(section, depth=1):
+        if not isinstance(section, dict) or depth > 4:
+            raise ValueError("Invalid theme section")
+        for key, value in section.items():
+            if not key or "." in key:
+                raise ValueError(f"Invalid theme member: {key}")
+            if isinstance(value, dict):
+                yield from walk(value, depth + 1)
+            else:
+                yield check_relative_path(value)
+
+    if manifest.get("formatVersion") != 1:
+        raise ValueError("Unsupported theme format")
+    for section in ("notes", "layout", "fonts", "animations"):
+        for path in walk(manifest.get(section, {})):
+            if root is not None and section == "animations":
+                yield from animation_files(root, path)
+            else:
+                yield path
 
 
 def relative_resources(data):
@@ -65,14 +123,20 @@ def decoration_path(value):
     return path
 
 
+def sprite_images(clip):
+    if "frame" not in clip.get("tracks", {}):
+        raise ValueError("Decoration clip requires a frame track")
+    return clip["images"]
+
+
 def decoration_images(data):
     yield from (data[key] for key in ("preview", "image") if key in data)
     yield from data.get("images", ())
     for clip in data.get("clips", ()):
-        yield from clip["images"]
-        yield from (frame[0] for frame in clip.get("frames", ()))
+        yield from sprite_images(clip)
     for action in data.get("actions", {}).values():
-        yield from (frame[0] for frame in action.get("frames", ()))
+        if "tracks" in action or "images" in action:
+            yield from sprite_images(action)
     for layer in data.get("layers", ()):
         yield from decoration_images(layer)
 
@@ -108,8 +172,10 @@ def dependency_closure(source, roots, package_directories, standalone_package=No
         if path.endswith(".json"):
             data = read_json(file)
             if len(parts) == 3 and parts[0] == "themes" and parts[2] == "theme.json":
-                pending.extend(str(PurePosixPath(path).parent / item) for item in theme_files(data))
+                pending.extend(str(PurePosixPath(path).parent / item) for item in theme_files(data, file.parent))
                 continue
+            if path.startswith("data/hud/") and "_base" in data:
+                pending.extend(animation_files(source, path))
             pending.extend(referenced_resources(data))
             if "decorations" in data:
                 pending.extend(str(PurePosixPath(path).parent / asset)

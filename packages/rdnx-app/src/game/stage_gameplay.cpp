@@ -99,7 +99,7 @@ void GameplayStage::restart(AppState &st) {
   }
 }
 void GameplayStage::seek(AppState &st, double bars) {
-  ending_.releaseVideo();
+  ending_.reset();
   recording_.reset();
   replayFrame_ = 0;
   st.nowBars = bars;
@@ -113,7 +113,6 @@ void GameplayStage::seek(AppState &st, double bars) {
 void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
   st.playing = false;
   ending_.begin(kind);
-  ending_.preload(st.render, kind);
   if (recording_) {
     if (kind == EndingKind::Failed || judgments_.score().total == 0 ||
         recording_->data.frames.empty()) {
@@ -255,15 +254,6 @@ bool GameplayStage::update(AppState &st, const PointerInput &input,
   if (!st.playing) {
     beginEnding(st, EndingKind::Cleared);
     return false;
-  }
-  constexpr double videoLeadSeconds = .8;
-  const double barsPerSecond = st.chart.barPerMin / 60.0 * st.gameRate();
-  if (score.total > 0 && score.miss == 0 &&
-      lastNoteBars_ - st.nowBars <= videoLeadSeconds * barsPerSecond) {
-    ending_.preload(st.render, score.good > 0 ? EndingKind::FullCombo
-                                              : EndingKind::AllPerfect);
-  } else {
-    ending_.releaseVideo();
   }
   return false;
 }

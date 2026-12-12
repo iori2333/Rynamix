@@ -44,10 +44,6 @@ AutoMode parseAutoMode(std::string_view name) {
   if (name == "full") {
     return AutoMode::FullAuto;
   }
-  if (name == "test") {
-    // Older settings used this value for autoplay.
-    return AutoMode::FullAuto;
-  }
   throw std::invalid_argument("Auto mode must be off, l, r, lr or full");
 }
 void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,

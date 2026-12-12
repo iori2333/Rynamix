@@ -16,12 +16,12 @@ assets/v1/
     theme.json            主题清单
     notes/                音符及多押变体
     layout/               判定线、Mixer 和进度条
-    effects/              打击闪光和粒子贴图
-    animations/           flash.json、打击粒子和评级光效参数
-    grades/               评级徽章
+    animations/           打击闪光、粒子、评级光效与结束演出时间轴
+      ending/             结算场景、顶点数据和贴图
+      grade/              各评级动画、徽章和共用光效贴图
+      flash/              闪光动画和贴图
+      hit/                打击粒子动画和贴图
     fonts/                正文和标题字体
-    videos/               结束演出视频
-    endings/              结束演出备用图
   packages/
     index.json            内置曲包索引
     <包 ID>/
@@ -35,12 +35,12 @@ assets/v1/
 
 ### HUD 贴图目录
 
-以下路径相对于[游玩主题包](themes.md)根目录。内置默认主题位于 `assets/v1/themes/default/`，与外部主题共用清单格式、相对路径和贴图加载流程。下表列出默认主题的文件名，外部主题可在 `theme.json` 中指定其他路径。PNG 的分辨率可以自行选择，画面中的接缝和相对锚点需要对齐。
+以下路径相对于[游玩主题包](themes.md)根目录。内置默认主题位于 `assets/v1/themes/default/`，与外部主题共用清单格式、相对路径和贴图加载流程。下表列出默认主题的文件名，外部主题可在 `theme.json` 中指定静态资源和动画入口路径。动画贴图路径写在动画文件中。PNG 的分辨率可以自行选择，画面中的接缝和相对锚点需要对齐。
 
 | 子目录 | 内容 |
 | --- | --- |
 | `notes/tap/`、`notes/chain/`、`notes/hold/` | 各类音符部件及同类多押变体 |
-| `effects/` | 击打闪光和粒子贴图 |
+| `animations/*/textures/` | 由各动画定义引用的闪光、粒子、评级和结算贴图 |
 | `layout/piano/`、`layout/side/` | 底轨和侧轨的判定线部件 |
 | `layout/` | Mixer 滑块 |
 | `layout/progress/` | 进度条中段和头部 |

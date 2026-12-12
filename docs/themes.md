@@ -1,8 +1,8 @@
 # 游玩主题包
 
-主题格式 v1 通过 `theme.json` 的 `resources` 对象声明素材。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
+主题格式 v1 在 `theme.json` 顶层按目录分为 `notes`、`layout`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
 
-**全局配置**位于 `assets/v1/data/hud/`。所有主题共用 `layout.json` 的场地几何和视觉锚点、`background.json` 的节拍光晕、`side_cue.json` 的侧轨提示。主题声明对应旧键也会被忽略。`animations/flash.json` 仍由主题提供。
+**全局配置**位于 `assets/v1/data/hud/`。所有主题共用 `layout.json` 的场地几何和视觉锚点、`background.json` 的节拍光晕、`side_cue.json` 的侧轨提示。歌曲 BGA 由曲目提供，主题不参与视频选项和播放。普通闪光和 Mixer 闪光仍由主题提供。
 
 ## 安装和切换
 
@@ -33,30 +33,46 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
   "author": "Example",
   "version": "1.0.0",
   "formatVersion": 1,
-  "resources": {
-    "notes.tap": ["art/west.png", "art/middle.png", "art/east.png"],
-    "animation.flash": "motion/light.json"
+  "notes": {
+    "tap": {
+      "normal": {
+        "left": "art/west.png",
+        "body": "art/middle.png",
+        "right": "art/east.png"
+      }
+    }
+  },
+  "animations": {
+    "flash": {
+      "normal": "motion/light.json"
+    }
   }
 }
 ```
 
-`motion/light.json` 可写为 `{"duration":0.4,"mixerDuration":0.5,"endWidth":0.6}`。前两项是普通闪光和 Mixer 闪光的持续秒数，最后一项是普通闪光结束时的宽度比例。
+`motion/light.json` 只替换普通闪光，用 `scaleX` 和 `opacity` 控制宽度和透明度。可从 `assets/v1/themes/default/animations/flash/normal.json` 开始修改，多份动画可通过 [`_base` 继承公共字段](animations.md#继承与覆盖)。
 
-## 资源键
+## 分组与部件
 
-| 键 | 内容 |
+下表用点号表示嵌套层级，JSON 中每一级都写成对象。部件按名称读取，字段顺序不影响渲染。
+
+| 对象路径 | 字段 |
 | --- | --- |
-| `notes.*` | Tap、Chain、Hold 和多押变体，按左、中、右或左右边框排列 |
-| `field.piano`、`field.side`、`field.slider` | 三段判定线和 Mixer 滑块 |
-| `hud.progress` | 进度条中段、头部 |
-| `effects.*`、`animation.flash`、`particles.*` | 闪光与粒子贴图、闪光参数、分类型粒子配置 |
-| `ending.{ap,fc,failed}.{video,image}` | 结束演出 MP4 及视频不可用时的 PNG |
-| `fonts.text`、`fonts.title` | 正文和标题字体 |
-| `grade.*`、`animation.gradeO`、`animation.gradeCommon` | 评级徽章、光效贴图及粒子动画 |
-| `background.video` | 可选的背景视频，仅在选择视频模式且歌曲没有 BGA 时使用。默认值为 `null` |
+| `notes.tap` | `normal`、`chord` 各含 `left`、`body`、`right` |
+| `notes.chain` | `normal` 含 `left`、`body`、`right`，`emblem` 指向单张贴图 |
+| `notes.hold` | `head`、`headChord`、`tail` 各含 `left`、`body`、`right`。两组边轨 `rails`、`railsChord` 各含 `left`、`right`。`pattern`、`chordFill` 分别指向单张贴图 |
+| `layout.piano` | 底轨判定线的 `left`、`body`、`right` |
+| `layout.side` | 侧轨判定线的 `bottom`、`body`、`top`，其中 `bottom` 靠近底轨 |
+| `layout.progress` | 进度条的 `body`、`head` |
+| `layout.slider` | Mixer 滑块贴图 |
+| `fonts` | `text`、`title` 分别为正文和标题字体 |
+| `animations.flash` | `normal`、`mixer` |
+| `animations.hit` | `perfect`、`good`、`hold`、`mixer` |
+| `animations.ending` | `ap`、`fc`、`failed` 三种[实时结算演出](animations.md#实时结算演出) |
+| `animations.grade` | `O`、`Y`、`X`、`S`、`A`、`B`、`C`、`D`、`E`、`F` 各自的徽章及粒子动画 |
 
-缺少资源时回退到默认主题。数组声明的部件按组回退。每张 PNG 的宽、高各不超过 4096 像素。参见[拼接和锚点约定](resources.md#hud-贴图目录)。
+动画按入口整体替换。贴图和顶点文件由[动画定义](animations.md#动画资源)引用，不能在清单中单独覆盖。任一必需素材缺失时，整项动画回退到默认主题。拼接贴图缺少任一部件或图片损坏时，整组回退。每张 PNG 的宽、高各不超过 4096 像素。参见[拼接和锚点约定](resources.md#hud-贴图目录)。
 
 ## 更新本地资源
 
-从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。全局 HUD 数据由完整的 `prepare.py` 流程生成。使用 `resources.rpak` 的构建需要重新打包。
+从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`，该命令同时写入全局光晕和侧轨提示。使用 `resources.rpak` 的构建需要重新打包。

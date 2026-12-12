@@ -22,7 +22,7 @@ def main():
     if output.stem == manifest["id"]:
         parser.error("the built-in theme ID is reserved")
     manifest.update(id=output.stem, name="Classic")
-    files = sorted(set(theme_files(manifest)))
+    files = sorted(set(theme_files(manifest, theme)))
     for path in files:
         if not (theme / path).is_file():
             parser.error(f"missing {path}")

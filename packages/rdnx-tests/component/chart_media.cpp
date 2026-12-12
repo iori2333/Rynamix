@@ -29,6 +29,18 @@ int testMain(int, char **) {
                          {"id", "c"},
                          {"difficulty", "HARD"},
                          {"level", 3}}}}};
+  for (const auto &charts : {nlohmann::json::array(), nlohmann::json(nullptr),
+                             nlohmann::json{{"a", data["charts"][0]}}}) {
+    auto invalid = data;
+    invalid["charts"] = charts;
+    bool rejected = false;
+    try {
+      (void)readSongEntry(invalid, 0);
+    } catch (const std::invalid_argument &) {
+      rejected = true;
+    }
+    expect(rejected, "songs require a non-empty chart array");
+  }
   auto song = readSongEntry(data, 0);
   expect(!song.hasBga, "a song without a BGA declaration is excluded");
   const auto basic = song.charts.front().difficulty;

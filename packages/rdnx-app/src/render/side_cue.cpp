@@ -1,26 +1,10 @@
 #include "dnx/side_cue.h"
-#include "dnx/json.h"
-#include <algorithm>
 
 namespace dnx {
-void SideCueAnimation::load(const ResourceId &file) {
-  keys_.clear();
-  const auto data = readJson(file);
-  for (const auto &key : data.at("keys")) {
-    keys_.push_back({key.at("time"), {key.at("line"), key.at("black")}});
-  }
-  if (keys_.empty() || keys_.front().time > 0 ||
-      !std::ranges::is_sorted(keys_, {}, &Key::time))
-    throw std::invalid_argument("invalid side cue keyframes");
-}
-SideCueFrame SideCueAnimation::frame(double age) const {
-  const auto next = std::ranges::upper_bound(keys_, age, {}, &Key::time);
-  return std::prev(next)->value;
-}
 void SideCue::reset(std::span<const Note> notes, double now, double lead) {
   cursor_ = 0;
   lastSpawn_ = -10;
-  age_.reset();
+  player_.reset();
   while (cursor_ < notes.size() && notes[cursor_].time - now <= lead) {
     if (notes[cursor_].type != NoteType::Bar && notes[cursor_].time > now) {
       lastSpawn_ = now;
@@ -30,8 +14,8 @@ void SideCue::reset(std::span<const Note> notes, double now, double lead) {
 }
 void SideCue::update(std::span<const Note> notes, double now, double dt,
                      double lead) {
-  if (age_) {
-    *age_ += dt;
+  if (player_) {
+    player_->advance(dt);
   }
   while (cursor_ < notes.size()) {
     const auto &note = notes[cursor_];
@@ -43,7 +27,7 @@ void SideCue::update(std::span<const Note> notes, double now, double dt,
     if (note.type != NoteType::Sub && note.time - now < lead + 1 &&
         now - lastSpawn_ > lead + 1) {
       lastSpawn_ = now;
-      age_ = 0;
+      player_.emplace();
     }
     if (note.time - now > lead) {
       break;
@@ -54,7 +38,10 @@ void SideCue::update(std::span<const Note> notes, double now, double dt,
     ++cursor_;
   }
 }
-SideCueFrame SideCue::frame(const SideCueAnimation &animation) const {
-  return age_ ? animation.frame(*age_) : SideCueFrame{};
+SideCueFrame SideCue::frame(const AnimationClip &animation) const {
+  if (!player_)
+    return {};
+  return {player_->sample(animation, "line"),
+          player_->sample(animation, "black") >= .5f};
 }
 } // namespace dnx

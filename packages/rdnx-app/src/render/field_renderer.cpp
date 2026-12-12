@@ -84,20 +84,23 @@ void drawLine(Renderer &renderer, const std::array<Texture, 3> &parts,
 } // namespace
 
 void FieldRenderer::loadAnimations() {
-  cueAnimation_.load(gameAssets / "data/hud/side_cue.json");
-  const auto data = readJson(gameAssets / "data/hud/background.json");
+  cueAnimation_ =
+      AnimationClip::read(readAnimationJson(gameAssets / "data/hud/side_cue.json"));
+  cueAnimation_.track("line");
+  cueAnimation_.track("black");
+  const auto data = readAnimationJson(gameAssets / "data/hud/background.json");
   data.at("colors").get_to(colors_);
   data.at("opacity").get_to(opacity_);
   midpoint_ = data.at("midpoint");
-  pulseMinimum_ = data.at("pulseMinimum");
-  if (!(midpoint_ > 0 && midpoint_ < 1 && pulseMinimum_ >= 0 &&
-        pulseMinimum_ <= 1))
+  beatAnimation_ = AnimationClip::read(data);
+  beatAnimation_.track("pulse");
+  if (!(midpoint_ > 0 && midpoint_ < 1))
     throw std::invalid_argument("invalid background animation");
 }
 void FieldRenderer::load(Renderer &renderer, const GameplayTheme &theme) {
-  pianoLine_ = theme.group<3>(renderer, "field.piano");
-  sideLine_ = theme.group<3>(renderer, "field.side");
-  mixerSlider_ = theme.image(renderer, "field.slider");
+  pianoLine_ = theme.group<3>(renderer, "layout.piano", {"left", "body", "right"});
+  sideLine_ = theme.group<3>(renderer, "layout.side", {"bottom", "body", "top"});
+  mixerSlider_ = theme.image(renderer, "layout.slider");
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,
                            const ViewerSettings &settings,
@@ -144,10 +147,7 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   if (!apFcIndicator) {
     judgment = Judgment::Perfect;
   }
-  // CMapPlayer.playUpdate @ 0x1455A78 pulses alpha on the fractional bar.
-  const auto beat = now - std::floor(now);
-  const auto pulse = std::lerp(pulseMinimum_, 1.f,
-                               static_cast<float>(2 * std::abs(beat - .5)));
+  const auto pulse = beatAnimation_.sample("pulse", now);
   const auto &rgb = colors_[static_cast<std::size_t>(judgment)];
   const auto color = [&](float alpha) {
     return SDL_FColor{rgb[0], rgb[1], rgb[2], alpha * pulse};

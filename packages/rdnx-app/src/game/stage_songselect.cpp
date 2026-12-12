@@ -738,8 +738,7 @@ bool SongSelectStage::drawPreview(App &app) {
   }
   if (selectUi::drawGameOptions(
           st.settings.gameOptions, width,
-          !selectedChart.media.bga.empty() ||
-              !st.theme().file("background.video").empty(),
+          !selectedChart.media.bga.empty(),
           tr)) {
     app.saveSettings();
   }

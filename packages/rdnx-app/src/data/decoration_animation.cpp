@@ -1,4 +1,5 @@
 #include "dnx/decoration_animation.h"
+#include "dnx/animation.h"
 #include "dnx/json.h"
 #include <algorithm>
 #include <cmath>
@@ -11,11 +12,14 @@ namespace dnx {
 namespace {
 using Json = nlohmann::json;
 
-struct Frame {
-  ResourceId image;
-  double end;
+struct SpriteClip {
+  std::vector<ResourceId> images;
+  AnimationClip timeline;
+  static SpriteClip still(ResourceId image) {
+    return {{std::move(image)},
+            AnimationClip::read({{"duration", 1}, {"tracks", {{"frame", 0}}}})};
+  }
 };
-using Frames = std::vector<Frame>;
 
 struct Transition {
   std::vector<std::string> targets;
@@ -28,7 +32,7 @@ struct Transition {
 };
 
 struct Action {
-  Frames frames;
+  SpriteClip sprites;
   std::vector<Transition> transitions;
   std::array<Transition, 3> events;
   Transition next;
@@ -37,9 +41,7 @@ struct Action {
   Transition after;
   std::string trigger;
   double speed = 1;
-  bool loop = false;
-
-  double duration() const { return frames.empty() ? 0 : frames.back().end; }
+  double duration() const { return sprites.timeline.duration(); }
 };
 
 std::vector<std::string> choices(const Json &value) {
@@ -96,45 +98,27 @@ std::vector<Transition> transitions(const Json &data) {
   return result;
 }
 
-Frames readFrames(const Json &frames, const ResourceId &directory) {
-  Frames result;
-  double end = 0;
-  for (const auto &frame : frames) {
-    const double seconds = frame.at(1).get<double>();
-    if (seconds > 0 && std::isfinite(seconds)) {
-      end += seconds;
-      result.push_back(
-          {decorationImage(directory, frame.at(0).get<std::string>()), end});
-    }
-  }
-  return result;
-}
-
-Frames clipFrames(const Json &clip, const ResourceId &directory) {
-  if (const auto frames = clip.find("frames"); frames != clip.end()) {
-    return readFrames(*frames, directory);
-  }
-  Frames result;
-  const double sampleRate = clip.value("sampleRate", 0.0);
-  if (sampleRate > 0) {
-    for (const auto &image : clip.at("images")) {
-      result.push_back({decorationImage(directory, image.get<std::string>()),
-                        (result.size() + 1) / sampleRate});
-    }
-  }
+SpriteClip readSprites(const Json &data, const ResourceId &directory) {
+  SpriteClip result;
+  for (const auto &image : data.at("images"))
+    result.images.push_back(
+        decorationImage(directory, image.get<std::string>()));
+  result.timeline = AnimationClip::read(data);
+  result.timeline.track("frame").validateFrames(result.images.size());
   return result;
 }
 
 Action readAction(const Json &data, const ResourceId &directory,
-                  const std::unordered_map<std::string, Frames> &clips) {
+                  const std::unordered_map<std::string, SpriteClip> &clips) {
   Action action;
-  if (const auto frames = data.find("frames"); frames != data.end()) {
-    action.frames = readFrames(*frames, directory);
+  if (data.contains("tracks")) {
+    action.sprites = readSprites(data, directory);
   } else if (const auto clip = clips.find(data.value("clip", std::string{}));
              clip != clips.end()) {
-    action.frames = clip->second;
+    action.sprites = clip->second;
+    if (data.contains("loop"))
+      action.sprites.timeline.setLoop(data.at("loop"));
   }
-  action.loop = data.value("loop", false);
   const double speed = data.value("speed", 1.0);
   action.speed = std::isfinite(speed) ? speed : 1.0;
   action.transitions = transitions(data);
@@ -162,7 +146,7 @@ struct Layer {
   std::unordered_map<std::string, int> parameters;
   std::string active;
   std::string trigger;
-  double elapsed = 0;
+  AnimationPlayer player;
   int afterCycles = 0;
   int pendingEvent = -1;
   float weight = 1;
@@ -176,23 +160,17 @@ struct Layer {
       return nullptr;
     }
     const auto &action = actions.at(active);
-    if (action.frames.empty()) {
+    if (action.sprites.images.empty()) {
       return nullptr;
     }
-    const double duration = action.duration();
-    const double time = action.loop ? std::fmod(elapsed, duration) : elapsed;
     const auto frame =
-        action.speed < 0
-            ? std::ranges::lower_bound(action.frames, duration - time, {},
-                                       &Frame::end)
-            : std::ranges::upper_bound(action.frames, time, {}, &Frame::end);
-    return &(frame == action.frames.end() ? action.frames.back() : *frame)
-                .image;
+        action.sprites.timeline.frame(player.elapsed(), action.speed < 0);
+    return &action.sprites.images.at(frame);
   }
 
   void enter(const std::string &id, std::mt19937 &rng) {
     active = id;
-    elapsed = 0;
+    player.seek();
     pendingEvent = -1;
     trigger.clear();
     const auto &action = actions.at(active);
@@ -271,29 +249,26 @@ struct Layer {
     bool collisionConsumed = false;
     for (int hops = 0; hops < 8; ++hops) {
       const auto &action = actions.at(active);
-      const double previous = elapsed;
-      elapsed += dt * std::abs(action.speed);
+      const double previous = player.elapsed();
+      player.advance(dt, std::abs(action.speed));
+      const double elapsed = player.elapsed();
       dt = 0;
       const double duration = action.duration();
       const auto ready = [&](double at) {
         if (duration == 0 || at <= 0) {
           return true;
         }
-        if (!action.loop || at > 1) {
+        if (!action.sprites.timeline.loops() || at > 1) {
           return elapsed >= at * duration;
         }
-        const double boundary = at * duration;
-        return elapsed >= boundary &&
-               (previous < boundary ||
-                std::floor((elapsed - boundary) / duration) >
-                    std::floor((previous - boundary) / duration));
+        return player.crossed(at * duration, duration);
       };
       const auto atExit = [&](const Transition &rule) {
         if (!rule.at || duration == 0) {
           return true;
         }
         const double exit = *rule.at;
-        if (action.loop && exit <= 1) {
+        if (action.sprites.timeline.loops() && exit <= 1) {
           return ready(exit == 0 ? 1 : exit);
         }
         if (exit == 0) {
@@ -336,8 +311,8 @@ struct Layer {
 };
 
 Layer readLayer(const Json &data, const ResourceId &directory,
-                const std::unordered_map<std::string, Frames> &clips,
-                const Frames &fallback, bool fallbackLoop, std::mt19937 &rng) {
+                const std::unordered_map<std::string, SpriteClip> &clips,
+                const SpriteClip &fallback, std::mt19937 &rng) {
   Layer layer;
   layer.weight = std::clamp(data.value("weight", 1.f), 0.f, 1.f);
   layer.additive = data.value("additive", false);
@@ -350,11 +325,10 @@ Layer readLayer(const Json &data, const ResourceId &directory,
   if (layer.actions.empty()) {
     Action idle;
     if (const auto image = data.find("image"); image != data.end()) {
-      idle.frames.push_back(
-          {decorationImage(directory, image->get<std::string>()), 1});
+      idle.sprites = SpriteClip::still(
+          decorationImage(directory, image->get<std::string>()));
     } else {
-      idle.frames = fallback;
-      idle.loop = fallbackLoop;
+      idle.sprites = fallback;
     }
     layer.actions.emplace("idle", std::move(idle));
   }
@@ -409,16 +383,15 @@ void DecorationAnimation::load(const DecorationEntry &entry) {
       data->quads.emplace(image.path(), transform.get<DecorationQuad>());
     }
   }
-  std::unordered_map<std::string, Frames> clips;
-  Frames fallback;
-  bool fallbackLoop = false;
+  std::unordered_map<std::string, SpriteClip> clips;
+  SpriteClip fallback;
   if (const auto values = definition.find("clips");
       values != definition.end()) {
     for (const auto &clip : *values) {
-      auto frames = clipFrames(clip, directory);
-      if (fallback.empty()) {
+      auto frames = readSprites(clip, directory);
+      if (fallback.images.empty()) {
         fallback = frames;
-        fallbackLoop = clip.value("loop", true);
+        fallback.timeline.setLoop(clip.value("loop", true));
       }
       clips.emplace(clip.at("name").get<std::string>(), std::move(frames));
     }
@@ -427,19 +400,18 @@ void DecorationAnimation::load(const DecorationEntry &entry) {
       list != definition.end() && !list->empty()) {
     auto image = decorationImage(directory, list->front().get<std::string>());
     data->fallback = image;
-    if (fallback.empty()) {
-      fallback.push_back({std::move(image), 1});
+    if (fallback.images.empty()) {
+      fallback = SpriteClip::still(std::move(image));
     }
   }
   if (const auto layers = definition.find("layers");
       layers != definition.end() && !layers->empty()) {
     for (const auto &layer : *layers) {
-      data->layers.push_back(
-          readLayer(layer, directory, clips, {}, false, data->rng));
+      data->layers.push_back(readLayer(layer, directory, clips, {}, data->rng));
     }
   } else {
-    data->layers.push_back(readLayer(definition, directory, clips, fallback,
-                                     fallbackLoop, data->rng));
+    data->layers.push_back(
+        readLayer(definition, directory, clips, fallback, data->rng));
   }
   data_ = std::move(data);
   update(0);

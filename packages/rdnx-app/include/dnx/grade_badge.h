@@ -13,7 +13,7 @@ public:
 private:
   std::string themeId_;
   Grade grade_{};
-  Texture image_, light_;
+  std::shared_ptr<Texture> image_;
   ParticleProfile glow_;
   Color textColor_;
 };

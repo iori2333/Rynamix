@@ -37,7 +37,11 @@ SongEntry readSongEntry(const nlohmann::json &data,
       data.value("defaultOrder", std::numeric_limits<double>::max());
   song.packageIndex = packageIndex;
   song.hasBga = data.contains("bga");
-  for (const auto &entry : data.at("charts")) {
+  const auto &charts = data.at("charts");
+  if (!charts.is_array() || charts.empty()) {
+    throw std::invalid_argument(song.id + ": expected a non-empty charts array");
+  }
+  for (const auto &entry : charts) {
     const auto index = song.charts.size();
     auto bga = song.hasBga ? mediaValue<std::string>(data, "bga", index)
                            : std::string{};
@@ -122,7 +126,8 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
       }
     }
   }
-  for (const auto &songId : data.at("songs")) {
+  for (const auto &songId :
+       data.at("songs").get_ref<const nlohmann::json::array_t &>()) {
     const auto root = songsRoot / songId.get<std::string>();
     const auto manifest = readJson(root / "song.json");
     auto song = readSongEntry(manifest, packageIndex);

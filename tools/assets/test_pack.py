@@ -9,7 +9,7 @@ from contextlib import ExitStack
 
 from install_bga import rewrite_archives, write_bga_directory
 from install_song_decorations import install as install_song_decorations
-from pack import build, build_music_package, read_library, write_archive
+from pack import build, build_music_package, decoration_images, read_library, theme_files, write_archive
 from prepare import prepare, prepare_library, prepare_resources
 from song_pack import build_song
 from song_metadata import bga_assets, published_video_valid
@@ -21,6 +21,23 @@ def write_json(path, value):
 
 
 class PackTests(unittest.TestCase):
+    def test_animation_inheritance_dependencies(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            manifest = {"formatVersion": 1, "animations": {"ending": {"ap": "fx/ap.json"}}}
+            write_json(root / "fx/ap.json", {"_base": "templates/custom.json", "textures": {"title": "ap.png"}})
+            write_json(root / "fx/templates/custom.json", {"_base": "_common.json"})
+            base = root / "fx/templates/_common.json"
+            write_json(base, {"duration": 1, "vertices": "mesh.bin",
+                              "textures": {"title": "unused.png", "glow": "light.png"}})
+            self.assertEqual(list(theme_files(manifest, root)),
+                             ["fx/ap.json", "fx/templates/custom.json", "fx/templates/_common.json",
+                              "fx/ap.png", "fx/templates/light.png", "fx/templates/mesh.bin"])
+            for invalid in ("custom.json", "../outside.json", "/outside.json", "C:/outside.json"):
+                write_json(base, {"_base": invalid})
+                with self.assertRaises(ValueError):
+                    list(theme_files(manifest, root))
+
     def test_default_theme_survives_preparation_and_packaging(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -28,23 +45,26 @@ class PackTests(unittest.TestCase):
             assets = root / "assets"
             theme = "themes/default/"
             manifest = root / "roots.json"
-            files = ["effects/perfect.png", "notes/tap/note-tap-body.png"]
-            write_json(manifest, {"resources": ["res://" + theme + path for path in files]})
-            notes = staging / "hud/notes"
-            (notes / "tap").mkdir(parents=True)
-            (notes / "_mp_noteEffect_P.png").write_bytes(b"flash")
-            (notes / "tap/note-tap-body.png").write_bytes(b"tap")
+            tap = "notes/tap/note-tap-body.png"
+            write_json(manifest, {"resources": ["res://" + theme + tap]})
+            notes = staging / "hud/notes/tap"
+            notes.mkdir(parents=True)
+            (notes / "note-tap-body.png").write_bytes(b"tap")
             with patch("prepare.AUTHORED", root / "authored"):
                 prepare_resources(staging, assets, manifest)
-            write_json(assets / theme / "theme.json", {"id": "default", "resources": {
-                "effects.perfect": files[0], "notes.tap": [files[1], files[1], files[1]]}})
+            write_json(assets / theme / "theme.json", {"id": "default", "formatVersion": 1,
+                "animations": {"flash": {"normal": "fx/normal.json"}},
+                "notes": {"tap": {"normal": {"left": tap, "body": tap, "right": tap}}}})
+            write_json(assets / theme / "fx/normal.json", {"_base": "_common.json"})
+            write_json(assets / theme / "fx/_common.json", {"textures": {"perfect": "art.png"}})
+            (assets / theme / "fx/art.png").write_bytes(b"flash")
             write_json(manifest, {"resources": ["res://themes/default/theme.json"]})
             write_json(assets / "packages/index.json", {"version": 3, "packages": []})
             output = root / "core.rpak"
             build(assets, manifest, output, [])
             with zipfile.ZipFile(output) as archive:
                 self.assertEqual(json.loads(archive.read(theme + "theme.json"))["id"], "default")
-                self.assertEqual(archive.read(theme + "effects/perfect.png"), b"flash")
+                self.assertEqual(archive.read(theme + "fx/art.png"), b"flash")
                 self.assertEqual(archive.read(theme + "notes/tap/note-tap-body.png"), b"tap")
                 self.assertFalse(any(name.startswith("images/hud/notes/") for name in archive.namelist()))
 
@@ -235,6 +255,12 @@ class PackTests(unittest.TestCase):
                 self.assertEqual(json.loads(archive.read("song.json"))["bga"], video)
                 self.assertEqual(archive.read(video), shared.read_bytes())
 
+    def test_decoration_clips_require_frame_tracks(self):
+        clip = {"name": "idle", "images": ["a.png"], "duration": 1}
+        for data in ({"clips": [clip]}, {"actions": {"idle": clip}}):
+            with self.assertRaisesRegex(ValueError, "frame track"):
+                list(decoration_images(data))
+
     def test_package_and_song_decoration_exports(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -249,7 +275,7 @@ class PackTests(unittest.TestCase):
                 write_json(package / "package.json", metadata)
                 write_json(decoration / "decoration.json", {"id": "item", "name": "Item",
                                                            "preview": "thumb.png", "images": ["frame.png"],
-                                                           "clips": [{"name": "idle", "sampleRate": 12,
+                                                           "clips": [{"name": "idle", "duration": 1, "tracks": {"frame": 0},
                                                                       "images": ["idle.png"]}],
                                                            "events": ["edge"], "start": "rest",
                                                            "actions": {"rest": {"clip": "idle",
@@ -265,7 +291,8 @@ class PackTests(unittest.TestCase):
                 decoration = song / "decorations/characters/other"
                 write_json(decoration / "decoration.json", {"id": "other", "name": "Other",
                                                            "preview": "preview.png", "layers": [
-                    {"image": "body.png"}, {"actions": {"idle": {"frames": [["frame.png", 0.5]]}}}]})
+                    {"image": "body.png"}, {"actions": {"idle": {"images": ["frame.png"],
+                                                                  "duration": 0.5, "tracks": {"frame": 0}}}}]})
                 for file in (song / "cover.png", song / "music.ogg", decoration / "preview.png",
                              decoration / "body.png", decoration / "frame.png"):
                     file.write_bytes(b"data")
@@ -344,7 +371,7 @@ class PackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "assets"
             payloads = {
-                "endings/failed-fallback.png": b"image", "videos/failed.mp4": b"video",
+                "illustrations/title.png": b"image", "videos/background.mp4": b"video",
                 "bgm/result.ogg": b"result",
                 "bgm/unused.ogg": b"unused", "audio/hit.ogg": b"hit",
                 "bgm/tutorial.ogg": b"tutorial music", "tutorial.json": b'{"mapId":"_map_tutorial"}',
@@ -356,13 +383,13 @@ class PackTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             manifest = Path(temporary) / "roots.json"
-            write_json(manifest, {"resources": ["res://images/endings/failed-fallback.png", "res://videos/failed.mp4", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial.ogg"]})
+            write_json(manifest, {"resources": ["res://images/illustrations/title.png", "res://videos/background.mp4", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial.ogg"]})
             output = source / "v1"
             bundles = Path(temporary) / "bundles"
             prepare(source, output, manifest, bundles)
             self.assertEqual({name: (source / name).read_bytes() for name in payloads}, payloads)
-            self.assertEqual((output / "images/endings/failed-fallback.png").read_bytes(), b"image")
-            self.assertEqual((output / "videos/failed.mp4").read_bytes(), b"video")
+            self.assertEqual((output / "images/illustrations/title.png").read_bytes(), b"image")
+            self.assertEqual((output / "videos/background.mp4").read_bytes(), b"video")
             self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg", "tutorial.ogg"})
             self.assertEqual((output / "audio/tutorial.ogg").read_bytes(), b"tutorial music")
             self.assertEqual(json.loads((output / "data/tutorial.json").read_bytes()), {"mapId": "_map_tutorial"})

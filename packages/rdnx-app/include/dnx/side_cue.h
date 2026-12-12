@@ -1,6 +1,6 @@
 #pragma once
+#include "dnx/animation.h"
 #include "dnx/note_geometry.h"
-#include "dnx/resources.h"
 #include <optional>
 #include <vector>
 
@@ -9,27 +9,15 @@ struct SideCueFrame {
   float line = 1;
   bool black = false;
 };
-class SideCueAnimation {
-public:
-  void load(const ResourceId &file);
-  SideCueFrame frame(double age) const;
-
-private:
-  struct Key {
-    double time;
-    SideCueFrame value;
-  };
-  std::vector<Key> keys_;
-};
 class SideCue {
 public:
   void reset(std::span<const Note> notes, double now, double lead);
   void update(std::span<const Note> notes, double now, double dt, double lead);
-  SideCueFrame frame(const SideCueAnimation &animation) const;
+  SideCueFrame frame(const AnimationClip &animation) const;
 
 private:
   std::size_t cursor_ = 0;
   double lastSpawn_ = -10;
-  std::optional<double> age_;
+  std::optional<AnimationPlayer> player_;
 };
 } // namespace dnx

@@ -30,8 +30,8 @@ private:
   std::array<float, 2> sliderY_{};
   std::array<std::array<float, 3>, 3> colors_{};
   std::array<float, 3> opacity_{};
-  float midpoint_ = 0, pulseMinimum_ = 0;
-  SideCueAnimation cueAnimation_;
+  float midpoint_ = 0;
+  AnimationClip cueAnimation_, beatAnimation_;
   std::array<SideCue, 2> cues_;
   std::array<Texture, 3> pianoLine_, sideLine_;
   Texture mixerSlider_;
