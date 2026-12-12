@@ -99,11 +99,9 @@ void App::drawRankSelect() {
     selectUi::endPage();
     return;
   }
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(27, 27));
-  ImGui::BeginChild("##collection", {0, ImGui::GetContentRegionAvail().y},
-                    ImGuiChildFlags_AlwaysUseWindowPadding,
-                    ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-  ImGui::PopStyleVar();
+  ImGui::BeginChild("##collection", {0, 0}, ImGuiChildFlags_None,
+                    ImGuiWindowFlags_NoScrollbar |
+                        ImGuiWindowFlags_NoScrollWithMouse);
   const auto count =
       std::ranges::count_if(library.ranks, [&](const auto &rank) {
         return !rankPackage_ || rank.packageIndex == *rankPackage_;
@@ -188,14 +186,14 @@ void App::drawRankSelect() {
   ImGui::BeginChild("##preview", {0, ImGui::GetContentRegionAvail().y});
   const float height = ImGui::GetContentRegionAvail().y;
   const float playHeight = ui::target(90);
-  const float footerY = height - playHeight - ui::unit(33);
+  const float footerY = height - playHeight;
   const float controlsHeight =
       std::max(1.f, footerY - ImGui::GetCursorPosY() - ui::unit(12));
   const bool mobile = ui::touchScale > 0;
   if (mobile) {
     ImGui::BeginChild("##chartOptions", {0, controlsHeight});
   }
-  const float width = ImGui::GetContentRegionAvail().x - ui::unit(96);
+  const float width = ImGui::GetContentRegionAvail().x;
   const float stagesHeight =
       std::min(ui::target(57) * rank.stages.size(), ui::unit(342));
   selectUi::drawInformation(
@@ -204,7 +202,6 @@ void App::drawRankSelect() {
       controlsHeight, stagesHeight + ui::target(81) + ui::unit(63));
   bool available = true;
   bool hasBga = false;
-  ImGui::SetCursorPosX(ui::unit(48));
   ImGui::BeginChild("##rankStages", {width, stagesHeight});
   for (std::size_t i = 0; i < rank.stages.size(); ++i) {
     const auto &ref = rank.stages[i];
@@ -266,7 +263,6 @@ void App::drawRankSelect() {
   }
   ImGui::EndChild();
   ImGui::Dummy(ui::size(0, 15));
-  ImGui::SetCursorPosX(ui::unit(48));
   GameOptions options;
   options.bleed = true;
   options.characterHealth = false;
@@ -297,7 +293,7 @@ void App::drawRankSelect() {
     }
     if (score) {
       selectUi::drawScoreCard(
-          state_, footerY, playHeight, footer.replayX - ui::unit(66), *score,
+          state_, footerY, playHeight, footer.replayX - ui::unit(18), *score,
           tr, JudgeMode::Default, rankReplayGrade_, SDL_GetTicks() / 1000.0);
     }
   }

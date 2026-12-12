@@ -1,5 +1,7 @@
 #pragma once
+#include "dnx/canvas.h"
 #include <algorithm>
+#include <cmath>
 #include <imgui.h>
 namespace dnx::ui {
 // Design units. Apply the display scale only when drawing.
@@ -7,6 +9,14 @@ namespace type {
 inline constexpr float small = 18, caption = 24, body = 30, heading = 36,
                        title = 48, display = 60, score = 120;
 }
+namespace page {
+inline constexpr float left = canvas::width * .05f,
+                       top = canvas::height * .06f;
+inline constexpr float right = canvas::width - left,
+                       bottom = canvas::height - top;
+inline constexpr float dividerY = top + type::title + 30, bodyY = dividerY + 24;
+} // namespace page
+
 namespace ink {
 inline constexpr ImU32 primary = IM_COL32(237, 247, 251, 255);
 inline constexpr ImU32 muted = IM_COL32(151, 178, 192, 255);
@@ -54,19 +64,22 @@ inline ImVec2 size(float x, float y) { return {unit(x), unit(y)}; }
 inline ImVec2 position(float x, float y) {
   return {canvasOrigin.x + unit(x), canvasOrigin.y + unit(y)};
 }
+inline void setNextPageWindow() {
+  // Round the edges together so ImGui cannot truncate both origin and size.
+  const auto edge = [](float x, float y) {
+    const auto p = position(x, y);
+    return ImVec2{std::round(p.x), std::round(p.y)};
+  };
+  const auto start = edge(page::left, page::top);
+  const auto end = edge(page::right, page::bottom);
+  ImGui::SetNextWindowPos(start);
+  ImGui::SetNextWindowSize({end.x - start.x, end.y - start.y});
+}
 inline constexpr ImVec4 controlAccent{.37f, .89f, .94f, 1};
 inline constexpr auto pageFlags =
     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
     ImGuiWindowFlags_NoSavedSettings;
-inline void heading(const char *eyebrow, const char *title) {
-  ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(ink::accent), "%s",
-                     eyebrow);
-  ImGui::PushFont(nullptr, type::title);
-  ImGui::TextUnformatted(title);
-  ImGui::PopFont();
-  ImGui::Dummy(size(0, 12));
-}
 bool choice(const char *id, const char *label, bool selected,
             ImVec2 dimensions);
 } // namespace dnx::ui

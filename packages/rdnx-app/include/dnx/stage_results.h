@@ -23,7 +23,7 @@ public:
 
 private:
   void prepare(AppState &state, Grade grade);
-  void drawRankStageSelector(AppState &state);
+  void drawRankStageSelector(AppState &state, float panelTop);
   const SongEntry *rankStageSong(const AppState &state,
                                  std::size_t index) const;
   Score score_;

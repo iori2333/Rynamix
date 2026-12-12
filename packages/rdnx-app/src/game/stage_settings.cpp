@@ -1,7 +1,7 @@
 #include "dnx/stage_settings.h"
 #include "dnx/app.h"
 #include "dnx/render.h"
-#include "dnx/ui.h"
+#include "dnx/ui_widgets.h"
 #include <array>
 #include <format>
 #include <string>
@@ -84,23 +84,12 @@ namespace dnx {
 void SettingsStage::draw(App &app) {
   auto &st = app.state();
   const auto tr = st.settings.texts();
-  const auto screen = ui::canvasSize;
-  ImGui::SetNextWindowPos(ui::position(48, 36));
-  ImGui::SetNextWindowSize({screen.x - ui::unit(117), screen.y - ui::unit(72)});
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(27, 27));
-  ImGui::Begin("##settings", nullptr,
-               ui::pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus |
-                   ImGuiWindowFlags_NoScrollbar |
-                   ImGuiWindowFlags_NoScrollWithMouse);
+  ui::beginTitledPage("##settings", tr(TextId::Settings));
   const float footerHeight = ui::target(72);
   const float footerY =
       ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - footerHeight;
   const float left = ImGui::GetCursorPosX();
   const float right = left + ImGui::GetContentRegionAvail().x;
-  ImGui::PushFont(nullptr, ui::type::title);
-  ImGui::TextUnformatted(tr(TextId::Settings));
-  ImGui::PopFont();
-  ImGui::Dummy(ui::size(0, 15));
   ImGui::BeginChild("##settingsOptions",
                     {0, footerY - ImGui::GetCursorPosY() - ui::unit(36)});
   drawDisplaySettings(app);
@@ -126,7 +115,6 @@ void SettingsStage::draw(App &app) {
     app.applySettings(true);
   }
   ImGui::End();
-  ImGui::PopStyleVar();
 }
 void SettingsStage::drawDisplaySettings(App &app) {
   auto &st = app.state();

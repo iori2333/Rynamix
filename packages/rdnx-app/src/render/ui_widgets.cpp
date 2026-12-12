@@ -7,6 +7,23 @@
 #include <format>
 #include <optional>
 namespace dnx::ui {
+void beginTitledPage(const char *id, std::string_view title) {
+  setNextPageWindow();
+  ImGui::SetNextWindowScroll({0, 0});
+  ImGui::Begin(id, nullptr,
+               pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus |
+                   ImGuiWindowFlags_NoScrollbar |
+                   ImGuiWindowFlags_NoScrollWithMouse);
+
+  auto &draw = *ImGui::GetWindowDrawList();
+  constexpr TextStyle style{type::title};
+  const auto bounds = style.bounds(title);
+  style.draw(draw, page::left - bounds.left, page::top - bounds.top, title);
+  draw.AddLine(position(page::left, page::dividerY),
+               position(page::right, page::dividerY), surface::divider);
+  ImGui::SetCursorPosY(unit(page::bodyY - page::top));
+}
+
 ImU32 judgeModeAccent(JudgeMode mode) {
   switch (mode) {
   case JudgeMode::Fixed:

@@ -13,7 +13,10 @@ using Face = TextStyle::Face;
 namespace type = ui::type;
 namespace ink = ui::ink;
 
-constexpr TextStyle header{type::heading};
+namespace page = ui::page;
+constexpr float panelLeft = 930, panelHeight = 495;
+constexpr float gradeX = 495;
+
 constexpr TextStyle songTitle{type::display};
 constexpr TextStyle songInfo{type::caption, ink::muted};
 constexpr TextStyle scoreLabel{type::caption, ink::primary, Face::Title};
@@ -25,12 +28,6 @@ void rightLabel(ImDrawList &draw, float edge, float y, ImU32 color,
                 std::string_view value) {
   const TextStyle style{type::body, color, Face::Title};
   style.draw(draw, edge - style.bounds(value).right, y, value);
-}
-bool action(const char *id, const char *title, ui::Icon icon, float x,
-            float width, bool primary) {
-  const float height = ui::target(93);
-  ImGui::SetCursorPos({ui::unit(x), ui::unit(1026) - height});
-  return ui::actionButton(id, title, icon, {ui::unit(width), height}, primary);
 }
 } // namespace
 void ResultsStage::enter(AppState &st, const Score &score, bool failed) {
@@ -111,10 +108,11 @@ ResourceId ResultsStage::rankCover(const AppState &st) const {
   return rank_->cover;
 }
 
-void ResultsStage::drawRankStageSelector(AppState &st) {
+void ResultsStage::drawRankStageSelector(AppState &st, float panelTop) {
   const auto tr = st.settings.texts();
   const float size = ui::target(57);
-  ImGui::SetCursorPos({ui::unit(1776) - size, ui::unit(376.5f)});
+  const auto corner = ui::position(page::right - 36, panelTop + 13.5f);
+  ImGui::SetCursorScreenPos({corner.x - size, corner.y});
   if (ui::iconButton("##rankStageScores", ui::Icon::Sort, {size, size})) {
     ImGui::OpenPopup("##rankResultStage");
   }
@@ -155,17 +153,21 @@ void ResultsStage::drawRankStageSelector(AppState &st) {
 }
 
 ResultAction ResultsStage::draw(AppState &st) {
-  ImGui::SetNextWindowPos(ui::canvasOrigin);
-  ImGui::SetNextWindowSize(ui::canvasSize);
-  ImGui::SetNextWindowScroll({0, 0});
-  ImGui::Begin("##results", nullptr,
-               ui::pageFlags | ImGuiWindowFlags_NoScrollbar |
-                   ImGuiWindowFlags_NoScrollWithMouse);
+  const auto tr = st.settings.texts();
+  ui::beginTitledPage("##results", tr(TextId::Results));
   auto &draw = *ImGui::GetWindowDrawList();
-  draw.AddRectFilled(ui::position(930, 363), ui::position(1812, 858),
+  // Center the grade and score between the song details and the action row.
+  constexpr float subtitleY = page::bodyY + type::display + 12;
+  constexpr float levelY = page::bodyY + 22.5f;
+  constexpr float contentTop = subtitleY + type::caption + 18;
+  const float footerHeight = ui::target(93) / ui::unit(1);
+  const float footerTop = page::bottom - footerHeight;
+  const float panelTop = (contentTop + footerTop - panelHeight) / 2;
+  draw.AddRectFilled(ui::position(panelLeft, panelTop),
+                     ui::position(page::right, panelTop + panelHeight),
                      ui::surface::resultPanel, ui::unit(9));
   if (rank_) {
-    drawRankStageSelector(st);
+    drawRankStageSelector(st, panelTop);
   }
   const bool overall = !selectedStage_;
   const auto *score = overall ? &score_
@@ -177,14 +179,8 @@ ResultAction ResultsStage::draw(AppState &st) {
   if (score) {
     grade_.load(st.render, st.theme(),
                 rank_ && overall ? overallGrade_ : score->grade());
-    grade_.draw(st.render, {495, 558}, 540, elapsed_);
+    grade_.draw(st.render, {gradeX, panelTop + 195}, 540, elapsed_);
   }
-  const auto tr = st.settings.texts();
-  constexpr float headerCenter = 84;
-  const auto title = tr(TextId::Results);
-  header.draw(draw, 108, header.bounds(title).centeredY(headerCenter), title);
-  draw.AddLine(ui::position(108, 132), ui::position(1812, 132),
-               ui::surface::divider);
   const auto &name =
       rank_ ? rank_->name : st.library.songs[st.currentSong].name;
   auto subtitle = rank_ ? st.library.packages[rank_->packageIndex].name
@@ -194,16 +190,16 @@ ResultAction ResultsStage::draw(AppState &st) {
     subtitle +=
         " · " + (song ? song->name : rank_->stages[*selectedStage_].songId);
   }
-  songTitle.fit(name, 1290).draw(draw, 108, 174, name);
-  songInfo.draw(draw, 111, 246, subtitle);
+  songTitle.fit(name, 1290).draw(draw, page::left, page::bodyY, name);
+  songInfo.draw(draw, page::left + 3, subtitleY, subtitle);
   if (rank_ && rank_->level >= 0) {
-    rightLabel(draw, 1812, 196.5f, ink::accent,
+    rightLabel(draw, page::right, levelY, ink::accent,
                std::format("Rank {}", rank_->level));
   } else if (!rank_) {
-    rightLabel(draw, 1812, 196.5f, ui::difficultyColor(st.chart.difficulty),
-               std::format("{} {}",
-                           difficultyDisplayName(st.chart.difficulty, tr),
-                           st.chart.level));
+    rightLabel(
+        draw, page::right, levelY, ui::difficultyColor(st.chart.difficulty),
+        std::format("{} {}", difficultyDisplayName(st.chart.difficulty, tr),
+                    st.chart.level));
   }
 
   if (score) {
@@ -228,49 +224,62 @@ ResultAction ResultsStage::draw(AppState &st) {
                                      : cleared;
     const auto status = tr(id);
     const auto bounds = style.bounds(status);
-    style.draw(draw, 495 - (bounds.left + bounds.right) / 2, 762, status);
+    style.draw(draw, gradeX - (bounds.left + bounds.right) / 2, panelTop + 399,
+               status);
   }
 
   const auto scoreText = !score    ? std::string("—")
                          : overall ? std::to_string(points_)
                                    : std::to_string(score->value());
-  scoreLabel.draw(draw, 978, 390, tr(TextId::ResultScore));
+  scoreLabel.draw(draw, panelLeft + 48, panelTop + 27, tr(TextId::ResultScore));
   const auto scoreBounds = scoreValue.bounds(scoreText);
-  const float scoreY = 480 - (scoreBounds.top + scoreBounds.bottom) / 2;
-  draw.AddRectFilled(ui::position(930, 480 - scoreBounds.height() / 2),
-                     ui::position(936, 480 + scoreBounds.height() / 2),
-                     ink::accent);
-  scoreValue.draw(draw, 975, scoreY, scoreText);
+  const float scoreCenter = panelTop + 117;
+  const float scoreY = scoreCenter - (scoreBounds.top + scoreBounds.bottom) / 2;
+  draw.AddRectFilled(
+      ui::position(panelLeft, scoreCenter - scoreBounds.height() / 2),
+      ui::position(panelLeft + 6, scoreCenter + scoreBounds.height() / 2),
+      ink::accent);
+  scoreValue.draw(draw, panelLeft + 45, scoreY, scoreText);
   const std::array counts = score ? std::array{std::to_string(score->perfect),
                                                std::to_string(score->good),
                                                std::to_string(score->miss)}
                                   : std::array<std::string, 3>{"—", "—", "—"};
   for (std::size_t i = 0; i < counts.size(); ++i) {
-    const float x = 978 + static_cast<float>(i) * 276;
+    const float x = panelLeft + 48 + static_cast<float>(i) * 276;
     const auto &judgment = ui::judgmentStyles[i];
     const TextStyle label{type::caption, judgment.color, Face::Title};
-    label.draw(draw, x, 591, tr(judgment.label));
-    countValue.draw(draw, x, 615, counts[i]);
+    label.draw(draw, x, panelTop + 228, tr(judgment.label));
+    countValue.draw(draw, x, panelTop + 252, counts[i]);
   }
-  draw.AddLine(ui::position(978, 732), ui::position(1764, 732),
+  draw.AddLine(ui::position(panelLeft + 48, panelTop + 369),
+               ui::position(page::right - 48, panelTop + 369),
                ui::surface::subtleDivider);
-  comboLabel.draw(draw, 978, 780, tr(TextId::ResultCombo));
+  comboLabel.draw(draw, panelLeft + 48, panelTop + 417,
+                  tr(TextId::ResultCombo));
   const auto comboText =
       score ? std::to_string(score->comboPeak) : std::string("—");
-  countValue.draw(draw, 1200, 760.5f, comboText);
+  const float comboX = panelLeft + 270;
+  countValue.draw(draw, comboX, panelTop + 397.5f, comboText);
   if (score) {
     const auto comboBounds = countValue.bounds(comboText);
-    comboLabel.draw(draw, 1200 + comboBounds.right + 18, 783,
+    comboLabel.draw(draw, comboX + comboBounds.right + 18, panelTop + 420,
                     std::format("/ {}", score->total));
   }
 
-  ui::drawGameModeSummary(draw, st, 108, 975, ui::TextAlignment::Left);
+  ui::drawGameModeSummary(draw, st, page::left, footerTop + footerHeight / 2,
+                          ui::TextAlignment::Left);
+  constexpr float retryWidth = 282, continueWidth = 294, gap = 24;
+  constexpr float continueX = page::right - continueWidth;
   ResultAction result = ResultAction::None;
-  if (action("##retry", tr(TextId::Retry), ui::Icon::Retry, 1212, 282, false)) {
+  ImGui::SetCursorScreenPos(
+      ui::position(continueX - gap - retryWidth, footerTop));
+  if (ui::actionButton("##retry", tr(TextId::Retry), ui::Icon::Retry,
+                       ui::size(retryWidth, footerHeight), false)) {
     result = ResultAction::Retry;
   }
-  if (action("##library", tr(TextId::Continue), ui::Icon::Forward, 1518, 294,
-             true)) {
+  ImGui::SetCursorScreenPos(ui::position(continueX, footerTop));
+  if (ui::actionButton("##library", tr(TextId::Continue), ui::Icon::Forward,
+                       ui::size(continueWidth, footerHeight), true)) {
     result = ResultAction::Library;
   }
   ImGui::End();

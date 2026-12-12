@@ -2,6 +2,7 @@
 
 #include "dnx/decoration_motion.h"
 #include "dnx/decoration_view.h"
+#include "dnx/ui.h"
 #include <future>
 #include <imgui.h>
 #include <vector>
@@ -39,8 +40,8 @@ private:
                 const char *emptyLabel);
   void updateThumbnails(Renderer &renderer);
 
-  static constexpr Point previewTop{54, 156};
-  static constexpr Point previewBottom{930, 855};
+  static constexpr Point previewTop{ui::page::left, ui::page::bodyY};
+  static constexpr Point previewBottom{930, ui::page::bottom - 171};
   static constexpr Point previewCenter{(previewTop.x + previewBottom.x) / 2,
                                        (previewTop.y + previewBottom.y) / 2};
   std::array<bool, decorationSlots.size()> expanded_{};

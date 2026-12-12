@@ -57,20 +57,7 @@ void DecorationStage::draw(App &app, float characterRate) {
   ++frame_;
   thumbnailRequests_.clear();
 
-  ImGui::SetNextWindowPos(ui::canvasOrigin);
-  ImGui::SetNextWindowSize(ui::canvasSize);
-  ImGui::Begin("##decorationPage", nullptr,
-               ui::pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus |
-                   ImGuiWindowFlags_NoScrollbar |
-                   ImGuiWindowFlags_NoScrollWithMouse);
-  ImGui::SetCursorPos(ui::size(54, 40.5f));
-  ImGui::PushFont(nullptr, ui::type::title);
-  ImGui::TextUnformatted(tr(TextId::Decorations));
-  ImGui::PopFont();
-  auto &draw = *ImGui::GetWindowDrawList();
-  draw.AddLine(ui::position(54, 124.5f), ui::position(1866, 124.5f),
-               ui::surface::divider);
-
+  ui::beginTitledPage("##decorationPage", tr(TextId::Decorations));
   drawCatalog(app);
   updateThumbnails(app.state().render);
   drawPreview(app, characterRate);
@@ -104,7 +91,7 @@ void DecorationStage::drawHealth(App &app) {
       state.library.decorations[slot], state.settings.decorations.paths[slot]);
   const auto health = character ? character->health : HealthModifiers{};
   const auto origin = ui::position(previewTop.x, previewBottom.y + 15);
-  const auto bottom = ui::position(previewBottom.x, 1026);
+  const auto bottom = ui::position(previewBottom.x, ui::page::bottom);
   auto &draw = *ImGui::GetWindowDrawList();
   draw.AddRectFilled(origin, bottom, ui::surface::previewPanel);
   draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
@@ -161,24 +148,26 @@ void DecorationStage::drawCatalog(App &app) {
         static_cast<int>(state.library.decorations[index].size()) + 1;
     const int visible = expanded_[index] ? count : std::min(columns, count);
     const int rows = (visible + columns - 1) / columns;
+    if (slot != decorationSlots.front()) {
+      contentHeight += ui::unit(24);
+    }
     sections[index] = {contentHeight, visible, rows, count > columns};
-    contentHeight += gridOffset + rows * rowHeight + ui::unit(6) + spacing.y;
+    contentHeight += headerHeight + rows * rowHeight;
   }
 
-  ImGui::SetCursorPos(ui::size(966, 156));
+  ImGui::SetCursorPosX(ui::unit(previewBottom.x - previewTop.x + 36));
   if (resetScroll_) {
     ImGui::SetNextWindowScroll({0, 0});
     resetScroll_ = false;
   }
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, spacing);
-  ImGui::SetNextWindowContentSize({0, contentHeight - spacing.y});
-  if (ImGui::BeginChild("##decorationCatalog", ui::size(900, 870))) {
+  ImGui::SetNextWindowContentSize({0, contentHeight});
+  if (ImGui::BeginChild("##decorationCatalog", {0, 0})) {
     const auto origin = ImGui::GetCursorScreenPos();
     const float scroll = ImGui::GetScrollY();
     const float viewportTop = origin.y + scroll;
     const auto viewportEnd = ImGui::GetWindowDrawList()->GetClipRectMax();
-    const float width =
-        ImGui::GetWindowWidth() - ImGui::GetStyle().ScrollbarSize;
+    const float width = ImGui::GetContentRegionAvail().x;
     const ImVec2 tileSize{(width - spacing.x * (columns - 1)) / columns,
                           tileHeight};
     std::size_t active = 0;

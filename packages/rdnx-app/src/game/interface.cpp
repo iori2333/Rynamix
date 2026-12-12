@@ -188,8 +188,13 @@ void Interface::drawNavigation(App &app) {
   const float gap = library ? ui::unit(12) : 0;
   const float width = library ? 3 * target + 2 * gap : target;
   const float scale = ui::unit(1);
-  navigationBounds_ = {1884 - width / scale, 12, width / scale, target / scale};
-  const auto edge = ui::position(1884, 12);
+  // Center the larger touch target on the title-aligned icon.
+  constexpr float halfTitle = ui::type::title / 2;
+  const float right = ui::page::right - halfTitle + target / (2 * scale);
+  const float top = ui::page::top + halfTitle - target / (2 * scale);
+  navigationBounds_ = {right - width / scale, top, width / scale,
+                       target / scale};
+  const auto edge = ui::position(right, top);
   ImGui::SetNextWindowPos({edge.x - width, edge.y});
   ImGui::SetNextWindowScroll({0, 0});
   ImGui::SetNextWindowSize({width, target});

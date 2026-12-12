@@ -42,6 +42,8 @@ inline constexpr std::array judgmentStyles{
     JudgmentStyle{TextId::JudgmentGood, ink::success},
     JudgmentStyle{TextId::JudgmentMiss, ink::warning},
 };
+// Starts a page at the first content row. Pair with ImGui::End().
+void beginTitledPage(const char *id, std::string_view title);
 void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    const char *label, float fontSize, ImU32 color,
                    std::optional<Icon> type = std::nullopt);
