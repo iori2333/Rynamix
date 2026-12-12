@@ -1,6 +1,7 @@
 #include "dnx/ui_widgets.h"
 #include "dnx/app_state.h"
 #include "dnx/game/model.h"
+#include "dnx/gameplay_hud.h"
 #include "dnx/ui_text.h"
 #include <algorithm>
 #include <array>
@@ -36,64 +37,25 @@ ImU32 judgeModeAccent(JudgeMode mode) {
 }
 float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
                           float centerY, TextAlignment alignment) {
-  using ink::gold;
-  using ink::muted;
   constexpr float fontSize = type::caption;
-  constexpr float rowGap = 12;
-  const auto &options = state.gameOptions();
-  const auto tr = state.settings.texts();
-  const char *status = "";
-  if (state.tutorial) {
-    status = tr(TextId::ModeTutorial);
-  } else if (state.replay) {
-    status = tr(TextId::ModeReplay);
-  } else {
-    switch (options.autoplay.mode) {
-    case AutoMode::Off:
-      break;
-    case AutoMode::LeftAuto:
-      status = tr(TextId::ModeLeftAuto);
-      break;
-    case AutoMode::RightAuto:
-      status = tr(TextId::ModeRightAuto);
-      break;
-    case AutoMode::LeftRightAuto:
-      status = tr(TextId::ModeLeftRightAuto);
-      break;
-    case AutoMode::FullAuto:
-      status = tr(TextId::ModeFullAuto);
-      break;
-    }
-  }
-  std::array statusLabels{TextLabel{status, state.tutorial ? muted : gold}};
-  const auto narrow =
-      !state.tutorial && options.narrow != NarrowMode::Off
-          ? tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow)))
-          : std::string{};
-  const auto judgeMode =
-      state.tutorial ? JudgeMode::Default : options.judgeMode;
-  const char *judgeLabel =
-      judgeMode == JudgeMode::Default ? "" : tr(judgeModeText(judgeMode));
-  std::array optionLabels{
-      TextLabel{!state.tutorial && options.mirror ? tr(TextId::OptionMirror)
-                                                  : "",
-                muted},
-      TextLabel{narrow, muted},
-      TextLabel{!state.tutorial && options.bleed ? tr(TextId::OptionBleed) : "",
-                ink::warning},
-      TextLabel{judgeLabel, judgeModeAccent(judgeMode)},
+  const auto modes = gameModeSummary(state);
+  const auto label = [](const HudLabel &item) {
+    const auto c = item.color;
+    return TextLabel{item.text,
+                     ImGui::ColorConvertFloat4ToU32({c.r, c.g, c.b, c.a})};
   };
+  std::array statusLabels{label(modes.status)};
+  std::array<TextLabel, 4> optionLabels;
+  std::ranges::transform(modes.options, optionLabels.begin(), label);
   const SeparatedTextLine statusLine(statusLabels, fontSize, titleFont);
   const SeparatedTextLine optionLine(optionLabels, fontSize, titleFont);
-  const float gap =
-      statusLine.height() > 0 && optionLine.height() > 0 ? rowGap : 0;
+  const auto [statusTop, optionTop] =
+      textPairY({0, statusLine.height()}, {0, optionLine.height()}, centerY);
   const auto left = [&](const SeparatedTextLine &line) {
     return alignment == TextAlignment::Right ? edgeX - line.width() : edgeX;
   };
-  statusLine.draw(draw, left(statusLine),
-                  centerY - (optionLine.height() + gap) / 2, muted);
-  optionLine.draw(draw, left(optionLine),
-                  centerY + (statusLine.height() + gap) / 2, muted);
+  statusLine.draw(draw, left(statusLine), statusTop, ink::muted);
+  optionLine.draw(draw, left(optionLine), optionTop, ink::muted);
   return std::max(statusLine.width(), optionLine.width());
 }
 void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
@@ -126,31 +88,9 @@ bool actionButton(const char *id, const char *label, Icon type,
                 primary ? accent : ink::primary, type);
   return clicked;
 }
-bool choice(const char *id, const char *label, bool selected,
-            ImVec2 dimensions) {
-  const auto p = ImGui::GetCursorScreenPos();
-  const bool clicked = ImGui::InvisibleButton(id, dimensions);
-  auto &draw = *ImGui::GetWindowDrawList();
-  selectionSurface(draw, p, {p.x + dimensions.x, p.y + dimensions.y},
-                   ink::accent, selected, ImGui::IsItemHovered());
-  buttonContent(draw, p, dimensions, label, type::body, ink::primary,
-                std::nullopt);
-  return clicked;
-}
 ImU32 difficultyColor(std::string_view name) {
-  if (name == "BASIC") {
-    return IM_COL32(102, 222, 156, 255);
-  }
-  if (name == "NORMAL") {
-    return IM_COL32(99, 184, 255, 255);
-  }
-  if (name == "HARD") {
-    return IM_COL32(255, 111, 125, 255);
-  }
-  if (name == "MEGA") {
-    return IM_COL32(196, 143, 255, 255);
-  }
-  return IM_COL32(184, 194, 207, 255);
+  const auto c = difficultyTint(name);
+  return ImGui::ColorConvertFloat4ToU32({c.r, c.g, c.b, c.a});
 }
 namespace {
 void text(ImDrawList &draw, ImVec2 pos, float fontSize, ImU32 color,
@@ -233,8 +173,9 @@ bool optionButton(const char *id, const char *title, Icon type,
   }
   const auto color = accent ? accent : ink::muted;
   icon(draw, type, {p.x + unit(36), p.y + dimensions.y / 2}, unit(15), color);
-  const auto y = textPairY(title, type::caption, label, type::small,
-                           dimensions.y / (2 * unit(1)), 7.5f);
+  const auto y = textPairY(textBounds(title, type::caption).line(),
+                           textBounds(label, type::small).line(),
+                           dimensions.y / (2 * unit(1)), TextSpacing::Compact);
   text(draw, {p.x + unit(66), p.y + unit(y[0])}, type::caption, color, title);
   text(draw, {p.x + unit(66), p.y + unit(y[1])}, type::small,
        accent ? ink::primary : ink::muted, label);

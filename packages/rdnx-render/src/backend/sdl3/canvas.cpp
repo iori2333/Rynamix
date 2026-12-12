@@ -50,28 +50,61 @@ SDL_Vertex convert(const Vertex &v) {
   return {
       {v.position.x, v.position.y}, detail::color(v.color), {v.uv.x, v.uv.y}};
 }
+Viewport presentation(const detail::Backend &backend) {
+  SDL_FRect r{};
+  SDL_GetRenderLogicalPresentationRect(backend.renderer, &r);
+  return {backend.logical, {r.x, r.y, r.w, r.h}};
+}
+
+// SDL applies the integer viewport offset to every primitive. Subtract it
+// after resolving the absolute edges shared by UI fills and clips.
+SDL_FRect alignedRect(const detail::Backend &backend, Rect rect, bool clip) {
+  const auto view = presentation(backend);
+  if (!view.valid())
+    return {};
+  auto pixels = view.pixelBounds(rect);
+  pixels.x -= std::floor(view.bounds.x);
+  pixels.y -= std::floor(view.bounds.y);
+  const float sx = view.bounds.w / view.logical.width;
+  const float sy = view.bounds.h / view.logical.height;
+  if (clip) {
+    // SDL floors clip starts and rounds sizes up. Start at the first
+    // pixel center and end at the exclusive edge.
+    return {(pixels.x + .5f) / sx, (pixels.y + .5f) / sy,
+            std::max(0.f, pixels.w - .5f) / sx,
+            std::max(0.f, pixels.h - .5f) / sy};
+  }
+  const auto logical = [&](float value, float scale) {
+    const float result = value / scale;
+    // The software renderer truncates each value after scaling it back.
+    if (backend.software && std::abs(result * scale) < std::abs(value))
+      return std::nextafter(result, result * 2);
+    return result;
+  };
+  return {logical(pixels.x, sx), logical(pixels.y, sy), logical(pixels.w, sx),
+          logical(pixels.h, sy)};
+}
 } // namespace
 
-Viewport Canvas::viewport() const {
-  SDL_FRect r{};
-  SDL_GetRenderLogicalPresentationRect(backend_.renderer, &r);
-  return {backend_.logical, {r.x, r.y, r.w, r.h}};
-}
+Viewport Canvas::viewport() const { return presentation(backend_); }
 void Canvas::clear(Color c) {
   SDL_SetRenderDrawColorFloat(backend_.renderer, c.r, c.g, c.b, c.a);
   SDL_RenderClear(backend_.renderer);
 }
 void Canvas::fillRect(Rect rect, Color c) {
   SDL_SetRenderDrawColorFloat(backend_.renderer, c.r, c.g, c.b, c.a);
-  const auto bounds = detail::rect(rect);
+  const auto bounds = alignedRect(backend_, rect, false);
   SDL_RenderFillRect(backend_.renderer, &bounds);
 }
 void Canvas::gradient(Rect r, Color top, Color bottom) {
-  const auto a = detail::color(top), b = detail::color(bottom);
-  const SDL_Vertex vertices[4] = {{{r.x, r.y}, a, {}},
-                                  {{r.x + r.w, r.y}, a, {}},
-                                  {{r.x + r.w, r.y + r.h}, b, {}},
-                                  {{r.x, r.y + r.h}, b, {}}};
+  gradient(r, top, top, bottom, bottom);
+}
+void Canvas::gradient(Rect r, Color tl, Color tr, Color br, Color bl) {
+  const SDL_Vertex vertices[4] = {
+      {{r.x, r.y}, detail::color(tl), {}},
+      {{r.x + r.w, r.y}, detail::color(tr), {}},
+      {{r.x + r.w, r.y + r.h}, detail::color(br), {}},
+      {{r.x, r.y + r.h}, detail::color(bl), {}}};
   SDL_RenderGeometry(backend_.renderer, nullptr, vertices, 4,
                      quadIndices.data(), 6);
 }
@@ -158,26 +191,19 @@ void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
 Canvas::Clip::Clip(detail::Backend &backend, Rect bounds) : backend_(backend) {
   auto *r = backend_.renderer;
   enabled_ = SDL_RenderClipEnabled(r);
-  SDL_Rect old{};
-  SDL_GetRenderClipRect(r, &old);
-  x_ = old.x;
-  y_ = old.y;
-  w_ = old.w;
-  h_ = old.h;
-  const int x = static_cast<int>(std::round(bounds.x)),
-            y = static_cast<int>(std::round(bounds.y));
-  SDL_Rect next{
-      x, y, std::max(0, static_cast<int>(std::round(bounds.x + bounds.w)) - x),
-      std::max(0, static_cast<int>(std::round(bounds.y + bounds.h)) - y)};
+  SDL_FRect old{};
+  SDL_GetRenderClipRectFloat(r, &old);
+  previous_ = {old.x, old.y, old.w, old.h};
+  auto next = alignedRect(backend_, bounds, true);
   if (enabled_) {
-    SDL_Rect overlap{};
-    SDL_GetRectIntersection(&old, &next, &overlap);
+    SDL_FRect overlap{};
+    SDL_GetRectIntersectionFloat(&old, &next, &overlap);
     next = overlap;
   }
-  SDL_SetRenderClipRect(r, &next);
+  SDL_SetRenderClipRectFloat(r, &next);
 }
 Canvas::Clip::~Clip() {
-  const SDL_Rect old{x_, y_, w_, h_};
-  SDL_SetRenderClipRect(backend_.renderer, enabled_ ? &old : nullptr);
+  const auto old = detail::rect(previous_);
+  SDL_SetRenderClipRectFloat(backend_.renderer, enabled_ ? &old : nullptr);
 }
 } // namespace dnx::render

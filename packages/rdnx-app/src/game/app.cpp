@@ -267,7 +267,10 @@ void App::attachChartAudio() {
   }
 }
 
-void App::seekBars(double bars) { gameplay_->seek(state_, bars); }
+void App::seekBars(double bars) {
+  input_.reset();
+  gameplay_->seek(state_, bars);
+}
 
 void App::saveSettings() { state_.settings.save(settingsPath_); }
 void App::applySettings(bool persist) {
@@ -292,7 +295,6 @@ void App::openSettings() {
 }
 void App::closeSettings() {
   if (stage_ == Stage::Settings && !transition_.active()) {
-    saveSettings();
     requestStage(Stage::SongSelect);
   }
 }
@@ -309,6 +311,10 @@ void App::closeDecorations() {
 void App::setPlayback(bool playing) {
   if (state_.session.preparing() || state_.session.ending().active())
     return;
+  if (playing != state_.session.playing()) {
+    input_.reset();
+    gameplay_->cancelInput();
+  }
   state_.session.setPlaying(playing);
   if (playing)
     state_.audio.play();
@@ -360,7 +366,6 @@ bool App::startReplay(ReplayId id) {
 }
 void App::startTutorial() {
   if (stage_ == Stage::Settings && !transition_.active()) {
-    saveSettings();
     requestStage(Stage::Gameplay, Entry::Tutorial);
   }
 }
@@ -415,6 +420,10 @@ void App::requestStage(Stage target, Entry entry) {
     select_->stopDecoration();
   } else if (stage_ == Stage::Decorations) {
     decorations_->stopMotion();
+  }
+  if (stage_ == Stage::Gameplay) {
+    gameplay_->cancelInput();
+    input_.reset();
   }
   pendingStage_ = target;
   pendingEntry_ = entry;
@@ -526,6 +535,10 @@ const JudgmentRun &App::judgments() const { return state_.session.judgments(); }
 void App::applyStage(Stage target) {
   touchUi().cancel();
   const Stage previous = stage_;
+  if (previous == Stage::Gameplay)
+    gameplay_->cancelInput();
+  if (previous == Stage::Settings)
+    settings_->leave(*this);
   if (stage_ == Stage::SongSelect && target != Stage::SongSelect) {
     select_->releaseDecoration();
   }
@@ -543,6 +556,7 @@ void App::applyStage(Stage target) {
   }
   stage_ = target;
   if (target == Stage::Settings) {
+    settings_->enter(*this, interface_);
     return;
   }
   if (target == Stage::Decorations) {
@@ -591,7 +605,8 @@ void App::applyStage(Stage target) {
     results_->enter(state_, result ? result->score : judgments().score(),
                     result ? result->failed : judgments().failed());
   } else if (stage_ == Stage::Gameplay) {
-    gameplay_->enter(state_);
+    syncTheme();
+    gameplay_->enter(state_, interface_.assets());
   }
 }
 
@@ -629,6 +644,8 @@ void App::step(double dt) {
   }
   if (stage_ == Stage::SongSelect) {
     select_->update(state_, dt);
+  } else if (stage_ == Stage::Settings && !transition_.active()) {
+    settings_->advance(static_cast<float>(dt));
   } else if (stage_ == Stage::Gameplay) {
     if (state_.session.preparing()) {
       if (!wasTransitioning && state_.session.advanceLeadIn(dt)) {
@@ -694,10 +711,11 @@ void App::syncTheme() {
   activeTheme_ = theme.id;
 }
 
-void App::drawFrame() {
+void App::drawFrame(float seconds) {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
                                                     : Color::rgb(0, 0, 0));
-  interface_.beginFrame();
+  if (stage_ != Stage::Settings && stage_ != Stage::Gameplay)
+    interface_.beginFrame();
   if (stage_ == Stage::Startup) {
     startup_->draw(state_.render, state_.libraryLoaded, transition_.opacity(),
                    state_.settings.texts());
@@ -760,46 +778,51 @@ void App::drawFrame() {
         0, 0, canvas::width, canvas::height,
         {255, 255, 255, static_cast<std::uint8_t>((1 - opacity) * 255)});
   }
-  const bool layered = opacity < 1;
-  if (layered) {
-    presentation_.beginForeground(state_.render);
-  }
-  ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.f);
-  ImGui::BeginDisabled(transition_.active());
+  const bool settings = stage_ == Stage::Settings;
+  const bool layered = settings || opacity < 1;
+  const bool redraw = !settings || settings_->prepare(*this, interface_);
+  const bool paint =
+      layered && presentation_.beginForeground(state_.render, redraw);
   bool playSelected = false;
   ResultAction result = ResultAction::None;
-  GameplayAction gameAction = GameplayAction::None;
-  if (stage_ == Stage::SongSelect) {
-    select_->drawDecoration(state_, decorationRate);
-    playSelected = select_->draw(*this);
+  ui::HudAction gameAction = ui::HudAction::None;
+  if (settings) {
+    if (paint)
+      settings_->draw(state_.render.canvas());
   } else if (stage_ == Stage::Gameplay) {
-    gameAction = gameplay_->draw(state_);
-  } else if (stage_ == Stage::RankSelect) {
-    drawRankSelect();
-  } else if (stage_ == Stage::Results) {
-    result = results_->draw(state_);
-  } else if (stage_ == Stage::Decorations) {
-    decorations_->draw(*this, decorationRate);
+    gameAction = gameplay_->draw(state_, seconds);
   } else {
-    settings_->draw(*this);
+    ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.f);
+    ImGui::BeginDisabled(transition_.active());
+    if (stage_ == Stage::SongSelect) {
+      select_->drawDecoration(state_, decorationRate);
+      playSelected = select_->draw(*this);
+    } else if (stage_ == Stage::RankSelect) {
+      drawRankSelect();
+    } else if (stage_ == Stage::Results) {
+      result = results_->draw(state_);
+    } else if (stage_ == Stage::Decorations) {
+      decorations_->draw(*this, decorationRate);
+    }
+    interface_.drawNavigation(*this);
+    ImGui::EndDisabled();
+    ImGui::PopStyleVar();
+    interface_.endFrame(state_.render);
   }
-  interface_.drawNavigation(*this);
-  ImGui::EndDisabled();
-  ImGui::PopStyleVar();
-  interface_.endFrame(state_.render);
   if (layered) {
     presentation_.composeForeground(state_.render, opacity);
   }
   if (backgroundReady) {
     transition_.framePrepared();
   }
-  if (gameAction == GameplayAction::TogglePlayback) {
-    togglePlayback();
-  } else if (gameAction == GameplayAction::Library) {
+  if (gameAction == ui::HudAction::Pause ||
+      gameAction == ui::HudAction::Resume) {
+    setPlayback(gameAction == ui::HudAction::Resume);
+  } else if (gameAction == ui::HudAction::Exit) {
     requestStage(state_.rankOptions ? Stage::RankSelect
                  : state_.tutorial  ? tutorialReturnStage_
                                     : Stage::SongSelect);
-  } else if (gameAction == GameplayAction::Restart) {
+  } else if (gameAction == ui::HudAction::Retry) {
     retryResult();
   }
   if (playSelected) {
@@ -811,15 +834,22 @@ void App::drawFrame() {
     requestStage(state_.rankOptions ? Stage::RankSelect : Stage::SongSelect);
   }
 }
-void App::render() {
-  drawFrame();
+void App::render(float seconds) {
+  drawFrame(seconds);
   state_.render.endFrame();
 }
 void App::processEvents() {
+  const bool legacy = stage_ != Stage::Settings && stage_ != Stage::Gameplay;
+  if (legacy)
+    interface_.ensureLegacy();
   input_.beginFrame();
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
-    const bool pointer = input_.processEvent(event, state_.render);
+    const auto pointEvent = logicalPointer(event, state_.render);
+    const bool consumed = pointEvent && stage_ == Stage::Gameplay &&
+                          (transition_.active() || suspended_ ||
+                           gameplay_->consume(state_, *pointEvent));
+    const bool pointer = pointEvent && !consumed && input_.push(*pointEvent);
     bool decorationHandled = false;
     if (pointer && !transition_.active()) {
       const auto &point = input_.events().back();
@@ -832,14 +862,25 @@ void App::processEvents() {
         decorationHandled = decorations_->processInput(point);
       }
     }
-    if (!decorationHandled) {
+    if (stage_ == Stage::Settings) {
+      if (!transition_.active() && !suspended_)
+        settings_->processEvent(*this, event,
+                                pointer ? &input_.events().back() : nullptr);
+    } else if (legacy && !decorationHandled) {
       interface_.processEvent(event);
     }
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+      if (stage_ == Stage::Settings)
+        settings_->cancel(*this);
+      if (stage_ == Stage::Gameplay)
+        gameplay_->cancelInput();
       input_.reset();
       select_->stopDecoration();
       decorations_->stopMotion();
     }
+    if (event.type == SDL_EVENT_RENDER_TARGETS_RESET ||
+        event.type == SDL_EVENT_RENDER_DEVICE_RESET)
+      presentation_.invalidateForeground();
     if (event.type == SDL_EVENT_QUIT) {
       quit_ = true;
     }
@@ -854,6 +895,10 @@ void App::processEvents() {
 }
 void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
+    if (stage_ == Stage::Settings)
+      settings_->cancel(*this);
+    if (stage_ == Stage::Gameplay)
+      gameplay_->cancelInput();
     input_.reset();
     touchUi().cancel();
     select_->stopDecoration();
@@ -892,15 +937,17 @@ void App::runLoop(std::optional<double> seconds) {
                  state_.session.playing(), state_.audio.isLoaded());
   }
   while (!quit_) {
-    syncTheme();
     processEvents();
+    if (stage_ == Stage::Settings)
+      settings_->apply(*this);
+    syncTheme();
     const auto now = platform::ticks();
     const double dt =
         resetClock_ ? 0 : std::chrono::duration<double>(now - previous).count();
     resetClock_ = false;
     previous = now;
     step(dt);
-    render();
+    render(suspended_ ? 0.f : static_cast<float>(dt));
     ++frames;
     const double elapsed =
         std::chrono::duration<double>(platform::ticks() - start).count();

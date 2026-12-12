@@ -79,6 +79,4 @@ inline constexpr auto pageFlags =
     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
     ImGuiWindowFlags_NoSavedSettings;
-bool choice(const char *id, const char *label, bool selected,
-            ImVec2 dimensions);
 } // namespace dnx::ui

@@ -4,17 +4,21 @@
 #include "dnx/window.h"
 
 namespace dnx {
-bool PointerInput::processEvent(const SDL_Event &event,
-                                const Renderer &renderer) {
+std::optional<PointerFrame::Event> logicalPointer(const SDL_Event &event,
+                                                  const Renderer &renderer) {
+  using Source = PointerFrame::Source;
+  using DeviceId = PointerFrame::DeviceId;
+  using FingerId = PointerFrame::FingerId;
+  using Phase = PointerFrame::Phase;
   const auto windowId = SDL_GetWindowID(renderer.window());
-  Event pointerEvent;
+  PointerFrame::Event pointerEvent;
   switch (event.type) {
   case SDL_EVENT_MOUSE_BUTTON_DOWN:
   case SDL_EVENT_MOUSE_BUTTON_UP:
     if (event.button.windowID != windowId ||
         event.button.which == SDL_TOUCH_MOUSEID ||
         event.button.button != SDL_BUTTON_LEFT) {
-      return false;
+      return std::nullopt;
     }
     pointerEvent = {{Source::Mouse, DeviceId{event.button.which}, {}},
                     event.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? Phase::Down
@@ -26,7 +30,7 @@ bool PointerInput::processEvent(const SDL_Event &event,
   case SDL_EVENT_MOUSE_MOTION:
     if (event.motion.windowID != windowId ||
         event.motion.which == SDL_TOUCH_MOUSEID) {
-      return false;
+      return std::nullopt;
     }
     pointerEvent = {{Source::Mouse, DeviceId{event.motion.which}, {}},
                     Phase::Move,
@@ -39,7 +43,7 @@ bool PointerInput::processEvent(const SDL_Event &event,
   case SDL_EVENT_FINGER_UP:
   case SDL_EVENT_FINGER_CANCELED:
     if (event.tfinger.windowID != windowId) {
-      return false;
+      return std::nullopt;
     }
     pointerEvent = {{Source::Touch, DeviceId{event.tfinger.touchID},
                      FingerId{event.tfinger.fingerID}},
@@ -52,13 +56,13 @@ bool PointerInput::processEvent(const SDL_Event &event,
                     event.common.timestamp};
     break;
   default:
-    return false;
+    return std::nullopt;
   }
 
   const auto size = platform::windowMetrics(renderer.window());
   const auto viewport = renderer.viewport();
   if (!size || !viewport.valid())
-    return false;
+    return std::nullopt;
   if (pointerEvent.id.source == Source::Touch) {
     const auto point = size->touchToWindow(pointerEvent.x, pointerEvent.y);
     pointerEvent.x = point.x;
@@ -69,6 +73,6 @@ bool PointerInput::processEvent(const SDL_Event &event,
   const auto logical = viewport.toLogical({pixel.x, pixel.y});
   pointerEvent.x = logical.x;
   pointerEvent.y = logical.y;
-  return push(pointerEvent);
+  return pointerEvent;
 }
 } // namespace dnx

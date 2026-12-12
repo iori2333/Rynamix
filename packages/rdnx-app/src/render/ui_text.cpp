@@ -7,7 +7,7 @@ namespace dnx::ui {
 namespace {
 constexpr float separatorGap = 9;
 constexpr std::string_view separator = "/";
-}
+} // namespace
 
 TextBounds textBounds(std::string_view text, float size, ImFont *font) {
   if (text.empty()) {
@@ -36,17 +36,6 @@ TextBounds textBounds(std::string_view text, float size, ImFont *font) {
   const float scale = unit(1);
   return {bounds.left / scale, bounds.top / scale, bounds.right / scale,
           bounds.bottom / scale, bounds.baseline / scale};
-}
-
-std::array<float, 2> textPairY(std::string_view first, float firstSize,
-                               std::string_view second, float secondSize,
-                               float center, float gap, ImFont *firstFont,
-                               ImFont *secondFont) {
-  const auto a = textBounds(first, firstSize, firstFont);
-  const auto b = textBounds(second, secondSize, secondFont);
-  const float firstHeight = a.heightAboveBaseline();
-  const float top = center - (firstHeight + gap + b.heightAboveBaseline()) / 2;
-  return {top - a.top, top + firstHeight + gap - b.top};
 }
 
 TextStyle TextStyle::fit(std::string_view value, float width) const {
@@ -80,21 +69,21 @@ SeparatedTextLine::SeparatedTextLine(std::span<TextLabel> labels, float size,
     }
     label.bounds = textBounds(label.text, size_, font_);
     width_ += label.bounds.width();
-    height_ = std::max(height_, label.bounds.heightAboveBaseline());
+    height_ = std::max(height_, label.bounds.line().heightAboveBaseline());
     ++count;
   }
   if (count > 1) {
     separator_ = textBounds(separator, size_, font_);
     width_ += (count - 1) * (separator_.width() + 2 * separatorGap);
-    height_ = std::max(height_, separator_.heightAboveBaseline());
+    height_ = std::max(height_, separator_.line().heightAboveBaseline());
   }
 }
 
-void SeparatedTextLine::draw(ImDrawList &draw, float left, float center,
+void SeparatedTextLine::draw(ImDrawList &draw, float left, float top,
                              ImU32 separatorColor) const {
-  const float baseline = center + height_ * .5f;
+  const float baseline = top + height_;
   const auto render = [&](std::string_view text, const TextBounds &bounds,
-                           ImU32 color) {
+                          ImU32 color) {
     draw.AddText(font_, unit(size_),
                  position(left - bounds.left, baseline - bounds.baseline),
                  color, text.data(), text.data() + text.size());

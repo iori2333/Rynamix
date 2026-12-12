@@ -9,11 +9,11 @@
 #include "dnx/render/sdl3.h"
 #include "dnx/stage_gameplay.h"
 #include "dnx/tests/fixtures.h"
+#include "dnx/ui_assets.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <imgui.h>
-#include <imgui_impl_sdlrenderer3.h>
 
 namespace {
 SDL_Renderer *native(const dnx::Renderer &renderer) {
@@ -145,7 +145,8 @@ void checkField(dnx::AppState &state) {
 
 void checkProgress(dnx::AppState &state) {
   using namespace dnx;
-  GameplayHud hud;
+  UiAssets assets;
+  HudPresenter hud;
   const auto saved = state.session.nowBars();
   const double length =
       state.audio.isLoaded()
@@ -154,19 +155,18 @@ void checkProgress(dnx::AppState &state) {
   const auto draw = [&](double fraction) {
     state.session.seek(fraction * length);
     state.render.beginFrame(Color::rgb(0, 0, 0));
-    ImGui::NewFrame();
-    hud.draw(state, Score{}, Health{}, 0, false);
-    ImGui::Render();
-    SDL_SetRenderLogicalPresentation(native(state.render), 0, 0,
-                                     SDL_LOGICAL_PRESENTATION_DISABLED);
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),
-                                          native(state.render));
-    SDL_SetRenderLogicalPresentation(native(state.render), canvas::width,
-                                     canvas::height,
-                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    auto view = hudView(state);
+    view.mode = ui::HudMode::ReadOnly;
+    hud.draw(state.render, view, 0);
     return ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr));
   };
-  hud.load(state.render, state.themes.selected("effects"));
+  const auto load = [&](const char *id) {
+    const auto &theme = state.themes.selected(id);
+    assets.load(state.render, theme);
+    hud.load(state.render, theme, assets);
+    hud.enter(state);
+  };
+  load("effects");
   const auto middle = draw(.5);
   for (int x = 880; x < 926; ++x)
     expect(samplePixel(middle, x, 8) == 0xff0000,
@@ -182,9 +182,9 @@ void checkProgress(dnx::AppState &state) {
   expect(samplePixel(draw(0), 10, 8) == 0xff00 &&
              samplePixel(draw(1), 1910, 8) == 0xff00,
          "progress heads stay visible at both ends");
-  hud.load(state.render, state.themes.selected("invalid"));
+  load("invalid");
   const auto fallback = draw(.5);
-  hud.load(state.render, state.themes.selected("default"));
+  load("default");
   const auto original = draw(.5);
   for (int y = 1; y <= 12; ++y)
     expect(samplePixel(original, 840, y) != 0,
@@ -229,50 +229,49 @@ void checkHudColors(dnx::AppState &state) {
   const auto savedBleed = state.settings.gameOptions.bleed;
   const auto savedTutorial = state.tutorial;
   state.settings.gameOptions.bleed = true;
-  GameplayHud hud;
-  const auto draw = [&](const char *id, bool tutorial) {
-    if (tutorial)
-      state.tutorial.emplace(
-          nlohmann::json::parse(R"([{"bar":0,"text":{"en":"Demo"}}])"),
-          Language::English);
-    else
-      state.tutorial.reset();
-    hud.load(state.render, state.themes.selected(id));
-    hud.reset();
-    hud.update(true, .11);
+  UiAssets assets;
+  HudPresenter hud;
+  const auto &theme = state.themes.selected("archive");
+  assets.load(state.render, theme);
+  hud.load(state.render, theme, assets);
+  const auto draw = [&](bool paused) {
+    hud.enter(state);
+    auto view = hudView(state);
+    view.combo = 123;
+    view.mode = paused ? ui::HudMode::Paused : ui::HudMode::Playing;
     state.render.beginFrame(Color::rgb(0, 0, 0));
-    ImGui::NewFrame();
-    hud.draw(state, Score{}, Health{}, 123);
-    const auto &vertices = ImGui::GetForegroundDrawList()->VtxBuffer;
-    std::vector<ImDrawVert> result(vertices.begin(), vertices.end());
-    ImGui::EndFrame();
-    return result;
+    hud.draw(state.render, view, .11f);
+    return ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr));
   };
-  const auto original = draw("default", false);
-  const auto themed = draw("archive", false);
-  expect(std::ranges::equal(original, themed,
-                            [](const auto &a, const auto &b) {
-                              return a.pos.x == b.pos.x && a.pos.y == b.pos.y;
-                            }),
-         "HUD colors leave text, gradients and pause controls in place");
-  const auto has = [](const auto &vertices, ImU32 color) {
-    return std::ranges::find(vertices, color, &ImDrawVert::col) !=
-           vertices.end();
+  const auto has = [](const ImageSurface &image, int left, int top, int right,
+                      int bottom, int color) {
+    for (int y = top; y < bottom; ++y)
+      for (int x = left; x < right; ++x)
+        if (samplePixel(image, float(x), float(y)) == color)
+          return true;
+    return false;
   };
-  expect(has(themed, IM_COL32(17, 18, 19, 255)) &&
-             has(themed, IM_COL32(33, 34, 35, 255)) &&
-             has(themed, IM_COL32(49, 50, 51, 255)) &&
-             has(themed, ui::difficultyColor("NORMAL")),
-         "score, combo and song title use the theme, difficulty stays global");
-  expect(has(themed, IM_COL32(97, 98, 99, 160)) &&
-             has(themed, IM_COL32(113, 114, 115, 204)),
-         "top and health gradients have independent RGBA colors");
-  expect(has(themed, IM_COL32(81, 82, 83, 128)) &&
-             has(themed, IM_COL32(81, 82, 83, 64)) &&
-             has(themed, IM_COL32(129, 130, 131, 64)),
-         "fixed pause fade multiplies the icon and overlay alpha");
-  expect(has(draw("archive", true), IM_COL32(65, 66, 67, 255)),
-         "tutorial hint uses the subtitle color");
+  const auto themed = draw(false);
+  expect(has(themed, 110, 15, 390, 140, 0x111213) &&
+             has(themed, 1490, 15, 1810, 140, 0x212223),
+         "themed score and combo appear at the playfield edges");
+  expect(has(themed, 36, 940, 1400, 1030, 0x313233) &&
+             has(themed, 36, 1000, 400, 1080, 0x63b8ff),
+         "theme title and global difficulty colors reach the rendered footer");
+  expect(samplePixel(themed, 500, 55) != 0 &&
+             samplePixel(themed, 500, 155) == 0,
+         "the HUD gradient ends above the field");
+  const auto paused = draw(true);
+  const auto shade = samplePixel(paused, 500, 500);
+  expect((shade >> 16) >= 30 && (shade >> 16) <= 33,
+         "half pause fade multiplies the theme overlay alpha");
+  state.tutorial.emplace(
+      nlohmann::json::parse(R"([{"bar":0,"text":{"en":"Demo"}}])"),
+      Language::English);
+  expect(!hudView(state).health && hudView(state).hint == "Demo" &&
+             has(draw(false), 36, 1000, 400, 1080, 0x414243),
+         "tutorial hint replaces difficulty with the theme subtitle color and "
+         "suppresses health");
   state.settings.gameOptions.bleed = savedBleed;
   state.tutorial = savedTutorial;
 }
@@ -427,6 +426,7 @@ int testMain() {
   checkTextStyles(state);
   checkHudColors(state);
   {
+    UiAssets uiAssets;
     GameplayStage stage;
     const auto pixels = [&]() {
       ImageSurface image(SDL_RenderReadPixels(native(state.render), nullptr));
@@ -436,12 +436,19 @@ int testMain() {
     };
     const auto frame = [&](std::string id) {
       state.settings.gameplayTheme = std::move(id);
-      stage.enter(state);
+      uiAssets.load(state.render, state.theme());
+      stage.enter(state, uiAssets);
       state.render.beginFrame(Color::rgb(10, 20, 30));
-      ImGui::NewFrame();
-      stage.draw(state);
-      ImGui::EndFrame();
-      return pixels();
+      stage.draw(state, 0);
+      // Compare the playfield independently. The archive also tints its HUD
+      // and the invalid fixture intentionally supplies a transparent score.
+      const auto rect =
+          state.render.viewport().pixelBounds({0, 144, 1920, 796});
+      const SDL_Rect field{int(rect.x), int(rect.y), int(rect.w), int(rect.h)};
+      ImageSurface image(SDL_RenderReadPixels(native(state.render), &field));
+      expect(image != nullptr, "read playfield below HUD");
+      const auto *first = static_cast<const Uint8 *>(image->pixels);
+      return std::vector<Uint8>(first, first + image->h * image->pitch);
     };
     const auto original = frame("default");
     expect(frame("unlisted") == original,
@@ -561,9 +568,33 @@ int testMain() {
            "ZIP and directory themes render the same Tap");
     expect(frame("partial") == original, "missing parts revert the full strip");
     expect(frame("corrupt") == original, "bad PNG reverts the full strip");
-    expect(frame("missing") == original, "unknown ID uses built-in HUD");
+    expect(frame("missing") == original, "unknown ID uses built-in playfield");
     expect(frame("archive") == custom && frame("default") == original,
            "repeated theme switches restore the expected frame");
+
+    state.audio.unload();
+    const auto endingFrame = [&](bool fail) {
+      state.settings.gameOptions.bleed = fail;
+      state.settings.gameOptions.autoplay.mode =
+          fail ? AutoMode::Off : AutoMode::FullAuto;
+      state.rankHealth = 500;
+      frame("effects");
+      state.session.setPlaying(true);
+      const PointerFrame input;
+      state.session.step({input, .6, 0, true, {}, {}});
+      expect(state.session.ending().active() &&
+                 state.session.ending().failed() == fail,
+             "simulate a completed chart with the requested outcome");
+      state.render.beginFrame(Color::rgb(10, 20, 30));
+      expect(stage.draw(state, 0) == ui::HudAction::None &&
+                 hudView(state).mode == ui::HudMode::ReadOnly,
+             "ending ignores all controls");
+      return ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr));
+    };
+    expect(samplePixel(endingFrame(false), 1910, 8) == 0xff00,
+           "success leaves the HUD above the ending animation");
+    expect(samplePixel(endingFrame(true), 1910, 8) != 0xff00,
+           "failed ending hides the HUD");
   }
   app.shutdown();
   return 0;

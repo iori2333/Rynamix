@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/render/color.h"
+#include "dnx/render/geometry.h"
 #include <cstdint>
 #include <memory>
 #include <string_view>
@@ -12,8 +12,13 @@ struct FontFace;
 struct TextEngine;
 } // namespace detail
 
+class Font;
 class FontView {
 public:
+  Font resized(float size) const;
+  // Relative to the line origin used by Canvas::text. Overhangs can have
+  // negative y without changing the baseline of adjacent runs.
+  Rect inkBounds(std::string_view text) const;
   bool valid() const { return !face_.expired(); }
 
 private:
@@ -46,5 +51,8 @@ struct TextRun {
 
 struct TextMetrics {
   float width = 0, height = 0, baseline = 0;
+  // Single-line box and distance between consecutive baselines.
+  float lineHeight = height;
+  float lineAdvance = lineHeight;
 };
 } // namespace dnx::render

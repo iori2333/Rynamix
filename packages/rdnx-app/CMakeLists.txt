@@ -24,6 +24,7 @@ add_library(rdnx-app STATIC
   src/game/gameplay_ending.cpp
   src/game/gameplay_hud.cpp
   src/game/interface.cpp
+  src/game/ui_assets.cpp
   src/game/touch_ui.cpp
   src/game/song_order.cpp
   src/game/stage_decorations.cpp
@@ -50,6 +51,7 @@ target_link_libraries(rdnx-app PUBLIC
   Threads::Threads
   rdnx-game
   rdnx-render
+  rdnx-ui
   rdnx-platform
   nlohmann_json::nlohmann_json
   imgui

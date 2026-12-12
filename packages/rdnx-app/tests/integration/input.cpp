@@ -115,7 +115,7 @@ int testMain() {
   SDL_PushEvent(&cancel);
   app.runFor(0);
   expect(app.input().active().empty() && app.input().events().front().phase ==
-                                             dnx::PointerInput::Phase::Cancel,
+                                             dnx::PointerFrame::Phase::Cancel,
          "canceled touches cannot remain held");
   SDL_SetWindowSize(window, 640, 360);
   app.runFor(0);
@@ -138,6 +138,10 @@ int testMain() {
   auto manualRelease = manualTap;
   manualRelease.type = SDL_EVENT_FINGER_UP;
   manualRelease.tfinger.x = 0;
+  auto pause = fingerEvent(SDL_EVENT_FINGER_DOWN, .5f, 72.f / 1080);
+  pause.tfinger.windowID = windowId(app);
+  pause.tfinger.fingerID = 3;
+  SDL_PushEvent(&pause);
   SDL_PushEvent(&manualTap);
   SDL_PushEvent(&manualRelease);
   app.runFor(0);
@@ -147,6 +151,13 @@ int testMain() {
                  dnx::Judgment::Perfect,
          "a same-frame tap is judged at its press, not its release");
 
+  expect(app.input().events().size() == 2 && app.input().active().empty(),
+         "HUD capture excludes only the control finger");
+  pause.type = SDL_EVENT_FINGER_UP;
+  SDL_PushEvent(&pause);
+  app.runFor(0);
+  expect(!app.state().session.playing(),
+         "a concurrent chart tap preserves the HUD gesture");
   app.shutdown();
   std::println("pointer input conversion and touch deduplication passed");
   return 0;

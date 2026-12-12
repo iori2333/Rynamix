@@ -26,5 +26,7 @@ struct Viewport {
   bool contains(Point pixel) const;
   Point toLogical(Point pixel) const;
   Point toPixels(Point logicalPoint) const;
+  // Round shared edges in output pixels, including letterbox offsets.
+  Rect pixelBounds(Rect logicalRect) const;
 };
 } // namespace dnx::render

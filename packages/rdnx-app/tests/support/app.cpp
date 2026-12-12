@@ -25,28 +25,32 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
   // Gameplay controls animate after release. Keep their
   // settling interval; ordinary menu controls only need input/render frames.
   const bool animatedControl = app.stage() == dnx::Stage::Gameplay;
-  SDL_Event event{};
-  event.type = SDL_EVENT_MOUSE_MOTION;
-  event.motion.windowID =
-      SDL_GetWindowID(app.state().render.window());
-  event.motion.which = touch ? SDL_TOUCH_MOUSEID : 0;
-  event.motion.x = x;
-  event.motion.y = y;
-  SDL_PushEvent(&event);
-  event = {};
-  event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-  event.button.windowID =
-      SDL_GetWindowID(app.state().render.window());
-  event.button.which = touch ? SDL_TOUCH_MOUSEID : 0;
-  event.button.button = button;
-  event.button.x = x;
-  event.button.y = y;
-  event.button.down = true;
-  SDL_PushEvent(&event);
-  app.runFor(.12);
-  event.type = SDL_EVENT_MOUSE_BUTTON_UP;
-  event.button.down = false;
-  SDL_PushEvent(&event);
+  if (touch && animatedControl) {
+    finger(app, SDL_EVENT_FINGER_DOWN, x, y, SDL_GetTicksNS());
+    app.runFor(.12);
+    finger(app, SDL_EVENT_FINGER_UP, x, y, SDL_GetTicksNS());
+  } else {
+    SDL_Event event{};
+    event.type = SDL_EVENT_MOUSE_MOTION;
+    event.motion.windowID = SDL_GetWindowID(app.state().render.window());
+    event.motion.which = touch ? SDL_TOUCH_MOUSEID : 0;
+    event.motion.x = x;
+    event.motion.y = y;
+    SDL_PushEvent(&event);
+    event = {};
+    event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+    event.button.windowID = SDL_GetWindowID(app.state().render.window());
+    event.button.which = touch ? SDL_TOUCH_MOUSEID : 0;
+    event.button.button = button;
+    event.button.x = x;
+    event.button.y = y;
+    event.button.down = true;
+    SDL_PushEvent(&event);
+    app.runFor(.12);
+    event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+    event.button.down = false;
+    SDL_PushEvent(&event);
+  }
   app.runFor(animatedControl ? .45 : .25);
   if (app.transitioning()) {
     test::waitFor(

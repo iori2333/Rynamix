@@ -1,0 +1,17 @@
+add_library(rdnx-ui STATIC
+  src/components/choices.cpp
+  src/components/component.cpp
+  src/components/controls.cpp
+  src/components/marquee.cpp
+  src/components/pause_overlay.cpp
+  src/components/slider.cpp
+  src/interaction/interaction.cpp
+  src/layout/layout.cpp
+  src/layout/scroll.cpp
+  src/screens/gameplay.cpp
+  src/screens/settings.cpp
+  src/style/style.cpp
+)
+target_include_directories(rdnx-ui PUBLIC include)
+target_link_libraries(rdnx-ui PUBLIC rdnx-render)
+rdnx_target_defaults(rdnx-ui)

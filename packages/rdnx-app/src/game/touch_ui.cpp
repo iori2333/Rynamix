@@ -133,10 +133,6 @@ void TouchUi::down(ImVec2 point, std::uint64_t timestamp) {
   if (target) {
     scroll_ = target->Scroll.y;
   }
-  horizontal_ = std::ranges::any_of(items_, [&](const Item &item) {
-    return item.window == pressedWindow_ &&
-           ImRect(item.min, item.max).Contains(point);
-  });
   gesture_ = Gesture::Pending;
 }
 
@@ -151,19 +147,12 @@ void TouchUi::move(ImVec2 point, std::uint64_t timestamp) {
     if (std::max(std::abs(dx), std::abs(dy)) < slop) {
       return;
     }
-    if (horizontal_ && std::abs(dx) > std::abs(dy)) {
-      gesture_ = Gesture::Slide;
-      pointerButton(origin_, true);
-    } else if (scrollWindow_ && std::abs(dy) >= std::abs(dx)) {
+    if (scrollWindow_ && std::abs(dy) >= std::abs(dx)) {
       gesture_ = Gesture::Scroll;
     } else {
       gesture_ = Gesture::Canceled;
       return;
     }
-  }
-  if (gesture_ == Gesture::Slide) {
-    pointerAt(point);
-    return;
   }
   const float delta = previous_.y - point.y;
   scrollBy(delta);
@@ -192,8 +181,6 @@ void TouchUi::up(ImVec2 point, std::uint64_t timestamp) {
       pointerButton(point, true);
       pointerButton(point, false);
     }
-  } else if (gesture_ == Gesture::Slide) {
-    pointerButton(point, false);
   }
   if (gesture_ != Gesture::Scroll ||
       (timestamp > lastDragTime_ &&
@@ -229,19 +216,10 @@ void TouchUi::beginFrame(float dt) {
 }
 
 void TouchUi::endFrame() {
-  items_.swap(nextItems_);
-  nextItems_.clear();
   const auto &io = ImGui::GetIO();
   if (io.MouseSource == ImGuiMouseSource_TouchScreen &&
       ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
     pointerAt({-FLT_MAX, -FLT_MAX});
-  }
-}
-
-void TouchUi::horizontalItem() {
-  if (ImGui::IsItemVisible()) {
-    nextItems_.push_back({ImGui::GetCurrentWindow(), ImGui::GetItemRectMin(),
-                          ImGui::GetItemRectMax()});
   }
 }
 
@@ -253,9 +231,6 @@ void TouchUi::stopScroll() {
 }
 
 void TouchUi::cancel() {
-  if (gesture_ == Gesture::Slide) {
-    pointerButton({-FLT_MAX, -FLT_MAX}, false);
-  }
   gesture_ = Gesture::Idle;
   pressedWindow_ = nullptr;
   touch_ = finger_ = 0;

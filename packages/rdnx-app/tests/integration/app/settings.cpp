@@ -4,7 +4,16 @@
 #include <format>
 #include <imgui_internal.h>
 namespace {
-constexpr float languageRowHeight = 150;
+void scrollSettings(dnx::App &app, float steps) {
+  SDL_Event event{};
+  event.type = SDL_EVENT_MOUSE_WHEEL;
+  event.wheel.windowID = SDL_GetWindowID(app.state().render.window());
+  event.wheel.mouse_x = 300;
+  event.wheel.mouse_y = 450;
+  event.wheel.y = -steps;
+  SDL_PushEvent(&event);
+  app.runFor(0);
+}
 
 ImGuiWindow &scrollWindow(std::string_view name) {
   for (auto *window : ImGui::GetCurrentContext()->Windows) {
@@ -44,54 +53,102 @@ void exerciseTouchUi(dnx::App &app) {
              app.state().settings.librarySelection.songKey == song,
          "a swipe or a tap to stop inertia never selects a song");
 
-  app.setStage(dnx::Stage::Settings);
-  // ImGui computes the scroll range from the previous frame.
+  click(app, 1800, 89);
+  expect(app.stage() == dnx::Stage::Settings,
+         "library opens the native page through a transition");
   app.runFor(0);
+  const auto percent = app.state().settings.gameplayBackgroundTransparency;
+  now = SDL_GetTicksNS();
+  finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
+  finger(app, SDL_EVENT_FINGER_MOTION, 900, 665, now + 20 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_CANCELED, 900, 665, now + 21 * SDL_NS_PER_MS);
   app.runFor(0);
-  auto &settings = scrollWindow("/##settingsOptions");
-  const float percent = app.state().settings.gameplayBackgroundTransparency;
+  expect(app.state().settings.gameplayBackgroundTransparency == percent,
+         "cancel discards the preview");
   now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 450, 504 + languageRowHeight,
-         now - 60 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_MOTION, 472.5f, 315 + languageRowHeight,
-         now - 30 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_UP, 472.5f, 315 + languageRowHeight, now);
-  app.runFor(.06);
-  expect(settings.Scroll.y > 0 &&
-             app.state().settings.gameplayBackgroundTransparency == percent,
-         "a vertical swipe starting on a slider scrolls without editing it");
-
-  app.touchUi().cancel();
-  ImGui::SetScrollY(&settings, 0);
-  app.runFor(.06);
-  now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 450, 504 + languageRowHeight, now);
-  finger(app, SDL_EVENT_FINGER_MOTION, 1275, 514.5f + languageRowHeight,
-         now + 20 * SDL_NS_PER_MS);
-  app.runFor(.06);
-  finger(app, SDL_EVENT_FINGER_UP, 1275, 514.5f + languageRowHeight,
-         SDL_GetTicksNS());
-  app.runFor(.06);
-  expect(settings.Scroll.y == 0 &&
-             app.state().settings.gameplayBackgroundTransparency != percent,
-         "a horizontal slider drag edits its value without scrolling");
+  finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
+  finger(app, SDL_EVENT_FINGER_MOTION, 1275, 665, now + 20 * SDL_NS_PER_MS);
+  app.runFor(0);
+  expect(app.state().settings.gameplayBackgroundTransparency == percent,
+         "drag has not committed yet");
+  finger(app, SDL_EVENT_FINGER_UP, 1275, 665, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(app.state().settings.gameplayBackgroundTransparency != percent,
+         "native settings commits horizontal drag");
 }
 } // namespace
 
 int testMain() {
   dnx::platform::initialize();
-  test::AppFixture fixture;
-  auto &app = fixture.app;
-  const auto &settingsFile = fixture.settingsFile;
   using namespace dnx;
+  test::TempDirectory profile;
+  App app;
+  const auto settingsFile = profile.path / "settings.json";
+  expect(test::initApp(app, settingsFile, StartupMode::Direct, {},
+                       DNX_THEME_FIXTURES),
+         "settings with isolated themes");
+  app.setFrameMode(FrameMode::Fps60, false);
   exerciseTouchUi(app);
+  near(ViewerSettings::load(settingsFile).gameplayBackgroundTransparency,
+       app.state().settings.gameplayBackgroundTransparency, .001,
+       "slider release saves before leaving");
+  for (std::size_t i = 1; i < languages.size(); ++i) {
+    click(app, 260 + 430 * i, 305);
+    expect(app.state().settings.language == languages[i],
+           "language updates preserve the form");
+  }
+  click(app, 260, 305);
+  expect(app.state().settings.language == Language::English, "select English");
+  click(app, 260, 450);
+  expect(app.state().settings.frameMode == FrameMode::Unlimited &&
+             app.state().render.device().frameMode() == FrameMode::Unlimited,
+         "apply frame mode immediately");
+  click(app, 700, 450);
+  expect(app.state().settings.frameMode == FrameMode::Fps120,
+         "apply the second frame-rate option");
+  scrollSettings(app, 13);
+  click(app, 300, 300);
+  click(app, 300, 460);
+  expect(ViewerSettings::load(settingsFile).gameplayTheme ==
+             app.state().themes.entries.at(1).id,
+         "select theme from a scrollable popup");
+  const auto activeDriver = app.state().render.driverName();
+  click(app, 300, 450);
+  click(app, 300, 610);
+  expect(ViewerSettings::load(settingsFile).rendererBackend ==
+                 Renderer::availableDrivers().front() &&
+             app.state().render.driverName() == activeDriver,
+         "save renderer for next restart");
+  click(app, 960, 700);
+  near(ViewerSettings::load(settingsFile).volume, .5, .001,
+       "tapping the middle of the volume slider saves the value");
+  app.state().settings.unlockedDecorations = {"fixture"};
+  const auto selection = app.state().settings.librarySelection.songKey;
+  click(app, 1740, 978);
+  const auto reset = ViewerSettings::load(settingsFile);
+  expect(reset.frameMode == ViewerSettings{}.frameMode &&
+             reset.language == Language::English &&
+             reset.gameplayTheme == defaultThemeId &&
+             reset.rendererBackend == "auto" &&
+             reset.librarySelection.songKey == selection &&
+             reset.unlockedDecorations == std::vector<std::string>{"fixture"},
+         "reset saves defaults and preserves profile");
+  click(app, 145, 978);
+  expect(app.stage() == Stage::Gameplay && app.state().tutorial.has_value(),
+         "tutorial action reaches gameplay");
+  app.setStage(Stage::Settings);
+  app.runFor(0);
+  expect(!app.state().tutorial && app.stage() == Stage::Settings,
+         "settings remounts after tutorial");
   app.state().settings.bgmVolume = .35f;
   app.state().settings.hitSoundVolume = .65f;
   app.applySettings(true);
   const auto transparency = app.state().settings.gameplayBackgroundTransparency;
   near(ViewerSettings::load(settingsFile).gameplayBackgroundTransparency,
        transparency, .001, "dragged setting persists");
-  app.setStage(Stage::SongSelect);
+  click(app, 1800, 89);
+  expect(app.stage() == Stage::SongSelect,
+         "native close button returns to library");
   app.runFor(.1);
   click(app, 1140, 631.5f);
   click(app, 1420.5f, 631.5f, true);

@@ -1,0 +1,171 @@
+#pragma once
+#include "dnx/render/canvas.h"
+#include "dnx/ui/style.h"
+#include <cstdint>
+#include <functional>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace dnx::ui {
+using render::Point;
+using render::Rect;
+using render::Viewport;
+
+struct Extent {
+  float width = 0, height = 0;
+  bool operator==(const Extent &) const = default;
+};
+struct SizeHint {
+  Extent preferred, minimum;
+};
+
+using MeasureText =
+    std::function<render::TextMetrics(const render::TextRun &, float)>;
+struct Layout {
+  const Style &style;
+  const MeasureText &measureText;
+  Viewport viewport;
+  Rect snap(Rect rect) const;
+};
+
+enum class Axis { Horizontal, Vertical };
+enum class Drag { Begin, Move, End, Cancel };
+class Context;
+// Parents borrow stable instances. Destruction unlinks either end of each edge.
+class Component {
+public:
+  Component() = default;
+  virtual ~Component();
+  Component(const Component &) = delete;
+  Component &operator=(const Component &) = delete;
+  std::uint64_t id() const { return id_; }
+  Rect bounds() const { return bounds_; }
+  Rect visibleBounds() const { return clip_; }
+  bool pressed() const;
+  bool hovered() const;
+  bool enabled() const { return enabled_; }
+  void setEnabled(bool enabled);
+  bool needsMeasure() const { return dirty_ == Dirty::Measure; }
+  SizeHint measure(const Layout &layout, Extent available);
+  void arrange(const Layout &layout, Rect area);
+
+protected:
+  struct Child {
+    Component *node;
+    float weight;
+  };
+  std::span<const Child> children() const { return children_; }
+  void attach(Component &child, float weight = 0);
+  void setVisibleRange(std::size_t first, std::size_t end);
+  void invalidate();
+  void invalidatePaint();
+  void invalidatePlacement();
+  virtual SizeHint onMeasure(const Layout &, Extent) = 0;
+  virtual void onArrange(const Layout &, Rect) {}
+  // Layout-only containers can skip the backend clip and draw calls.
+  virtual bool hasContent() const { return true; }
+  virtual void onDraw(render::Canvas &, const Style &) const {}
+  // A transparent overlay can let lower siblings receive the pointer.
+  virtual bool acceptsPoint(Point) const { return true; }
+  virtual bool interactive() const { return false; }
+  virtual void activate() {}
+  virtual bool scrollBy(float) { return false; }
+  virtual bool scrolls(Axis) const { return false; }
+  virtual void reveal(const Component &) {}
+  virtual bool draggable(Axis) const { return false; }
+  virtual void drag(Drag, Point) {}
+  virtual void interactionChanged() {}
+  virtual void tick(float) {}
+  void animate(bool active);
+  Context *context() const { return context_; }
+
+private:
+  friend class Context;
+  enum class Dirty { Clean, Placement, Measure };
+  void markDirty(Dirty level);
+  void resetLayout(Dirty level);
+  void hide();
+  std::span<const Child> visibleChildren() const;
+  void bind(Context *context);
+  Component *pick(Point point);
+  void paint(render::Canvas &canvas, const Style &style) const;
+  bool enabled_ = true, animating_ = false;
+  Context *context_ = nullptr;
+  Component *parent_ = nullptr;
+  std::vector<Child> children_;
+  std::uint64_t id_ = 0;
+  std::size_t first_ = 0, end_ = std::dynamic_extent;
+  Dirty dirty_ = Dirty::Measure;
+  Extent constraint_{};
+  SizeHint hint_{};
+  Rect area_{}, bounds_{}, clip_{};
+};
+
+// One mounted tree. Synchronize data before layout, then draw or dispatch
+// logical points against the resulting clipped rectangles.
+class Context {
+public:
+  Context() = default;
+  ~Context();
+  Context(const Context &) = delete;
+  Context &operator=(const Context &) = delete;
+  void mount(Component &root);
+  void unmount();
+  void setStyle(Style style);
+  const Style &style() const { return style_; }
+  bool needsLayout() const {
+    return (root_ && root_->dirty_ != Component::Dirty::Clean) ||
+           (popup_ && popup_->dirty_ != Component::Dirty::Clean);
+  }
+  // Only a retained target can reuse a previous draw. Fresh frames always draw.
+  bool needsRedraw() const { return redraw_; }
+  void layout(Viewport viewport, const MeasureText &measure);
+  void layout(render::Canvas &canvas);
+  void draw(render::Canvas &canvas);
+  bool hitTest(Point point) const;
+  bool press(Point point, double time = 0);
+  void move(Point point, double time = 0);
+  bool release(Point point, double time = 0);
+  void hover(Point point);
+  void advance(float seconds);
+  void openPopup(Component &anchor, Component &content,
+                 Component *selected = nullptr);
+  bool closePopup();
+  bool popupOpen() const { return popup_ != nullptr; }
+  void cancel();
+  bool scroll(Point point, float delta);
+  Component *captured() const { return capture_; }
+  Component *root() const { return root_; }
+
+private:
+  friend class Component;
+  Component *pick(Point point) const;
+  void forget(Component &);
+  void setHover(Component *);
+  void layoutPopup(const Layout &);
+  Component *pendingReveal_ = nullptr;
+  Component *popup_ = nullptr, *anchor_ = nullptr, *hover_ = nullptr;
+  Component *gesture_ = nullptr, *pan_ = nullptr;
+  std::vector<Component *> animations_;
+  Point origin_{}, previous_{};
+  double lastTime_ = 0;
+  float velocity_ = 0;
+  Axis axis_ = Axis::Vertical;
+  bool dragging_ = false, panning_ = false;
+  Style style_;
+  Viewport viewport_{};
+  Component *root_ = nullptr, *capture_ = nullptr;
+  std::uint64_t nextId_ = 1;
+  bool redraw_ = false;
+};
+
+template <class Action> class ActionQueue {
+public:
+  void push(Action action) { pending_.push_back(std::move(action)); }
+  std::vector<Action> take() { return std::exchange(pending_, {}); }
+
+private:
+  std::vector<Action> pending_;
+};
+} // namespace dnx::ui

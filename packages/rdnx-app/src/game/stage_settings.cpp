@@ -1,8 +1,9 @@
 #include "dnx/stage_settings.h"
 #include "dnx/app.h"
 #include "dnx/render.h"
-#include "dnx/ui_widgets.h"
+#include "dnx/window.h"
 #include <array>
+#include <cmath>
 #include <format>
 #include <string>
 
@@ -44,230 +45,294 @@ std::string rendererLabel(const std::string &driver, Texts tr) {
   return driver;
 }
 
-bool slider(dnx::App &app, const char *id, float &value, float min, float max,
-            const char *format) {
+using dnx::ui::Level;
+using dnx::ui::Setting;
+dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   using namespace dnx;
-  auto padding = ImGui::GetStyle().FramePadding;
-  padding.y +=
-      (ui::target(0) - std::min(ui::target(0), ImGui::GetFrameHeight())) / 2;
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, padding);
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-  const bool changed = ImGui::SliderFloat(id, &value, min, max, format,
-                                          ImGuiSliderFlags_NoInput);
-  app.touchUi().horizontalItem();
-  ImGui::PopStyleVar();
-  return changed;
+  const auto tr = state.settings.texts();
+  ui::SettingsLabels labels;
+  labels.title = tr(TextId::Settings);
+  labels.display = tr(TextId::Display);
+  labels.audio = tr(TextId::AudioAndChart);
+  labels.tutorial = tr(TextId::Tutorial);
+  labels.reset = tr(TextId::ResetSettings);
+  auto &c = labels.choices;
+  auto &language = c[Setting::Language];
+  language.label = tr(TextId::LanguageLabel);
+  for (auto lang : languages)
+    language.options.push_back(
+        {std::string(languageTag(lang)), languageName(lang)});
+  auto &frame = c[Setting::FrameRate];
+  frame.label = tr(TextId::FrameRate);
+  constexpr std::array rates{TextId::Unlimited, TextId::FrameRate120,
+                             TextId::FrameRate60, TextId::VSync};
+  for (std::size_t i = 0; i < frameModes.size(); ++i)
+    frame.options.push_back(
+        {std::string(frameModeName(frameModes[i])), tr(rates[i])});
+  const auto toggle = [&](TextId label) {
+    return ui::ChoiceText{
+        tr(label),
+        {{"on", tr(TextId::Enabled)}, {"off", tr(TextId::Disabled)}}};
+  };
+  c[Setting::Indicator] = toggle(TextId::ApFcIndicator);
+  c[Setting::Chord] = toggle(TextId::ChordHighlight);
+  c[Setting::Chain] = toggle(TextId::ChainPattern);
+  c[Setting::Guides] = toggle(TextId::MeasureGuides);
+  c[Setting::Effects] = {tr(TextId::ColorfulEffects),
+                         {{"more", tr(TextId::EffectsMore)},
+                          {"less", tr(TextId::EffectsLess)},
+                          {"off", tr(TextId::Disabled)}}};
+  auto &theme = c[Setting::Theme];
+  theme.label = tr(TextId::Theme);
+  for (const auto &entry : state.themes.entries)
+    theme.options.push_back({entry.id, entry.id == defaultThemeId
+                                           ? tr(TextId::DefaultTheme)
+                                           : entry.name});
+  auto &backend = c[Setting::Renderer];
+  backend = {tr(TextId::RendererBackend), {{"auto", tr(TextId::Automatic)}}};
+  for (const auto &driver : Renderer::availableDrivers())
+    backend.options.push_back({driver, rendererLabel(driver, tr)});
+  const auto current = rendererLabel(state.render.driverName(), tr);
+  labels.automatic = tr.format(TextId::AutomaticBackend, current);
+  labels.backendHint = tr.format(TextId::BackendRestartHint, current);
+  labels.levels[Level::Background] = tr(TextId::BackgroundOpacity);
+  labels.levels[Level::Master] = tr(TextId::MasterVolume);
+  labels.levels[Level::Music] = tr(TextId::BgmVolume);
+  labels.levels[Level::Sound] = tr(TextId::EffectsVolume);
+  labels.levels[Level::Speed] = tr(TextId::ScrollSpeed);
+  return labels;
 }
-
-void toggle(dnx::App &app, const char *id, bool &value) {
+dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
+                             std::string_view fps) {
   using namespace dnx;
-  const auto tr = app.state().settings.texts();
-  const float width = (ImGui::GetContentRegionAvail().x - ui::unit(24)) / 2;
-  ImGui::PushID(id);
-  for (bool enabled : {true, false}) {
-    if (!enabled) {
-      ImGui::SameLine();
-    }
-    if (ui::choice(enabled ? "##on" : "##off",
-                   tr(enabled ? TextId::Enabled : TextId::Disabled),
-                   value == enabled, {width, ui::target(72)})) {
-      value = enabled;
-      app.saveSettings();
-    }
-  }
-  ImGui::PopID();
+  ui::SettingsView view;
+  auto &choices = view.choices;
+  choices[Setting::Language] = languageTag(s.language);
+  choices[Setting::FrameRate] = frameModeName(s.frameMode);
+  choices[Setting::Indicator] = s.apFcIndicator ? "on" : "off";
+  choices[Setting::Effects] = s.particleDetail == ParticleDetail::More ? "more"
+                              : s.particleDetail == ParticleDetail::Less
+                                  ? "less"
+                                  : "off";
+  choices[Setting::Chord] = s.chordHighlight ? "on" : "off";
+  choices[Setting::Chain] = s.chainCenterPattern ? "on" : "off";
+  choices[Setting::Guides] = s.showMeasureGuides ? "on" : "off";
+  choices[Setting::Theme] = s.gameplayTheme;
+  choices[Setting::Renderer] = s.rendererBackend;
+  view.automaticRenderer = s.rendererBackend == "auto";
+  view.levels[Level::Background] = s.gameplayBackgroundTransparency;
+  view.levels[Level::Master] = s.volume;
+  view.levels[Level::Music] = s.bgmVolume;
+  view.levels[Level::Sound] = s.hitSoundVolume;
+  view.levels[Level::Speed] = s.scrollSpeed;
+  view.fps = fps;
+  return view;
 }
-
-} // namespace
-
-namespace dnx {
-void SettingsStage::draw(App &app) {
-  auto &st = app.state();
-  const auto tr = st.settings.texts();
-  ui::beginTitledPage("##settings", tr(TextId::Settings));
-  const float footerHeight = ui::target(72);
-  const float footerY =
-      ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - footerHeight;
-  const float left = ImGui::GetCursorPosX();
-  const float right = left + ImGui::GetContentRegionAvail().x;
-  ImGui::BeginChild("##settingsOptions",
-                    {0, footerY - ImGui::GetCursorPosY() - ui::unit(36)});
-  drawDisplaySettings(app);
-  drawAudioAndChartSettings(app);
-  ImGui::EndChild();
-  ImGui::SetCursorPos({left, footerY});
-  if (ui::choice("##tutorial", tr(TextId::Tutorial), false,
-                 {ui::unit(270), footerHeight})) {
-    app.startTutorial();
+void choose(dnx::App &app, const dnx::ui::ChooseSetting &action) {
+  using namespace dnx;
+  auto &s = app.state().settings;
+  const auto &key = action.key;
+  if (viewOf(s, {}).choices[action.field] == key)
+    return;
+  switch (action.field) {
+  case Setting::Language:
+    s.language = parseLanguage(key);
+    break;
+  case Setting::FrameRate:
+    app.setFrameMode(parseFrameMode(key));
+    return;
+  case Setting::Indicator:
+    s.apFcIndicator = key == "on";
+    break;
+  case Setting::Effects:
+    s.particleDetail = key == "more"   ? ParticleDetail::More
+                       : key == "less" ? ParticleDetail::Less
+                                       : ParticleDetail::Off;
+    break;
+  case Setting::Chord:
+    s.chordHighlight = key == "on";
+    break;
+  case Setting::Chain:
+    s.chainCenterPattern = key == "on";
+    break;
+  case Setting::Guides:
+    s.showMeasureGuides = key == "on";
+    break;
+  case Setting::Theme:
+    s.gameplayTheme = app.state().themes.selected(key).id;
+    break;
+  case Setting::Renderer:
+    s.rendererBackend = key;
+    break;
+  case Setting::Count:
+    return;
   }
-  ImGui::SetCursorPos({right - ui::unit(240), footerY});
-  if (ui::choice("##reset", tr(TextId::ResetSettings), false,
-                 {ui::unit(240), footerHeight})) {
-    const auto selection = st.settings.librarySelection;
-    auto decorations = std::move(st.settings.decorations);
-    auto unlocked = std::move(st.settings.unlockedDecorations);
-    const auto language = st.settings.language;
-    st.settings = {};
-    st.settings.language = language;
-    st.settings.librarySelection = selection;
-    st.settings.decorations = std::move(decorations);
-    st.settings.unlockedDecorations = std::move(unlocked);
-    app.applySettings(true);
-  }
-  ImGui::End();
+  app.saveSettings();
 }
-void SettingsStage::drawDisplaySettings(App &app) {
-  auto &st = app.state();
-  const auto tr = st.settings.texts();
-  ImGui::TextDisabled("%s", tr(TextId::Display));
-  const float tileWidth = (ImGui::GetContentRegionAvail().x - ui::unit(72)) / 4;
-  const ImVec2 tileSize{tileWidth, ui::target(78)};
-  ImGui::TextUnformatted(tr(TextId::LanguageLabel));
-  ImGui::PushID("language");
-  for (std::size_t i = 0; i < languages.size(); ++i) {
-    if (i) {
-      ImGui::SameLine();
-    }
-    const auto language = languages[i];
-    const bool selected = language == st.settings.language;
-    if (ui::choice(languageTag(language).data(), languageName(language),
-                   selected, tileSize) &&
-        !selected) {
-      st.settings.language = language;
-      app.saveSettings();
-    }
-  }
-  ImGui::PopID();
-  ImGui::TextUnformatted(tr(TextId::FrameRate));
-  constexpr std::array labels{TextId::Unlimited, TextId::FrameRate120,
-                              TextId::FrameRate60, TextId::VSync};
-  for (std::size_t i = 0; i < frameModes.size(); ++i) {
-    if (i) {
-      ImGui::SameLine();
-    }
-    ImGui::PushID(static_cast<int>(i));
-    if (ui::choice("##frameRate", tr(labels[i]),
-                   st.settings.frameMode == frameModes[i], tileSize)) {
-      st.settings.frameMode = frameModes[i];
-      app.applySettings(true);
-    }
-    ImGui::PopID();
-  }
-  const auto performance = tr.format(TextId::FrameRateValue, app.fps());
-  ImGui::TextDisabled("%s", performance.c_str());
-  ImGui::TextUnformatted(tr(TextId::BackgroundOpacity));
-  float backgroundPercent = st.settings.gameplayBackgroundTransparency * 100;
-  if (slider(app, "##backgroundTransparency", backgroundPercent, 0, 100,
-             "%.0f%%")) {
-    st.settings.gameplayBackgroundTransparency = backgroundPercent / 100;
-  }
-  if (ImGui::IsItemDeactivatedAfterEdit()) {
-    app.saveSettings();
-  }
-  ImGui::TextUnformatted(tr(TextId::ApFcIndicator));
-  toggle(app, "apFcIndicator", st.settings.apFcIndicator);
-  ImGui::TextUnformatted(tr(TextId::ColorfulEffects));
-  const float effectWidth =
-      (ImGui::GetContentRegionAvail().x - ui::unit(48)) / 3;
-  const std::array details{ParticleDetail::More, ParticleDetail::Less,
-                           ParticleDetail::Off};
-  constexpr std::array effectLabels{TextId::EffectsMore, TextId::EffectsLess,
-                                    TextId::Disabled};
-  for (std::size_t i = 0; i < details.size(); ++i) {
-    if (i) {
-      ImGui::SameLine();
-    }
-    ImGui::PushID(static_cast<int>(i));
-    if (ui::choice("##particleDetail", tr(effectLabels[i]),
-                   st.settings.particleDetail == details[i],
-                   {effectWidth, ui::target(72)})) {
-      st.settings.particleDetail = details[i];
-      app.saveSettings();
-    }
-    ImGui::PopID();
-  }
-  ImGui::TextUnformatted(tr(TextId::ChordHighlight));
-  toggle(app, "chordHighlight", st.settings.chordHighlight);
-  ImGui::TextUnformatted(tr(TextId::ChainPattern));
-  toggle(app, "chainCenterPattern", st.settings.chainCenterPattern);
-  ImGui::TextUnformatted(tr(TextId::MeasureGuides));
-  toggle(app, "showMeasureGuides", st.settings.showMeasureGuides);
-  ImGui::TextUnformatted(tr(TextId::Theme));
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-  const auto labelForTheme = [&](const Theme &theme) {
-    return theme.id == defaultThemeId ? tr(TextId::DefaultTheme)
-                                      : theme.name.c_str();
-  };
-  const auto &current = st.theme();
-  if (ImGui::BeginCombo("##gameplayTheme", labelForTheme(current))) {
-    for (const auto &theme : st.themes.entries) {
-      ImGui::PushID(&theme);
-      if (ImGui::Selectable(labelForTheme(theme), &theme == &current, 0,
-                            {0, ui::target(0)})) {
-        st.settings.gameplayTheme = theme.id;
-        app.saveSettings();
-      }
-      ImGui::PopID();
-    }
-    ImGui::EndCombo();
-  }
-  ImGui::TextUnformatted(tr(TextId::RendererBackend));
-  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-  const bool automaticBackend = st.settings.rendererBackend == "auto";
-  const auto preview =
-      automaticBackend ? tr.format(TextId::AutomaticBackend,
-                                   rendererLabel(st.render.driverName(), tr))
-                       : rendererLabel(st.settings.rendererBackend, tr);
-  if (ImGui::BeginCombo("##rendererBackend", preview.c_str())) {
-    const ImVec2 optionSize{0, ui::target(0)};
-    const auto automatic = std::format("{}###auto", tr(TextId::Automatic));
-    if (ImGui::Selectable(automatic.c_str(), automaticBackend, 0, optionSize)) {
-      st.settings.rendererBackend = "auto";
-      app.saveSettings();
-    }
-    for (const auto &driver : st.render.availableDrivers()) {
-      const auto label =
-          std::format("{}###{}", rendererLabel(driver, tr), driver);
-      const bool selected =
-          !automaticBackend && st.settings.rendererBackend == driver;
-      if (ImGui::Selectable(label.c_str(), selected, 0, optionSize)) {
-        st.settings.rendererBackend = driver;
-        app.saveSettings();
-      }
-    }
-    ImGui::EndCombo();
-  }
-  const auto hint = tr.format(TextId::BackendRestartHint,
-                              rendererLabel(st.render.driverName(), tr));
-  ImGui::TextDisabled("%s", hint.c_str());
-}
-
-void SettingsStage::drawAudioAndChartSettings(App &app) {
-  auto &st = app.state();
-  const auto tr = st.settings.texts();
-  ImGui::Separator();
-  ImGui::TextDisabled("%s", tr(TextId::AudioAndChart));
-  const auto volume = [&](TextId label, const char *id, float &value) {
-    ImGui::TextUnformatted(tr(label));
-    float percent = value * 100;
-    if (slider(app, id, percent, 0, 100, "%.0f%%")) {
-      value = percent / 100;
-      app.applySettings(false);
-    }
-    if (ImGui::IsItemDeactivatedAfterEdit()) {
-      app.saveSettings();
-    }
-  };
-  volume(TextId::MasterVolume, "##volume", st.settings.volume);
-  volume(TextId::BgmVolume, "##bgmVolume", st.settings.bgmVolume);
-  volume(TextId::EffectsVolume, "##hitSoundVolume", st.settings.hitSoundVolume);
-  ImGui::TextUnformatted(tr(TextId::ScrollSpeed));
-  if (slider(app, "##scrollSpeed", st.settings.scrollSpeed, .2f, 3.f, "%.2f")) {
+void editLevel(dnx::App &app, dnx::ui::EditLevel action) {
+  using namespace dnx;
+  auto &state = app.state();
+  auto &s = state.settings;
+  auto [value, phase] = action.edit;
+  const bool commit = phase == ui::EditPhase::Commit;
+  if (phase == ui::EditPhase::Cancel) {
     app.applySettings(false);
+    return;
   }
-  if (ImGui::IsItemDeactivatedAfterEdit()) {
+  switch (action.field) {
+  case Level::Master:
+    state.audio.setVolume(value);
+    if (commit)
+      s.volume = value;
+    break;
+  case Level::Music:
+    state.audio.setBgmVolume(value);
+    if (commit)
+      s.bgmVolume = value;
+    break;
+  case Level::Sound:
+    state.audio.setEffectsVolume(value);
+    if (commit)
+      s.hitSoundVolume = value;
+    break;
+  case Level::Background:
+    if (commit)
+      s.gameplayBackgroundTransparency = value;
+    break;
+  case Level::Speed:
+    if (commit)
+      s.scrollSpeed = value;
+    break;
+  case Level::Count:
+    return;
+  }
+  if (commit)
     app.saveSettings();
+}
+void reset(dnx::App &app) {
+  auto &s = app.state().settings;
+  dnx::ViewerSettings defaults;
+  defaults.librarySelection = std::move(s.librarySelection);
+  defaults.decorations = std::move(s.decorations);
+  defaults.unlockedDecorations = std::move(s.unlockedDecorations);
+  defaults.language = s.language;
+  s = std::move(defaults);
+  app.applySettings(true);
+}
+} // namespace
+namespace dnx {
+void SettingsStage::apply(App &app) {
+  for (const auto &action : page_.takeActions()) {
+    if (auto choice = std::get_if<ui::ChooseSetting>(&action))
+      choose(app, *choice);
+    else if (auto level = std::get_if<ui::EditLevel>(&action))
+      editLevel(app, *level);
+    else
+      switch (std::get<ui::SettingsCommand>(action)) {
+      case ui::SettingsCommand::Close:
+        app.closeSettings();
+        return;
+      case ui::SettingsCommand::Tutorial:
+        app.startTutorial();
+        return;
+      case ui::SettingsCommand::Reset:
+        reset(app);
+        break;
+      }
   }
 }
-
+bool SettingsStage::prepare(App &app, Interface &interface) {
+  auto &state = app.state();
+  auto &s = state.settings;
+  const auto viewport = state.render.viewport();
+  const float scale = viewport.bounds.w / viewport.logical.width;
+  if (theme_ != s.gameplayTheme || scale_ != scale ||
+      !context_.style().font(ui::TextSize::Body).valid()) {
+    context_.setStyle(interface.menuStyle());
+    page_.setIcons(
+        interface.menuIcon(ui::Icon::Close, int(std::ceil(48 * scale))),
+        interface.menuIcon(ui::Icon::ChevronDown, int(std::ceil(24 * scale))));
+    theme_ = s.gameplayTheme;
+    scale_ = scale;
+  }
+  if (language_ != s.language) {
+    page_.setLabels(labelsFor(state));
+    language_ = s.language;
+    fpsValue_ = -1;
+  }
+  const auto fps = int(std::round(app.fps()));
+  if (fpsValue_ != fps) {
+    fps_ = s.texts().format(TextId::FrameRateValue, app.fps());
+    fpsValue_ = fps;
+  }
+  page_.update(viewOf(s, fps_));
+  context_.layout(state.render.canvas());
+  return context_.needsRedraw();
+}
+void SettingsStage::enter(App &app, Interface &interface) {
+  context_.mount(page_);
+  theme_.clear();
+  language_.reset();
+  prepare(app, interface);
+}
+void SettingsStage::cancel(App &app) {
+  pointer_.reset();
+  context_.cancel();
+  context_.closePopup();
+  context_.hover({-1, -1});
+  apply(app);
+}
+void SettingsStage::leave(App &app) {
+  cancel(app);
+  context_.unmount();
+}
+void SettingsStage::processEvent(App &app, const SDL_Event &event,
+                                 const PointerFrame::Event *input) {
+  auto &r = app.state().render;
+  if (!r.viewport().valid())
+    return;
+  context_.layout(r.canvas());
+  if (input) {
+    using Phase = PointerFrame::Phase;
+    const ui::Point point{input->x, input->y};
+    const double time = input->timestamp * 1.e-9;
+    if (input->phase == Phase::Down && !pointer_) {
+      pointer_ = input->id;
+      if (input->id.source == PointerFrame::Source::Touch)
+        context_.hover({-1, -1});
+      context_.press(point, time);
+    } else if (pointer_ == input->id) {
+      if (input->phase == Phase::Move)
+        context_.move(point, time);
+      else if (input->phase == Phase::Up) {
+        pointer_.reset();
+        context_.release(point, time);
+      } else if (input->phase == Phase::Cancel)
+        cancel(app);
+    }
+    return;
+  }
+  const auto window = SDL_GetWindowID(r.window());
+  const auto logical = [&](float x, float y) {
+    const auto size = platform::windowMetrics(r.window());
+    if (!size)
+      return ui::Point{-1, -1};
+    const auto pixel = size->toPixels(x, y);
+    return r.viewport().toLogical({pixel.x, pixel.y});
+  };
+  if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.windowID == window &&
+      event.motion.which != SDL_TOUCH_MOUSEID && !pointer_)
+    context_.hover(logical(event.motion.x, event.motion.y));
+  if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED)
+    scale_ = 0;
+  if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
+    context_.hover({-1, -1});
+  if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.windowID == window &&
+      !pointer_) {
+    const auto &wheel = event.wheel;
+    context_.scroll(
+        logical(wheel.mouse_x, wheel.mouse_y),
+        wheel.y * (wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? 96.f : -96.f));
+  }
+}
 } // namespace dnx

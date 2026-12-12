@@ -39,13 +39,16 @@ bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
   return !video_.awaitingFirstFrame();
 }
 
-void ScenePresentation::beginForeground(Renderer &r) {
+bool ScenePresentation::beginForeground(Renderer &r, bool redraw) {
   const auto size = r.device().outputSize();
   if (!foreground_.valid() || size.width != foreground_.w ||
       size.height != foreground_.h)
     foreground_ = r.device().createTarget(size);
+  else if (!redraw)
+    return false;
   target_.emplace(r.device(), foreground_);
   r.canvas().clear({0, 0, 0, 0});
+  return true;
 }
 void ScenePresentation::composeForeground(Renderer &r, float opacity) {
   target_.reset();

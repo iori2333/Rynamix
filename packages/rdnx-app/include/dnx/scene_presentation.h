@@ -11,7 +11,9 @@ public:
   bool background(Renderer &renderer, const ResourceId &cover,
                   const BgaSource &bga, std::optional<double> seconds,
                   float blend, float shade);
-  void beginForeground(Renderer &renderer);
+  // A clean retained page may reuse the last layer at the same output size.
+  bool beginForeground(Renderer &renderer, bool redraw);
+  void invalidateForeground() { foreground_ = {}; }
   void composeForeground(Renderer &renderer, float opacity);
   void clear();
 

@@ -1,7 +1,8 @@
 #pragma once
-#include "dnx/icons.h"
 #include "dnx/render.h"
 #include "dnx/touch_ui.h"
+#include "dnx/ui/style.h"
+#include "dnx/ui_assets.h"
 #include <array>
 #include <cstdint>
 #include <imgui.h>
@@ -18,21 +19,22 @@ public:
   void init(Renderer &renderer);
   void useTheme(Renderer &renderer, const Theme &theme);
   void shutdown();
+  void ensureLegacy();
+  UiAssets &assets() { return assets_; }
   void processEvent(const SDL_Event &event);
   void beginFrame();
+  ui::Style menuStyle();
+  render::TextureView menuIcon(ui::Icon icon, int pixels);
   void drawNavigation(App &app);
   bool navigationContains(float x, float y) const;
   void endFrame(Renderer &renderer);
   ui::TouchUi &touch() { return touch_; }
 
 private:
-  struct LoadedFont {
-    std::shared_ptr<ResourceBytes> data;
-    render::Font face;
-  };
-  std::array<LoadedFont, 2> fonts_;
-  std::optional<ui::IconCache> icons_;
-  std::array<ResourceId, 2> fontPaths_;
+  void installLegacyFonts();
+  Renderer *renderer_ = nullptr;
+  UiAssets assets_;
+  std::array<render::Font, ui::Style::sizes.size()> menuFonts_;
   ImGuiContext *context_ = nullptr;
   SDL_Window *window_ = nullptr;
   float scale_ = 1;

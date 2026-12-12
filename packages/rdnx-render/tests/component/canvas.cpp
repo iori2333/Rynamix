@@ -18,6 +18,32 @@ int testMain() {
              std::abs(viewport.toLogical({683, 384}).x - 960) < .001f,
          "The actual backend viewport includes fractional letterbox offsets");
   const Color red{1, 0, 0, 1}, green{0, 1, 0, 1}, black{0, 0, 0, 1};
+  // With an odd number of spare rows SDL places the image at floor(45.5).
+  // A full-screen shade and its clip must start on that very same row.
+  const auto checkEdge = [&](Size output, int x, int y) {
+    auto target = Device::offscreen(output, {1920, 1080});
+    auto &c = target->canvas();
+    const auto bg =
+        target->upload({1, 1}, std::array<std::uint8_t, 4>{255, 255, 255, 255});
+    const Rect full{0, 0, 1920, 1080};
+    for (bool clipped : {false, true}) {
+      c.clear(black);
+      c.image(bg.view(), {0, 0, 1, 1}, full);
+      expect(target->readPixel(x, y).r > .99f,
+             "image reaches the first viewport pixel");
+      if (clipped) {
+        auto clip = c.clip(full);
+        c.fillRect(full, {0, 0, 0, .5f});
+      } else
+        c.fillRect(full, {0, 0, 0, .5f});
+      near(target->readPixel(x, y).r, .5, .015,
+           "shade covers the first image pixel");
+      near(target->readPixel(x + 1, y + 1).r, .5, .015,
+           "shade matches the next row");
+    }
+  };
+  checkEdge({3200, 1891}, 0, 45);
+  checkEdge({1366, 768}, 0, 0);
   const Rect all{0, 0, 64, 64};
   constexpr std::string_view svg =
       R"(<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#00ff00"/></svg>)";

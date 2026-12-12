@@ -23,6 +23,8 @@ public:
   void clear(Color color);
   void fillRect(Rect rect, Color color);
   void gradient(Rect rect, Color top, Color bottom);
+  void gradient(Rect rect, Color topLeft, Color topRight, Color bottomRight,
+                Color bottomLeft);
   TextMetrics measure(const TextRun &run) const;
   TextMetrics text(Point topLeft, const TextRun &run);
   void image(const TextureView &texture, Rect source, Rect target,
@@ -48,7 +50,7 @@ public:
     Clip(detail::Backend &backend, Rect bounds);
     detail::Backend &backend_;
     bool enabled_;
-    int x_, y_, w_, h_;
+    Rect previous_;
   };
   [[nodiscard]] Clip clip(Rect bounds) { return Clip(backend_, bounds); }
 

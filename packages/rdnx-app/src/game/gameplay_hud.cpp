@@ -1,217 +1,190 @@
 #include "dnx/gameplay_hud.h"
 #include "dnx/app_state.h"
-#include "dnx/render/animation.h"
-#include "dnx/render/sdl3.h"
-#include "dnx/resources.h"
-#include "dnx/ui_text.h"
-#include "dnx/ui_widgets.h"
-#include <algorithm>
-#include <cstdint>
+#include "dnx/chart_modifiers.h"
+#include "dnx/game/geometry.h"
+#include "dnx/ui_assets.h"
 #include <format>
 
 namespace dnx {
 namespace {
-ImU32 packed(Color color, float opacity = 1.f) {
-  return IM_COL32(color.r, color.g, color.b,
-                  static_cast<int>(color.a * opacity));
-}
-ImTextureRef texture(const Texture &value) {
-  return ImTextureRef{static_cast<ImTextureID>(
-      reinterpret_cast<std::uintptr_t>(render::sdl3::texture(value)))};
-}
-void hudGradient(ImDrawList &draw, float left, float right, Color tint,
-                 float featherWidth = 0) {
-  constexpr float height = 144;
-  const float feather = std::min(featherWidth, (right - left) / 2);
-  auto color = [&](float opacity) {
-    return ImGui::ColorConvertFloat4ToU32({tint.r / 255.f, tint.g / 255.f,
-                                           tint.b / 255.f,
-                                           tint.a / 255.f * opacity});
-  };
-  const auto clear = color(0);
-  constexpr int bands = 16;
-  for (int i = 0; i < bands; ++i) {
-    const float top = i / static_cast<float>(bands),
-                bottom = (i + 1) / static_cast<float>(bands);
-    const auto upper = color(1 - top), lower = color(1 - bottom);
-    draw.AddRectFilledMultiColor(ui::position(left + feather, height * top),
-                                 ui::position(right - feather, height * bottom),
-                                 upper, upper, lower, lower);
-    if (feather > 0) {
-      draw.AddRectFilledMultiColor(
-          ui::position(left, height * top),
-          ui::position(left + feather, height * bottom), clear, upper, lower,
-          clear);
-      draw.AddRectFilledMultiColor(ui::position(right - feather, height * top),
-                                   ui::position(right, height * bottom), upper,
-                                   clear, clear, lower);
-    }
-  }
-}
-void drawSongProgress(ImDrawList &draw, const Texture &body,
-                      const Texture &head, float progress) {
-  constexpr float width = canvas::width;
-  const float height = static_cast<float>(body.h);
-  const float tip = width * progress;
-  const float halfHead = head.w * .5f;
-  const float bodyEnd = tip - halfHead;
-  draw.PushClipRect(ui::canvasOrigin, ui::position(width, height), true);
-  if (bodyEnd > 0)
-    draw.AddImage(texture(body), ui::canvasOrigin,
-                  ui::position(bodyEnd, height));
-  draw.AddImage(texture(head), ui::position(bodyEnd, 0),
-                ui::position(tip + halfHead, height));
-  draw.PopClipRect();
+render::Color tint(Color c) {
+  return {c.r / 255.f, c.g / 255.f, c.b / 255.f, c.a / 255.f};
 }
 } // namespace
-void GameplayHud::load(Renderer &renderer, const Theme &theme) {
+render::Color difficultyTint(std::string_view name) {
+  if (name == "BASIC") {
+    return tint(Color::rgb(102, 222, 156));
+  }
+  if (name == "NORMAL") {
+    return tint(Color::rgb(99, 184, 255));
+  }
+  if (name == "HARD") {
+    return tint(Color::rgb(255, 111, 125));
+  }
+  if (name == "MEGA") {
+    return tint(Color::rgb(196, 143, 255));
+  }
+  return tint(Color::rgb(184, 194, 207));
+}
+ui::ModeSummary gameModeSummary(const AppState &state) {
+  const ui::Style palette;
+  const auto &options = state.gameOptions();
+  const auto tr = state.settings.texts();
+  const char *status = "";
+  if (state.tutorial) {
+    status = tr(TextId::ModeTutorial);
+  } else if (state.replay) {
+    status = tr(TextId::ModeReplay);
+  } else {
+    switch (options.autoplay.mode) {
+    case AutoMode::Off:
+      break;
+    case AutoMode::LeftAuto:
+      status = tr(TextId::ModeLeftAuto);
+      break;
+    case AutoMode::RightAuto:
+      status = tr(TextId::ModeRightAuto);
+      break;
+    case AutoMode::LeftRightAuto:
+      status = tr(TextId::ModeLeftRightAuto);
+      break;
+    case AutoMode::FullAuto:
+      status = tr(TextId::ModeFullAuto);
+      break;
+    }
+  }
+  ui::ModeSummary result;
+  result.status = {status, state.tutorial ? palette.muted : palette.gold};
+  if (state.tutorial)
+    return result;
+  if (options.mirror)
+    result.options[0] = {tr(TextId::OptionMirror), palette.muted};
+  if (options.narrow != NarrowMode::Off)
+    result.options[1] = {
+        tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow))),
+        palette.muted};
+  if (options.bleed)
+    result.options[2] = {tr(TextId::OptionBleed), palette.warning};
+  if (options.judgeMode != JudgeMode::Default)
+    result.options[3] = {tr(judgeModeText(options.judgeMode)),
+                         options.judgeMode == JudgeMode::Fixed
+                             ? palette.accent
+                             : palette.warning};
+  return result;
+}
+ui::HudView hudView(const AppState &st) {
+  const auto &session = st.session;
+  const auto &chart = session.chart();
+  const auto &judgments = session.judgments();
+  ui::HudView view;
+  view.score = judgments.score().value();
+  view.combo = judgments.combo();
+  if (st.tutorial)
+    view.hint = st.tutorial->at(session.nowBars());
+  else if (st.gameOptions().bleed)
+    view.health = judgments.health().fraction();
+  const double duration = st.audio.isLoaded()
+                              ? st.audio.duration()
+                              : audioSeconds(chart.lastNoteTime(), chart);
+  if (duration > 0)
+    view.progress =
+        static_cast<float>(audioSeconds(session.nowBars(), chart) / duration);
+  if (!session.preparing() && !session.ending().active())
+    view.mode = session.playing() ? ui::HudMode::Playing : ui::HudMode::Paused;
+  return view;
+}
+
+HudPresenter::HudPresenter() { context_.mount(hud_); }
+void HudPresenter::load(Renderer &renderer, const Theme &theme,
+                        UiAssets &assets) {
+  if (theme_ == theme.id && pause_.valid())
+    return;
   progress_ = loadProgressStrip(renderer, theme);
-  colors_ = theme.hudColors;
+  ui::Style style;
+  title_ = render::Font::load(assets.text(), style.size(ui::TextSize::Title));
+  const auto captionSize = style.size(ui::TextSize::Caption);
+  const auto fallback = render::Font::load(assets.text(), captionSize);
+  caption_ = render::Font::load(assets.title(), ui::HudStyle::captionSize,
+                                fallback.view());
+  digits_ = render::Font::load(assets.title(), ui::HudStyle::digitSize);
+  style.fonts[static_cast<std::size_t>(ui::TextSize::Title)] = title_.view();
+  style.fonts[static_cast<std::size_t>(ui::TextSize::Caption)] =
+      caption_.view();
+  style.minTouch = UiAssets::minimumTouch(renderer.window());
+  const auto &colors = theme.hudColors;
+  style.primary = tint(colors.title);
+  context_.setStyle(std::move(style));
+  auto &icons = assets.icons();
+  pause_ = icons.get(ui::Icon::Pause, 69).view();
+  hud_.setStyle({digits_.view(), progress_.body.view(), progress_.head.view(),
+                 pause_, icons.get(ui::Icon::Play, 69).view(),
+                 icons.get(ui::Icon::Back, 60).view(),
+                 icons.get(ui::Icon::Retry, 60).view(), tint(colors.score),
+                 tint(colors.combo), tint(colors.subtitle), tint(colors.icon),
+                 tint(colors.topGradient), tint(colors.healthGradient),
+                 tint(colors.pauseOverlay)});
+  theme_ = theme.id;
 }
-void GameplayHud::number(ImDrawList &draw, std::string_view value, float edgeX,
-                         Alignment alignment, Color color) const {
-  constexpr int width = 94, height = 96, spacing = 61;
-  // Size the glyph inside the existing cell and keep its original right inset.
-  constexpr float fontScale = .98f, rightAnchor = .73f;
-  constexpr float centerY = 72, baselineShift = .03f;
-  const float fontSize = height * fontScale;
-  const auto zero = ui::textBounds("0", fontSize, ui::titleFont);
-  const float y =
-      centerY - height * baselineShift - (zero.top + zero.bottom) / 2;
-  const float digitRight = width * rightAnchor;
-  float x = edgeX + (alignment == Alignment::Right
-                         ? -width
-                         : spacing * (static_cast<float>(value.size()) - 1));
-  for (auto i = value.rbegin(); i != value.rend(); ++i) {
-    const std::string_view digit(&*i, 1);
-    const auto bounds = ui::textBounds(digit, fontSize, ui::titleFont);
-    draw.AddText(ui::titleFont, ui::unit(fontSize),
-                 ui::position(x + digitRight - bounds.right, y), packed(color),
-                 digit.data(), digit.data() + digit.size());
-    x -= spacing;
-  }
+void HudPresenter::enter(const AppState &st) {
+  const auto &chart = st.session.chart();
+  hud_.setInfo({chart.songName,
+                {std::format("{} {}",
+                             difficultyDisplayName(chart.difficulty,
+                                                   st.settings.texts()),
+                             chart.level),
+                 difficultyTint(chart.difficulty)},
+                gameModeSummary(st),
+                game::field::sideX,
+                game::field::pianoY});
 }
-void GameplayHud::update(bool paused, double dt) {
-  constexpr double fadeSeconds = .22;
-  pauseProgress_ = std::clamp(
-      pauseProgress_ + static_cast<float>(dt / fadeSeconds) * (paused ? 1 : -1),
-      0.f, 1.f);
+void HudPresenter::reset() {
+  cancel();
+  hud_.reset();
 }
-GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
-                                 const Health &health, int combo,
-                                 bool interactive) const {
-  auto &draw = *ImGui::GetForegroundDrawList();
-  constexpr float healthFeather = 96;
-  const auto iconColor = packed(colors_.icon);
-  hudGradient(draw, 0, canvas::width, colors_.topGradient);
-  if (!st.tutorial && st.gameOptions().bleed) {
-    const float halfWidth = canvas::centerX * health.fraction();
-    hudGradient(draw, canvas::centerX - halfWidth, canvas::centerX + halfWidth,
-                colors_.healthGradient,
-                std::min(healthFeather, canvas::centerX - halfWidth));
+void HudPresenter::cancel() {
+  owner_.reset();
+  context_.cancel();
+  hud_.takeAction();
+}
+bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
+  const bool paused = !st.session.playing();
+  using Phase = PointerFrame::Phase;
+  const render::Point p{event.x, event.y};
+  if (event.phase == Phase::Down) {
+    prepare(st.render, hudView(st), 0);
+    if (!context_.hitTest(p))
+      return paused;
+    if (!owner_ && context_.press(p))
+      owner_ = event.id;
+    return true;
   }
-  constexpr float sideLine = game::field::sideX;
-  constexpr float sideGap = 48;
-  number(draw, std::to_string(score.value()),
-         canvas::mirrorX(sideLine) + sideGap, Alignment::Left, colors_.score);
-  number(draw, std::to_string(combo), sideLine - sideGap, Alignment::Right,
-         colors_.combo);
-  const double duration =
-      st.audio.isLoaded()
-          ? st.audio.duration()
-          : audioSeconds(st.session.chart().lastNoteTime(), st.session.chart());
-  const float progress =
-      duration > 0
-          ? static_cast<float>(std::clamp(
-                audioSeconds(st.session.nowBars(), st.session.chart()) /
-                    duration,
-                0.0, 1.0))
-          : 0;
-  constexpr float footerCenter = (game::field::pianoY + canvas::height) / 2;
-  constexpr float footerMargin = 36, titleLimit = 1425, lineGap = 15;
-  constexpr float rightEdge = canvas::width - footerMargin;
-  const float statusWidth = ui::drawGameModeSummary(
-      draw, st, rightEdge, footerCenter, ui::TextAlignment::Right);
-
-  const auto tr = st.settings.texts();
-  const char *title = st.session.chart().songName.c_str();
-  const float maxTitleWidth =
-      std::min(titleLimit, rightEdge - statusWidth - 2 * footerMargin);
-  const auto titleStyle =
-      ui::TextStyle{ui::type::title, packed(colors_.title)}.fit(title,
-                                                                maxTitleWidth);
-  const auto difficulty =
-      st.tutorial ? st.tutorial->at(st.session.nowBars())
-                  : std::format("{} {}",
-                                difficultyDisplayName(
-                                    st.session.chart().difficulty, tr),
-                                st.session.chart().level);
-  const ui::TextStyle subtitle{
-      ui::type::caption,
-      st.tutorial ? packed(colors_.subtitle)
-                  : ui::difficultyColor(st.session.chart().difficulty),
-      ui::TextStyle::Face::Title};
-  const auto infoY =
-      ui::textPairY(title, titleStyle.size, difficulty, subtitle.size,
-                    footerCenter, lineGap, titleStyle.font(), subtitle.font());
-  titleStyle.draw(draw, footerMargin, infoY[0], title);
-  subtitle.draw(draw, footerMargin, infoY[1], difficulty);
-
-  const float pauseOpacity = render::smoothStep(pauseProgress_);
-  if (interactive) {
-    draw.AddRectFilled(ui::canvasOrigin,
-                       ui::position(canvas::width, canvas::height),
-                       packed(colors_.pauseOverlay, pauseOpacity));
+  // A pointer excluded on Down cannot enter the field on Move or Up.
+  if (owner_ != event.id)
+    return paused;
+  if (event.phase == Phase::Move)
+    context_.move(p);
+  else {
+    if (event.phase == Phase::Up)
+      context_.release(p);
+    else
+      context_.cancel();
+    owner_.reset();
   }
-  drawSongProgress(draw, progress_.body, progress_.head, progress);
-  const float height = ui::target(120);
-  const float centerY = 12 + height / (2 * ui::unit(1));
-  const float iconRadius = ui::unit(34.5f);
-  if (!interactive) {
-    ui::icon(draw, ui::Icon::Pause, ui::position(canvas::centerX, centerY),
-             iconRadius, iconColor);
-    return GameplayAction::None;
+  return true;
+}
+void HudPresenter::prepare(Renderer &r, const ui::HudView &view,
+                           float seconds) {
+  const float minimum = UiAssets::minimumTouch(r.window());
+  if (context_.style().minTouch != minimum) {
+    auto style = context_.style();
+    style.minTouch = minimum;
+    context_.setStyle(std::move(style));
   }
-  GameplayAction action = GameplayAction::None;
-  const float pauseWidth = ui::target(114);
-  const float spacing = std::max(138.f, pauseWidth / ui::unit(1) + 18);
-  auto placeControl = [&](float centerX, float width) {
-    const auto center = ui::position(centerX, centerY);
-    ImGui::SetNextWindowPos({center.x - width / 2, center.y - height / 2});
-    ImGui::SetNextWindowSize({width, height});
-  };
-  auto pauseControl = [&](const char *id, ui::Icon icon, float x) {
-    const float width = ui::target(108);
-    placeControl(x, width);
-    const auto flags = ui::pageFlags | ImGuiWindowFlags_NoScrollbar |
-                       (st.session.playing() ? ImGuiWindowFlags_NoInputs : 0);
-    ImGui::Begin(id, nullptr, flags);
-    const bool pressed = ImGui::InvisibleButton("##action", {width, height});
-    const auto color = packed(colors_.icon, pauseOpacity);
-    ui::icon(draw, icon, ui::position(x, centerY), ui::unit(30), color);
-    ImGui::End();
-    return pressed;
-  };
-  if (pauseProgress_ > 0) {
-    if (pauseControl("##pauseLibrary", ui::Icon::Back,
-                     canvas::centerX - spacing)) {
-      action = GameplayAction::Library;
-    }
-    if (pauseControl("##pauseRestart", ui::Icon::Retry,
-                     canvas::centerX + spacing)) {
-      action = GameplayAction::Restart;
-    }
-  }
-  placeControl(canvas::centerX, pauseWidth);
-  ImGui::Begin("##gamePause", nullptr,
-               ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
-  const bool clicked = ImGui::InvisibleButton("##toggle", {pauseWidth, height});
-  const auto min = ImGui::GetItemRectMin();
-  const auto max = ImGui::GetItemRectMax();
-  const ImVec2 center{(min.x + max.x) / 2, (min.y + max.y) / 2};
-  ui::icon(draw, st.session.playing() ? ui::Icon::Pause : ui::Icon::Play,
-           center, iconRadius, iconColor);
-  ImGui::End();
-  return clicked ? GameplayAction::TogglePlayback : action;
+  hud_.update(view, seconds);
+  context_.layout(r.canvas());
+}
+void HudPresenter::draw(Renderer &r, const ui::HudView &view, float seconds) {
+  prepare(r, view, seconds);
+  context_.draw(r.canvas());
 }
 } // namespace dnx

@@ -508,9 +508,9 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   }
   const auto detail = tr.format(TextId::SongArtistAndBpm, song.author,
                                 song.charts[i == song_ ? chart_ : 0].media.bpm);
-  const auto y =
-      ui::textPairY(song.name, ui::type::body, detail, ui::type::caption,
-                    height / (2 * ui::unit(1)), 12);
+  const auto y = ui::textPairY(ui::textBounds(song.name, ui::type::body).line(),
+                               ui::textBounds(detail, ui::type::caption).line(),
+                               height / (2 * ui::unit(1)));
   draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
                {pos.x + ui::unit(24), pos.y + ui::unit(y[0])}, ui::ink::primary,
                song.name.c_str());

@@ -16,18 +16,17 @@ void GameplayStage::loadVisuals(AppState &st, const Theme &theme) {
   assets.loadHits(st.render, theme);
   GameplayEnding ending;
   ending.load(st.render, theme);
-  GameplayHud hud;
-  hud.load(st.render, theme);
   assets_ = std::move(assets);
   ending_ = std::move(ending);
-  hud_ = std::move(hud);
   loadedTheme_ = theme.id;
 }
-void GameplayStage::enter(AppState &st) {
+void GameplayStage::enter(AppState &st, UiAssets &assets) {
   const auto &theme = st.theme();
   playfield_.prepare(st.session.chart(),
                      st.settings.chordHighlight && !st.tutorial);
   loadVisuals(st, theme);
+  hud_.load(st.render, theme, assets);
+  hud_.enter(st);
   const auto &options = st.gameOptions();
   const bool bleed = !st.tutorial && options.bleed;
   const auto slot = slotIndex(DecorationSlot::Character);
@@ -78,6 +77,7 @@ void GameplayStage::resetPresentation(AppState &st) {
   }
 }
 void GameplayStage::seek(AppState &st, double bars) {
+  hud_.cancel();
   recording_.reset();
   st.session.seek(bars);
   const auto &chart = st.session.chart();
@@ -100,7 +100,6 @@ std::optional<Replay> GameplayStage::takeReplay(game::RunResult &result) {
 bool GameplayStage::update(AppState &st, const PointerFrame &input,
                            bool interactive, double dt) {
   auto &session = st.session;
-  hud_.update(!session.playing() && !session.ending().active(), dt);
   if (!st.chartLoaded)
     return false;
   game::FrameInput frame{input,       dt, platform::ticks().count(),
@@ -123,12 +122,16 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
   return output.finished;
 }
 
-GameplayAction GameplayStage::draw(AppState &st) {
+bool GameplayStage::consume(AppState &st, const PointerFrame::Event &event) {
+  if (!st.chartLoaded || st.session.preparing() || st.session.ending().active())
+    return true;
+  return hud_.consume(st, event);
+}
+ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
   auto &r = st.render;
   if (!st.chartLoaded)
-    return GameplayAction::None;
+    return ui::HudAction::None;
   const auto &session = st.session;
-  const auto &judgments = session.judgments();
   playfield_.draw(r.canvas(), session, assets_.visuals(), ending_.clips(),
                   {.scrollSpeed = st.settings.scrollSpeed,
                    .accel = !st.tutorial && st.gameOptions().accel,
@@ -136,11 +139,11 @@ GameplayAction GameplayStage::draw(AppState &st) {
                    .showMeasureGuides = st.settings.showMeasureGuides,
                    .chainCenterPattern = st.settings.chainCenterPattern,
                    .particleDetail = st.settings.particleDetail});
+  if (session.ending().active())
+    hud_.cancel();
   if (session.ending().failed())
-    return GameplayAction::None;
-  const bool interactive = !session.preparing() && !session.ending().active();
-  const auto action = hud_.draw(st, judgments.score(), judgments.health(),
-                                judgments.combo(), interactive);
-  return session.ending().active() ? GameplayAction::None : action;
+    return ui::HudAction::None;
+  hud_.draw(r, hudView(st), seconds);
+  return hud_.takeAction();
 }
 } // namespace dnx

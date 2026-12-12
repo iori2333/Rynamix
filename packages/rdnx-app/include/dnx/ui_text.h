@@ -1,5 +1,6 @@
 #pragma once
 #include "dnx/ui.h"
+#include "dnx/ui/typography.h"
 #include <array>
 #include <span>
 #include <string_view>
@@ -10,18 +11,12 @@ struct TextBounds {
   float baseline = 0;
   float width() const { return right - left; }
   float height() const { return bottom - top; }
-  float heightAboveBaseline() const { return std::max(0.f, baseline - top); }
-  float centeredY(float center) const {
-    return center + heightAboveBaseline() * .5f - baseline;
-  }
+  TextLine line() const { return {top, baseline}; }
+  float centeredY(float center) const { return line().centeredY(center); }
 };
 
-TextBounds textBounds(std::string_view text, float size, ImFont *font = nullptr);
-std::array<float, 2> textPairY(std::string_view first, float firstSize,
-                               std::string_view second, float secondSize,
-                               float center, float gap,
-                               ImFont *firstFont = nullptr,
-                               ImFont *secondFont = nullptr);
+TextBounds textBounds(std::string_view text, float size,
+                      ImFont *font = nullptr);
 
 // Resolve the face at draw time so a theme change cannot leave stale fonts.
 struct TextStyle {
@@ -51,7 +46,7 @@ public:
   SeparatedTextLine(std::span<TextLabel> labels, float size, ImFont *font);
   float width() const { return width_; }
   float height() const { return height_; }
-  void draw(ImDrawList &draw, float left, float center,
+  void draw(ImDrawList &draw, float left, float top,
             ImU32 separatorColor) const;
 
 private:

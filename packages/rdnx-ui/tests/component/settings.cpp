@@ -1,0 +1,453 @@
+#include "dnx/ui/screens/settings.h"
+#include "dnx/render/device.h"
+#include "dnx/tests/test.h"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <tuple>
+
+namespace {
+using namespace dnx::ui;
+constexpr Viewport view{{400, 200}, {0, 0, 400, 200}};
+struct Metrics {
+  int calls = 0;
+  dnx::render::TextMetrics operator()(const dnx::render::TextRun &run,
+                                      float size) {
+    ++calls;
+    const auto count = std::ranges::count_if(
+        run.text, [](unsigned char c) { return (c & 0xc0) != 0x80; });
+    return {float(count) * size / 2, size, size * .8f};
+  }
+};
+
+void gestures() {
+  Context context;
+  ScrollView form;
+  auto &column = form.content();
+  auto &scroll = column.scrollController();
+  Slider slider;
+  slider.setValue(.4f);
+  std::vector<Edit> edits;
+  slider.onEdit = [&](Edit edit) { edits.push_back(edit); };
+  column.add(slider);
+  std::array<Button, 8> rows;
+  for (auto &row : rows)
+    column.add(row);
+  context.mount(form);
+  context.layout(view, {});
+  expect(column.bounds().w == form.bounds().w &&
+             slider.bounds().w == form.bounds().w,
+         "overflow leaves the entire form width available to controls");
+  context.press({35, 60}, 1);
+  context.move({38, 10}, 1.02);
+  context.release({38, 10}, 1.03);
+  context.advance(.04f);
+  expect(scroll.offset() > 50 && edits.empty() && slider.value() == .4f,
+         "swipe from a slider scrolls and coasts without editing");
+  const auto stopped = scroll.offset();
+  context.layout(view, {});
+  context.press({35, 60});
+  context.release({35, 60});
+  context.advance(.04f);
+  expect(scroll.offset() == stopped && !context.captured(),
+         "first tap stops inertia");
+  scroll.scrollTo(0);
+  context.layout(view, {});
+  context.press({20, 20});
+  context.move({200, 24});
+  slider.setValue(.4f);
+  expect(slider.value() > .4f && !context.needsLayout() &&
+             scroll.offset() == 0 && edits.back().phase == EditPhase::Preview,
+         "horizontal editing ignores bound value and avoids layout");
+  context.cancel();
+  expect(edits.back().phase == EditPhase::Cancel && slider.value() == .4f,
+         "cancel rolls back a preview");
+  edits.clear();
+  context.press({20, 20});
+  context.move({300, 22});
+  context.release({300, 22});
+  expect(edits.size() >= 2 &&
+             std::ranges::count(edits, EditPhase::Commit, &Edit::phase) == 1 &&
+             edits.back().phase == EditPhase::Commit,
+         "one final commit even without a last delta");
+  context.hover({392, 10});
+  context.press({392, 10});
+  auto *bar = context.captured();
+  expect(bar && bar->pressed(), "scroll thumb activates on press");
+  context.move({392, 191});
+  context.release({392, 191});
+  expect(!bar->pressed() && !bar->hovered(),
+         "drag release restores the inactive scroll thumb");
+  near(scroll.offset(), scroll.maximum(), .01,
+       "independent scrollbar drags to the end");
+  context.layout(view, {});
+  expect(context.scroll({393, 160}, -50),
+         "wheel over scrollbar controls the same viewport");
+  context.layout(view, {});
+  expect(slider.visibleBounds().h == 0, "slider offscreen");
+  context.unmount();
+  Row strip(Justify::Start, Align::Stretch, Scroll::Enabled);
+  std::array<Button, 10> items;
+  for (auto &item : items)
+    strip.add(item);
+  context.mount(strip);
+  context.layout(view, {});
+  context.press({130, 20});
+  context.move({30, 22});
+  context.release({30, 22});
+  near(strip.scrollController().offset(), 100, .01,
+       "horizontal strip scrolls along its main axis");
+}
+void popup() {
+  Metrics metrics;
+  Context context;
+  Column column;
+  Button first;
+  struct CustomRow final : OptionRow {
+    Label title, detail;
+    CustomRow() {
+      row_.add(title, 1);
+      row_.add(detail);
+    }
+    void update(const Option &option) override {
+      title.setText(option.label);
+      detail.setText(option.key);
+    }
+  };
+  std::vector<CustomRow *> rows;
+  Select select([&] {
+    auto row = std::make_unique<CustomRow>();
+    rows.push_back(row.get());
+    return row;
+  });
+  std::vector<Option> options;
+  for (int i = 0; i < 12; ++i)
+    options.push_back({std::to_string(i), "Duplicate label"});
+  select.setOptions(options);
+  select.setSelectedKey("10");
+  int calls = 0;
+  std::string choice;
+  first.onClick = [&] { ++calls; };
+  select.onChange = [&](std::string value) { choice = value; };
+  column.add(first);
+  column.add(select);
+  context.mount(column);
+  constexpr Viewport v{{600, 400}, {0, 0, 430, 287}};
+  auto layout = [&] { context.layout(v, std::ref(metrics)); };
+  auto open = [&] {
+    context.press({40, 120});
+    context.release({40, 120});
+    layout();
+    expect(context.popupOpen() && rows.at(10)->visibleBounds().h > 0,
+           "popup reveals selected row by key");
+  };
+  layout();
+  open();
+  context.press({20, 12});
+  context.release({20, 12});
+  expect(!context.popupOpen() && !calls,
+         "outside click does not click through");
+  options[10].label = "Updated";
+  select.setOptions(options);
+  layout();
+  open();
+  auto &row = *rows.at(10);
+  expect(rows.size() == options.size() && row.title.text() == "Updated" &&
+             row.detail.text() == "10" &&
+             row.title.bounds().x < row.detail.bounds().x,
+         "custom rows update both columns in place");
+  const auto box = row.detail.visibleBounds();
+  const Point point{box.x + box.w / 2, box.y + box.h / 2};
+  context.press(point);
+  expect(context.captured() == &row, "row handles taps on its contents");
+  context.release(point);
+  expect(choice == "10" && !context.popupOpen(),
+         "selection reports stable key");
+  open();
+  context.unmount();
+  expect(!context.captured() && !context.popupOpen(), "unmount forgets popup");
+}
+
+void marquee() {
+  Context context;
+  MarqueeLabel label;
+  label.setText("中文かなABCDEF");
+  context.mount(label);
+  Metrics metrics;
+  Viewport narrow{{90, 50}, {0, 0, 90, 50}};
+  context.layout(narrow, std::ref(metrics));
+  expect(label.preview() == "中文かなA…",
+         "single line preview ends with an ellipsis");
+  const int calls = metrics.calls;
+  context.advance(2);
+  expect(label.offset() == 0, "inactive text stays still");
+  label.setActive(true);
+  context.advance(.5f);
+  expect(label.offset() == 0, "hold before scrolling");
+  context.advance(.7f);
+  expect(label.offset() > 0, "active overflowing text advances");
+  label.setActive(true);
+  context.advance(.8f);
+  near(label.offset(), 60, .01, "end of text is visible before repeating");
+  expect(!context.needsLayout() && metrics.calls == calls,
+         "animation only changes paint");
+  label.setActive(false);
+  expect(label.offset() == 0, "inactive text resets");
+  label.setText("123456");
+  label.setActive(true);
+  context.layout(narrow, std::ref(metrics));
+  context.advance(2);
+  expect(label.offset() == 0 && label.preview() == "123456",
+         "exact fit never scrolls");
+}
+
+void checkControlText(dnx::render::Device &device, Style style) {
+  auto &canvas = device.canvas();
+  Column rows;
+  ChoiceGroup choices;
+  choices.options.setOptions(std::array{Option{"a", "A"}, Option{"b", "B"}});
+  choices.options.select("a");
+  Slider slider;
+  rows.add(choices);
+  rows.add(slider);
+  Context context;
+  context.mount(rows);
+  style.accent = {1, 0, 0, 1};
+  style.primary = {1, 1, 1, 1};
+  context.setStyle(style);
+  // Model a font with generous multiline leading even on the small fixture.
+  context.layout(canvas.viewport(),
+                 [&](const dnx::render::TextRun &run, float) {
+                   auto metrics = canvas.measure(run);
+                   metrics.lineAdvance = metrics.lineHeight + 16;
+                   return metrics;
+                 });
+  canvas.clear({0, 0, 0, 1});
+  context.draw(canvas);
+  const auto view = canvas.viewport();
+  auto thickness = [&](Rect box) {
+    const auto bottom = view.toPixels({box.x + 12, box.y + box.h});
+    int h = 0;
+    while (
+        h < 20 &&
+        device.readPixel(int(bottom.x), int(std::round(bottom.y)) - 1 - h).r >
+            .95f)
+      ++h;
+    return h;
+  };
+  const int expected = int(std::round(3 * view.bounds.h / view.logical.height));
+  expect(thickness(choices.options.selected()->bounds()) == expected &&
+             thickness(slider.bounds()) == expected,
+         "selected option and slider share one physical underline thickness");
+  for (const auto box :
+       {choices.options.selected()->bounds(), slider.bounds()}) {
+    const float center = box.x + box.w / 2;
+    int top = int(box.h), bottom = -1;
+    for (int y = 0; y < box.h; ++y) {
+      for (int x = -36; x <= 36; x += 2) {
+        auto p = view.toPixels({center + x, box.y + y});
+        if (device.readPixel(int(p.x), int(p.y)).g > .8f) {
+          top = std::min(top, y);
+          bottom = y;
+          break;
+        }
+      }
+    }
+    expect(bottom > top && std::abs((top + bottom + 1 - box.h) / 2) <= 2.5f,
+           "button and slider text stays vertically centered");
+  }
+}
+
+void checkMenuEdges(dnx::render::Device &device, Style style) {
+  auto &canvas = device.canvas();
+  Column column;
+  Select select(Align::Start);
+  column.add(select);
+  Context context;
+  context.mount(column);
+  style.selected = {0, 1, 0, 1};
+  style.accent = {1, 0, 0, 1};
+  style.thumb = {0, 0, 1, .5f};
+  context.setStyle(style);
+  std::string chosen;
+  select.onChange = [&](std::string key) { chosen = key; };
+  for (int count : {2, 20}) {
+    std::vector<Option> options;
+    for (int i = 0; i < count; ++i)
+      options.push_back({std::to_string(i), "Entry"});
+    select.setOptions(options);
+    select.setSelectedKey("0");
+    context.layout(canvas);
+    context.press({40, 30});
+    context.release({40, 30});
+    context.layout(canvas);
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+    context.press({40, select.bounds().h + style.gap / 3 + 20});
+    auto *selected = context.captured();
+    context.cancel();
+    expect(context.popupOpen() && selected,
+           "menu opens on the selected option");
+    const auto row = selected->bounds();
+    const float right = select.bounds().x + select.bounds().w;
+    near(row.x + row.w, right, .01, "selection spans the full popup width");
+    const auto pixel = [&](float x, float y) {
+      const auto p = canvas.viewport().toPixels({x, y});
+      return device.readPixel(int(p.x), int(p.y));
+    };
+    bool leftText = false;
+    for (float y = row.y + 15; y < row.y + row.h - 15 && !leftText; y += 2)
+      for (float x = row.x + style.buttonPadding;
+           x < row.x + style.buttonPadding + 60; x += 2)
+        if (pixel(x, y).b > .75f) {
+          leftText = true;
+          break;
+        }
+    expect(leftText, "menu label starts in the left padding area");
+    const auto background = pixel(right - 3, row.y + 20);
+    const auto underline = pixel(right - 3, row.y + row.h - 1.5f);
+    const float overlay = count == 2 ? 0.f : .5f;
+    near(background.g, 1 - overlay, .015,
+         "selected background extends beneath the thumb");
+    near(underline.r, 1 - overlay, .015,
+         "underline reaches the last column of the menu");
+    near(background.b, overlay, .015, "thumb overlays only overflowing menus");
+    chosen.clear();
+    const int index = count == 2 ? 1 : 4;
+    const Point point{right - 3, row.y + index * (row.h + 4) + 20};
+    context.press(point);
+    context.release(point);
+    expect(chosen == std::to_string(index) && !context.popupOpen(),
+           "empty track passes right-edge taps to the row");
+  }
+}
+
+void renderPage(SettingsPage &page, Context &context, SettingsView data) {
+  using namespace dnx::render;
+  std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
+  expect(input.good(), "open synthetic page fixture font");
+  auto bytes = std::make_shared<std::vector<std::uint8_t>>(
+      std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  Style style;
+  std::array<Font, Style::sizes.size()> fonts;
+  for (std::size_t i = 0; i < fonts.size(); ++i) {
+    fonts[i] = Font::load(bytes, Style::sizes[i]);
+    style.fonts[i] = fonts[i].view();
+  }
+  for (auto size : {Size{1920, 1080}, Size{1366, 768}, Size{2880, 1620}}) {
+    auto device = Device::offscreen(size, {1920, 1080});
+    expect(device != nullptr, "standalone settings device");
+    checkControlText(*device, style);
+    checkMenuEdges(*device, style);
+    auto &canvas = device->canvas();
+    auto icon =
+        device->upload({1, 1}, std::array<std::uint8_t, 4>{255, 255, 255, 255});
+    // Restore the model after editing the slider.
+    page.update(data);
+    page.setIcons(icon.view(), icon.view());
+    context.setStyle(style);
+    context.layout(canvas);
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+    auto point = canvas.viewport().toPixels({1800, 89});
+    expect(device->readPixel(int(point.x), int(point.y)).r > .8f,
+           "close icon is rendered in its navigation slot");
+    page.update(data);
+    context.layout(canvas);
+    expect(!context.needsRedraw(),
+           "unchanged settings reuse the foreground layer");
+    context.press({1800, 89});
+    expect(context.needsRedraw() && !context.needsLayout(),
+           "navigation state invalidates retained pixels");
+    context.cancel();
+  }
+}
+void page() {
+  Context context;
+  SettingsPage page;
+  context.mount(page);
+  page.setIcons({}, {});
+  SettingsLabels labels;
+  SettingsView viewData{};
+  labels.title = "Settings";
+  labels.audio = "Sound";
+  labels.display = "General";
+  labels.tutorial = "Tutorial";
+  labels.reset = "Reset";
+  viewData.fps = "60 FPS";
+  for (auto &c : labels.choices.values)
+    c = {"Title", {{"a", "First"}, {"b", "Second"}}};
+  for (auto &label : labels.levels.values)
+    label = "Volume";
+  viewData.choices.values.fill("a");
+  viewData.levels.values.fill(.4f);
+  page.setLabels(labels);
+  page.update(viewData);
+  Style style;
+  style.minTouch = 112;
+  context.setStyle(style);
+  Metrics metrics;
+  const Viewport scaled{{1920, 1080}, {0, 0, 1366, 768}};
+  auto layout = [&] { context.layout(scaled, std::ref(metrics)); };
+  layout();
+  const auto calls = metrics.calls;
+  page.update(viewData);
+  layout();
+  expect(metrics.calls == calls && page.takeActions().empty(),
+         "synchronization is silent");
+  auto tap = [&](Point p) {
+    expect(context.press(p) && context.release(p),
+           "settings control receives tap");
+    layout();
+  };
+  tap({1400, 330});
+  auto actions = page.takeActions();
+  expect(actions.size() == 1 &&
+             std::get<ChooseSetting>(actions.front()).field ==
+                 Setting::Language &&
+             std::get<ChooseSetting>(actions.front()).key == "b",
+         "language change carries an owned key");
+  expect(context.scroll({300, 400}, 1450), "scroll to the menu controls");
+  layout();
+  for (auto [field, y] : {std::pair{Setting::Theme, 390.f},
+                          std::pair{Setting::Renderer, 580.f}}) {
+    tap({300, y});
+    expect(context.popupOpen(), "settings menu opens");
+    tap({300, y + 235});
+    actions = page.takeActions();
+    expect(actions.size() == 1 &&
+               std::get<ChooseSetting>(actions.front()).field == field &&
+               std::get<ChooseSetting>(actions.front()).key == "b",
+           "menu key reaches settings action");
+  }
+  tap({960, 830});
+  actions = page.takeActions();
+  expect(actions.size() == 2 &&
+             std::get<EditLevel>(actions.front()).field == Level::Master &&
+             std::get<EditLevel>(actions.front()).edit.phase ==
+                 EditPhase::Preview &&
+             std::get<EditLevel>(actions.back()).edit.phase ==
+                 EditPhase::Commit,
+         "audio slider previews and commits on tap");
+  for (auto [x, y, action] : {std::tuple{120, 965, SettingsCommand::Tutorial},
+                              std::tuple{1790, 965, SettingsCommand::Reset},
+                              std::tuple{1800, 89, SettingsCommand::Close}}) {
+    context.press({float(x), float(y)});
+    context.release({float(x), float(y)});
+    actions = page.takeActions();
+    expect(actions.size() == 1 &&
+               std::get<SettingsCommand>(actions.front()) == action,
+           "fixed actions remain accessible above scrolling content");
+  }
+  renderPage(page, context, viewData);
+}
+} // namespace
+int testMain() {
+  gestures();
+  popup();
+  marquee();
+  page();
+  return 0;
+}

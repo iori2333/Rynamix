@@ -1,28 +1,36 @@
 #pragma once
-#include "dnx/game/model.h"
+#include "dnx/game/input.h"
 #include "dnx/hud_strips.h"
-#include "dnx/render.h"
-#include "dnx/theme.h"
-#include <string_view>
-struct ImDrawList;
+#include "dnx/ui/screens/gameplay.h"
+
 namespace dnx {
 struct AppState;
-enum class GameplayAction { None, TogglePlayback, Library, Restart };
-class GameplayHud {
+struct Theme;
+class UiAssets;
+
+ui::ModeSummary gameModeSummary(const AppState &state);
+render::Color difficultyTint(std::string_view difficulty);
+ui::HudView hudView(const AppState &state);
+
+class HudPresenter {
 public:
-  void load(Renderer &renderer, const Theme &theme);
-  void reset() { pauseProgress_ = 0; }
-  void update(bool paused, double dt);
-  GameplayAction draw(const AppState &state, const Score &score,
-                      const Health &health, int combo,
-                      bool interactive = true) const;
+  HudPresenter();
+  void load(Renderer &renderer, const Theme &theme, UiAssets &assets);
+  void enter(const AppState &state);
+  void reset();
+  void cancel();
+  bool consume(AppState &state, const PointerFrame::Event &event);
+  void draw(Renderer &renderer, const ui::HudView &view, float seconds);
+  ui::HudAction takeAction() { return hud_.takeAction(); }
 
 private:
-  enum class Alignment { Left, Right };
-  void number(ImDrawList &draw, std::string_view value, float edgeX,
-              Alignment alignment, Color color) const;
-  HudColors colors_;
+  void prepare(Renderer &, const ui::HudView &, float seconds);
+  ui::GameplayHud hud_;
+  ui::Context context_;
+  std::optional<PointerFrame::Id> owner_;
   ProgressStrip progress_;
-  float pauseProgress_ = 0;
+  render::Font title_, caption_, digits_;
+  std::string theme_;
+  render::TextureView pause_;
 };
 } // namespace dnx

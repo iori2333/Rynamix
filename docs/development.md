@@ -63,6 +63,87 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 - `rdnx-app/src/assets/` 中的 `PlayfieldAssets` 解析主题和动画、处理资源组回退、保有贴图。游戏按帧借用 `PlayfieldVisuals` 和结束演出数据。游戏包直接计算节拍光晕、侧轨提示和音符透明度，Hold 命中时切换填充贴图。应用最后绘制 HUD，失败演出期间隐藏 HUD。
 - `Session::backgroundTime()` 提供歌曲时间，进入结束演出时返回空值以冻结视频。`rdnx-app` 从歌曲声明解析循环区间，准备视频源、处理首帧等待和转场资源。`rdnx-render` 的 `VideoPlayer` 管理工作线程、帧缓冲、循环和跳转。平台解码器由应用传入，游戏和渲染层均不读取曲包。`rdnx-game` 根据 `BackgroundFrame` 选择视频帧或封面，完成居中裁剪、转场混合与遮罩绘制。
 
+## 界面组件与布局
+
+`rdnx-ui` 只依赖 `rdnx-render` 的公开接口。设置页、游玩 HUD 和暂停面板已迁入 `rdnx-ui`。应用首次进入其余页面才创建 ImGui 上下文。应用持有 `ui::Context` 和页面实例，负责提供翻译后的文案、字体、输入与画布，并在处理页面动作时更新业务状态。UI 包不读取主题、设置、谱面或存档。
+
+实现按职责放在 `src/components/`、`src/interaction/`、`src/layout/`、`src/style/` 和 `src/screens/`。设置页接收鼠标和触摸输入，松开后清除按压高亮，选中标记独立保留。按钮和滑块通过 `Style::drawUnderline` 绘制高亮下划线，厚度统一为 3 个逻辑像素，按输出倍率取整一次。
+
+文字排版统一使用逻辑单位。按钮、滚动文字和滑块数值按字体的单行高度居中。多行标签仅在相邻行之间使用基线步长，空行保留步长，末行下方不添加行距。上下两行组成一组时，使用 `dnx/ui/typography.h` 中的 `TextLine` 和 `textPairY`。首行基线到次行字形顶部的常规间距为 16，紧凑按钮用 `TextSpacing::Compact` 取 12。两行整体按首行字形顶部和末行基线居中，单行不留额外间距。字母下伸部分可以进入间距，绘制时保留完整字形。缩小长标题后，按实际绘制字号重新测量基线。新组件用 `H` 和 `Hgy` 对照，检查基线、相邻行位置和裁剪。
+
+游玩时，应用的 `HudPresenter` 绑定主题字体、图标和进度贴图，用 `HudInfo` 传入本局的曲名、难度、模式摘要和场地锚点。每帧的 `HudView` 只携带计分、连击、血量、进度、教学提示和交互模式。数值变化不触发布局。载入曲目时测量字形，长标题等比缩小。进度条直接叠绘在画布顶端，暂停遮罩覆盖场地和文字，进度条与暂停控件保持可见。失败演出隐藏 HUD，其余演出显示只读 HUD。
+
+应用在构建判定和录制共用的指针帧之前分发控件事件。游玩时仅捕获暂停按钮的指针，暂停时拦下所有指针。恢复、重试、切页、失焦和挂起会取消捕获。回放触点由会话按原时序处理。
+
+固定控件作为页面成员存在。构造函数组织布局、连接事件，`update` 只同步展示数据。以下示例省略了应用侧的动作处理。
+
+```cpp
+#include "dnx/ui/layout.h"
+
+namespace dnx::ui {
+enum class MenuAction { Back };
+
+class Menu final : public Page {
+public:
+  Menu() {
+    setBody(content_);
+    setFooter(back_);
+    content_.add(description_);
+    back_.onClick = [this] { actions_.push(MenuAction::Back); };
+  }
+
+  void update(std::string_view title, std::string_view description,
+              std::string_view back) {
+    setTitle(title);
+    description_.setText(description);
+    back_.setText(back);
+  }
+
+  auto takeActions() { return actions_.take(); }
+
+private:
+  Column content_{Scroll::Enabled};
+  Label description_;
+  Button back_;
+  ActionQueue<MenuAction> actions_;
+};
+} // namespace dnx::ui
+```
+
+- 应用按 `Style::sizes` 设置各档 `FontView`，持有对应的字体。首次加载和字体、样式或度量方式改变时调用 `context.setStyle(style)`，使整树重新测量。避免每帧重复设置。字体换代和页面切换在帧边界进行。
+- 调用 `context.mount(page)` 挂载根组件。每个组件只能拥有一个父节点，挂载时获得实例 ID。父容器借用子组件，组件不可复制或移动。离开页面时调用 `context.unmount()` 解除指针捕获。组件或上下文先析构也会自动解除挂载关系。
+- 首次输入前调用 `context.layout(canvas)`。后续以逻辑坐标分发 `press`、`move`、`release`、`hover` 和 `scroll`。指针时间戳和 `context.advance(dt)` 的时间都以秒为单位。失焦时取消捕获并关闭弹层。应用在事件分发结束后取走动作，更新业务数据，再同步页面、布局和绘制。相同文本不触发重新测量，滚动只更新位置与裁剪。
+- `Row` 和 `Column` 先按内容测量，`add(child, weight)` 的正权重分配剩余空间。`Justify::Between` 使两端对齐，`Justify::Equal` 等分可用空间。约束不足时先压缩间距，再按最小尺寸分配。`Scroll::Enabled` 让行或列沿主轴滚动，要求有限视口，末项后不留间距。需要独立滚动条时，将容器的 `scrollController()` 传给 `ScrollBar`。竖向表单可直接使用 `ScrollView`，将内容添加到 `content()`。内容始终按全宽测量和放置。溢出时，滚动条叠绘在右侧，滑块以外的轨道区域将指针事件传给下层控件。
+
+### 设置页
+
+- `dnx/ui/screens/settings.h` 定义 `SettingsPage` 及其输入和动作。应用在语言变化时传入 `SettingsLabels`，在主题切换时更新图标和字体，平时用 `SettingsView` 同步数值、选项键与帧率。选项身份与显示名称分离。
+- `ChoiceGroup` 等分选项，`Select` 共用选项状态并在顶层展开菜单。弹层根据触发器上下空间选择方向，选中行自动进入可见区域。点外部只关闭弹层。`Select(Align::Start)` 让菜单文字左对齐。需要多列时，传入创建 `OptionRow` 子类的工厂，在构造时向 `row_` 添加子组件，在 `update(const Option &)` 中同步内容。选中背景、下划线和点击由整行处理。按钮的 `MarqueeLabel` 显示单行省略文本，溢出且悬停才滚动，离屏后停止。
+- `Slider` 通过 `EditPhase` 报告预览、提交和取消。应用只在提交时保存，拖动音量时试听，取消后恢复已保存的音量。纵向拖动表单和停止惯性不会触发一次编辑。应用只将一个活动指针交给设置页，其余界面继续按原有规则路由输入。
+
+### 更新和重绘
+
+控件先比较新旧值，再按影响范围通知上下文。同一帧内的多次变更在下一次 `layout` 合并处理。
+
+| 变更 | 控件调用 | 工作范围 |
+| --- | --- | --- |
+| 颜色、按压、悬停、纯视觉动画 | `invalidatePaint()` | 标记需要重绘，保持测量和位置 |
+| 滚动、位置变化 | `invalidatePlacement()` | 重新放置受影响的分支，复用尺寸 |
+| 文案、间距、子项增删 | `invalidate()` | 沿父链标记重新测量，约束未变的其他分支复用结果 |
+
+每帧同步数据后可以直接调 `context.layout(canvas)`。上下文会检查视口，无变化时立即返回。测量使用逻辑单位，仅输出缩放改变时重新计算像素边界和裁剪。可滚动的容器在测量时记录各行位置，滚动时二分查找首行，放置、绘制和命中检测共用可见区间。首次测量仍覆盖全部行。
+
+`context.needsRedraw()` 表示从上次成功绘制后 UI 是否失效。设置页通过 `ScenePresentation` 复用已有前景纹理。内容未变时只合成前景与背景，转场透明度独立更新。图层重建、目标已清空或直接在动态背景上绘制时，应用仍需调用 `context.draw(canvas)` 绘制全部可见内容。页面卸载时应清空旧图层。UI 不持有渲染目标，也不决定整帧是否提交。
+
+单独构建和验证组件可运行以下命令。
+
+```sh
+cmake --build build --target rdnx-test-ui-layout rdnx-test-ui-components rdnx-test-ui-settings
+ctest --test-dir build -L rdnx-ui --output-on-failure
+```
+
+布局测试传入固定文字度量。组件测试通过离屏画布验证裁剪、交互状态和非整数缩放下的像素边界。设置页和 HUD 使用独立的测试字体与内存贴图，不读取游戏主题包。
+
 ## 绘制设备与画布
 
 `rdnx-render` 的通用接口位于 `include/dnx/render/`。应用创建并持有 `render::Device`，负责切换场景、准备资源和提交整帧。游戏绘制只接收 `render::Canvas&` 和素材视图，模拟层保持独立。逻辑尺寸由应用传入，画布的 `viewport()` 提供实际输出像素与逻辑坐标之间的变换。
@@ -70,7 +151,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 - CMake 将所选后端源码直接编入 `rdnx-render`。每个 `Device` 独占后端状态，`Canvas` 通过引用访问它。后端跟踪存活纹理，销毁时统一使这些纹理失效。
 - `Texture` 可由应用缓存与当前场景共享。纹理的创建、使用和释放都在绘制线程进行。最后一个所有者释放纹理后，借用的 `TextureView` 失效。不同设备之间不能混用视图。
 - 应用读取资源字节、选择主题、解析动画定义并处理整组回退。`render::Image` 可在后台解码、缩放和拼接，`Device::upload` 在绘制线程创建纹理。SDL3 后端使用 SDL3_image 解码图片和栅格化 SVG。
-- `render::Font` 持有字体数据和回退字体。SDL3 后端通过 SDL3_ttf 加载、测量与绘制文字，字形图集由其渲染器文字引擎管理。FreeType 随 SDL3_ttf 构建，项目代码只调用 SDL3_ttf。旧 ImGui 页面迁移期间共用相同的字体文件字节。
+- `render::Font` 持有字体数据和回退字体。SDL3 后端通过 SDL3_ttf 加载、测量与绘制文字，字形图集由其渲染器文字引擎管理。布局用逻辑字号测量，绘制时按当前渲染目标的实际像素倍率生成字形。每个字体及其回退字体各复用一个绘制副本，倍率变化时更新字号，文字绘制完成后恢复裁剪与缩放。FreeType 随 SDL3_ttf 构建，项目代码只调用 SDL3_ttf。旧 ImGui 页面迁移期间共用相同的字体文件字节。
 - `rdnx-render/src/animation/` 负责轨道采样、网格插值和粒子运算。游戏选择结束演出并提供时间，应用为打击和等级光效准备素材及发射参数。通用动画代码不读 JSON、文件或系统时钟。
 - `render::Color` 使用浮点 RGBA，允许动画的 RGB 倍率超过 1。纹理上传使用字节数据。绘制批次按传入顺序执行，离屏目标和裁剪区在退出作用域时恢复。
 - 渲染线程用 `Device::createVideoFrame` 准备可复用的帧缓冲。平台解码器在工作线程填充 NV12 或 P010 平面，渲染线程通过 `Device::uploadVideo` 更新纹理。SDL3 后端管理 GPU 传输缓冲和 Vulkan 上传。销毁设备前需停止解码并释放所有帧。

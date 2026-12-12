@@ -68,7 +68,7 @@ public:
   Stage stage() const { return stage_; }
   bool transitioning() const { return transition_.active(); }
   double fps() const { return state_.render.device().fps(); }
-  const PointerInput &input() const { return input_; }
+  const PointerFrame &input() const { return input_; }
   ui::TouchUi &touchUi() { return interface_.touch(); }
   void openSettings();
   void closeSettings();
@@ -109,8 +109,8 @@ private:
   void acceptContent(StartupContent content);
   void syncTheme();
   void step(double dt);
-  void render();
-  void drawFrame();
+  void render(float seconds);
+  void drawFrame(float seconds);
   void processEvents();
   void handleLifecycle(platform::LifecycleEvent event);
   void runLoop(std::optional<double> seconds);
@@ -151,7 +151,7 @@ private:
   std::size_t rankStage_ = 0;
   bool rankFailed_ = false;
   Interface interface_;
-  PointerInput input_;
+  PointerFrame input_;
   std::filesystem::path settingsPath_;
   Stage stage_ = Stage::SongSelect;
   bool quit_ = false;

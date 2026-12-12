@@ -12,31 +12,23 @@
 
 namespace dnx {
 void Interface::useTheme(Renderer &renderer, const Theme &theme) {
-  ImGui::GetIO().UserData = &icons_.emplace(renderer.device(), theme);
-  const std::array paths{theme.file("fonts.text"), theme.file("fonts.title")};
-  if (paths == fontPaths_)
+  // Keep borrowed font buffers alive until the atlas drops its references.
+  const auto text = assets_.text(), title = assets_.title();
+  const bool changed = assets_.load(renderer, theme);
+  if (changed)
+    menuFonts_ = {};
+  if (!context_)
     return;
+  ImGui::GetIO().UserData = &assets_.icons();
+  if (changed)
+    installLegacyFonts();
+}
+void Interface::installLegacyFonts() {
   auto &io = ImGui::GetIO();
-  const auto load = [](const ResourceId &file, render::FontView fallback = {}) {
-    auto data = std::make_shared<ResourceBytes>(
-        resources().read(file, 64 * 1024 * 1024));
-    if (data->empty())
-      throw std::invalid_argument("Empty font");
-    return LoadedFont{data, render::Font::load(data, ui::type::body, fallback)};
-  };
-  auto text = theme.load("fonts.text",
-                         [&](const ResourceId &file) { return load(file); });
-  auto title = theme.load("fonts.title", [&](const ResourceId &file) {
-    return load(file, text.face.view());
-  });
-  if (fonts_[0].data) {
-    io.FontDefault = nullptr;
-    io.Fonts->ClearFonts();
-  }
-  fonts_ = {std::move(text), std::move(title)};
-  // The remaining ImGui pages borrow the same bytes until their migration.
-  auto &bodyData = *fonts_[0].data;
-  auto &titleData = *fonts_[1].data;
+  io.FontDefault = nullptr;
+  io.Fonts->ClearFonts();
+  auto &bodyData = *assets_.text();
+  auto &titleData = *assets_.title();
   ImFontConfig config;
   config.FontDataOwnedByAtlas = false;
   io.FontDefault = io.Fonts->AddFontFromMemoryTTF(
@@ -51,11 +43,16 @@ void Interface::useTheme(Renderer &renderer, const Theme &theme) {
   io.Fonts->AddFontFromMemoryTTF(bodyData.data(),
                                  static_cast<int>(bodyData.size()),
                                  ui::type::body, &fallback);
-  fontPaths_ = paths;
 }
 
 void Interface::init(Renderer &renderer) {
   window_ = renderer.window();
+  renderer_ = &renderer;
+}
+void Interface::ensureLegacy() {
+  if (context_)
+    return;
+  auto &renderer = *renderer_;
   IMGUI_CHECKVERSION();
   context_ = ImGui::CreateContext();
   auto &io = ImGui::GetIO();
@@ -94,8 +91,6 @@ void Interface::init(Renderer &renderer) {
   style.Colors[ImGuiCol_Header] = {.08f, .20f, .24f, 1};
   style.Colors[ImGuiCol_HeaderHovered] = {.08f, .16f, .20f, 1};
   style.Colors[ImGuiCol_HeaderActive] = {.09f, .24f, .28f, 1};
-  style.Colors[ImGuiCol_SliderGrab] = ui::controlAccent;
-  style.Colors[ImGuiCol_SliderGrabActive] = {.75f, 1, 1, 1};
   style.Colors[ImGuiCol_CheckMark] = ui::controlAccent;
   style.Colors[ImGuiCol_Separator] = {.15f, .22f, .27f, 1};
   style.Colors[ImGuiCol_Border] = {.13f, .21f, .26f, 1};
@@ -103,19 +98,20 @@ void Interface::init(Renderer &renderer) {
   auto *native = render::sdl3::renderer(renderer.device());
   ImGui_ImplSDL3_InitForSDLRenderer(renderer.window(), native);
   ImGui_ImplSDLRenderer3_Init(native);
+  io.UserData = &assets_.icons();
+  installLegacyFonts();
 }
 void Interface::shutdown() {
-  if (!context_) {
-    return;
+  if (context_) {
+    ImGui_ImplSDLRenderer3_Shutdown();
+    ImGui_ImplSDL3_Shutdown();
+    ImGui::DestroyContext(context_);
+    ui::titleFont = nullptr;
+    context_ = nullptr;
   }
-  ImGui::GetIO().UserData = nullptr;
-  icons_.reset();
-  ImGui_ImplSDLRenderer3_Shutdown();
-  ImGui_ImplSDL3_Shutdown();
-  ImGui::DestroyContext(context_);
-  fonts_ = {};
-  fontPaths_ = {};
-  context_ = nullptr;
+  menuFonts_ = {};
+  assets_.clear();
+  renderer_ = nullptr;
 }
 void Interface::processEvent(const SDL_Event &event) {
   if (!touch_.processEvent(event, window_)) {
@@ -123,6 +119,7 @@ void Interface::processEvent(const SDL_Event &event) {
   }
 }
 void Interface::beginFrame() {
+  ensureLegacy();
   ImGui_ImplSDLRenderer3_NewFrame();
   ImGui_ImplSDL3_NewFrame();
   const float density = SDL_GetWindowPixelDensity(window_);
@@ -149,13 +146,25 @@ void Interface::beginFrame() {
   touch_.beginFrame(ImGui::GetIO().DeltaTime);
   ImGui::NewFrame();
 }
+ui::Style Interface::menuStyle() {
+  ui::Style style;
+  for (std::size_t i = 0; i < menuFonts_.size(); ++i) {
+    if (!menuFonts_[i].view().valid())
+      menuFonts_[i] = render::Font::load(assets_.text(), style.sizes[i]);
+    style.fonts[i] = menuFonts_[i].view();
+  }
+  style.minTouch = UiAssets::minimumTouch(window_);
+  return style;
+}
+render::TextureView Interface::menuIcon(ui::Icon icon, int pixels) {
+  return assets_.icons().get(icon, pixels).view();
+}
 void Interface::drawNavigation(App &app) {
   const Stage stage = app.stage();
   if (stage == Stage::Gameplay || stage == Stage::Results) {
     navigationBounds_ = {};
     return;
   }
-  const bool settings = stage == Stage::Settings;
   const bool decorations = stage == Stage::Decorations;
   const bool library = stage == Stage::SongSelect;
   const bool ranks = stage == Stage::RankSelect;
@@ -196,12 +205,9 @@ void Interface::drawNavigation(App &app) {
     ImGui::SameLine(0, gap);
   }
   if (ui::iconButton("##settings",
-                     settings || decorations ? ui::Icon::Close
-                                             : ui::Icon::Settings,
+                     decorations ? ui::Icon::Close : ui::Icon::Settings,
                      {target, target})) {
-    if (settings) {
-      app.closeSettings();
-    } else if (decorations) {
+    if (decorations) {
       app.closeDecorations();
     } else {
       app.openSettings();
