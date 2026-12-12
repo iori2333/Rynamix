@@ -1,21 +1,17 @@
 #pragma once
 #include "dnx/game/model.h"
-#include "dnx/resources.h"
-#include <memory>
-
-struct MIX_Mixer;
+#include "dnx/render/audio.h"
 
 namespace dnx {
 class HitSound {
 public:
-  HitSound(MIX_Mixer *mixer, const ResourceId &tap, const ResourceId &chain);
-  ~HitSound();
+  HitSound(render::AudioDevice &device, const render::AudioClip &tap,
+           const render::AudioClip &chain);
   void play(NoteType type);
   void stop();
   void setVolume(float volume);
 
 private:
-  struct Impl;
-  std::unique_ptr<Impl> impl_;
+  render::VoicePool tap_, chain_;
 };
 } // namespace dnx

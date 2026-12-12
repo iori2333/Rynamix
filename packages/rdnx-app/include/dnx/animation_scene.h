@@ -1,7 +1,7 @@
 #pragma once
 
-#include "dnx/game/layered_clip.h"
 #include "dnx/render.h"
+#include "dnx/render/layered_clip.h"
 #include <memory>
 
 namespace dnx {
@@ -13,11 +13,11 @@ public:
     std::map<ResourceId, std::shared_ptr<std::vector<render::Point>>> buffers;
   };
   static AnimationScene read(const AnimationAssets &assets, Cache &cache);
-  const game::LayeredClip &clip() const { return clip_; }
+  const render::LayeredClip &clip() const { return clip_; }
 
 private:
   std::vector<std::shared_ptr<const Texture>> textures_;
   std::shared_ptr<const std::vector<render::Point>> vertices_;
-  game::LayeredClip clip_;
+  render::LayeredClip clip_;
 };
 } // namespace dnx

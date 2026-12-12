@@ -14,8 +14,9 @@ namespace {
 constexpr double maxHoldMissSeconds = 1;
 enum class NoteTiming { Progress, Seconds, LoopableSeconds };
 
-AnimationClip loadNoteClip(const GameplayTheme &theme, std::string_view key,
-                           NoteTiming timing = NoteTiming::Progress) {
+render::AnimationClip loadNoteClip(const GameplayTheme &theme,
+                                   std::string_view key,
+                                   NoteTiming timing = NoteTiming::Progress) {
   return theme.load(key, [&](const ResourceId &file) {
     const auto data = readAnimationJson(file);
     for (const auto &[name, value] : data.items()) {
@@ -40,7 +41,7 @@ AnimationClip loadNoteClip(const GameplayTheme &theme, std::string_view key,
   });
 }
 
-render::Color sampleTint(const AnimationClip &clip, double elapsed) {
+render::Color sampleTint(const render::AnimationClip &clip, double elapsed) {
   const double time = clip.localTime(elapsed);
   render::Color tint{1, 1, 1, 1};
   for (const auto &[name, track] : clip.tracks()) {

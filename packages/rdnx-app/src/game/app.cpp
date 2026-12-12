@@ -1,5 +1,4 @@
 #include "dnx/app.h"
-#include "dnx/hit_sound.h"
 #include "dnx/music_package.h"
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
@@ -69,7 +68,7 @@ bool App::init(const ResourceId &libraryIndex,
                const std::optional<std::filesystem::path> &musicPackages,
                StartupMode startup,
                const std::optional<std::filesystem::path> &themes) {
-  if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
+  if (!SDL_Init(SDL_INIT_VIDEO)) {
     dnx::println(stderr, "SDL_Init: {}", SDL_GetError());
     return false;
   }

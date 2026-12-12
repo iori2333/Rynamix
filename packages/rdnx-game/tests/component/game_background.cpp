@@ -1,5 +1,5 @@
 #include "dnx/game/background.h"
-#include "dnx/game/layered_clip.h"
+#include "dnx/game/ending_renderer.h"
 #include "dnx/render/device.h"
 #include "dnx/tests/test.h"
 #include <array>
@@ -29,36 +29,31 @@ int testMain() {
            "Background covers the canvas");
   }
 
-  // Render an in-memory two-frame mesh without a resource mount or UI context.
   using namespace dnx;
+  using namespace dnx::render;
   const auto constant = [](float value) {
     AnimationTrack::Curve curve;
     curve.constant = value;
     return AnimationTrack(std::move(curve));
   };
-  game::LayeredClip clip;
-  clip.timeline =
-      AnimationClip(1, false,
-                    {{"opacity", constant(1)},
-                     {"shade", constant(0)},
-                     {"frame", AnimationTrack(AnimationTrack::Curve{
-                                   Interpolation::Linear, {{0, 0}, {1, 1}}})}});
-  const std::array<render::Point, 6> points{
-      {{0, 0}, {40, 0}, {0, 40}, {0, 0}, {160, 0}, {0, 160}}};
-  clip.meshes.push_back({points, 2, {{0, 0}, {1, 0}, {0, 1}}, {0, 1, 2}});
-  auto &layer = clip.layers.emplace_back();
-  layer.texture = texture.view();
-  layer.geometry = 0;
-  layer.scaleX = layer.scaleY = layer.opacity = constant(1);
+
+  const auto makeClip = [&](float shade) {
+    LayeredClip clip;
+    clip.timeline = AnimationClip(
+        1, false, {{"opacity", constant(1)}, {"shade", constant(shade)}});
+    return clip;
+  };
+  auto ap = makeClip(.25f), fc = makeClip(.5f), failed = makeClip(1);
   game::EndingRenderer ending;
   auto drawn = [&](EndingKind kind, double elapsed) {
-    canvas.clear({0, 0, 0, 1});
-    ending.draw(canvas, {clip, clip, clip}, {kind, elapsed});
-    return device->readPixel(36, 36).r != 0;
+    canvas.clear({1, 1, 1, 1});
+    ending.draw(canvas, {ap, fc, failed}, {kind, elapsed});
+    return device->readPixel(36, 36).r;
   };
-  expect(!drawn(EndingKind::FullCombo, 0) && drawn(EndingKind::FullCombo, .5) &&
-             !drawn(EndingKind::FullCombo, 1) &&
-             !drawn(EndingKind::Cleared, .5),
-         "mesh interpolates between frames and disappears on completion");
+  near(drawn(EndingKind::AllPerfect, .5), .75, .01, "AP clip");
+  near(drawn(EndingKind::FullCombo, .5), .5, .01, "FC clip");
+  near(drawn(EndingKind::Failed, .5), 0, .01, "failed clip");
+  near(drawn(EndingKind::Cleared, .5), 1, .01, "no clear clip");
+  near(drawn(EndingKind::FullCombo, 1), 1, .01, "finished clip");
   return 0;
 }

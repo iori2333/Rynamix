@@ -1,21 +1,32 @@
 #pragma once
+#include "dnx/render/color.h"
+#include <cstdint>
 #include <memory>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace dnx::render {
 namespace detail {
 struct FontFace;
-}
-// A borrowed face, independent of the backing glyph atlas.
+struct TextEngine;
+} // namespace detail
+
 class FontView {
 public:
   bool valid() const { return !face_.expired(); }
 
 private:
   friend class Font;
+  friend class Canvas;
   std::weak_ptr<detail::FontFace> face_;
 };
+
 class Font {
 public:
+  // The shared bytes must stay immutable while a face references them.
+  static Font load(std::shared_ptr<const std::vector<std::uint8_t>> data,
+                   float size, FontView fallback = {});
   FontView view() const {
     FontView result;
     result.face_ = face_;
@@ -23,7 +34,17 @@ public:
   }
 
 private:
-  friend class Device;
   std::shared_ptr<detail::FontFace> face_;
+};
+
+// Single-line UTF-8 text, measured and drawn with the same font.
+struct TextRun {
+  std::string_view text;
+  FontView font;
+  Color color{};
+};
+
+struct TextMetrics {
+  float width = 0, height = 0, baseline = 0;
 };
 } // namespace dnx::render

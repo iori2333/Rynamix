@@ -19,7 +19,7 @@ void GradeBadge::load(Renderer &renderer, const GameplayTheme &theme,
     GradeBadge badge;
     badge.themeId_ = theme.id;
     badge.grade_ = grade;
-    badge.glow_ = ParticleProfile::read(assets);
+    badge.glow_ = readParticles(assets);
     badge.image_ = assets.textures.at("badge");
     badge.referenceSize_ = animation::number(data.at("referenceSize"), 1);
     badge.glowOffset_ = animation::point(data.at("glowOffset"));
@@ -31,8 +31,8 @@ void GradeBadge::load(Renderer &renderer, const GameplayTheme &theme,
       return static_cast<int>(
           std::lround(255 * std::lerp((low + high) / 2, 1.f, mix)));
     };
-    const auto &lower = badge.glow_.startColorMinimum;
-    const auto &tint = badge.glow_.startColor;
+    const auto &lower = badge.glow_.profile.startColorMinimum;
+    const auto &tint = badge.glow_.profile.startColor;
     badge.textColor_ =
         Color::rgb(channel(lower.r, tint.r), channel(lower.g, tint.g),
                    channel(lower.b, tint.b));
@@ -45,24 +45,27 @@ void GradeBadge::draw(Renderer &renderer, Point center, float size,
   if (!image_ || !image_->valid()) {
     return;
   }
-  if (glowScale_ > 0 && glow_.emission > 0) {
+  if (glowScale_ > 0 && glow_.profile.emission > 0) {
     const float scale = size / referenceSize_;
-    const Point emitter{center.x + glowOffset_.x * scale,
-                        center.y + glowOffset_.y * scale};
+    const render::Point emitter{center.x + glowOffset_.x * scale,
+                                center.y + glowOffset_.y * scale};
     const float glowScale = glowScale_ * scale;
-    const double time = elapsed + (prewarm_ ? glow_.maxLife : 0);
+    const double time = elapsed + (prewarm_ ? glow_.profile.maxLife : 0);
     const auto last =
-        static_cast<std::int64_t>(std::floor(time * glow_.emission));
+        static_cast<std::int64_t>(std::floor(time * glow_.profile.emission));
     const auto first = std::max<std::int64_t>(
-        0, static_cast<std::int64_t>(
-               std::floor((time - glow_.maxLife) * glow_.emission)));
+        0, static_cast<std::int64_t>(std::floor((time - glow_.profile.maxLife) *
+                                                glow_.profile.emission)));
+    particles_.clear();
     for (auto i = first; i <= last; ++i) {
-      glow_.draw(
-          renderer,
-          static_cast<float>(time - static_cast<double>(i) / glow_.emission),
+      glow_.profile.append(
+          particles_,
+          static_cast<float>(time -
+                             static_cast<double>(i) / glow_.profile.emission),
           static_cast<unsigned>(i + 17), emitter, {glowScale, glowScale},
-          glowScale, blend_);
+          glowScale);
     }
+    renderer.canvas().sprites(glow_.texture.view(), particles_, blend_);
   }
   renderer.drawTexture(*image_, center.x - size / 2, center.y - size / 2, size,
                        size);

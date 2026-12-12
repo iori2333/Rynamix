@@ -118,14 +118,6 @@ SDL_Renderer *sdl3::renderer(const Device &device) {
 SDL_Texture *sdl3::texture(const Texture &image) {
   return Backend::native(image.view());
 }
-Texture sdl3::upload(Device &device, SDL_Surface &surface) {
-  auto *texture = SDL_CreateTextureFromSurface(renderer(device), &surface);
-  if (!texture)
-    throw std::runtime_error(SDL_GetError());
-  SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
-  SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
-  return Backend::adopt(device, texture);
-}
 Texture Device::upload(Size size, std::span<const std::uint8_t> rgba) {
   if (size.width <= 0 || size.height <= 0 ||
       size.width > std::numeric_limits<int>::max() / 4 ||

@@ -1,8 +1,9 @@
 #pragma once
-#include "dnx/game/animation.h"
+#include "dnx/render/animation.h"
 #include <nlohmann/json.hpp>
 
 namespace dnx {
-AnimationTrack readAnimationTrack(const nlohmann::json &data, double duration);
-AnimationClip readAnimationClip(const nlohmann::json &data);
+render::AnimationTrack readAnimationTrack(const nlohmann::json &data,
+                                          double duration);
+render::AnimationClip readAnimationClip(const nlohmann::json &data);
 } // namespace dnx

@@ -48,11 +48,10 @@ void HitEffects::load(Renderer &renderer, const GameplayTheme &theme) {
   const auto loadPair = [&](std::string_view key, ParticleMode mode) {
     return theme.load(key, [&](const ResourceId &file) {
       const auto assets = loader.load(file);
-      auto piano = ParticleProfile::read(assets, mode);
+      auto piano = readParticles(assets, mode);
       auto pad = piano;
       const auto &side = assets.definition.at("pad");
-      pad.readTransform(side);
-      pad.readEmission(side, mode);
+      readParticleVariant(pad.profile, side, mode);
       return std::array{std::move(piano), std::move(pad)};
     });
   };
@@ -60,7 +59,7 @@ void HitEffects::load(Renderer &renderer, const GameplayTheme &theme) {
   good_ = loadPair("animations.hit.good", ParticleMode::Burst);
   hold_ = loadPair("animations.hit.hold", ParticleMode::Continuous);
   mixer_ = theme.load("animations.hit.mixer", [&](const ResourceId &file) {
-    return ParticleProfile::read(loader.load(file), ParticleMode::Burst);
+    return readParticles(loader.load(file), ParticleMode::Burst);
   });
 }
 
@@ -78,7 +77,7 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
   const auto &effect = mixer ? mixerFlash_ : flash_;
   const auto &animation = effect.clip;
   const std::size_t profileIndex = center ? 0 : 1;
-  const auto profileFor = [&](Judgment result) -> const ParticleProfile & {
+  const auto profileFor = [&](Judgment result) -> const ParticleAsset & {
     return mixer ? mixer_
                  : (result == Judgment::Good ? good_ : perfect_)[profileIndex];
   };
@@ -107,7 +106,7 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     if (layer == HitEffectLayer::Particles) {
       if (state.result == Judgment::Miss)
         continue;
-      const auto &profile = profileFor(*state.result);
+      const auto &profile = profileFor(*state.result).profile;
       if (age >= profile.maxLife || !profile.burstCount(note.width))
         continue;
     } else if (age >= animation.duration()) {
@@ -161,27 +160,33 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
           {1, 1, 1, std::clamp(animation.sample("opacity", age), 0.f, 1.f)});
       continue;
     }
-    const auto &profile = profileFor(result);
+    const auto &effect = profileFor(result);
+    const auto &profile = effect.profile;
     const float rootScale = !mixer && profile.referenceWidth > 0
                                 ? width / profile.referenceWidth
                                 : 1.f;
-    const Point emitter =
-        center ? Point{start + width / 2, pianoY}
-               : Point{side == NoteSide::Left ? canvas::mirrorX(sideX) : sideX,
-                       mixer ? mixerNoteCenter(note) : start};
-    const Point scale =
-        center ? Point{rootScale, 1}
-               : Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
+    const render::Point emitter =
+        center ? render::Point{start + width / 2, pianoY}
+               : render::Point{side == NoteSide::Left ? canvas::mirrorX(sideX)
+                                                      : sideX,
+                               mixer ? mixerNoteCenter(note) : start};
+    const render::Point scale =
+        center ? render::Point{rootScale, 1}
+               : render::Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
     const int count = profile.burstCount(note.width);
+    particles_.clear();
     for (int i = 0; i < count; i += particleStep) {
-      profile.draw(renderer, age, static_cast<unsigned>(note.id) * 7919u + i,
-                   emitter, scale);
+      profile.append(particles_, age,
+                     static_cast<unsigned>(note.id) * 7919u + i, emitter,
+                     scale);
     }
+    renderer.canvas().sprites(effect.texture.view(), particles_,
+                              render::BlendMode::Add);
   }
   if (layer != HitEffectLayer::Particles || mixer) {
     return;
   }
-  const auto &holding = hold_[profileIndex];
+  const auto &holding = hold_[profileIndex].profile;
   for (std::size_t index = 0; index < notes.size(); ++index) {
     const auto &note = notes[index];
     const auto &state = judgments[index];
@@ -213,28 +218,33 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const float emission = holding.emissionRate(note.width);
     if (emission <= 0)
       continue;
-    const Point emitter =
-        center ? Point{start + width / 2, pianoY}
-               : Point{side == NoteSide::Left ? canvas::mirrorX(sideX) : sideX,
-                       start - width / 2};
-    const Point scale =
-        center ? Point{note.width, 1}
-               : Point{side == NoteSide::Left ? -1.f : 1.f, note.width * .5f};
+    const render::Point emitter =
+        center ? render::Point{start + width / 2, pianoY}
+               : render::Point{side == NoteSide::Left ? canvas::mirrorX(sideX)
+                                                      : sideX,
+                               start - width / 2};
+    const render::Point scale =
+        center ? render::Point{note.width, 1}
+               : render::Point{side == NoteSide::Left ? -1.f : 1.f,
+                               note.width * .5f};
     const auto lastParticle =
         static_cast<std::int64_t>(std::min(age, emissionDuration) * emission);
     // Bound the live window even for long lifetimes and very wide notes.
     const auto firstParticle =
         std::max(static_cast<std::int64_t>(
                      std::max(0.f, age - holding.maxLife) * emission),
-                 lastParticle - ParticleProfile::maxParticles);
+                 lastParticle - render::ParticleProfile::maxParticles);
+    particles_.clear();
     for (auto i =
              ((firstParticle + particleStep - 1) / particleStep) * particleStep;
          i < lastParticle; i += particleStep) {
-      holding.draw(renderer, age - static_cast<float>(i) / emission,
-                   static_cast<unsigned>(note.id) * 104729u +
-                       static_cast<unsigned>(i),
-                   emitter, scale);
+      holding.append(particles_, age - static_cast<float>(i) / emission,
+                     static_cast<unsigned>(note.id) * 104729u +
+                         static_cast<unsigned>(i),
+                     emitter, scale);
     }
+    renderer.canvas().sprites(hold_[profileIndex].texture.view(), particles_,
+                              render::BlendMode::Add);
   }
 }
 } // namespace dnx

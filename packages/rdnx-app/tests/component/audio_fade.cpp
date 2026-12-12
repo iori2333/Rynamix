@@ -1,10 +1,8 @@
 #include "dnx/audio.h"
 #include "dnx/platform.h"
 #include "dnx/tests/fixtures.h"
-#include "dnx/tests/runtime.h"
 #include "dnx/tests/wait.h"
 #include "test_assets.h"
-#include <SDL3/SDL.h>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -14,7 +12,6 @@
 int testMain() {
   dnx::platform::initialize();
   test::mountAssets();
-  test::SdlRuntime runtime(SDL_INIT_AUDIO);
   dnx::Audio audio;
   audio.init();
   audio.load(test::cue);
@@ -56,6 +53,18 @@ int testMain() {
   audio.loadSong(song);
   expect(!audio.isPlaying() && audio.position() == 0 && audio.duration() > 0,
          "retry reuses the same decoded data and resets playback");
+  audio.prepareSong(songs / "missing.wav");
+  test::waitUntil([&] { return audio.songReady(); }, std::chrono::seconds(5),
+                  "failed background decode also stops waiting");
+  bool failed = false;
+  try {
+    audio.loadSong(songs / "missing.wav");
+  } catch (const std::exception &) {
+    failed = true;
+  }
+  expect(failed && !audio.isLoaded(),
+         "failed preload cannot reuse the old song");
+  audio.prepareSong(test::cue);
   audio.shutdown();
   std::println("audio fades, background preparation and retry reuse passed");
   return 0;

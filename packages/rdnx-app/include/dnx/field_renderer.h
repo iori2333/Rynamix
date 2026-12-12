@@ -27,7 +27,7 @@ private:
   std::array<std::array<float, 3>, 3> colors_{};
   std::array<float, 3> opacity_{};
   float midpoint_ = 0;
-  AnimationClip cueAnimation_, beatAnimation_;
+  render::AnimationClip cueAnimation_, beatAnimation_;
   std::array<SideCue, 2> cues_;
   Texture pianoLine_, sideLine_;
   FieldRect sideRect_{};

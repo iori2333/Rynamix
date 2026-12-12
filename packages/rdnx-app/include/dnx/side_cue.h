@@ -1,6 +1,6 @@
 #pragma once
-#include "dnx/game/animation.h"
 #include "dnx/game/note_geometry.h"
+#include "dnx/render/animation.h"
 #include <optional>
 #include <vector>
 
@@ -13,11 +13,11 @@ class SideCue {
 public:
   void reset(std::span<const Note> notes, double now, double lead);
   void update(std::span<const Note> notes, double now, double dt, double lead);
-  SideCueFrame frame(const AnimationClip &animation) const;
+  SideCueFrame frame(const render::AnimationClip &animation) const;
 
 private:
   std::size_t cursor_ = 0;
   double lastSpawn_ = -10;
-  std::optional<AnimationPlayer> player_;
+  std::optional<render::AnimationPlayer> player_;
 };
 } // namespace dnx

@@ -74,7 +74,7 @@ struct GameplayTheme {
     return buildGroup(key, parts, [&](const auto &images) {
       std::array<Texture, N> result;
       for (std::size_t i = 0; i < N; ++i)
-        result[i] = renderer.createTexture(*images[i]);
+        result[i] = renderer.device().upload(images[i]);
       return result;
     });
   }
@@ -84,7 +84,7 @@ struct GameplayTheme {
   auto buildGroup(std::string_view key,
                   const std::array<std::string_view, N> &parts,
                   Build build) const {
-    std::array<ImageSurface, N> images;
+    std::array<render::Image, N> images;
     try {
       if (readGroup(overrides, key, parts, images))
         return build(images);
@@ -101,7 +101,7 @@ private:
   void report(std::string_view key, const std::exception &error) const;
   static bool readGroup(const Slots &slots, std::string_view key,
                         std::span<const std::string_view> parts,
-                        std::span<ImageSurface> result);
+                        std::span<render::Image> result);
 };
 
 struct ThemeCatalog {

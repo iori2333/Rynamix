@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/render/font.h"
 #include "dnx/render/geometry.h"
 #include "dnx/render/texture.h"
 #include <span>
@@ -15,12 +16,15 @@ struct Sprite {
 
 class Canvas {
 public:
+  ~Canvas();
   Canvas(const Canvas &) = delete;
   Canvas &operator=(const Canvas &) = delete;
   Viewport viewport() const;
   void clear(Color color);
   void fillRect(Rect rect, Color color);
   void gradient(Rect rect, Color top, Color bottom);
+  TextMetrics measure(const TextRun &run) const;
+  TextMetrics text(Point topLeft, const TextRun &run);
   void image(const TextureView &texture, Rect source, Rect target,
              Color tint = {});
   void sprite(const TextureView &texture, const Sprite &sprite,
@@ -50,7 +54,8 @@ public:
 
 private:
   friend class Device;
-  explicit Canvas(detail::Backend &backend) : backend_(backend) {}
+  explicit Canvas(detail::Backend &backend);
   detail::Backend &backend_;
+  std::unique_ptr<detail::TextEngine> text_;
 };
 } // namespace dnx::render

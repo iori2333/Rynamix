@@ -17,7 +17,11 @@
 #include <imgui_impl_sdlrenderer3.h>
 
 namespace {
-int samplePixel(const dnx::ImageSurface &image, float x, float y) {
+struct DestroySurface {
+  void operator()(SDL_Surface *image) const { SDL_DestroySurface(image); }
+};
+using ImageSurface = std::unique_ptr<SDL_Surface, DestroySurface>;
+int samplePixel(const ImageSurface &image, float x, float y) {
   Uint8 r, g, b, a;
   expect(image != nullptr, "read rendered frame");
   expect(SDL_ReadSurfacePixel(
@@ -203,6 +207,44 @@ void checkProgress(dnx::AppState &state) {
 
 void checkTextStyles(dnx::AppState &state) {
   using namespace dnx::ui;
+  {
+    using namespace dnx;
+    const auto &theme = state.themes.selected("default");
+    auto data = std::make_shared<ResourceBytes>(
+        resources().read(theme.file("fonts.text")));
+    auto base = render::Font::load(data, 32);
+    auto font = render::Font::load(data, 32, base.view());
+    const auto fallback = base.view();
+    base = {};
+    expect(fallback.valid(), "title keeps its fallback alive");
+    auto &canvas = state.render.canvas();
+    canvas.clear({0, 0, 0, 1});
+    const render::TextRun run{"12345678", font.view()};
+    const auto size = canvas.measure(run);
+    const auto drawn = canvas.text({0, 0}, run);
+    expect(size.width > 0 && size.height > 0 && size.width == drawn.width &&
+               size.height == drawn.height && size.baseline > 0,
+           "SDL_ttf metrics agree with drawing");
+    ImageSurface frame(SDL_RenderReadPixels(state.render.handle(), nullptr));
+    bool ink = false;
+    for (int y = 0; y < size.height && !ink; ++y)
+      for (int x = 0; x < size.width && !ink; ++x)
+        ink = samplePixel(frame, float(x), float(y)) != 0;
+    expect(ink, "SDL_ttf draws visible text within the measured bounds");
+    font = {};
+    expect(!run.font.valid() && !fallback.valid(),
+           "released font views expire");
+    auto larger = render::Font::load(data, 64);
+    expect(canvas.measure({run.text, larger.view()}).width > size.width,
+           "new size has independent metrics");
+    bool rejected = false;
+    try {
+      (void)render::Font::load(std::make_shared<ResourceBytes>(32, 0), 32);
+    } catch (const std::invalid_argument &) {
+      rejected = true;
+    }
+    expect(rejected, "invalid fonts are rejected by SDL_ttf");
+  }
   state.render.beginFrame(dnx::Color::rgb(0, 0, 0));
   ImGui::NewFrame();
   constexpr TextStyle title{type::display};
@@ -357,11 +399,12 @@ void checkParticles(dnx::AppState &state) {
   using namespace dnx;
   const auto &theme = state.themes.selected("effects");
   AnimationLoader loader(state.render);
-  const auto burst = ParticleProfile::read(
+  const auto burst = readParticles(
       loader.load(theme.file("animations.hit.perfect")), ParticleMode::Burst);
   const auto hold =
-      ParticleProfile::read(loader.load(theme.file("animations.hit.hold")));
-  expect(burst.burstCount(1e10f) == 4096 && hold.emissionRate(1e10f) == 4096,
+      readParticles(loader.load(theme.file("animations.hit.hold")));
+  expect(burst.profile.burstCount(1e10f) == 4096 &&
+             hold.profile.emissionRate(1e10f) == 4096,
          "limit particle amounts after multiplying by width");
   HitEffects effects;
   effects.load(state.render, theme);

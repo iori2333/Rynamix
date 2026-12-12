@@ -5,6 +5,7 @@
 #include <vector>
 
 namespace dnx::render {
+class Image;
 class Device {
 public:
   static std::unique_ptr<Device> offscreen(Size output, Size logical);
@@ -18,6 +19,7 @@ public:
   void present();
   Size outputSize() const;
   Texture upload(Size size, std::span<const std::uint8_t> rgba);
+  Texture upload(const Image &image);
   Texture createTarget(Size size);
   // Read back an output pixel. This synchronizes the device.
   Color readPixel(int x, int y) const;

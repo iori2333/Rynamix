@@ -24,7 +24,11 @@ public:
   ui::TouchUi &touch() { return touch_; }
 
 private:
-  std::array<std::vector<std::uint8_t>, 2> fontData_;
+  struct LoadedFont {
+    std::shared_ptr<ResourceBytes> data;
+    render::Font face;
+  };
+  std::array<LoadedFont, 2> fonts_;
   std::string fontTheme_;
   std::array<ResourceId, 2> fontPaths_;
   ImGuiContext *context_ = nullptr;

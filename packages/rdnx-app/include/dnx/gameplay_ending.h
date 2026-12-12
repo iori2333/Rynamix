@@ -1,6 +1,6 @@
 #pragma once
 #include "dnx/animation_scene.h"
-#include "dnx/game/ending.h"
+#include "dnx/game/ending_renderer.h"
 
 namespace dnx {
 struct GameplayTheme;

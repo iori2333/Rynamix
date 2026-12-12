@@ -1,9 +1,9 @@
 #pragma once
-#include "dnx/game/animation.h"
 #include "dnx/game/judgment.h"
 #include "dnx/gameplay_theme.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
+#include "dnx/render/animation.h"
 #include <array>
 #include <span>
 #include <vector>
@@ -33,8 +33,8 @@ private:
   std::array<Texture, 2> holdRails_, holdChordRails_;
   Texture chainEmblem_, holdPattern_, holdChordFill_;
   NoteStyle style_;
-  AnimationClip piano_, sideTap_, sideChain_, sideHold_, exit_, holding_,
-      holdMiss_;
+  render::AnimationClip piano_, sideTap_, sideChain_, sideHold_, exit_,
+      holding_, holdMiss_;
   std::vector<double> measureGuideTimes_;
 };
 } // namespace dnx

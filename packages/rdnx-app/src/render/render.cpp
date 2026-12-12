@@ -1,7 +1,6 @@
 #include "dnx/render.h"
 #include "dnx/print.h"
 #include "dnx/render/sdl3.h"
-#include <SDL3_image/SDL_image.h>
 #include <array>
 #include <stdexcept>
 
@@ -91,21 +90,11 @@ Texture Renderer::loadImage(const ResourceId &file) {
   return cache_.emplace(key, createImage(file)).first->second;
 }
 
-ImageSurface decodeImage(const ResourceId &file) {
-  auto stream = resources().open(file);
-  ImageSurface surface(IMG_Load_IO(stream.get(), false));
-  if (!surface) {
-    throw std::runtime_error(file.uri() + ": " + SDL_GetError());
-  }
-  return surface;
-}
-
 Texture Renderer::createImage(const ResourceId &file) {
-  const auto surface = decodeImage(file);
-  return createTexture(*surface);
-}
-
-Texture Renderer::createTexture(SDL_Surface &surface) {
-  return render::sdl3::upload(*device_, surface);
+  try {
+    return device_->upload(render::Image::decode(resources().read(file)));
+  } catch (const std::exception &error) {
+    throw std::runtime_error(file.uri() + ": " + error.what());
+  }
 }
 } // namespace dnx

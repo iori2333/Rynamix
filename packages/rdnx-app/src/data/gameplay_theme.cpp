@@ -3,7 +3,6 @@
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
 #include "dnx/print.h"
-#include <SDL3_image/SDL_image.h>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -186,26 +185,12 @@ ThemeCatalog loadThemes(const std::filesystem::path &directory) {
 }
 
 namespace {
-// Reject oversized textures before asking SDL_image to allocate a surface.
-ImageSurface readPng(const ResourceId &file) {
-  auto stream = resources().open(file);
-  Uint32 magic, marker, length, chunk, width, height;
-  if (!SDL_ReadU32BE(stream.get(), &magic) || magic != 0x89504e47 ||
-      !SDL_ReadU32BE(stream.get(), &marker) || marker != 0x0d0a1a0a ||
-      !SDL_ReadU32BE(stream.get(), &length) || length != 13 ||
-      !SDL_ReadU32BE(stream.get(), &chunk) || chunk != 0x49484452 ||
-      !SDL_ReadU32BE(stream.get(), &width) || !width || width > 4096 ||
-      !SDL_ReadU32BE(stream.get(), &height) || !height || height > 4096) {
-    throw std::invalid_argument(file.uri() + ": invalid PNG or dimensions");
+render::Image readPng(const ResourceId &file) {
+  try {
+    return render::Image::png(resources().read(file), 4096);
+  } catch (const std::exception &error) {
+    throw std::runtime_error(file.uri() + ": " + error.what());
   }
-  if (SDL_SeekIO(stream.get(), 0, SDL_IO_SEEK_SET) < 0) {
-    throw std::runtime_error(file.uri() + ": " + SDL_GetError());
-  }
-  ImageSurface surface(IMG_LoadPNG_IO(stream.get()));
-  if (!surface) {
-    throw std::runtime_error(file.uri() + ": " + SDL_GetError());
-  }
-  return surface;
 }
 } // namespace
 
@@ -220,7 +205,7 @@ AnimationAssets AnimationLoader::load(const ResourceId &file) {
     auto &texture = textures_[path];
     if (!texture)
       texture =
-          std::make_shared<Texture>(renderer_.createTexture(*readPng(path)));
+          std::make_shared<Texture>(renderer_.device().upload(readPng(path)));
     assets.textures.emplace(key, texture);
   }
   if (const auto vertices = assets.definition.find("vertices");
@@ -241,13 +226,13 @@ const ResourceId &GameplayTheme::file(std::string_view key) const {
 
 Texture GameplayTheme::image(Renderer &renderer, std::string_view key) const {
   return load(key, [&](const ResourceId &file) {
-    return renderer.createTexture(*readPng(file));
+    return renderer.device().upload(readPng(file));
   });
 }
 
 bool GameplayTheme::readGroup(const Slots &slots, std::string_view key,
                               std::span<const std::string_view> parts,
-                              std::span<ImageSurface> result) {
+                              std::span<render::Image> result) {
   const auto prefix = std::string(key) + ".";
   if (!std::ranges::all_of(parts, [&](auto part) {
         return slots.contains(prefix + std::string(part));
@@ -255,9 +240,9 @@ bool GameplayTheme::readGroup(const Slots &slots, std::string_view key,
     return false;
   for (std::size_t i = 0; i < parts.size(); ++i)
     result[i] = readPng(slots.at(prefix + std::string(parts[i])));
-  const auto checkStrip = [](std::span<const ImageSurface> strip) {
-    if (!std::ranges::all_of(strip, [&](const ImageSurface &part) {
-          return part->h == strip.front()->h;
+  const auto checkStrip = [](std::span<const render::Image> strip) {
+    if (!std::ranges::all_of(strip, [&](const render::Image &part) {
+          return part.height() == strip.front().height();
         }))
       throw std::invalid_argument("strip images must have equal heights");
   };
@@ -272,7 +257,8 @@ bool GameplayTheme::readGroup(const Slots &slots, std::string_view key,
     checkStrip(result.last<2>());
   }
   if (key == "layout.slider" && parts.size() == 2 &&
-      (result[0]->w != result[1]->w || result[0]->h != result[1]->h))
+      (result[0].width() != result[1].width() ||
+       result[0].height() != result[1].height()))
     throw std::invalid_argument("slider layers must have equal dimensions");
   return true;
 }

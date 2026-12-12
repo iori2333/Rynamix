@@ -1,6 +1,5 @@
 add_library(rdnx-game STATIC
-  src/render/animation.cpp
-  src/render/layered_clip.cpp
+  src/render/ending_renderer.cpp
   src/render/background.cpp
   src/session/session.cpp
   src/session/input.cpp

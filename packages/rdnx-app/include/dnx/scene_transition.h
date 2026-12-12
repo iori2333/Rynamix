@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/game/animation.h"
+#include "dnx/render/animation.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -63,11 +63,11 @@ public:
     case Phase::Idle:
       return 1;
     case Phase::Out:
-      return 1 - smoothStep(player_.elapsed() / profile_.fadeOut);
+      return 1 - render::smoothStep(player_.elapsed() / profile_.fadeOut);
     case Phase::Preparing:
       return 0;
     case Phase::In:
-      return smoothStep(player_.elapsed() / profile_.fadeIn);
+      return render::smoothStep(player_.elapsed() / profile_.fadeIn);
     }
     std::unreachable();
   }
@@ -76,14 +76,15 @@ public:
       return current;
     }
     return phase_ == Phase::Out
-               ? std::lerp(sourceShade_, targetShade_,
-                           smoothStep(player_.elapsed() / profile_.fadeOut))
+               ? std::lerp(
+                     sourceShade_, targetShade_,
+                     render::smoothStep(player_.elapsed() / profile_.fadeOut))
                : targetShade_;
   }
 
 private:
   enum class Phase { Idle, Out, Preparing, In };
-  AnimationPlayer player_;
+  render::AnimationPlayer player_;
   Phase phase_ = Phase::Idle;
   Profile profile_ = scene;
   bool prepared_ = false;

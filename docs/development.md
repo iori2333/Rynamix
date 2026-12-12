@@ -59,7 +59,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 - `src/session/session.cpp` 推进预滚、歌曲时钟和结束演出，维护单局状态并通过 `takeResult()` 一次性交付成绩、血量和可选的录制帧。
 - `src/session/input.cpp` 处理当前帧的指针输入、录制和重演。事件时间与帧时间使用同源的单调时钟纳秒值。回放保存帧内时间差，追赶时逐条保留原始帧的 `dt` 和输入顺序。
 - `src/rules/` 负责手动及自动判定、Hold、Mixer、计分与血量。模拟只读取传入的数据，可以在没有窗口、音频设备和资源包的环境下运行。
-- `src/render/` 接收应用准备的动画数据、借用纹理和网格采样。应用保有纹理及顶点缓冲区的所有权，负责解析 JSON、主题回退、音频播放和回放持久化。
+- `src/render/` 接收应用准备的动画数据、借用纹理和网格采样。应用保有纹理及顶点缓冲区的所有权，负责解析 JSON、主题回退、音频播放控制和回放持久化。
 
 ## 绘制设备与画布
 
@@ -67,8 +67,19 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 
 - CMake 将所选后端源码直接编入 `rdnx-render`。每个 `Device` 独占后端状态，`Canvas` 通过引用访问它。后端跟踪存活纹理，销毁时统一使这些纹理失效。
 - `Texture` 可由应用缓存与当前场景共享。纹理的创建、使用和释放都在绘制线程进行。最后一个所有者释放纹理后，借用的 `TextureView` 失效。不同设备之间不能混用视图。
+- 应用读取资源字节、选择主题、解析动画定义并处理整组回退。`render::Image` 可在后台解码、缩放和拼接，`Device::upload` 在绘制线程创建纹理。SDL3 后端使用 SDL3_image 解码图片和栅格化 SVG。
+- `render::Font` 持有字体数据和回退字体。SDL3 后端通过 SDL3_ttf 加载、测量与绘制文字，字形图集由其渲染器文字引擎管理。FreeType 随 SDL3_ttf 构建，项目代码只调用 SDL3_ttf。旧 ImGui 页面迁移期间共用相同的字体文件字节。
+- `rdnx-render/src/animation/` 负责轨道采样、网格插值和粒子运算。游戏选择结束演出并提供时间，应用为打击和等级光效准备素材及发射参数。通用动画代码不读 JSON、文件或系统时钟。
 - `render::Color` 使用浮点 RGBA，允许动画的 RGB 倍率超过 1。纹理上传使用字节数据。绘制批次按传入顺序执行，离屏目标和裁剪区在退出作用域时恢复。
 - SDL3 适配头仅供应用的窗口接入、视频互操作、旧 ImGui 页面和后端测试使用。通用绘制测试可用 `Device::offscreen` 和内存像素，无需挂载资源。
+
+## 音频设备与播放
+
+`rdnx-render` 的 `render::AudioDevice` 独立于绘制设备和窗口。SDL3 后端私有链接 SDL3_mixer，管理输出设备、解码和混音。测试可用 `AudioDevice::offline` 将合成音频混入内存，直接检查采样值和音轨位置。
+
+- `rdnx-app` 读取资源字节，选择歌曲、试听和音效。应用在后台解码歌曲并缓存 `AudioClip`，切换到结算音乐后仍可在重试时复用。退出时先等解码任务结束，再释放音轨和设备。
+- `AudioTrack` 提供播放、暂停、跳转、循环、变速和淡入淡出。播放位置和时长按源音频的采样率换算为秒。应用将播放状态和位置传给 `rdnx-game`，判定层只消费这些数据。
+- `VoicePool` 预分配固定数量的音轨，全部占用时轮换复用。应用为 Tap 和 Hold 共用两路音轨，另给 Chain 两路音轨。
 
 ## 验证
 

@@ -38,7 +38,7 @@ void SideCue::update(std::span<const Note> notes, double now, double dt,
     ++cursor_;
   }
 }
-SideCueFrame SideCue::frame(const AnimationClip &animation) const {
+SideCueFrame SideCue::frame(const render::AnimationClip &animation) const {
   if (!player_)
     return {};
   return {player_->sample(animation, "line"),

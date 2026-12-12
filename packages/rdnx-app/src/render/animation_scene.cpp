@@ -127,7 +127,7 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
     node.rotation = track("rotation", 0);
     node.opacity = track("opacity", 1);
   }
-  std::ranges::stable_sort(clip.layers, {}, &game::LayeredClip::Layer::order);
+  std::ranges::stable_sort(clip.layers, {}, &render::LayeredClip::Layer::order);
   return scene;
 }
 

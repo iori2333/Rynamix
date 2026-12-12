@@ -1,33 +1,12 @@
-#include "dnx/game/layered_clip.h"
-#include "dnx/game/canvas.h"
+#include "dnx/render/layered_clip.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 
-namespace dnx::game {
-
-void EndingRenderer::draw(render::Canvas &renderer, EndingClips clips,
-                          const EndingState &state) {
-  switch (state.kind) {
-  case EndingKind::AllPerfect:
-    drawClip(renderer, clips.allPerfect, state.elapsed);
-    break;
-  case EndingKind::FullCombo:
-    drawClip(renderer, clips.fullCombo, state.elapsed);
-    break;
-  case EndingKind::Failed:
-    drawClip(renderer, clips.failed, state.elapsed);
-    break;
-  case EndingKind::None:
-  case EndingKind::Cleared:
-    break;
-  }
-}
-
-void EndingRenderer::drawClip(render::Canvas &r, const LayeredClip &clip,
-                              double elapsed) {
+namespace dnx::render {
+void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
   const auto &timeline = clip.timeline;
-  if (elapsed >= timeline.duration())
+  if (!timeline.loops() && elapsed >= timeline.duration())
     return;
   const double time = timeline.localTime(elapsed);
   const float opacity =
@@ -35,7 +14,8 @@ void EndingRenderer::drawClip(render::Canvas &r, const LayeredClip &clip,
   const float shade =
       std::clamp(timeline.track("shade").sample(time), 0.f, 1.f);
   if (shade > 0) {
-    r.fillRect({0, 0, canvas::width, canvas::height},
+    const auto size = r.viewport().logical;
+    r.fillRect({0, 0, float(size.width), float(size.height)},
                {0, 0, 0, shade * opacity});
   }
   for (const auto &node : clip.layers) {
@@ -46,9 +26,8 @@ void EndingRenderer::drawClip(render::Canvas &r, const LayeredClip &clip,
     const auto &texture = node.texture;
     if (!texture.valid())
       continue;
-    const render::Point origin{node.x.sample(time), node.y.sample(time)};
-    const render::Point scale{node.scaleX.sample(time),
-                              node.scaleY.sample(time)};
+    const Point origin{node.x.sample(time), node.y.sample(time)};
+    const Point scale{node.scaleX.sample(time), node.scaleY.sample(time)};
     const float rotation = node.rotation.sample(time);
     if (!node.geometry) {
       r.sprite(texture,
@@ -87,4 +66,4 @@ void EndingRenderer::drawClip(render::Canvas &r, const LayeredClip &clip,
     r.mesh(texture, scratch_, mesh.indices, node.blend);
   }
 }
-} // namespace dnx::game
+} // namespace dnx::render

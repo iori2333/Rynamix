@@ -1,10 +1,10 @@
-#include "dnx/game/animation.h"
+#include "dnx/render/animation.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 
-namespace dnx {
+namespace dnx::render {
 float smoothStep(double progress) {
   const float t = static_cast<float>(std::clamp(progress, 0., 1.));
   return t * t * (3 - 2 * t);
@@ -113,4 +113,4 @@ bool AnimationPlayer::crossed(double time, double period) const {
   return period > 0 && std::floor((elapsed_ - time) / period) >
                            std::floor((previous_ - time) / period);
 }
-} // namespace dnx
+} // namespace dnx::render

@@ -1,6 +1,6 @@
 #include "dnx/gameplay_hud.h"
 #include "dnx/app_state.h"
-#include "dnx/game/animation.h"
+#include "dnx/render/animation.h"
 #include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
 #include "dnx/ui_text.h"
@@ -162,7 +162,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   titleStyle.draw(draw, footerMargin, infoY[0], title);
   subtitle.draw(draw, footerMargin, infoY[1], difficulty);
 
-  const float pauseOpacity = smoothStep(pauseProgress_);
+  const float pauseOpacity = render::smoothStep(pauseProgress_);
   if (interactive) {
     draw.AddRectFilled(ui::canvasOrigin,
                        ui::position(canvas::width, canvas::height),

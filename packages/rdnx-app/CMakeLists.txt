@@ -56,8 +56,7 @@ target_link_libraries(rdnx-app PUBLIC
   rdnx-render
   rdnx-platform
   nlohmann_json::nlohmann_json
-  SDL3_mixer::SDL3_mixer
   imgui
 )
-target_link_libraries(rdnx-app PRIVATE rdnx-render-sdl3 rdnx_sqlite rdnx_picosha2 SDL3_image::SDL3_image)
+target_link_libraries(rdnx-app PRIVATE rdnx-render-sdl3 rdnx_sqlite rdnx_picosha2)
 rdnx_target_defaults(rdnx-app)

@@ -2,11 +2,8 @@
 #include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
 #include "dnx/ui_widgets.h"
-#include <SDL3_image/SDL_image.h>
 #include <bit>
 #include <cmath>
-#include <memory>
-#include <stdexcept>
 #include <unordered_map>
 
 namespace dnx::ui {
@@ -25,13 +22,8 @@ struct IconCache {
 };
 
 Texture rasterize(Renderer &renderer, const ResourceId &id, int size) {
-  auto stream = resources().open(id);
-  const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> surface(
-      IMG_LoadSizedSVG_IO(stream.get(), size, size), SDL_DestroySurface);
-  if (!surface) {
-    throw std::runtime_error(id.uri() + ": " + SDL_GetError());
-  }
-  return renderer.createTexture(*surface);
+  return renderer.device().upload(
+      render::Image::svg(resources().read(id), {size, size}));
 }
 } // namespace
 

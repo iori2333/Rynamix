@@ -26,7 +26,7 @@ private:
   };
   struct DecodedThumbnail {
     ResourceId image;
-    ImageSurface surface;
+    render::Image surface;
   };
 
   void drawPreview(App &app, float characterRate);

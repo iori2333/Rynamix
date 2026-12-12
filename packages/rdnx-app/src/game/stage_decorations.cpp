@@ -348,7 +348,7 @@ void DecorationStage::updateThumbnails(Renderer &renderer) {
     thumbnail.frame = frame_;
     if (decoded.surface) {
       try {
-        thumbnail.texture = renderer.createTexture(*decoded.surface);
+        thumbnail.texture = renderer.device().upload(decoded.surface);
       } catch (const std::exception &error) {
         dnx::println(stderr, "decoration thumbnail {}: {}", decoded.image.uri(),
                      error.what());
@@ -379,20 +379,16 @@ void DecorationStage::updateThumbnails(Renderer &renderer) {
     std::vector<DecodedThumbnail> decoded;
     decoded.reserve(batch.size());
     for (const auto &image : batch) {
-      ImageSurface surface;
+      render::Image surface;
       try {
-        surface = decodeImage(image);
+        surface = render::Image::decode(resources().read(image));
         constexpr int maxSide = 256;
-        const int longest = std::max(surface->w, surface->h);
+        const int longest = std::max(surface.width(), surface.height());
         if (longest > maxSide) {
           const float scale = static_cast<float>(maxSide) / longest;
-          surface.reset(SDL_ScaleSurface(
-              surface.get(), std::max(1, static_cast<int>(surface->w * scale)),
-              std::max(1, static_cast<int>(surface->h * scale)),
-              SDL_SCALEMODE_LINEAR));
-          if (!surface) {
-            throw std::runtime_error(SDL_GetError());
-          }
+          surface = surface.scaled(
+              {std::max(1, static_cast<int>(surface.width() * scale)),
+               std::max(1, static_cast<int>(surface.height() * scale))});
         }
       } catch (const std::exception &error) {
         dnx::println(stderr, "decoration thumbnail {}: {}", image.uri(),

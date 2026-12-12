@@ -14,7 +14,7 @@ using Json = nlohmann::json;
 
 struct SpriteClip {
   std::vector<ResourceId> images;
-  AnimationClip timeline;
+  render::AnimationClip timeline;
   static SpriteClip still(ResourceId image) {
     return {{std::move(image)},
             readAnimationClip({{"duration", 1}, {"tracks", {{"frame", 0}}}})};
@@ -146,7 +146,7 @@ struct Layer {
   std::unordered_map<std::string, int> parameters;
   std::string active;
   std::string trigger;
-  AnimationPlayer player;
+  render::AnimationPlayer player;
   int afterCycles = 0;
   int pendingEvent = -1;
   float weight = 1;

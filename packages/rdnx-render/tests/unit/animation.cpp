@@ -1,8 +1,9 @@
-#include "dnx/game/animation.h"
+#include "dnx/render/animation.h"
+#include "dnx/render/particles.h"
 #include "dnx/tests/test.h"
 
 int testMain() {
-  using namespace dnx;
+  using namespace dnx::render;
   using Curve = AnimationTrack::Curve;
   const Curve mix{Interpolation::Linear, {{0, 4}, {2, 8}}};
   AnimationClip clip(
@@ -74,5 +75,27 @@ int testMain() {
     expect(rejected,
            "reject invalid, interpolated or randomized image indices");
   }
+  ParticleProfile profile;
+  const auto constant = [](float value) {
+    Curve curve;
+    curve.constant = value;
+    return AnimationTrack(std::move(curve));
+  };
+  profile.life = constant(1);
+  profile.size = constant(8);
+  profile.sizeCurve = constant(.5f);
+  profile.colorTracks.fill(constant(1));
+  profile.position = {3, 4, 0};
+  profile.offset = {1, 2};
+  profile.startColor = {1, .5f, .25f, .75f};
+  std::vector<Sprite> batch;
+  profile.append(batch, -.1f, 1, {}, {1, 1});
+  profile.append(batch, 1, 1, {}, {1, 1});
+  expect(batch.empty(), "Skip particles outside their lifetime");
+  profile.append(batch, .25f, 1, {20, 10}, {-2, 1}, 3);
+  expect(batch.size() == 1 && batch[0].origin.x == 13 &&
+             batch[0].origin.y == 16 && batch[0].size.x == 12 &&
+             batch[0].tint.a == .75f,
+         "Mirror the emitter independently from the sprite");
   return 0;
 }

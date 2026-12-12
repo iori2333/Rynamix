@@ -1,6 +1,5 @@
 #include "dnx/stage_gameplay.h"
 #include "dnx/app_state.h"
-#include "dnx/hit_sound.h"
 #include <format>
 #include <utility>
 
@@ -118,7 +117,7 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
   if (advancing)
     field_.update(session.chart(), session.nowBars(), dt, st.settings);
   for (auto hit : output.hits)
-    st.audio.hitSound().play(hit);
+    st.audio.playHitSound(hit);
   if (output.fadeOut)
     st.audio.fadeOut(*output.fadeOut);
   if (output.playFailure)

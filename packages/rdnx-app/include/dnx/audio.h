@@ -1,7 +1,3 @@
-// Audio playback via SDL3_mixer.
-//
-// The rest of the viewer is already on SDL3, so the mixer comes along with it
-// rather than dragging in a second audio stack.
 #pragma once
 
 #include "dnx/resources.h"
@@ -9,7 +5,7 @@
 
 namespace dnx {
 
-class HitSound;
+enum class NoteType : int;
 class Audio {
 public:
   Audio();
@@ -22,12 +18,10 @@ public:
   void setVolume(float volume);
   void setBgmVolume(float volume);
   void setEffectsVolume(float volume);
-  HitSound &hitSound();
+  void playHitSound(NoteType type);
   void playFailureSound();
   bool isFailureSoundPlaying() const;
 
-  // Takes a filesystem path: song names contain non-ASCII characters and
-  // SDL accepts the UTF-8 path directly.
   void load(const ResourceId &file);
   void prepareSong(const ResourceId &file);
   bool songReady() const;

@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace dnx {
+namespace dnx::render {
 enum class Interpolation {
   Step,
   Linear,
@@ -83,4 +83,4 @@ private:
   double elapsed_ = 0, previous_ = 0;
   bool paused_ = false;
 };
-} // namespace dnx
+} // namespace dnx::render

@@ -1,7 +1,10 @@
+#include "dnx/render/image.h"
 #include "dnx/render/sdl3.h"
 #include "dnx/tests/test.h"
 #include <array>
 #include <cmath>
+#include <stdexcept>
+#include <string_view>
 
 int testMain() {
   using namespace dnx::render;
@@ -16,6 +19,26 @@ int testMain() {
          "The actual backend viewport includes fractional letterbox offsets");
   const Color red{1, 0, 0, 1}, green{0, 1, 0, 1}, black{0, 0, 0, 1};
   const Rect all{0, 0, 64, 64};
+  constexpr std::string_view svg =
+      R"(<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#00ff00"/></svg>)";
+  const auto bytes =
+      std::span(reinterpret_cast<const std::uint8_t *>(svg.data()), svg.size());
+  auto icon = Image::svg(bytes, {32, 32});
+  expect(icon.width() == 32 && icon.height() == 32, "SVG raster size");
+  auto thumbnail = icon.scaled({8, 8});
+  auto strip = Image::blank({16, 8});
+  strip.blit(thumbnail, 0, 0, 16);
+  auto texture = device->upload(strip);
+  canvas.image(texture.view(), {0, 0, 16, 8}, all);
+  expect(device->readPixel(32, 32).g > .9f,
+         "Rasterize, scale and upload in memory");
+  bool rejected = false;
+  try {
+    (void)Image::png(bytes, 4096);
+  } catch (const std::invalid_argument &) {
+    rejected = true;
+  }
+  expect(rejected, "PNG-only inputs reject other image types");
   device->beginFrame(black);
   {
     auto left = canvas.clip({0, 0, 32, 64});

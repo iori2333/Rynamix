@@ -2,6 +2,7 @@
 #pragma once
 
 #include "dnx/render/device.h"
+#include "dnx/render/image.h"
 #include "dnx/resources.h"
 #include <memory>
 #include <span>
@@ -26,12 +27,6 @@ struct Color {
 };
 
 using render::Texture;
-
-struct DestroyImageSurface {
-  void operator()(SDL_Surface *surface) const { SDL_DestroySurface(surface); }
-};
-using ImageSurface = std::unique_ptr<SDL_Surface, DestroyImageSurface>;
-ImageSurface decodeImage(const ResourceId &file);
 
 class Renderer {
 public:
@@ -64,7 +59,6 @@ public:
   // resolve; image bytes come from the shared platform resource interface.
   Texture loadImage(const ResourceId &file);
   Texture createImage(const ResourceId &file);
-  Texture createTexture(SDL_Surface &surface);
 
   SDL_Renderer *handle() const;
   render::Device &device() { return *device_; }

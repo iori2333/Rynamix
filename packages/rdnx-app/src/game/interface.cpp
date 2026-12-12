@@ -10,38 +10,6 @@
 #include <imgui_impl_sdlrenderer3.h>
 
 namespace dnx {
-namespace {
-ResourceBytes readFont(const ResourceId &file) {
-  auto stream = resources().open(file);
-  const auto size = SDL_GetIOSize(stream.get());
-  if (size < 1024 || size > 64 * 1024 * 1024)
-    throw std::invalid_argument("invalid font size");
-  Uint32 signature;
-  Uint16 count;
-  if (!SDL_ReadU32BE(stream.get(), &signature) ||
-      (signature != 0x00010000 && signature != 0x4f54544f) ||
-      !SDL_ReadU16BE(stream.get(), &count) || !count || 12 + count * 16 > size)
-    throw std::invalid_argument("invalid font header");
-  bool cmap = false, head = false, outlines = false;
-  for (int i = 0; i < count; ++i) {
-    Uint32 tag, checksum, offset, length;
-    if (SDL_SeekIO(stream.get(), 12 + 16 * i, SDL_IO_SEEK_SET) < 0 ||
-        !SDL_ReadU32BE(stream.get(), &tag) ||
-        !SDL_ReadU32BE(stream.get(), &checksum) ||
-        !SDL_ReadU32BE(stream.get(), &offset) ||
-        !SDL_ReadU32BE(stream.get(), &length) ||
-        static_cast<Sint64>(offset) + length > size)
-      throw std::invalid_argument("invalid font directory");
-    cmap |= tag == 0x636d6170;
-    head |= tag == 0x68656164;
-    outlines |= tag == 0x676c7966 || tag == 0x43464620;
-  }
-  if (!cmap || !head || !outlines)
-    throw std::invalid_argument("missing font tables");
-  return resources().read(file);
-}
-} // namespace
-
 void Interface::useFonts(const GameplayTheme &theme) {
   if (fontTheme_ == theme.id)
     return;
@@ -51,27 +19,42 @@ void Interface::useFonts(const GameplayTheme &theme) {
     return;
   }
   auto &io = ImGui::GetIO();
-  auto text = theme.load("fonts.text", readFont);
-  auto title = theme.load("fonts.title", readFont);
+  const auto load = [](const ResourceId &file, render::FontView fallback = {}) {
+    auto stream = resources().open(file);
+    const auto size = SDL_GetIOSize(stream.get());
+    if (size < 1 || size > 64 * 1024 * 1024)
+      throw std::invalid_argument("invalid font size");
+    auto data = std::make_shared<ResourceBytes>(static_cast<std::size_t>(size));
+    if (SDL_ReadIO(stream.get(), data->data(), data->size()) != data->size())
+      throw std::runtime_error(SDL_GetError());
+    return LoadedFont{data, render::Font::load(data, ui::type::body, fallback)};
+  };
+  auto text = theme.load("fonts.text",
+                         [&](const ResourceId &file) { return load(file); });
+  auto title = theme.load("fonts.title", [&](const ResourceId &file) {
+    return load(file, text.face.view());
+  });
   if (!fontTheme_.empty()) {
     io.FontDefault = nullptr;
     io.Fonts->ClearFonts();
   }
-  fontData_[0] = std::move(text);
-  fontData_[1] = std::move(title);
+  fonts_ = {std::move(text), std::move(title)};
+  // The remaining ImGui pages borrow the same bytes until their migration.
+  auto &bodyData = *fonts_[0].data;
+  auto &titleData = *fonts_[1].data;
   ImFontConfig config;
   config.FontDataOwnedByAtlas = false;
   io.FontDefault = io.Fonts->AddFontFromMemoryTTF(
-      fontData_[0].data(), static_cast<int>(fontData_[0].size()),
-      ui::type::body, &config);
+      bodyData.data(), static_cast<int>(bodyData.size()), ui::type::body,
+      &config);
   ui::titleFont = io.Fonts->AddFontFromMemoryTTF(
-      fontData_[1].data(), static_cast<int>(fontData_[1].size()),
-      ui::type::body, &config);
+      titleData.data(), static_cast<int>(titleData.size()), ui::type::body,
+      &config);
   ImFontConfig fallback;
   fallback.MergeMode = true;
   fallback.FontDataOwnedByAtlas = false;
-  io.Fonts->AddFontFromMemoryTTF(fontData_[0].data(),
-                                 static_cast<int>(fontData_[0].size()),
+  io.Fonts->AddFontFromMemoryTTF(bodyData.data(),
+                                 static_cast<int>(bodyData.size()),
                                  ui::type::body, &fallback);
   fontPaths_ = paths;
   fontTheme_ = theme.id;
@@ -137,7 +120,7 @@ void Interface::shutdown() {
   ImGui_ImplSDLRenderer3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext(context_);
-  fontData_ = {};
+  fonts_ = {};
   fontTheme_.clear();
   fontPaths_ = {};
   context_ = nullptr;
@@ -202,7 +185,8 @@ void Interface::drawNavigation(App &app) {
                ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
   ImGui::SetCursorPos({0, 0});
   if (library || ranks) {
-    if (ui::iconButton("##rankNavigation", ranks ? ui::Icon::Back : ui::Icon::Rank,
+    if (ui::iconButton("##rankNavigation",
+                       ranks ? ui::Icon::Back : ui::Icon::Rank,
                        {target, target})) {
       app.toggleRankSelect();
     }

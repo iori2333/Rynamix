@@ -1,4 +1,9 @@
-add_library(rdnx-render STATIC src/graphics/geometry.cpp)
+add_library(rdnx-render STATIC
+  src/audio/voice_pool.cpp
+  src/graphics/geometry.cpp
+  src/animation/animation.cpp
+  src/animation/layered_clip.cpp
+  src/animation/particles.cpp)
 target_include_directories(rdnx-render PUBLIC include)
 rdnx_target_defaults(rdnx-render)
 
@@ -6,8 +11,12 @@ rdnx_target_defaults(rdnx-render)
 add_library(rdnx-render-sdl3 INTERFACE)
 target_include_directories(rdnx-render-sdl3 INTERFACE backend/sdl3/include)
 target_link_libraries(rdnx-render-sdl3 INTERFACE SDL3::SDL3)
-target_link_libraries(rdnx-render PRIVATE rdnx-render-sdl3)
+target_link_libraries(rdnx-render PRIVATE rdnx-render-sdl3
+  SDL3_ttf::SDL3_ttf SDL3_image::SDL3_image SDL3_mixer::SDL3_mixer)
 target_sources(rdnx-render PRIVATE
+  src/backend/sdl3/audio.cpp
+  src/backend/sdl3/font.cpp
+  src/backend/sdl3/image.cpp
   src/backend/sdl3/device.cpp
   src/backend/sdl3/canvas.cpp
   src/backend/sdl3/video.cpp)

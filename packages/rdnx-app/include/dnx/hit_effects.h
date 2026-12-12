@@ -21,19 +21,20 @@ public:
             ParticleDetail detail = ParticleDetail::More) const;
 
 private:
+  mutable std::vector<render::Sprite> particles_;
   struct FlashSprite {
     std::shared_ptr<Texture> image;
     Point size{};
     float pianoYOffset = 0, padXOffset = 0;
   };
   struct Flash {
-    AnimationClip clip;
+    render::AnimationClip clip;
     Point pivot{};
     float referenceWidth = 1, padYOffset = 0;
     std::array<FlashSprite, 3> sprites;
   };
   Flash flash_, mixerFlash_;
-  std::array<ParticleProfile, 2> perfect_, good_, hold_;
-  ParticleProfile mixer_;
+  std::array<ParticleAsset, 2> perfect_, good_, hold_;
+  ParticleAsset mixer_;
 };
 } // namespace dnx
