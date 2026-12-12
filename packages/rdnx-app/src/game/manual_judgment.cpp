@@ -177,6 +177,11 @@ struct ManualJudgment::Frame {
     return judgment.result != Judgment::Miss || judgment.time < note.time;
   }
 
+  static bool touchCenterInside(const Note &note, float rectX) {
+    const float position = rectX + touchWidth / 2;
+    return position >= note.position && position <= note.position + note.width;
+  }
+
   const Note *orderedTap(NoteSide side, float rectX) {
     const Note *playable = nullptr;
     const Note *miss = nullptr;
@@ -211,7 +216,6 @@ struct ManualJudgment::Frame {
     enum class HoldContact { Direct, Fringe, Miss };
     const Note *hold = nullptr;
     std::pair<HoldContact, std::pair<double, float>> best;
-    const float position = rectX + touchWidth / 2;
     const auto track = judgments_.track(side);
     visitTouchNotes(
         side, rectX,
@@ -226,11 +230,10 @@ struct ManualJudgment::Frame {
             return;
           }
           // A playable Hold under the press outranks a grazed Hold.
-          const bool inside = position >= note.position &&
-                              position <= note.position + note.width;
           const auto contact = !inHitWindow ? HoldContact::Miss
-                               : inside     ? HoldContact::Direct
-                                            : HoldContact::Fringe;
+                               : touchCenterInside(note, rectX)
+                                   ? HoldContact::Direct
+                                   : HoldContact::Fringe;
           const auto rank =
               std::pair{contact, touchDistance(note, rectX, delta)};
           if (!hold || rank < best) {
@@ -247,7 +250,8 @@ struct ManualJudgment::Frame {
   }
 
   const Note *resolveLanePress(NoteSide side, float rectX) {
-    const auto *selected = orderedTap(side, rectX);
+    const auto *tap = orderedTap(side, rectX);
+    const auto *selected = tap;
     const auto consider = [&](const Note &note) {
       if (!selected ||
           pressDistance(note, rectX) < pressDistance(*selected, rectX)) {
@@ -259,6 +263,12 @@ struct ManualJudgment::Frame {
     }
     if (side == NoteSide::Center) {
       const auto track = judgments_.track(side);
+      // Tap needs a fresh press, while Chain can also use a sliding contact.
+      if (tap && selected == tap && touchCenterInside(*tap, rectX) &&
+          std::abs(tap->time - sampleBars) <= st.windows.perfect &&
+          !track[tap - notesFor(st.chart, side).data()].result) {
+        return tap;
+      }
       const Note *recentChain = nullptr;
       visitTouchNotes(
           side, rectX,

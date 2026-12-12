@@ -496,6 +496,34 @@ int testMain(int, char **) {
            "the following Tap still hits when pressed on time");
   }
 
+  auto overlappingChainAndTap = [&](float chainTime, float tapTime,
+                                    double pressTime, float tapPosition,
+                                    bool tapWins) {
+    const dnx::Note chain{dnx::NoteId{45}, NoteType::Chain, chainTime, 2, 1};
+    const dnx::Note tap{dnx::NoteId{46}, NoteType::Tap, tapTime, tapPosition,
+                        .5f};
+    const bool chainFirst = chainTime < tapTime;
+    state.chart.notes =
+        chainFirst ? std::vector{chain, tap} : std::vector{tap, chain};
+    app.setStage(dnx::Stage::Gameplay);
+    app.seekBars(.99);
+    state.playing = true;
+    tapAt(pressTime);
+    const auto results = run.track(NoteSide::Center);
+    const auto &chainResult = results[chainFirst ? 0 : 1].result;
+    const auto &tapResult = results[chainFirst ? 1 : 0].result;
+    expect(tapWins ? tapResult == Judgment::Perfect && !chainResult
+                   : chainResult == Judgment::Perfect && !tapResult,
+           "only a direct Perfect Tap takes priority over the closer Chain");
+  };
+  const float closeTime = 1 + 20 * barsPerMillisecond;
+  overlappingChainAndTap(1, closeTime, 1 + 5 * barsPerMillisecond, 2.25f, true);
+  overlappingChainAndTap(closeTime, 1, 1 + 13 * barsPerMillisecond, 2.25f,
+                         true);
+  overlappingChainAndTap(1, closeTime, 1 + 5 * barsPerMillisecond, 2.7f, false);
+  const float goodOnly = 1 + (state.windows.perfect + state.windows.good) / 2;
+  overlappingChainAndTap(1, goodOnly, 1, 2.25f, false);
+
   state.chart.notes = {
       {dnx::NoteId{40}, NoteType::Chain, 1, 2, 1},
       {dnx::NoteId{41}, NoteType::Tap, 1, 2, 1},
