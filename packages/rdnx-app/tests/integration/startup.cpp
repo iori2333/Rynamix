@@ -71,13 +71,13 @@ int testMain() {
       input.button.button = SDL_BUTTON_LEFT;
       input.button.down = true;
       input.button.windowID =
-          SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
+          SDL_GetWindowID(app.state().render.window());
     } else {
       input.type = SDL_EVENT_FINGER_DOWN;
       input.tfinger.x = .5;
       input.tfinger.y = .5;
       input.tfinger.windowID =
-          SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
+          SDL_GetWindowID(app.state().render.window());
     }
     SDL_PushEvent(&input);
     test::waitFor(

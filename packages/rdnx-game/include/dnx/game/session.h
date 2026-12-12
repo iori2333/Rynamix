@@ -74,6 +74,8 @@ public:
   bool playing() const { return playing_; }
   bool preparing() const { return leadIn_ > 0; }
   double visualBars(ScrollTiming timing) const;
+  // No timestamp means keep the last video frame throughout the ending.
+  std::optional<double> backgroundTime() const;
 
 private:
   friend struct SessionTestAccess;

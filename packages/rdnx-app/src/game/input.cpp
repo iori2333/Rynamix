@@ -6,7 +6,7 @@ namespace dnx {
 bool PointerInput::processEvent(const SDL_Event &event,
                                 const Renderer &renderer) {
   auto converted = event;
-  const auto windowId = SDL_GetWindowID(SDL_GetRenderWindow(renderer.handle()));
+  const auto windowId = SDL_GetWindowID(renderer.window());
   Event pointerEvent;
   switch (event.type) {
   case SDL_EVENT_MOUSE_BUTTON_DOWN:

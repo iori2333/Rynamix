@@ -1,12 +1,11 @@
 #include "app.h"
 #include "dnx/decoration_animation.h"
-#include "dnx/field_renderer.h"
 #include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
-#include "dnx/hit_effects.h"
 #include "dnx/json.h"
-#include "dnx/note_renderer.h"
+#include "dnx/particles.h"
 #include "dnx/platform.h"
+#include "dnx/playfield_assets.h"
 #include "dnx/stage_gameplay.h"
 #include "dnx/tests/fixtures.h"
 #include "dnx/ui_text.h"
@@ -52,18 +51,21 @@ void checkField(dnx::AppState &state) {
   const auto original = slider(builtin);
   expect(fallback[0].w == original[0].w && fallback[1].h == original[1].h,
          "inconsistent slider canvases revert both layers");
-  FieldRenderer field;
-  field.loadAnimations();
+  game::FieldRenderer field;
+  PlayfieldAssets assets;
+  const auto animations = loadFieldAnimations();
+  const auto &fieldVisuals = assets.visuals().field;
   const float x = layout.sideLine.center.x;
   const float floorY = layout.pianoLine.center.y;
-  field.load(state.render, state.themes.selected("invalid"), layout);
-  expect(field.lineEdges().pianoTop == floorY - 3.5f &&
-             field.lineEdges().sideInnerX == x - 2.5f,
+  assets.loadField(state.render, state.themes.selected("invalid"), layout);
+  expect(fieldVisuals.edges.pianoTop == floorY - 3.5f &&
+             fieldVisuals.edges.sideInnerX == x - 2.5f,
          "a malformed glow also restores the default core");
   Chart chart;
   chart.leftRegion = chart.rightRegion = RegionType::Mixer;
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  field.draw(state.render, layout, chart, 0, Judgment::Miss);
+  field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart, 0,
+             Judgment::Miss);
   ImageSurface image(SDL_RenderReadPixels(state.render.handle(), nullptr));
   for (int offset = -7; offset <= 7; ++offset) {
     expect(samplePixel(image, 960, floorY + offset) &&
@@ -76,12 +78,14 @@ void checkField(dnx::AppState &state) {
   for (float xPos = 4; xPos <= 1916; xPos += .5f)
     expect(samplePixel(image, xPos, floorY) != 0, "continuous piano strip");
 
-  field.load(state.render, theme, layout);
-  const auto edges = field.lineEdges();
+  assets = {};
+  assets.loadField(state.render, theme, layout);
+  const auto edges = fieldVisuals.edges;
   expect(edges.sideInnerX == x - 8 && edges.pianoTop == floorY - 12,
          "only the core strip determines judgment line edges");
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  field.draw(state.render, layout, chart, 0, Judgment::Miss);
+  field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart, 0,
+             Judgment::Miss);
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   const int blended = samplePixel(image, 960, floorY);
   expect(std::abs((blended >> 16) - 128) <= 2 &&
@@ -94,7 +98,8 @@ void checkField(dnx::AppState &state) {
          "precomposed strip preserves asymmetric end caps");
 
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  field.drawSliders(state.render, layout, chart, SliderLayer::Frame,
+  field.drawSliders(state.render.canvas(), fieldVisuals, layout, chart,
+                    game::SliderLayer::Frame,
                     {canvas::centerY, canvas::centerY});
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   expect(samplePixel(image, x - 22, 540) == 0xff0000 &&
@@ -102,7 +107,8 @@ void checkField(dnx::AppState &state) {
              samplePixel(image, x + 22, 540) == 0xff &&
              samplePixel(image, canvas::mirrorX(x) - 22, 540) == 0xff,
          "slider frame uses its full canvas and mirrors on the left");
-  field.drawSliders(state.render, layout, chart, SliderLayer::Body,
+  field.drawSliders(state.render.canvas(), fieldVisuals, layout, chart,
+                    game::SliderLayer::Body,
                     {canvas::centerY, canvas::centerY});
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   expect(samplePixel(image, x - 35, 540) == 0xff00 &&
@@ -111,7 +117,8 @@ void checkField(dnx::AppState &state) {
 
   const auto drawField = [&] {
     state.render.beginFrame(Color::rgb(255, 255, 255));
-    field.draw(state.render, layout, chart, 0, Judgment::Perfect);
+    field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart,
+               0, Judgment::Perfect);
     image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   };
   drawField();
@@ -127,8 +134,8 @@ void checkField(dnx::AppState &state) {
   }
   chart.barPerMin = 30;
   chart.notesRight.push_back({NoteId{2}, NoteType::Tap, .25f, 2, 1});
-  field.update(chart, 0, 0);
-  field.update(chart, .08, .16);
+  field.update(chart, 0, 0, 1);
+  field.update(chart, .08, .16, 1);
   drawField();
   const auto blue = [&](float px, float py) {
     return samplePixel(image, px, py) & 255;
@@ -139,11 +146,12 @@ void checkField(dnx::AppState &state) {
                  blue(canvas::mirrorX(x) - 60, edges.pianoTop + 6),
          "the side shade extends into the glow but stops above the core");
 
-  NoteRenderer notes;
+  game::NoteRenderer notes;
   chart.notes.push_back({NoteId{1}, NoteType::Bar, .25f, 0, 0});
   notes.prepareMeasureGuides(chart);
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  notes.drawMeasureGuides(state.render, layout, edges, chart, 0, {2}, 1);
+  notes.drawMeasureGuides(state.render.canvas(), layout, edges, chart, 0, {2},
+                          1);
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   const float y = layout.movement(NoteSide::Center, {2}).at(.25, 0, 0).y;
   expect(samplePixel(image, edges.sideInnerX - 8, y) &&
@@ -332,8 +340,9 @@ void checkHudColors(dnx::AppState &state) {
 
 void checkFlashes(dnx::AppState &state) {
   using namespace dnx;
-  HitEffects effects;
-  effects.load(state.render, state.themes.selected("effects"));
+  game::HitEffects effects;
+  PlayfieldAssets assets;
+  assets.loadHits(state.render, state.themes.selected("effects"));
   const std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2}};
   const float x = state.layout.sideLine.center.x;
   const float y = state.layout.pianoLine.center.y;
@@ -341,8 +350,9 @@ void checkFlashes(dnx::AppState &state) {
                         RegionType region = RegionType::None) {
     const std::array judgments{NoteJudgment{judgment, 0}};
     state.render.beginFrame(Color::rgb(0, 0, 0));
-    effects.draw(state.render, notes, side, region, state.layout, .1, 1, 1,
-                 judgments, HitEffectLayer::Flash, ParticleDetail::Off);
+    effects.draw(state.render.canvas(), assets.visuals().hits, notes, side,
+                 region, state.layout, .1, 1, 1, judgments,
+                 game::HitEffectLayer::Flash, ParticleDetail::Off);
     return ImageSurface(SDL_RenderReadPixels(state.render.handle(), nullptr));
   };
   for (auto result : {Judgment::Perfect, Judgment::Good, Judgment::Miss}) {
@@ -406,8 +416,9 @@ void checkParticles(dnx::AppState &state) {
   expect(burst.profile.burstCount(1e10f) == 4096 &&
              hold.profile.emissionRate(1e10f) == 4096,
          "limit particle amounts after multiplying by width");
-  HitEffects effects;
-  effects.load(state.render, theme);
+  game::HitEffects effects;
+  PlayfieldAssets assets;
+  assets.loadHits(state.render, theme);
   std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2, NoteId{2}},
                    Note{NoteId{2}, NoteType::Sub, 2, 1.5f, 2}};
   std::array<NoteJudgment, 2> judgments{NoteJudgment{Judgment::Perfect, 0},
@@ -417,8 +428,9 @@ void checkParticles(dnx::AppState &state) {
                         ParticleDetail detail = ParticleDetail::More,
                         RegionType region = RegionType::None) {
     state.render.beginFrame(Color::rgb(0, 0, 0));
-    effects.draw(state.render, notes, side, region, state.layout, age, 1, 1,
-                 judgments, HitEffectLayer::Particles, detail);
+    effects.draw(state.render.canvas(), assets.visuals().hits, notes, side,
+                 region, state.layout, age, 1, 1, judgments,
+                 game::HitEffectLayer::Particles, detail);
     image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   };
   const float x = state.layout.sideLine.center.x,
@@ -470,8 +482,9 @@ void checkNoteSizing(dnx::AppState &state) {
              theme.notes.tailPivot == .75f,
          "Hold style values are not paths");
 
-  NoteRenderer renderer;
-  renderer.load(state.render, theme, true);
+  game::NoteRenderer renderer;
+  PlayfieldAssets assets;
+  assets.loadNotes(state.render, theme, true);
   // Sample along the local width and travel axes at the judgment line.
   ImageSurface image;
   NoteSide side = NoteSide::Center;
@@ -490,9 +503,11 @@ void checkNoteSizing(dnx::AppState &state) {
     const std::array<std::uint8_t, 2> highlights{
         static_cast<std::uint8_t>(highlight), 0};
     state.render.beginFrame(Color::rgb(0, 0, 0));
-    renderer.draw(state.render, notes, side, state.layout, 0, .04f, {2}, 30,
-                  judgments,
-                  type == NoteType::Hold ? NoteLayer::Hold : NoteLayer::Regular,
+    renderer.prepareLane(side, notes);
+    renderer.draw(state.render.canvas(), assets.visuals().notes, notes, side,
+                  state.layout, 0, .04f, {2}, 30, judgments,
+                  type == NoteType::Hold ? game::NoteLayer::Hold
+                                         : game::NoteLayer::Regular,
                   1, emblem, highlights);
     image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
     expect(image != nullptr, "read note render");
@@ -597,8 +612,8 @@ void checkNoteSizing(dnx::AppState &state) {
     auto custom = theme;
     custom.overrides.at("animations.notes.holdMiss") =
         ResourceId("themes/folder") / file;
-    renderer = {};
-    renderer.load(state.render, custom);
+    assets = {};
+    assets.loadNotes(state.render, custom);
   };
   const auto missGreen = [&](double age) {
     draw(NoteType::Hold, 1, false, true, true, .125f, age, age + .5);
@@ -612,8 +627,8 @@ void checkNoteSizing(dnx::AppState &state) {
   expect(missGreen(1) == 0, "the system cuts off Hold miss at one second");
 
   // Make every fixed part larger than the available note width.
-  renderer = {};
-  renderer.load(state.render, state.themes.selected("oversized"), true);
+  assets = {};
+  assets.loadNotes(state.render, state.themes.selected("oversized"), true);
   for (auto lane : noteSides) {
     side = lane;
     for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
@@ -768,29 +783,33 @@ int testMain() {
       }
       expect(rejected, "reject cycles, missing bases and directory traversal");
     }
-    HitEffects effects;
-    effects.load(state.render, state.theme());
+    game::HitEffects effects;
+    PlayfieldAssets assets;
+    assets.loadHits(state.render, state.theme());
     const std::array judgments{NoteJudgment{Judgment::Perfect, .1}};
-    const auto effect = [&](HitEffectLayer layer, double age) {
+    const auto effect = [&](game::HitEffectLayer layer, double age) {
       state.render.beginFrame(Color::rgb(10, 20, 30));
-      effects.draw(state.render, SessionTestAccess::chart(state.session).notes,
+      effects.draw(state.render.canvas(), assets.visuals().hits,
+                   SessionTestAccess::chart(state.session).notes,
                    NoteSide::Center, RegionType::None, state.layout, .1 + age,
                    1, 1, judgments, layer);
       return pixels();
     };
-    const auto clear = effect(HitEffectLayer::Flash, 1);
-    expect(effect(HitEffectLayer::Flash, .02) != clear &&
-               effect(HitEffectLayer::Flash, .1) == clear,
+    const auto clear = effect(game::HitEffectLayer::Flash, 1);
+    expect(effect(game::HitEffectLayer::Flash, .02) != clear &&
+               effect(game::HitEffectLayer::Flash, .1) == clear,
            "the themed flash follows its declared duration");
-    expect(effect(HitEffectLayer::Particles, .1) != clear,
+    expect(effect(game::HitEffectLayer::Particles, .1) != clear,
            "shortening the flash leaves the particle lifetime intact");
     GameplayEnding ending;
+    game::EndingRenderer endingRenderer;
     ending.load(state.render, state.theme());
     near(ending.durations().failed, .5, 1e-6, "themed failure clip duration");
     near(ending.durations().fullCombo, 1, 1e-6, "themed combo clip duration");
     const auto renderEnding = [&](EndingKind kind, double elapsed) {
       state.render.beginFrame(Color::rgb(10, 20, 30));
-      ending.draw(state.render, {kind, elapsed});
+      endingRenderer.draw(state.render.canvas(), ending.clips(),
+                          {kind, elapsed});
       return pixels();
     };
     expect(renderEnding(EndingKind::FullCombo, 1) == clear,

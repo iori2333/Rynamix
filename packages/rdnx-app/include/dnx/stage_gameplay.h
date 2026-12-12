@@ -1,10 +1,9 @@
 #pragma once
-#include "dnx/field_renderer.h"
+#include "dnx/game/playfield_renderer.h"
 #include "dnx/game/session.h"
 #include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
-#include "dnx/hit_effects.h"
-#include "dnx/note_renderer.h"
+#include "dnx/playfield_assets.h"
 #include "dnx/replay.h"
 #include <array>
 #include <optional>
@@ -23,14 +22,13 @@ public:
   std::optional<Replay> takeReplay(game::RunResult &result);
 
 private:
-  void loadHud(AppState &state, const GameplayTheme &theme);
+  void loadVisuals(AppState &state, const GameplayTheme &theme);
   void resetPresentation(AppState &state);
-  NoteRenderer notes_;
-  FieldRenderer field_;
-  HitEffects effects_;
+  game::PlayfieldRenderer playfield_;
+  game::FieldAnimations animations_;
+  PlayfieldAssets assets_;
   GameplayHud hud_;
   GameplayEnding ending_;
-  ChordHighlights chordHighlights_;
   std::optional<std::string> loadedTheme_;
   std::optional<Replay> recording_;
 };

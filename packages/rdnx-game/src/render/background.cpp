@@ -3,8 +3,9 @@
 #include <algorithm>
 
 namespace dnx::game {
-void drawBackground(render::Canvas &renderer,
-                    const render::TextureView &texture, float opacity) {
+namespace {
+void drawCover(render::Canvas &renderer, const render::TextureView &texture,
+               float opacity) {
   if (!texture.valid() || opacity <= 0) {
     return;
   }
@@ -17,5 +18,18 @@ void drawBackground(render::Canvas &renderer,
                             sourceHeight};
   const render::Rect target{0, 0, width, height};
   renderer.image(texture, source, target, {1, 1, 1, std::min(opacity, 1.f)});
+}
+} // namespace
+
+void drawBackground(render::Canvas &canvas, const BackgroundFrame &frame,
+                    float blend, float shade) {
+  const auto &current = frame.video.valid() ? frame.video : frame.cover;
+  blend = std::clamp(blend, 0.f, 1.f);
+  if (blend < 1)
+    drawCover(canvas, frame.previous, current.valid() ? 1 : 1 - blend);
+  drawCover(canvas, current, blend);
+  if (shade > 0)
+    canvas.fillRect({0, 0, dnx::canvas::width, dnx::canvas::height},
+                    {0, 0, 0, std::min(shade, 1.f)});
 }
 } // namespace dnx::game

@@ -233,7 +233,7 @@ void App::drawRankSelect() {
     if (stage) {
       const auto &song = library.songs[stage->first];
       const auto &chart = song.charts[stage->second];
-      hasBga |= !chart.media.bga.empty();
+      hasBga |= chart.media.bga.has_value();
       const auto difficulty = std::format(
           "{} {}", difficultyDisplayName(chart.difficulty, tr), chart.level);
       const auto difficultyBounds =

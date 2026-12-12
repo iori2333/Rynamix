@@ -731,7 +731,7 @@ bool SongSelectStage::drawPreview(App &app) {
   }
   if (selectUi::drawGameOptions(
           st.settings.gameOptions, width,
-          !selectedChart.media.bga.empty(),
+          selectedChart.media.bga.has_value(),
           tr)) {
     app.saveSettings();
   }

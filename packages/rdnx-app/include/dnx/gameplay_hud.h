@@ -7,7 +7,7 @@
 struct ImDrawList;
 namespace dnx {
 struct AppState;
-class Layout;
+struct Layout;
 enum class GameplayAction { None, TogglePlayback, Library, Restart };
 class GameplayHud {
 public:

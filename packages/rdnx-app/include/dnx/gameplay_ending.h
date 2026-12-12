@@ -11,10 +11,8 @@ public:
     return {ap_.clip(), fc_.clip(), failed_.clip()};
   }
   game::EndingDurations durations() const { return clips().durations(); }
-  void draw(Renderer &renderer, const game::EndingState &ending);
 
 private:
-  game::EndingRenderer renderer_;
   AnimationScene ap_, fc_, failed_;
 };
 } // namespace dnx

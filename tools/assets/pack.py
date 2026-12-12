@@ -4,6 +4,7 @@ import argparse
 from contextlib import ExitStack
 import hashlib
 import json
+import math
 from pathlib import Path, PurePosixPath
 import re
 import zipfile
@@ -119,9 +120,19 @@ def theme_files(manifest, root=None):
 
 
 def relative_resources(data):
-    bga = data.get("bga", [])
-    yield from (path for path in (bga if isinstance(bga, list) else [bga])
-                if isinstance(path, str) and path)
+    bga = data.get("bga")
+    for entry in bga if isinstance(bga, list) else [bga]:
+        if entry is None:
+            continue
+        if not isinstance(entry, dict) or not isinstance(entry.get("file"), str) or not entry["file"]:
+            raise ValueError("BGA requires a non-empty file")
+        if "loop" in entry:
+            loop = entry["loop"]
+            if (not isinstance(loop, dict) or any(type(loop.get(key)) not in (float, int)
+                                                  for key in ("start", "end"))
+                    or not 0 <= loop["start"] < loop["end"] or not math.isfinite(loop["end"])):
+                raise ValueError(f"Invalid BGA loop: {loop}")
+        yield entry["file"]
 
 
 def package_bga(video):
@@ -134,8 +145,10 @@ def package_bga(video):
 
 
 def remap_bga(data, transform):
+    def remap(entry):
+        return None if entry is None else {**entry, "file": transform(entry["file"])}
     bga = data["bga"]
-    data["bga"] = [transform(path) for path in bga] if isinstance(bga, list) else transform(bga)
+    data["bga"] = [remap(entry) for entry in bga] if isinstance(bga, list) else remap(bga)
 
 
 def decoration_path(value):

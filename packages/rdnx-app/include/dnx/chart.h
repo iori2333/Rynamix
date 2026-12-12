@@ -1,6 +1,7 @@
 // Library and chart loading through logical resource IDs.
 #pragma once
 #include "dnx/text.h"
+#include "dnx/render/video.h"
 
 #include "dnx/resources.h"
 #include <cstdint>
@@ -16,13 +17,18 @@
 
 namespace dnx {
 
+struct BgaReference {
+  std::string file;
+  std::optional<render::VideoLoop> loop;
+};
+
 struct ChartMedia {
   std::string cover;
   std::string audio;
   std::string preview;
   float bpm = 0;
   double duration = 0;
-  std::string bga;
+  std::optional<BgaReference> bga;
 };
 
 struct ChartRef {

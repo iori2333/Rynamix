@@ -21,7 +21,10 @@ public:
   std::string uri() const { return "res://" + path_; }
   bool empty() const { return path_.empty(); }
   void clear() { path_.clear(); }
-  auto operator<=>(const ResourceId &) const = default;
+  bool operator==(const ResourceId &) const = default;
+  std::strong_ordering operator<=>(const ResourceId &other) const {
+    return path_.compare(other.path_) <=> 0;
+  }
 
 private:
   std::string path_;

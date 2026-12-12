@@ -41,8 +41,11 @@ void Session::processInput(const FrameInput &input, StepOutput &out) {
   if (recording_ && recording_->size() == maxReplayFrames)
     recording_.reset();
   if (recording_) {
-    auto &frame = recording_->emplace_back(nowBars_, input.dt,
-                                           input.interactive, playing_);
+    auto &frame = recording_->emplace_back();
+    frame.bars = nowBars_;
+    frame.dt = input.dt;
+    frame.interactive = input.interactive;
+    frame.playing = playing_;
     frame.events.assign(pointers.events().begin(), pointers.events().end());
     frame.active.assign(pointers.active().begin(), pointers.active().end());
     for (auto &event : frame.events) {

@@ -4,23 +4,31 @@
 #include <utility>
 
 namespace dnx {
-void GameplayStage::loadHud(AppState &st, const GameplayTheme &theme) {
+void GameplayStage::loadVisuals(AppState &st, const GameplayTheme &theme) {
   if (loadedTheme_ == theme.id) {
+    assets_.loadNotes(st.render, theme, playfield_.needsChordTextures());
     return;
   }
-  if (!loadedTheme_) {
-    field_.loadAnimations();
-  }
-  ending_.load(st.render, theme);
-  notes_ = {};
-  field_.load(st.render, theme, st.layout);
-  effects_.load(st.render, theme);
-  hud_.load(st.render, theme);
+  if (!loadedTheme_)
+    animations_ = loadFieldAnimations();
+  PlayfieldAssets assets;
+  assets.loadField(st.render, theme, st.layout);
+  assets.loadNotes(st.render, theme, playfield_.needsChordTextures());
+  assets.loadHits(st.render, theme);
+  GameplayEnding ending;
+  ending.load(st.render, theme);
+  GameplayHud hud;
+  hud.load(st.render, theme);
+  assets_ = std::move(assets);
+  ending_ = std::move(ending);
+  hud_ = std::move(hud);
   loadedTheme_ = theme.id;
 }
 void GameplayStage::enter(AppState &st) {
   const auto &theme = st.theme();
-  loadHud(st, theme);
+  playfield_.prepare(st.session.chart(),
+                     st.settings.chordHighlight && !st.tutorial);
+  loadVisuals(st, theme);
   const auto &options = st.gameOptions();
   const bool bleed = !st.tutorial && options.bleed;
   const auto slot = slotIndex(DecorationSlot::Character);
@@ -30,7 +38,7 @@ void GameplayStage::enter(AppState &st) {
                                st.settings.decorations.paths[slot])
           : nullptr;
   const auto &chart = st.session.chart();
-  st.session.start({.pianoWidth = st.layout.pianoWidth(),
+  st.session.start({.pianoWidth = st.layout.pianoWidth,
                     .autoplay = st.effectiveAutoplayOptions(),
                     .bleed = bleed,
                     .health = character ? character->health : HealthModifiers{},
@@ -39,15 +47,6 @@ void GameplayStage::enter(AppState &st) {
                     .tutorial = st.tutorial.has_value(),
                     .record = !st.replay && !st.replayChart.songKey.empty(),
                     .durations = ending_.durations()});
-  chordHighlights_ = st.settings.chordHighlight && !st.tutorial
-                         ? chordHighlights(chart)
-                         : ChordHighlights{};
-  notes_.load(st.render, theme,
-              !chordHighlights_[0].empty() || !chordHighlights_[1].empty() ||
-                  !chordHighlights_[2].empty());
-  if (st.settings.showMeasureGuides) {
-    notes_.prepareMeasureGuides(chart);
-  }
   resetPresentation(st);
   const auto tr = st.settings.texts();
   const auto title =
@@ -55,7 +54,7 @@ void GameplayStage::enter(AppState &st) {
           ? tr.format(TextId::TutorialWindowTitle, chart.songName)
           : tr.format(TextId::GameplayWindowTitle, chart.songName,
                       difficultyDisplayName(chart.difficulty, tr), chart.level);
-  SDL_SetWindowTitle(SDL_GetRenderWindow(st.render.handle()), title.c_str());
+  SDL_SetWindowTitle(st.render.window(), title.c_str());
 }
 void GameplayStage::restart(AppState &st) {
   st.session.restart();
@@ -69,7 +68,7 @@ void GameplayStage::resetPresentation(AppState &st) {
   st.audio.stop();
   if (st.audio.isLoaded())
     st.audio.seek(audioSeconds(st.session.nowBars(), chart));
-  field_.seek(chart, st.session.nowBars(), st.settings);
+  playfield_.seek(st.session, st.settings.scrollSpeed);
   if (st.session.recording()) {
     SDL_Time now = 0;
     SDL_GetCurrentTime(&now);
@@ -86,7 +85,7 @@ void GameplayStage::seek(AppState &st, double bars) {
   const auto &chart = st.session.chart();
   if (st.audio.isLoaded())
     st.audio.seek(audioSeconds(bars, chart));
-  field_.seek(chart, bars, st.settings);
+  playfield_.seek(st.session, st.settings.scrollSpeed);
 }
 
 std::optional<Replay> GameplayStage::takeReplay(game::RunResult &result) {
@@ -115,7 +114,7 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
   const bool advancing = session.playing() || session.ending().active();
   const auto output = session.step(frame);
   if (advancing)
-    field_.update(session.chart(), session.nowBars(), dt, st.settings);
+    playfield_.update(session, dt, st.settings.scrollSpeed);
   for (auto hit : output.hits)
     st.audio.playHitSound(hit);
   if (output.fadeOut)
@@ -130,74 +129,20 @@ GameplayAction GameplayStage::draw(AppState &st) {
   if (!st.chartLoaded)
     return GameplayAction::None;
   const auto &session = st.session;
-  const auto &chart = session.chart();
   const auto &judgments = session.judgments();
-  const bool preparing = session.preparing();
-  const auto timing = scrollTiming(st.settings.scrollSpeed, chart.barPerMin,
-                                   !st.tutorial && st.gameOptions().accel);
-  const double visualBars = session.visualBars(timing);
-
-  field_.draw(r, st.layout, chart, visualBars,
-              judgments.score().worstJudgment(), st.settings.apFcIndicator);
-
-  const auto barTime = chart.barDurationSeconds();
-  if (!preparing && st.settings.showMeasureGuides) {
-    notes_.drawMeasureGuides(r, st.layout, field_.lineEdges(), chart,
-                             session.nowBars(), timing, session.lastNoteBars());
-  }
-  const auto drawNotes = [&](NoteSide side, NoteLayer layer) {
-    notes_.draw(r, notesFor(chart, side), side, st.layout, visualBars,
-                session.windows().perfect, timing, chart.barPerMin,
-                judgments.track(side), layer, session.rate(),
-                st.settings.chainCenterPattern,
-                chordHighlights_[static_cast<std::size_t>(side)]);
-  };
-  for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
-    drawNotes(NoteSide::Center, layer);
-    if (chart.leftRegion != RegionType::None) {
-      drawNotes(NoteSide::Left, layer);
-    }
-    if (chart.rightRegion != RegionType::None) {
-      drawNotes(NoteSide::Right, layer);
-    }
-  }
-  for (const auto layer : {HitEffectLayer::Flash, HitEffectLayer::Particles}) {
-    if (layer == HitEffectLayer::Particles) {
-      field_.drawSliders(r, st.layout, chart, SliderLayer::Frame,
-                         session.mixer().positions);
-    }
-    if (preparing) {
-      continue;
-    }
-    effects_.draw(r, chart.notes, NoteSide::Center, RegionType::None, st.layout,
-                  session.nowBars(), barTime, session.rate(),
-                  judgments.track(NoteSide::Center), layer,
-                  st.settings.particleDetail);
-    if (chart.leftRegion != RegionType::None) {
-      effects_.draw(r, chart.notesLeft, NoteSide::Left, chart.leftRegion,
-                    st.layout, session.nowBars(), barTime, session.rate(),
-                    judgments.track(NoteSide::Left), layer,
-                    st.settings.particleDetail);
-    }
-    if (chart.rightRegion != RegionType::None) {
-      effects_.draw(r, chart.notesRight, NoteSide::Right, chart.rightRegion,
-                    st.layout, session.nowBars(), barTime, session.rate(),
-                    judgments.track(NoteSide::Right), layer,
-                    st.settings.particleDetail);
-    }
-  }
-
-  field_.drawSliders(r, st.layout, chart, SliderLayer::Body,
-                     session.mixer().positions);
-  if (session.ending().active()) {
-    ending_.draw(r, session.ending());
-    if (!session.ending().failed()) {
-      hud_.draw(st, judgments.score(), judgments.health(), judgments.combo(),
-                false);
-    }
+  playfield_.draw(r.canvas(), session, st.layout, assets_.visuals(),
+                  animations_, ending_.clips(),
+                  {.scrollSpeed = st.settings.scrollSpeed,
+                   .accel = !st.tutorial && st.gameOptions().accel,
+                   .apFcIndicator = st.settings.apFcIndicator,
+                   .showMeasureGuides = st.settings.showMeasureGuides,
+                   .chainCenterPattern = st.settings.chainCenterPattern,
+                   .particleDetail = st.settings.particleDetail});
+  if (session.ending().failed())
     return GameplayAction::None;
-  }
-  return hud_.draw(st, judgments.score(), judgments.health(), judgments.combo(),
-                   !preparing);
+  const bool interactive = !session.preparing() && !session.ending().active();
+  const auto action = hud_.draw(st, judgments.score(), judgments.health(),
+                                judgments.combo(), interactive);
+  return session.ending().active() ? GameplayAction::None : action;
 }
 } // namespace dnx

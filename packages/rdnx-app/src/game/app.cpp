@@ -110,7 +110,7 @@ bool App::init(const ResourceId &libraryIndex,
     state_.settings.rendererBackend = "auto";
     saveSettings();
   }
-  framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
+  state_.render.device().setFrameMode(state_.settings.frameMode);
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.setBgmVolume(state_.settings.bgmVolume);
   state_.audio.setEffectsVolume(state_.settings.hitSoundVolume);
@@ -268,8 +268,8 @@ void App::seekBars(double bars) { gameplay_->seek(state_, bars); }
 
 void App::saveSettings() { state_.settings.save(settingsPath_); }
 void App::applySettings(bool persist) {
-  if (framePacer_.mode() != state_.settings.frameMode) {
-    framePacer_.setMode(state_.render.handle(), state_.settings.frameMode);
+  if (state_.render.device().frameMode() != state_.settings.frameMode) {
+    state_.render.device().setFrameMode(state_.settings.frameMode);
   }
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.setBgmVolume(state_.settings.bgmVolume);
@@ -387,7 +387,7 @@ void App::leaveTutorial() {
   state_.playbackRate = tutorialPlaybackRate_;
   state_.audio.stop();
   select_->restoreSelection(state_);
-  SDL_SetWindowTitle(SDL_GetRenderWindow(state_.render.handle()),
+  SDL_SetWindowTitle(state_.render.window(),
                      state_.settings.texts()(TextId::AppTitle));
 }
 void App::retryResult() {
@@ -697,7 +697,7 @@ void App::drawFrame() {
   const int songIndex =
       libraryPage ? select_->selectedLibraryIndex() : state_.currentSong;
   ResourceId cover;
-  ResourceId bga;
+  BgaSource bga;
   float decorationRate = 1;
   const bool preparingGameplay = state_.session.preparing();
   if ((stage_ == Stage::RankSelect ||
@@ -733,19 +733,13 @@ void App::drawFrame() {
       cover = state_.library.resolve(song, media.cover);
     }
     if (stage_ == Stage::Gameplay && display == BackgroundDisplay::Bga &&
-        !media.bga.empty()) {
-      bga = state_.library.resolveBga(song, media.bga);
+        media.bga) {
+      bga = {state_.library.resolveBga(song, media.bga->file),media.bga->loop};
     }
   }
-  std::optional<double> backgroundTime = 0;
-  if (!bga.empty() && !preparingGameplay) {
-    if (state_.session.ending().active()) {
-      backgroundTime.reset();
-    } else {
-      backgroundTime =
-          audioSeconds(state_.session.nowBars(), state_.session.chart());
-    }
-  }
+  const auto backgroundTime = bga.path.empty() || preparingGameplay
+                                  ? std::optional<double>{0}
+                                  : state_.session.backgroundTime();
   const bool backgroundReady = presentation_.background(
       state_.render, cover, bga, backgroundTime, transition_.backgroundBlend(),
       transition_.shade(pageShade(stage_, state_.settings)));
@@ -895,7 +889,6 @@ void App::runLoop(std::optional<double> seconds) {
     previous = now;
     step(dt);
     render();
-    framePacer_.finishFrame();
     ++frames;
     const double elapsed =
         static_cast<double>(SDL_GetTicksNS() - start) / 1000000000.0;
@@ -905,7 +898,7 @@ void App::runLoop(std::optional<double> seconds) {
                    "run t={:.1f}s audioPos={:.3f}s playing={} bar={:.3f} "
                    "fps={:.1f} P={} G={} M={}",
                    elapsed, state_.audio.position(), state_.audio.isPlaying(),
-                   state_.session.nowBars(), framePacer_.fps(), score.perfect,
+                   state_.session.nowBars(), fps(), score.perfect,
                    score.good, score.miss);
       nextReport += .5;
     }

@@ -12,11 +12,16 @@ void checkRelativePath(const std::string &path) {
       path.find('\0') != std::string::npos) {
     throw std::invalid_argument("invalid resource path");
   }
-  for (const auto part : std::views::split(std::string_view(path), '/')) {
-    const std::string_view segment(part.begin(), part.end());
+  std::string_view remaining = path;
+  for (;;) {
+    const auto slash = remaining.find('/');
+    const auto segment = remaining.substr(0, slash);
     if (segment.empty() || segment == "." || segment == "..") {
       throw std::invalid_argument("invalid resource path segment");
     }
+    if (slash == std::string_view::npos)
+      break;
+    remaining.remove_prefix(slash + 1);
   }
 }
 

@@ -30,9 +30,9 @@ SDK 版本、构建产物、安装和测试命令见 [构建与安装](docs/deve
 | 路径 | 内容 |
 | --- | --- |
 | `packages/rdnx/` | 程序入口和命令行 |
-| `packages/rdnx-app/` | 应用流程、资源加载、音频、场景组合和页面 |
-| `packages/rdnx-game/` | 谱面变换、单局模拟、输入录制与重演、背景合成和结算演出选择 |
-| `packages/rdnx-render/` | 逻辑画布、图片与文字、动画采样、粒子、批量绘制、离屏合成、音频解码与混音，以及 SDL3 后端 |
+| `packages/rdnx-app/` | 应用流程、主题和歌曲资源加载、媒体播放控制、场景组合、HUD 和页面 |
+| `packages/rdnx-game/` | 谱面变换、单局模拟、输入录制与重演、背景合成、场地与音符绘制、打击特效及结束演出 |
+| `packages/rdnx-render/` | 逻辑画布、图片与文字、动画采样、粒子、批量绘制、视频播放与上传、帧率控制、离屏合成、音频解码与混音，以及 SDL3 后端 |
 | `packages/rdnx-platform/` | 各平台的窗口、资源、生命周期和视频接口 |
 | `packages/rdnx-*/tests/` | 各包的单元和组件测试，应用全流程测试在 `rdnx-app/tests/integration/` |
 | `packages/rdnx-tests/` | 共享测试库，提供入口、断言、夹具和 CTest 登记函数 |

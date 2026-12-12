@@ -61,7 +61,7 @@ void Interface::useFonts(const GameplayTheme &theme) {
 }
 
 void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
-  window_ = SDL_GetRenderWindow(renderer.handle());
+  window_ = renderer.window();
   IMGUI_CHECKVERSION();
   context_ = ImGui::CreateContext();
   auto &io = ImGui::GetIO();
@@ -107,7 +107,7 @@ void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
   style.Colors[ImGuiCol_Separator] = {.15f, .22f, .27f, 1};
   style.Colors[ImGuiCol_Border] = {.13f, .21f, .26f, 1};
   baseStyle_ = style;
-  ImGui_ImplSDL3_InitForSDLRenderer(SDL_GetRenderWindow(renderer.handle()),
+  ImGui_ImplSDL3_InitForSDLRenderer(renderer.window(),
                                     renderer.handle());
   ImGui_ImplSDLRenderer3_Init(renderer.handle());
   ui::loadIcons(renderer);

@@ -42,15 +42,6 @@ public:
   void drawTexture(const Texture &t, float x, float y, float w, float h,
                    Color tint = Color::white());
 
-  void drawSprite(const Texture &texture, Point origin, Point size,
-                  Point pivot = {.5f, .5f}, float rotation = 0,
-                  render::Color color = {},
-                  render::BlendMode blend = render::BlendMode::Alpha);
-  // Local X follows the strip. Positive Y points out of the playfield.
-  void drawStripPart(const Texture &texture, NoteSide side, Point origin,
-                     Point topLeft, Point bottomRight, render::Color color,
-                     render::Rect uv = {0, 0, 1, 1},
-                     render::AddressMode address = render::AddressMode::Clamp);
   // Axis-aligned solid rect.
   void fillRect(float x, float y, float w, float h, Color c);
 
@@ -60,7 +51,9 @@ public:
   Texture loadImage(const ResourceId &file);
   Texture createImage(const ResourceId &file);
 
+  SDL_Window *window() const { return win_; }
   SDL_Renderer *handle() const;
+  const render::Device &device() const { return *device_; }
   render::Device &device() { return *device_; }
   render::Canvas &canvas() { return device_->canvas(); }
   std::string driverName() const;

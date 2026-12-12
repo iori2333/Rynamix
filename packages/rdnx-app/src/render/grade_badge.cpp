@@ -1,5 +1,5 @@
 #include "dnx/grade_badge.h"
-#include "animation_values.h"
+#include "assets/animation_values.h"
 #include "dnx/gameplay_theme.h"
 #include <algorithm>
 #include <cmath>

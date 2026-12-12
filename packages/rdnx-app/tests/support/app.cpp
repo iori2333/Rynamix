@@ -28,7 +28,7 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
   SDL_Event event{};
   event.type = SDL_EVENT_MOUSE_MOTION;
   event.motion.windowID =
-      SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
+      SDL_GetWindowID(app.state().render.window());
   event.motion.which = touch ? SDL_TOUCH_MOUSEID : 0;
   event.motion.x = x;
   event.motion.y = y;
@@ -36,7 +36,7 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
   event = {};
   event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
   event.button.windowID =
-      SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
+      SDL_GetWindowID(app.state().render.window());
   event.button.which = touch ? SDL_TOUCH_MOUSEID : 0;
   event.button.button = button;
   event.button.x = x;
@@ -56,7 +56,7 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
 }
 void finger(dnx::App &app, SDL_EventType type, float x, float y,
             Uint64 timestamp) {
-  auto *window = SDL_GetRenderWindow(app.state().render.handle());
+  auto *window = app.state().render.window();
   int width = 0, height = 0;
   expect(SDL_GetWindowSize(window, &width, &height) && width > 0 && height > 0,
          "the window is available for finger input");

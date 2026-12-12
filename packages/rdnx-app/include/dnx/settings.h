@@ -9,7 +9,6 @@
 #include <string>
 
 namespace dnx {
-enum class ParticleDetail { Off = 0, More = 1, Less = 3 };
 struct ViewerSettings {
   FrameMode frameMode = FrameMode::VSync;
   std::string rendererBackend = "auto";

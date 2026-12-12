@@ -1,3 +1,6 @@
+rdnx_test(rdnx-test-frame-pacer unit/frame_pacer.cpp rdnx-render rdnx_frame_pacer timing smoke)
+target_include_directories(rdnx-test-frame-pacer PRIVATE "$<TARGET_PROPERTY:rdnx-render,SOURCE_DIR>/src")
+rdnx_test(rdnx-test-video-player component/video_player.cpp rdnx-render rdnx_video_player render smoke)
 rdnx_test(rdnx-test-animation unit/animation.cpp rdnx-render rdnx_animation animation smoke)
 rdnx_test(rdnx-test-render-audio component/audio.cpp rdnx-render rdnx_render_audio audio smoke)
 rdnx_test(rdnx-test-layered-clip component/layered_clip.cpp rdnx-render rdnx_layered_clip animation smoke)

@@ -19,8 +19,7 @@ int testMain() {
     pixels[i + 3] = 255;
   }
   auto texture = device->upload({4, 4}, pixels);
-  dnx::game::drawBackground(canvas, texture.view(), 1);
-  dnx::game::drawBackground(canvas, {}, 1);
+  dnx::game::drawBackground(canvas, {{}, texture.view(), {}}, 1, 0);
   for (int x : {0, 960, 1919}) {
     const auto color = device->readPixel(x, 1079);
     expect(std::abs(color.r * 255 - 230) < 1 &&
@@ -29,6 +28,19 @@ int testMain() {
            "Background covers the canvas");
   }
 
+  pixels.fill(255);
+  auto video = device->upload({4, 4}, pixels);
+  dnx::game::drawBackground(canvas, {{}, texture.view(), video.view()}, 1,
+                            .25f);
+  near(device->readPixel(960, 540).g, .75, .01,
+       "video takes priority and receives shade");
+  dnx::game::drawBackground(canvas, {video.view(), texture.view(), {}}, .5f, 0);
+  near(device->readPixel(960, 540).g, .5 + 25. / 255, .015,
+       "transition keeps previous frame under the cover");
+  canvas.clear({0, 0, 0, 1});
+  dnx::game::drawBackground(canvas, {video.view(), {}, {}}, .75f, 0);
+  near(device->readPixel(960, 540).g, .25, .01,
+       "without a cover the old frame fades to the clear color");
   using namespace dnx;
   using namespace dnx::render;
   const auto constant = [](float value) {

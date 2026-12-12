@@ -173,7 +173,22 @@ void Device::beginFrame(Color clear) {
 
   canvas_.clear(clear);
 }
-void Device::present() { SDL_RenderPresent(backend_->renderer); }
+void Device::setFrameMode(FrameMode mode) {
+  if (!SDL_SetRenderVSync(backend_->renderer, mode == FrameMode::VSync ? 1 : 0))
+    throw std::runtime_error(SDL_GetError());
+  backend_->pacer.reset(mode, SDL_GetTicksNS());
+}
+FrameMode Device::frameMode() const { return backend_->pacer.mode(); }
+double Device::fps() const { return backend_->pacer.fps(); }
+void Device::present() {
+  SDL_RenderPresent(backend_->renderer);
+  auto now = SDL_GetTicksNS();
+  if (const auto wait = backend_->pacer.delay(now)) {
+    SDL_DelayPrecise(wait);
+    now = SDL_GetTicksNS();
+  }
+  backend_->pacer.finish(now);
+}
 
 Color Device::readPixel(int x, int y) const {
   const SDL_Rect pixel{x, y, 1, 1};

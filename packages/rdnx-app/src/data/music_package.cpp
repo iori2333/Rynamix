@@ -3,6 +3,7 @@
 #include "dnx/platform.h"
 #include "dnx/print.h"
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -24,6 +25,26 @@ T mediaValue(const nlohmann::json &data, const char *field,
   }
   return value.at(count == 1 ? 0 : chartIndex).get<T>();
 }
+std::optional<BgaReference> readBga(const nlohmann::json &value) {
+  if (value.is_null())
+    return std::nullopt;
+  if (!value.is_object() || !value.contains("file") ||
+      !value.at("file").is_string() ||
+      value.at("file").get_ref<const std::string &>().empty())
+    throw std::invalid_argument("BGA requires a non-empty file");
+  BgaReference ref{value.at("file").get<std::string>(), {}};
+  if (value.contains("loop")) {
+    const auto &loop = value.at("loop");
+    if (!loop.is_object() || !loop.contains("start") || !loop.contains("end") ||
+        !loop.at("start").is_number() || !loop.at("end").is_number())
+      throw std::invalid_argument("BGA loop requires numeric start and end");
+    const double start = loop.at("start"), end = loop.at("end");
+    if (!(start >= 0 && start < end && std::isfinite(end)))
+      throw std::invalid_argument("Invalid BGA loop interval");
+    ref.loop = render::VideoLoop{start, end};
+  }
+  return ref;
+}
 } // namespace
 
 SongEntry readSongEntry(const nlohmann::json &data,
@@ -39,12 +60,14 @@ SongEntry readSongEntry(const nlohmann::json &data,
   song.hasBga = data.contains("bga");
   const auto &charts = data.at("charts");
   if (!charts.is_array() || charts.empty()) {
-    throw std::invalid_argument(song.id + ": expected a non-empty charts array");
+    throw std::invalid_argument(song.id +
+                                ": expected a non-empty charts array");
   }
   for (const auto &entry : charts) {
     const auto index = song.charts.size();
-    auto bga = song.hasBga ? mediaValue<std::string>(data, "bga", index)
-                           : std::string{};
+    auto bga = song.hasBga
+                   ? readBga(mediaValue<nlohmann::json>(data, "bga", index))
+                   : std::nullopt;
     song.charts.push_back(
         {entry.at("file"),
          entry.at("id"),
@@ -83,21 +106,30 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
         const auto root = manifest.parent() / "ranks" / rankId;
         const auto rank = readJson(root / "rank.json");
         if (rank.at("schemaVersion") != 1 || rank.at("id") != rankId) {
-          throw std::invalid_argument("Unsupported rank version or mismatched ID");
+          throw std::invalid_argument(
+              "Unsupported rank version or mismatched ID");
         }
         const auto media = [&](std::string_view key) {
           const auto path = rank.at(key).get<std::string>();
           constexpr std::string_view shared = "package:";
           return path.starts_with(shared)
-                     ? manifest.parent() / std::string_view(path).substr(shared.size())
+                     ? manifest.parent() /
+                           std::string_view(path).substr(shared.size())
                      : root / path;
         };
-        RankEntry entry{rankId, rank.at("name"), packageIndex,
-                        rank.value("defaultOrder", std::numeric_limits<double>::max()),
-                        rank.value("level", -1), media("cover"), media("preview"), {}, {}};
+        RankEntry entry{
+            rankId,
+            rank.at("name"),
+            packageIndex,
+            rank.value("defaultOrder", std::numeric_limits<double>::max()),
+            rank.value("level", -1),
+            media("cover"),
+            media("preview"),
+            {},
+            {}};
         for (const auto &stage : rank.at("stages")) {
-          entry.stages.push_back({stage.at("packageId"), stage.at("songId"),
-                                  stage.at("chartId")});
+          entry.stages.push_back(
+              {stage.at("packageId"), stage.at("songId"), stage.at("chartId")});
         }
         if (entry.stages.empty()) {
           throw std::invalid_argument("Rank has no stages");

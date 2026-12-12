@@ -16,8 +16,4 @@ void GameplayEnding::load(Renderer &r, const GameplayTheme &theme) {
   fc_ = theme.load("animations.ending.fc", load);
   failed_ = theme.load("animations.ending.failed", load);
 }
-
-void GameplayEnding::draw(Renderer &r, const game::EndingState &ending) {
-  renderer_.draw(r.canvas(), clips(), ending);
-}
 } // namespace dnx

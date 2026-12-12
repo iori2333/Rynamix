@@ -30,7 +30,7 @@ function(rdnx_patch_sdl_renderer backend)
     set_property(SOURCE "${patched_source}" TARGET_DIRECTORY "${sdl_target}"
                  APPEND PROPERTY INCLUDE_DIRECTORIES
                    "${CMAKE_CURRENT_FUNCTION_LIST_DIR}"
-                   "${PROJECT_SOURCE_DIR}/packages/rdnx-platform/include")
+                   "${PROJECT_SOURCE_DIR}/packages/rdnx-render/backend/sdl3/include")
   endif()
   list(REMOVE_ITEM sdl_sources "${source}")
   list(APPEND sdl_sources "${patched_source}")

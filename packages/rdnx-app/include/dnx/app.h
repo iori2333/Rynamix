@@ -7,7 +7,6 @@
 #include <vector>
 
 #include "dnx/app_state.h"
-#include "dnx/frame_pacer.h"
 #include "dnx/game/judgment.h"
 #include "dnx/grade_badge.h"
 #include "dnx/input.h"
@@ -68,7 +67,7 @@ public:
   void seekBars(double bars);
   Stage stage() const { return stage_; }
   bool transitioning() const { return transition_.active(); }
-  double fps() const { return framePacer_.fps(); }
+  double fps() const { return state_.render.device().fps(); }
   const PointerInput &input() const { return input_; }
   ui::TouchUi &touchUi() { return interface_.touch(); }
   void openSettings();
@@ -151,7 +150,6 @@ private:
   bool rankFailed_ = false;
   Interface interface_;
   PointerInput input_;
-  FramePacer framePacer_;
   std::filesystem::path settingsPath_;
   Stage stage_ = Stage::SongSelect;
   bool quit_ = false;

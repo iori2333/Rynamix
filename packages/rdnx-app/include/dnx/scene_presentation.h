@@ -9,7 +9,7 @@ public:
   void captureBackground();
   void resetBackgroundTransition();
   bool background(Renderer &renderer, const ResourceId &cover,
-                  const ResourceId &bga, std::optional<double> seconds,
+                  const BgaSource &bga, std::optional<double> seconds,
                   float blend, float shade);
   void beginForeground(Renderer &renderer);
   void composeForeground(Renderer &renderer, float opacity);

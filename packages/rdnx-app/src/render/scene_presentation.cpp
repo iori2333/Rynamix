@@ -18,27 +18,24 @@ void ScenePresentation::resetBackgroundTransition() {
 }
 
 bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
-                                   const ResourceId &bga,
+                                   const BgaSource &bga,
                                    std::optional<double> seconds, float blend,
                                    float shade) {
   if (cover != coverPath_) {
     cover_ = cover.empty() ? Texture{} : renderer.loadImage(cover);
     coverPath_ = cover;
   }
-  video_.setSource(bga, renderer.handle());
-  const auto &frame = video_.frame(renderer, seconds);
+  video_.setSource(bga, &renderer.device());
+  const auto &frame = video_.frame(seconds);
   if (!seconds) {
     video_.freeze();
   }
-  const auto &target = frame.valid() ? frame : cover_;
-  if (blend >= 1) {
+  if (blend >= 1)
     previousBackground_ = {};
-  }
-  game::drawBackground(renderer.canvas(), previousBackground_.view(),
-                       target.valid() ? 1 : 1 - blend);
-  game::drawBackground(renderer.canvas(), target.view(), blend);
-  renderer.fillRect(0, 0, canvas::width, canvas::height,
-                    {0, 0, 0, static_cast<Uint8>(shade)});
+  game::drawBackground(
+      renderer.canvas(),
+      {previousBackground_.view(), cover_.view(), frame.view()}, blend,
+      shade / 255.f);
   return !video_.awaitingFirstFrame();
 }
 

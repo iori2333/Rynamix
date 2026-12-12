@@ -4,7 +4,7 @@
 #include <optional>
 #include <vector>
 
-namespace dnx {
+namespace dnx::game {
 struct SideCueFrame {
   float line = 1;
   bool black = false;
@@ -20,4 +20,4 @@ private:
   double lastSpawn_ = -10;
   std::optional<render::AnimationPlayer> player_;
 };
-} // namespace dnx
+} // namespace dnx::game

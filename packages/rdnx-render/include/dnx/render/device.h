@@ -1,5 +1,7 @@
 #pragma once
 #include "dnx/render/canvas.h"
+#include "dnx/render/frame_mode.h"
+#include "dnx/render/video.h"
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -16,10 +18,16 @@ public:
   Device &operator=(const Device &) = delete;
   Canvas &canvas() { return canvas_; }
   void beginFrame(Color clear);
+  void setFrameMode(FrameMode mode);
+  FrameMode frameMode() const;
+  double fps() const;
   void present();
   Size outputSize() const;
   Texture upload(Size size, std::span<const std::uint8_t> rgba);
   Texture upload(const Image &image);
+  VideoFrame createVideoFrame();
+  // Reuse the current texture when possible. A discarded frame keeps it intact.
+  bool uploadVideo(Texture &current, const VideoFrame &frame);
   Texture createTarget(Size size);
   // Read back an output pixel. This synchronizes the device.
   Color readPixel(int x, int y) const;

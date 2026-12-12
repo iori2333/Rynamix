@@ -51,9 +51,9 @@ int testMain() {
              difficultyDisplayName(basic) == "Casual" &&
              difficultyDisplayName("CASUAL") == "Casual",
          "Basic and Casual share the same difficulty and display name");
-  data["bga"] = "";
+  data["bga"] = nullptr;
   song = readSongEntry(data, 0);
-  expect(song.hasBga && song.charts[0].media.bga.empty() &&
+  expect(song.hasBga && !song.charts[0].media.bga &&
              matchesMusicFilter(song, {}, MusicFilter::Bga, {}),
          "an unconverted BGA is classified using metadata alone");
   data.erase("bga");
@@ -76,13 +76,33 @@ int testMain() {
              normal.duration == 90,
          "all five media fields select values by chart index");
   data["cover"] = {"shared.png"};
-  data["bga"] = {"bga/basic.webm", "", "bga/hard.mov"};
+  data["bga"] = {{"file", "package:bga/shared.mp4"},
+                 {"loop", {{"start", 0}, {"end", 1.25}}}};
+  song = readSongEntry(data, 0);
+  expect(song.charts[2].media.bga->loop == render::VideoLoop{0, 1.25},
+         "shared loop retains fractional seconds");
+  for (
+      const auto &invalid : nlohmann::json::parse(
+          R"(["old.mp4",{"file":""},{"file":"a","loop":{}},{"file":"a","loop":{"start":-1,"end":2}},{"file":"a","loop":{"start":2,"end":2}}])")) {
+    data["bga"] = invalid;
+    bool rejected = false;
+    try {
+      (void)readSongEntry(data, 0);
+    } catch (const std::invalid_argument &) {
+      rejected = true;
+    }
+    expect(rejected, "invalid BGA reference rejected");
+  }
+  data["bga"] = nlohmann::json::parse(
+      R"([{"file":"bga/basic.webm"},null,{"file":"bga/hard.mov","loop":{"start":1,"end":3}}])");
   song = readSongEntry(data, 0);
   expect(song.charts[2].media.cover == "shared.png",
          "a single array entry also represents one shared value");
-  expect(song.charts[0].media.bga == "bga/basic.webm" &&
-             song.charts[1].media.bga.empty() &&
-             song.charts[2].media.bga == "bga/hard.mov",
+  expect(!song.charts[0].media.bga->loop &&
+             song.charts[0].media.bga->file == "bga/basic.webm" &&
+             !song.charts[1].media.bga &&
+             song.charts[2].media.bga->loop == render::VideoLoop{1, 3} &&
+             song.charts[2].media.bga->file == "bga/hard.mov",
          "each difficulty may select a BGA or retain its static cover");
   expect(song.hasBga, "playable BGA declarations also enter the BGA filter");
   LibrarySelection selection;

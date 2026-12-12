@@ -1,5 +1,6 @@
 #pragma once
 
+#include "dnx/game/playfield_visuals.h"
 #include "dnx/render.h"
 #include <array>
 #include <filesystem>
@@ -32,13 +33,6 @@ private:
   std::map<ResourceId, std::shared_ptr<Texture>> textures_;
 };
 
-struct NoteStyle {
-  float tailPivot = .3f;
-  float patternLength = 180;
-  float patternOpacity = .5f;
-  float chordLength = 180;
-};
-
 struct HudColors {
   Color score = Color::white(), combo = Color::white();
   Color title{239, 247, 251}, subtitle{163, 188, 201}, icon{239, 247, 251};
@@ -52,7 +46,7 @@ struct GameplayTheme {
   using Slots = std::map<std::string, ResourceId, std::less<>>;
   std::shared_ptr<const Slots> defaults;
   Slots overrides;
-  NoteStyle notes;
+  game::NoteStyle notes;
   HudColors hudColors;
 
   const ResourceId &file(std::string_view key) const;

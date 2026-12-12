@@ -24,6 +24,8 @@ void recordAndReplay() {
   options.durations.allPerfect = .5;
   live.start(options);
   live.beginLeadIn();
+  near(live.backgroundTime().value(), 0, 1e-6,
+       "lead-in does not rewind the BGA");
   near(live.visualBars({.5f}), -2., 1e-6,
        "lead-in reveals the whole travel path");
   expect(!live.advanceLeadIn(.9) && !live.playing() && live.advanceLeadIn(.1) &&
@@ -39,6 +41,7 @@ void recordAndReplay() {
   touches.beginFrame();
   live.setPlaying(false);
   live.step({touches, 2, 2'000'000'000, true, {}, {}});
+  near(live.backgroundTime().value(), 1.1, 1e-6, "BGA uses paused song time");
   near(live.nowBars(), 1.1, 1e-6, "pausing freezes a held note");
   live.setPlaying(true);
   const auto tail = live.step(
@@ -46,6 +49,7 @@ void recordAndReplay() {
   expect(tail.hits == std::vector{NoteType::Sub} &&
              live.ending().kind == EndingKind::AllPerfect,
          "manual tail emits a hit");
+  expect(!live.backgroundTime(), "ending freezes the BGA");
   expect(!live.step({touches, .5, 0, false, AudioSnapshot{2, 4, true}, {}})
                  .finished &&
              live.step({touches, .1, 0, false, AudioSnapshot{4, 4, false}, {}})

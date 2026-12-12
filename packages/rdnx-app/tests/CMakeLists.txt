@@ -12,6 +12,7 @@ rdnx_test(rdnx-test-rank-rewards unit/rank_rewards.cpp rdnx-app rdnx_rank_reward
 rdnx_test(rdnx-test-hit-sound component/hit_sound.cpp rdnx-app viewer_hit_sound audio smoke rdnx-app-test-resources)
 rdnx_test(rdnx-test-audio-fade component/audio_fade.cpp rdnx-app viewer_audio_fade audio full rdnx-app-test-resources)
 rdnx_test(rdnx-test-audio-playback component/audio_playback.cpp rdnx-app rdnx_audio_playback audio full rdnx-app-test-resources)
+rdnx_test(rdnx-test-bga component/bga.cpp rdnx-app rdnx_bga render smoke rdnx-app-test-resources)
 rdnx_test(rdnx-test-chart-media component/chart_media.cpp rdnx-app rdnx_chart_media library smoke)
 get_target_property(RDNX_MUSIC_FIXTURES rdnx-music-fixtures RDNX_FIXTURE_DIRECTORY)
 rdnx_test(rdnx-test-music-packages component/music_packages.cpp rdnx-app rdnx_music_packages library smoke)
@@ -40,4 +41,5 @@ add_dependencies(rdnx-test-startup rdnx-music-fixtures)
 
 rdnx_test(rdnx-test-settings-ui integration/app/settings.cpp rdnx-app rdnx_settings_ui settings full rdnx-app-test-fixture)
 rdnx_test(rdnx-test-lifecycle integration/app/lifecycle.cpp rdnx-app rdnx_lifecycle platform full rdnx-app-test-fixture)
+rdnx_test(rdnx-test-rank-stage integration/app/rank_stage.cpp rdnx-app rdnx_rank_stage render full rdnx-app-test-fixture)
 rdnx_test(rdnx-test-pause integration/app/pause.cpp rdnx-app viewer_pause input full rdnx-app-test-fixture)

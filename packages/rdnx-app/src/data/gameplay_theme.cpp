@@ -18,7 +18,7 @@ const GameplayTheme &ThemeCatalog::selected(std::string_view id) const {
 namespace {
 ResourceId themeRoot(std::string_view id) { return ResourceId("themes") / id; }
 
-bool readNoteStyle(NoteStyle &style, std::string_view key,
+bool readNoteStyle(game::NoteStyle &style, std::string_view key,
                    const nlohmann::json &value) {
   const auto number = [](const nlohmann::json &item, float min, float max) {
     if (!item.is_number())

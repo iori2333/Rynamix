@@ -15,7 +15,7 @@
 namespace {
 
 SDL_WindowID windowId(dnx::App &app) {
-  return SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
+  return SDL_GetWindowID(app.state().render.window());
 }
 
 SDL_Event mouseEvent(SDL_EventType type, float x, float y) {
@@ -46,7 +46,7 @@ int testMain() {
   test::AppFixture fixture;
   auto &app = fixture.app;
 
-  auto *window = SDL_GetRenderWindow(app.state().render.handle());
+  auto *window = app.state().render.window();
   SDL_SetWindowSize(window, 640, 360);
   app.runFor(.1);
 
@@ -142,9 +142,9 @@ int testMain() {
   app.setPlayback(true);
 
   const float designX = dnx::noteStart(note, dnx::NoteSide::Center,
-                                       app.state().layout.pianoWidth()) +
+                                       app.state().layout.pianoWidth) +
                         dnx::noteWidth(note, dnx::NoteSide::Center,
-                                       app.state().layout.pianoWidth()) /
+                                       app.state().layout.pianoWidth) /
                             2;
   const float designY = 940.f;
   auto manualTap =
@@ -297,7 +297,7 @@ int testMain() {
   constexpr float overlapX = 1610;
   constexpr float overlapY = 840;
   const float bottomPosition =
-      dnx::pianoTouchRectX(overlapX, state.layout.pianoWidth());
+      dnx::pianoTouchRectX(overlapX, state.layout.pianoWidth);
   const float padPosition = dnx::sideTouchRectX(overlapY);
   auto press = [&](SDL_FingerID id, float y, Uint64 time) {
     auto down = fingerEvent(SDL_EVENT_FINGER_DOWN, overlapX / 1920, y / 1080);
@@ -391,7 +391,7 @@ int testMain() {
       {dnx::NoteId{27}, NoteType::Sub, 1.1875f, 4.4f, 1}};
   auto holdPress = [&](SDL_FingerID id, float position, Uint64 time) {
     const auto x = dnx::canvas::centerX +
-                   (position / 5.f - .5f) * state.layout.pianoWidth();
+                   (position / 5.f - .5f) * state.layout.pianoWidth;
     auto down = fingerEvent(SDL_EVENT_FINGER_DOWN, x / 1920, 940.f / 1080);
     down.tfinger.windowID = windowId(app);
     down.tfinger.fingerID = id;

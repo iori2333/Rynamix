@@ -1,11 +1,13 @@
 #pragma once
 #include "dnx/render/sdl3.h"
+#include "timing/frame_pacer.h"
 
 namespace dnx::render::detail {
 struct Backend {
   SDL_Surface *surface = nullptr;
   SDL_Renderer *renderer = nullptr;
   Size logical{}, output{};
+  FramePacer pacer;
   bool software = false;
   // Non-owning. Textures can outlive the rendering device.
   std::vector<Image *> images;

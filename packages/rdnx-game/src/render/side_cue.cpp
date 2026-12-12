@@ -1,6 +1,6 @@
-#include "dnx/side_cue.h"
+#include "dnx/game/side_cue.h"
 
-namespace dnx {
+namespace dnx::game {
 void SideCue::reset(std::span<const Note> notes, double now, double lead) {
   cursor_ = 0;
   lastSpawn_ = -10;
@@ -44,4 +44,4 @@ SideCueFrame SideCue::frame(const render::AnimationClip &animation) const {
   return {player_->sample(animation, "line"),
           player_->sample(animation, "black") >= .5f};
 }
-} // namespace dnx
+} // namespace dnx::game

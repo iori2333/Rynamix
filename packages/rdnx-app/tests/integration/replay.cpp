@@ -31,7 +31,7 @@ void touch(dnx::App &app, SDL_EventType type, SDL_FingerID id, float x, float y,
   SDL_Event e{};
   e.type = type;
   e.tfinger.windowID =
-      SDL_GetWindowID(SDL_GetRenderWindow(app.state().render.handle()));
+      SDL_GetWindowID(app.state().render.window());
   e.tfinger.touchID = 1;
   e.tfinger.fingerID = id;
   e.tfinger.x = x;
@@ -298,7 +298,7 @@ int testMain() {
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   // Replay on a different output size. Recorded positions must stay in canvas
   // units.
-  expect(SDL_SetWindowSize(SDL_GetRenderWindow(app.state().render.handle()),
+  expect(SDL_SetWindowSize(app.state().render.window(),
                            640, 360),
          "resize playback window");
   expect(app.startReplay(records.front().id),

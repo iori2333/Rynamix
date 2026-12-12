@@ -1,7 +1,6 @@
 #include "dnx/render.h"
 #include "dnx/print.h"
 #include "dnx/render/sdl3.h"
-#include <array>
 #include <stdexcept>
 
 namespace dnx {
@@ -45,41 +44,6 @@ void Renderer::drawTexture(const Texture &t, float x, float y, float w, float h,
   canvas().image(t.view(), {0, 0, float(t.w), float(t.h)}, {x, y, w, h},
                  tint(color));
 }
-void Renderer::drawSprite(const Texture &texture, Point origin, Point size,
-                          Point pivot, float rotation, render::Color color,
-                          render::BlendMode blend) {
-  canvas().sprite(texture.view(),
-                  {{origin.x, origin.y},
-                   {size.x, size.y},
-                   {pivot.x, pivot.y},
-                   rotation,
-                   color},
-                  blend);
-}
-
-void Renderer::drawStripPart(const Texture &texture, NoteSide side,
-                             Point origin, Point topLeft, Point bottomRight,
-                             render::Color color, render::Rect uv,
-                             render::AddressMode address) {
-  const auto screen = [&](float x, float y) {
-    if (side == NoteSide::Center)
-      return render::Point{origin.x + x, origin.y + y};
-    // Side strips run from bottom to top. Mirror only the horizontal axis.
-    return render::Point{origin.x + (side == NoteSide::Left ? -y : y),
-                         origin.y - x};
-  };
-  const auto [x0, y0] = topLeft;
-  const auto [x1, y1] = bottomRight;
-  const std::array<render::Vertex, 4> vertices{{
-      {screen(x0, y0), color, {uv.x, uv.y}},
-      {screen(x1, y0), color, {uv.x + uv.w, uv.y}},
-      {screen(x1, y1), color, {uv.x + uv.w, uv.y + uv.h}},
-      {screen(x0, y1), color, {uv.x, uv.y + uv.h}},
-  }};
-
-  canvas().quad(texture.view(), vertices, render::BlendMode::Alpha, address);
-}
-
 void Renderer::fillRect(float x, float y, float w, float h, Color c) {
   canvas().fillRect({x, y, w, h}, tint(c));
 }

@@ -77,6 +77,12 @@ void Session::setPlaying(bool playing) {
     playing_ = playing;
 }
 
+std::optional<double> Session::backgroundTime() const {
+  if (ending_.active())
+    return std::nullopt;
+  return audioSeconds(nowBars_, chart());
+}
+
 double Session::visualBars(ScrollTiming timing) const {
   if (!preparing())
     return nowBars_;

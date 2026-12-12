@@ -225,7 +225,7 @@ class PackTests(unittest.TestCase):
                 descriptor = song / "decorations/characters/item/decoration.json"
                 write_json(descriptor, decoration)
                 descriptor.with_name("image.png").write_bytes(b"image")
-            base = {"charts": [{"file": "hidden.json"}], "bga": "bga/loop.webm"}
+            base = {"charts": [{"file": "hidden.json"}], "bga": {"file":"bga/loop.webm"}}
             package = {"id": "dynamix", "songs": ["one", "hidden"]}
             write_json(builtin / "dynamix/package.json", package)
             loose_song = builtin / "dynamix/songs/one/song.json"
@@ -266,7 +266,7 @@ class PackTests(unittest.TestCase):
             source = root / "song"
             metadata = {"id": "solo", "cover": "cover.png", "audio": ["audio.ogg"],
                         "preview": "audio.ogg", "charts": [{"file": "map.json"}],
-                        "bga": "bga/loop.webm"}
+                        "bga": {"file":"bga/loop.webm"}}
             write_json(source / "song.json", metadata)
             write_json(source / "map.json", {})
             write_json(source / "bga/animation.json", {"version": 1})
@@ -292,11 +292,11 @@ class PackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             videos = root / "video"
-            write_json(videos / "manifest.json", {"charts": {"a": "_map_a.mp4", "b": "_map_a.mp4"}})
+            write_json(videos / "manifest.json", {"charts": {"a": {"file": "_map_a.mp4"}, "b": {"file": "_map_a.mp4"}}})
             (videos / "_map_a.mp4").write_bytes(b"intro and loop")
             metadata = {"id": "_song_example", "charts": [{"id": "a"}, {"id": "b"}]}
             assets = bga_assets(videos, metadata)
-            self.assertEqual(metadata["bga"], "bga/_bga_example.mp4")
+            self.assertEqual(metadata["bga"], {"file": "bga/_bga_example.mp4"})
 
             song = root / "package/songs/example"
             write_json(song / "bga/runtime/animation.json", {})
@@ -307,10 +307,10 @@ class PackTests(unittest.TestCase):
             self.assertTrue((backup / "package/example/bga/runtime/animation.json").is_file())
             self.assertEqual(json.loads((song / "song.json").read_bytes()), metadata)
 
-            write_json(videos / "manifest.json", {"charts": {"a": "_map_a.mp4", "b": "_map_b.mp4"}})
+            write_json(videos / "manifest.json", {"charts": {"a": {"file": "_map_a.mp4"}, "b": {"file": "_map_b.mp4"}}})
             (videos / "_map_b.mp4").write_bytes(b"unique")
             assets = bga_assets(videos, metadata)
-            self.assertEqual(metadata["bga"], ["bga/_bga_a.mp4", "bga/_bga_b.mp4"])
+            self.assertEqual(metadata["bga"], [{"file": "bga/_bga_a.mp4"}, {"file": "bga/_bga_b.mp4"}])
             prefix = "songs/example/"
             path = root / "package.zip"
             with zipfile.ZipFile(path, "w") as archive:
@@ -325,6 +325,20 @@ class PackTests(unittest.TestCase):
                 self.assertEqual(archive.read(prefix + "bga/_bga_a.mp4"), b"intro and loop")
                 self.assertEqual(archive.getinfo(prefix + "bga/_bga_b.mp4").compress_type, zipfile.ZIP_STORED)
 
+    def test_shared_bga_has_independent_loop_points(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            videos = Path(temporary)
+            loop = {"start": 0, "end": 1.125}
+            write_json(videos / "manifest.json", {"charts": {
+                "a": {"file": "shared.mp4", "loop": loop},
+                "b": {"file": "shared.mp4"}, "c": None}})
+            (videos / "shared.mp4").write_bytes(b"video")
+            song = {"id": "_song_example", "charts": [{"id": key} for key in "abc"]}
+            assets = bga_assets(videos, song)
+            self.assertEqual(len(assets), 1)
+            path = next(iter(assets))
+            self.assertEqual(song["bga"], [{"file": path, "loop": loop}, {"file": path}, None])
+
     def test_staged_bga_can_reuse_verified_published_video(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -334,21 +348,20 @@ class PackTests(unittest.TestCase):
             entry = "songs/example/bga/_bga_example.mp4"
             payload = b"published BGA"
             reference = {"path": "bundles/example.zip", "entry": entry,
-                         "sha256": hashlib.sha256(payload).hexdigest(), "loop": False}
+                         "sha256": hashlib.sha256(payload).hexdigest()}
             with zipfile.ZipFile(archive_path, "w") as archive:
                 archive.writestr(entry, payload)
-            write_json(videos / "manifest.json", {"charts": {"a": "_map_a.mp4"},
+            write_json(videos / "manifest.json", {"charts": {"a": {"file": "_map_a.mp4"}},
                                                   "published": {"_map_a.mp4": reference}})
             metadata = {"id": "_song_example", "charts": [{"id": "a"}]}
 
             with patch("song_metadata.REPOSITORY", root), ExitStack() as stack:
                 asset = bga_assets(videos, metadata, stack)["bga/_bga_example.mp4"]
                 self.assertEqual(asset.read_bytes(), payload)
-                self.assertTrue(published_video_valid(reference, requires_loop=False))
-                self.assertFalse(published_video_valid(reference, requires_loop=True))
+                self.assertTrue(published_video_valid(reference))
                 with zipfile.ZipFile(archive_path, "w") as archive:
                     archive.writestr(entry, b"other video")
-                self.assertFalse(published_video_valid(reference, requires_loop=False))
+                self.assertFalse(published_video_valid(reference))
                 with self.assertRaisesRegex(ValueError, "render it again"):
                     bga_assets(videos, metadata, stack)
             self.assertFalse(asset.exists())
@@ -366,7 +379,7 @@ class PackTests(unittest.TestCase):
                 song = package / "songs" / id
                 write_json(song / "song.json",
                            {"id": id, "name": id, "cover": "cover.png", "audio": "music.ogg",
-                            "preview": "music.ogg", "charts": [{"file": "map.json"}], "bga": "package:" + video})
+                            "preview": "music.ogg", "charts": [{"file": "map.json"}], "bga": {"file": "package:" + video, "loop": {"start": 0.25, "end": 3}}})
                 write_json(song / "map.json", {})
                 for name in ("cover.png", "music.ogg"):
                     (song / name).write_bytes(b"fixture")
@@ -385,12 +398,12 @@ class PackTests(unittest.TestCase):
             with zipfile.ZipFile(music) as archive:
                 self.assertEqual([path for path in archive.namelist() if path.endswith(".mov")], [video])
                 selected = json.loads(archive.read("songs/two/song.json"))
-                self.assertEqual(selected["bga"], "package:" + video)
+                self.assertEqual(selected["bga"], {"file": "package:" + video, "loop": {"start": 0.25, "end": 3}})
                 self.assertEqual(archive.read(video), shared.read_bytes())
             standalone = root / "standalone.zip"
             build_song(package / "songs/one", standalone)
             with zipfile.ZipFile(standalone) as archive:
-                self.assertEqual(json.loads(archive.read("song.json"))["bga"], video)
+                self.assertEqual(json.loads(archive.read("song.json"))["bga"], {"file": video, "loop": {"start": 0.25, "end": 3}})
                 self.assertEqual(archive.read(video), shared.read_bytes())
 
     def test_decoration_clips_require_frame_tracks(self):

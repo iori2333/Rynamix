@@ -58,7 +58,7 @@ example.music-pack.zip
 
 媒体路径相对于歌曲目录。封面支持 PNG、JPEG 和 WebP。时长以秒计。字段 `cover`、`audio`、`preview`、`bpm`、`duration` 和可选的 `bga` 各自支持单值或数组。单值与单元素数组由全难度共享，多元素数组须与 `charts` 等长，按相同下标选择。不同难度使用不同时长的音轨时，`audio` 和 `duration` 均可按谱面顺序提供。
 
-`bga` 使用视频路径。空字符串保留 BGA 分类但使用封面，共享背景可通过 `package:bga/<文件名>` 引用包根目录的文件。单曲装扮可使用可选的 `decorations` 字段。 [视频规则](bga.md) · [装扮格式](decorations.md)
+`bga` 使用含有 `file` 和可选 `loop` 的对象。`null` 保留 BGA 分类并显示封面。`file` 可通过 `package:bga/<文件名>` 引用包根目录的共享文件。单曲装扮可使用可选的 `decorations` 字段。 [视频规则](bga.md) · [装扮格式](decorations.md)
 
 ## 段位清单
 
