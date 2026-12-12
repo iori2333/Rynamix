@@ -1,7 +1,6 @@
 #include "dnx/game/judgment.h"
 #include <algorithm>
 #include <limits>
-#include <stdexcept>
 #include <utility>
 
 namespace dnx {
@@ -30,24 +29,6 @@ void Health::apply(Judgment judgment) {
       std::clamp<std::int64_t>(std::int64_t{current} + delta, 0, maximum));
 }
 
-AutoMode parseAutoMode(std::string_view name) {
-  if (name == "off") {
-    return AutoMode::Off;
-  }
-  if (name == "l") {
-    return AutoMode::LeftAuto;
-  }
-  if (name == "r") {
-    return AutoMode::RightAuto;
-  }
-  if (name == "lr") {
-    return AutoMode::LeftRightAuto;
-  }
-  if (name == "full") {
-    return AutoMode::FullAuto;
-  }
-  throw std::invalid_argument("Auto mode must be off, l, r, lr or full");
-}
 void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
                         const AutoPlayOptions &options, bool bleed,
                         HealthModifiers health) {

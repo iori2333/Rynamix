@@ -2,6 +2,7 @@
 
 #include "dnx/audio.h"
 #include "dnx/chart.h"
+#include "dnx/game/session.h"
 #include "dnx/gameplay_theme.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
@@ -24,14 +25,10 @@ struct AppState {
   // Scene anchors, extracted from the shipped level via dump_layout.py.
   Layout layout;
 
-  Chart chart;
-  JudgeWindows windows;
+  game::Session session;
   bool chartLoaded = false;
   std::optional<TutorialHints> tutorial;
 
-  // Playback clock in BARS (matches CNote.m_time units).
-  double nowBars = 0;
-  bool playing = false;
   double playbackRate = 1.0;
 
   ViewerSettings settings;
@@ -47,15 +44,12 @@ struct AppState {
   const GameOptions &gameOptions() const {
     return rankOptions ? *rankOptions : settings.gameOptions;
   }
-  double gameRate() const {
-    return rankOptions ? 1.0 : playbackRate;
-  }
+  double gameRate() const { return rankOptions ? 1.0 : playbackRate; }
   AutoPlayOptions effectiveAutoplayOptions() const {
     if (tutorial) {
       return {AutoMode::FullAuto};
     }
-    return replay ? AutoPlayOptions{AutoMode::Off}
-                  : gameOptions().autoplay;
+    return replay ? AutoPlayOptions{AutoMode::Off} : gameOptions().autoplay;
   }
 };
 

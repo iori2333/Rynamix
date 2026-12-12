@@ -2,9 +2,9 @@
 
 #include <cstddef>
 #include <map>
-#include <nlohmann/json.hpp>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace dnx {
@@ -24,19 +24,22 @@ public:
     double time;
     float value, inSlope = 0, outSlope = 0;
   };
-  static AnimationTrack read(const nlohmann::json &data, double duration);
   float sample(double time, float random = 0) const;
   void validateValues(float min, float max) const;
   void validateFrames(std::size_t imageCount) const;
 
-private:
   struct Curve {
     Interpolation mode = Interpolation::Linear;
     std::vector<Key> keys;
     float constant = 0;
     float sample(double time) const;
-    static Curve read(const nlohmann::json &data, double duration);
   };
+  AnimationTrack() = default;
+  explicit AnimationTrack(Curve curve) : upper_(std::move(curve)) {}
+  AnimationTrack(Curve lower, Curve upper)
+      : lower_(std::move(lower)), upper_(std::move(upper)), range_(true) {}
+
+private:
   Curve lower_, upper_;
   bool range_ = false;
 };
@@ -44,7 +47,10 @@ private:
 // Times are in the caller's domain: seconds, bars or normalized particle life.
 class AnimationClip {
 public:
-  static AnimationClip read(const nlohmann::json &data);
+  using Tracks = std::map<std::string, AnimationTrack, std::less<>>;
+  AnimationClip() = default;
+  AnimationClip(double duration, bool loop, Tracks tracks)
+      : duration_(duration), loop_(loop), tracks_(std::move(tracks)) {}
   std::size_t frame(double elapsed, bool reverse = false) const;
   double duration() const { return duration_; }
   bool loops() const { return loop_; }
@@ -57,7 +63,7 @@ public:
 private:
   double duration_ = 0;
   bool loop_ = false;
-  std::map<std::string, AnimationTrack, std::less<>> tracks_;
+  Tracks tracks_;
 };
 
 // Keep absolute time for cycle events and media clocks. Only sampling wraps.

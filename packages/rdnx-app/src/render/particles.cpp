@@ -1,5 +1,6 @@
 #include "dnx/particles.h"
 #include "animation_values.h"
+#include "dnx/animation_reader.h"
 #include "dnx/gameplay_theme.h"
 #include <algorithm>
 #include <cmath>
@@ -27,7 +28,7 @@ ParticleProfile ParticleProfile::read(const AnimationAssets &assets,
   const auto &data = assets.definition;
   ParticleProfile p;
   p.texture = assets.textures.at("particle");
-  const auto clip = AnimationClip::read(data);
+  const auto clip = readAnimationClip(data);
   if (clip.duration() != 1 || clip.loops())
     throw std::invalid_argument("particle tracks use normalized lifetime");
   p.life = clip.track("life");
@@ -118,7 +119,8 @@ const std::array<float, 9> &ParticleProfile::randomValues(unsigned seed) const {
   return sample.values;
 }
 void ParticleProfile::draw(Renderer &renderer, float age, unsigned seed,
-                           Point root, Point rootScale, float sizeScale) const {
+                           Point root, Point rootScale, float sizeScale,
+                           render::BlendMode blend) const {
   const auto &random = randomValues(seed);
   const float lifetime = life.sample(0, random[0]);
   if (!(age >= 0 && age < lifetime)) {
@@ -211,8 +213,8 @@ void ParticleProfile::draw(Renderer &renderer, float age, unsigned seed,
   const float rotationDegrees =
       (rotation.sample(0, r) + spin.sample(progress, r) * age) * 180 /
       std::numbers::pi_v<float>;
-  renderer.drawSprite(*texture, {p[0], p[1]},
-                      {diameter * sizeScale, diameter * sizeScale}, {.5f, .5f},
-                      rotationDegrees, color);
+  renderer.drawSprite(
+      *texture, {p[0], p[1]}, {diameter * sizeScale, diameter * sizeScale},
+      {.5f, .5f}, rotationDegrees, {color.r, color.g, color.b, color.a}, blend);
 }
 } // namespace dnx

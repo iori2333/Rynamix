@@ -1,4 +1,5 @@
 #include "dnx/field_renderer.h"
+#include "dnx/animation_reader.h"
 #include "dnx/gameplay_theme.h"
 #include "dnx/hud_strips.h"
 #include "dnx/json.h"
@@ -64,15 +65,15 @@ void drawLine(Renderer &renderer, const Texture &image, const FieldRect &rect,
 } // namespace
 
 void FieldRenderer::loadAnimations() {
-  cueAnimation_ =
-      AnimationClip::read(readAnimationJson(gameAssets / "data/hud/side_cue.json"));
+  cueAnimation_ = readAnimationClip(
+      readAnimationJson(gameAssets / "data/hud/side_cue.json"));
   cueAnimation_.track("line");
   cueAnimation_.track("black");
   const auto data = readAnimationJson(gameAssets / "data/hud/background.json");
   data.at("colors").get_to(colors_);
   data.at("opacity").get_to(opacity_);
   midpoint_ = data.at("midpoint");
-  beatAnimation_ = AnimationClip::read(data);
+  beatAnimation_ = readAnimationClip(data);
   beatAnimation_.track("pulse");
   if (!(midpoint_ > 0 && midpoint_ < 1))
     throw std::invalid_argument("invalid background animation");
@@ -96,8 +97,7 @@ void FieldRenderer::load(Renderer &renderer, const GameplayTheme &theme,
   sliderFrame_ = std::move(frame);
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,
-                           const ViewerSettings &settings,
-                           std::array<bool, 2> automaticMixers) {
+                           const ViewerSettings &settings) {
   const double lead =
       scrollTiming(settings.scrollSpeed, chart.barPerMin).travelBars();
   if (chart.leftRegion != RegionType::None) {
@@ -106,33 +106,20 @@ void FieldRenderer::update(const Chart &chart, double now, double dt,
   if (chart.rightRegion != RegionType::None) {
     cues_[1].update(chart.notesRight, now, dt, lead);
   }
-  if (automaticMixers[0] && chart.leftRegion == RegionType::Mixer) {
-    sliderY_[0] = clampMixerSliderY(
-        mixerSliderStep(sliderY_[0], chart.notesLeft, now, dt));
-  }
-  if (automaticMixers[1] && chart.rightRegion == RegionType::Mixer) {
-    sliderY_[1] = clampMixerSliderY(
-        mixerSliderStep(sliderY_[1], chart.notesRight, now, dt));
-  }
 }
 void FieldRenderer::seek(const Chart &chart, double now,
-                         const ViewerSettings &settings,
-                         std::array<bool, 2> automaticMixers) {
+                         const ViewerSettings &settings) {
   const double lead =
       scrollTiming(settings.scrollSpeed, chart.barPerMin).travelBars();
   const double start = std::min(now, static_cast<double>(chart.timeOffset));
   cues_[0].reset(chart.notesLeft, start, lead);
   cues_[1].reset(chart.notesRight, start, lead);
-  sliderY_.fill(canvas::centerY);
   const double seconds = audioSeconds(now, chart);
   constexpr double tick = 1.0 / 60;
   for (double elapsed = 0; elapsed < seconds; elapsed += tick) {
     update(chart, chartBars(elapsed, chart), std::min(tick, seconds - elapsed),
-           settings, automaticMixers);
+           settings);
   }
-}
-void FieldRenderer::setSliderY(NoteSide side, float y) {
-  sliderY_[side == NoteSide::Left ? 0 : 1] = clampMixerSliderY(y);
 }
 void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
                          const Chart &chart, double now, Judgment judgment,
@@ -169,12 +156,14 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   drawLine(renderer, pianoLine_, layout.pianoLine, NoteSide::Center);
 }
 void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
-                                const Chart &chart, SliderLayer layer) const {
+                                const Chart &chart, SliderLayer layer,
+                                std::array<float, 2> positions) const {
   for (const bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::Mixer) {
       const float x = layout.sideLine.center.x;
-      const Point origin{left ? canvas::mirrorX(x) : x, sliderY_[left ? 0 : 1]};
+      const Point origin{left ? canvas::mirrorX(x) : x,
+                         positions[left ? 0 : 1]};
       const Point size{layout.mixerSliderSize.x * (left ? -1 : 1),
                        layout.mixerSliderSize.y};
       const auto &image =

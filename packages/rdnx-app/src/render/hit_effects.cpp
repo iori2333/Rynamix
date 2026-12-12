@@ -1,5 +1,6 @@
 #include "dnx/hit_effects.h"
 #include "animation_values.h"
+#include "dnx/animation_reader.h"
 #include "dnx/gameplay_theme.h"
 #include <algorithm>
 #include <cmath>
@@ -13,7 +14,7 @@ void HitEffects::load(Renderer &renderer, const GameplayTheme &theme) {
   const auto readFlash = [&](const ResourceId &file, bool mixer) {
     const auto assets = loader.load(file);
     Flash flash;
-    flash.clip = AnimationClip::read(assets.definition);
+    flash.clip = readAnimationClip(assets.definition);
     if (flash.clip.loops() || flash.clip.duration() > 5)
       throw std::invalid_argument("invalid hit flash duration");
     flash.clip.track("scaleX");
@@ -172,12 +173,10 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
         center ? Point{rootScale, 1}
                : Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
     const int count = profile.burstCount(note.width);
-    SDL_SetTextureBlendMode(profile.texture->tex, SDL_BLENDMODE_ADD);
     for (int i = 0; i < count; i += particleStep) {
       profile.draw(renderer, age, static_cast<unsigned>(note.id) * 7919u + i,
                    emitter, scale);
     }
-    SDL_SetTextureBlendMode(profile.texture->tex, SDL_BLENDMODE_BLEND);
   }
   if (layer != HitEffectLayer::Particles || mixer) {
     return;
@@ -228,7 +227,6 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
         std::max(static_cast<std::int64_t>(
                      std::max(0.f, age - holding.maxLife) * emission),
                  lastParticle - ParticleProfile::maxParticles);
-    SDL_SetTextureBlendMode(holding.texture->tex, SDL_BLENDMODE_ADD);
     for (auto i =
              ((firstParticle + particleStep - 1) / particleStep) * particleStep;
          i < lastParticle; i += particleStep) {
@@ -237,7 +235,6 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
                        static_cast<unsigned>(i),
                    emitter, scale);
     }
-    SDL_SetTextureBlendMode(holding.texture->tex, SDL_BLENDMODE_BLEND);
   }
 }
 } // namespace dnx

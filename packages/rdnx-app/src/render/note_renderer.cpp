@@ -1,8 +1,10 @@
 #include "dnx/note_renderer.h"
+#include "dnx/animation_reader.h"
 #include "dnx/json.h"
 #include "dnx/resources.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -21,7 +23,7 @@ AnimationClip loadNoteClip(const GameplayTheme &theme, std::string_view key,
         throw std::invalid_argument("unsupported note animation field: " +
                                     name);
     }
-    auto clip = AnimationClip::read(data);
+    auto clip = readAnimationClip(data);
     if ((timing == NoteTiming::Progress && clip.duration() != 1) ||
         (timing != NoteTiming::LoopableSeconds && clip.loops()))
       throw std::invalid_argument("invalid note animation timing");
@@ -38,9 +40,9 @@ AnimationClip loadNoteClip(const GameplayTheme &theme, std::string_view key,
   });
 }
 
-SDL_FColor sampleTint(const AnimationClip &clip, double elapsed) {
+render::Color sampleTint(const AnimationClip &clip, double elapsed) {
   const double time = clip.localTime(elapsed);
-  SDL_FColor tint{1, 1, 1, 1};
+  render::Color tint{1, 1, 1, 1};
   for (const auto &[name, track] : clip.tracks()) {
     // Hermite slopes may overshoot even when all keys are within bounds.
     const float value = track.sample(time);
@@ -65,7 +67,8 @@ struct NoteCanvas {
   float span;
 
   void draw(const Texture &texture, float left, float right, float top,
-            float bottom, SDL_FColor tint, float repeats = 1) const {
+            float bottom, render::Color tint,
+            std::optional<float> repeats = {}) const {
     // Keep the signed endpoints, including a reversed middle on narrow notes.
     const float start = std::clamp(left, 0.f, span);
     const float end = std::clamp(right, 0.f, span);
@@ -74,7 +77,9 @@ struct NoteCanvas {
     const float u0 = (start - left) / (right - left);
     const float u1 = (end - left) / (right - left);
     renderer.drawStripPart(texture, side, origin, {start, top}, {end, bottom},
-                           tint, {u0, 0, u1 - u0, repeats});
+                           tint, {u0, 0, u1 - u0, repeats.value_or(1)},
+                           repeats ? render::AddressMode::Repeat
+                                   : render::AddressMode::Clamp);
   }
 };
 } // namespace
@@ -234,7 +239,7 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
     const auto seconds = [&](double bars) {
       return std::max(0., bars * 60 / barPerMin / playbackRate);
     };
-    SDL_FColor color{1, 1, 1, 1};
+    render::Color color{1, 1, 1, 1};
     if (holdMiss) {
       const double age = seconds(now - holdMiss->time);
       if (age >= std::min(holdMiss_.duration(), maxHoldMissSeconds))
@@ -307,13 +312,8 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
       pattern.a *= tint.a;
     }
     pattern.a *= style_.patternOpacity;
-    SDL_SetRenderTextureAddressMode(renderer.handle(), SDL_TEXTURE_ADDRESS_WRAP,
-                                    SDL_TEXTURE_ADDRESS_WRAP);
     canvas.draw(holdPattern_, leftInset, width - rightInset, -distance, 0,
                 pattern, distance / style_.patternLength);
-    SDL_SetRenderTextureAddressMode(renderer.handle(),
-                                    SDL_TEXTURE_ADDRESS_CLAMP,
-                                    SDL_TEXTURE_ADDRESS_CLAMP);
     const float fillHeight =
         highlighted ? std::min(distance, style_.chordLength) : 0;
     if (fillHeight > 0) {

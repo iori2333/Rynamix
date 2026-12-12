@@ -22,12 +22,12 @@ inline Point point(const nlohmann::json &value, float low = -65536,
   return {number(value[0], low, high), number(value[1], low, high)};
 }
 
-inline SDL_BlendMode blend(const nlohmann::json &data) {
+inline render::BlendMode blend(const nlohmann::json &data) {
   const auto mode = data.value("blend", "alpha");
   if (mode == "alpha")
-    return SDL_BLENDMODE_BLEND;
+    return render::BlendMode::Alpha;
   if (mode == "add")
-    return SDL_BLENDMODE_ADD;
+    return render::BlendMode::Add;
   throw std::invalid_argument("invalid animation blend mode");
 }
 } // namespace dnx::animation

@@ -1,24 +1,20 @@
 #pragma once
 #include "dnx/animation_scene.h"
+#include "dnx/game/ending.h"
 
 namespace dnx {
 struct GameplayTheme;
-enum class EndingKind { None, AllPerfect, FullCombo, Cleared, Failed };
 class GameplayEnding {
 public:
   void load(Renderer &renderer, const GameplayTheme &theme);
-  void reset();
-  void begin(EndingKind kind);
-  bool active() const { return kind_ != EndingKind::None; }
-  bool update(double dt, bool musicFinished = true);
-  bool failed() const { return kind_ == EndingKind::Failed; }
-  double failureDuration() const { return failed_.clip().duration(); }
-  void draw(Renderer &renderer);
+  game::EndingClips clips() const {
+    return {ap_.clip(), fc_.clip(), failed_.clip()};
+  }
+  game::EndingDurations durations() const { return clips().durations(); }
+  void draw(Renderer &renderer, const game::EndingState &ending);
 
 private:
-  EndingKind kind_ = EndingKind::None;
-  AnimationPlayer player_;
+  game::EndingRenderer renderer_;
   AnimationScene ap_, fc_, failed_;
-  AnimationScene *current();
 };
 } // namespace dnx

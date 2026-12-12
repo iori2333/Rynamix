@@ -15,21 +15,15 @@ public:
             const Layout &layout);
   LineEdges lineEdges() const { return edges_; }
   void update(const Chart &chart, double now, double dt,
-              const ViewerSettings &settings = {},
-              std::array<bool, 2> automaticMixers = {true, true});
-  void seek(const Chart &chart, double now, const ViewerSettings &settings = {},
-            std::array<bool, 2> automaticMixers = {true, true});
-  void setSliderY(NoteSide side, float y);
-  float sliderY(NoteSide side) const {
-    return sliderY_[side == NoteSide::Left ? 0 : 1];
-  }
+              const ViewerSettings &settings = {});
+  void seek(const Chart &chart, double now,
+            const ViewerSettings &settings = {});
   void draw(Renderer &renderer, const Layout &layout, const Chart &chart,
             double now, Judgment judgment, bool apFcIndicator = true) const;
   void drawSliders(Renderer &renderer, const Layout &layout, const Chart &chart,
-                   SliderLayer layer) const;
+                   SliderLayer layer, std::array<float, 2> positions) const;
 
 private:
-  std::array<float, 2> sliderY_{canvas::centerY, canvas::centerY};
   std::array<std::array<float, 3>, 3> colors_{};
   std::array<float, 3> opacity_{};
   float midpoint_ = 0;

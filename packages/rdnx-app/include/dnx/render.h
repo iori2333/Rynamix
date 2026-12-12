@@ -1,8 +1,7 @@
-// Renderer: a small immediate-mode 2D sprite/text batcher on SDL3's renderer.
-// Everything the game UI draws is a textured quad, so that is all we need.
+// Application resource cache and adapters for the remaining legacy screens.
 #pragma once
 
-#include "dnx/game/background.h"
+#include "dnx/render/device.h"
 #include "dnx/resources.h"
 #include <memory>
 #include <span>
@@ -26,20 +25,7 @@ struct Color {
   Color withAlpha(uint8_t a_) const { return {r, g, b, a_}; }
 };
 
-// A GPU texture we own.
-struct Texture {
-  SDL_Texture *tex = nullptr;
-  int w = 0, h = 0;
-  bool owns = true; // false for handles that alias the renderer's cache
-  ~Texture();
-  Texture() = default;
-  Texture(Texture &&) noexcept;
-  Texture &operator=(Texture &&) noexcept;
-  Texture(const Texture &) = delete;
-  Texture &operator=(const Texture &) = delete;
-  bool valid() const { return tex != nullptr; }
-  game::TextureView view() const { return {tex, w, h}; }
-};
+using render::Texture;
 
 struct DestroyImageSurface {
   void operator()(SDL_Surface *surface) const { SDL_DestroySurface(surface); }
@@ -63,15 +49,13 @@ public:
 
   void drawSprite(const Texture &texture, Point origin, Point size,
                   Point pivot = {.5f, .5f}, float rotation = 0,
-                  SDL_FColor color = {1, 1, 1, 1}, SDL_FRect uv = {0, 0, 1, 1});
+                  render::Color color = {},
+                  render::BlendMode blend = render::BlendMode::Alpha);
   // Local X follows the strip. Positive Y points out of the playfield.
   void drawStripPart(const Texture &texture, NoteSide side, Point origin,
-                     Point topLeft, Point bottomRight, SDL_FColor color,
-                     SDL_FRect uv = {0, 0, 1, 1});
-  void drawMesh(const Texture &texture, std::span<const Point> positions,
-                std::span<const Point> uv, std::span<const int> indices,
-                SDL_FColor color);
-
+                     Point topLeft, Point bottomRight, render::Color color,
+                     render::Rect uv = {0, 0, 1, 1},
+                     render::AddressMode address = render::AddressMode::Clamp);
   // Axis-aligned solid rect.
   void fillRect(float x, float y, float w, float h, Color c);
 
@@ -82,20 +66,15 @@ public:
   Texture createImage(const ResourceId &file);
   Texture createTexture(SDL_Surface &surface);
 
-  SDL_Renderer *handle() const { return ren_; }
+  SDL_Renderer *handle() const;
+  render::Device &device() { return *device_; }
+  render::Canvas &canvas() { return device_->canvas(); }
   std::string driverName() const;
 
 private:
-  struct CachedTex {
-    SDL_Texture *tex = nullptr;
-    int w = 0, h = 0;
-  };
-
-  SDL_Renderer *ren_ = nullptr;
-  bool software_ = false;
+  std::unique_ptr<render::Device> device_;
   SDL_Window *win_ = nullptr;
-  int pw_ = 0, ph_ = 0;
-  std::unordered_map<std::string, CachedTex> cache_;
+  std::unordered_map<std::string, Texture> cache_;
 };
 
 } // namespace dnx

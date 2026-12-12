@@ -4,12 +4,10 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <vector>
 
 namespace dnx {
 enum class AutoMode { Off, LeftAuto, RightAuto, LeftRightAuto, FullAuto };
-AutoMode parseAutoMode(std::string_view name);
 struct AutoPlayOptions {
   AutoMode mode = AutoMode::Off;
 };

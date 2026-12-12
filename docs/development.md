@@ -52,6 +52,24 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 | Android | `Context.getFilesDir()`，主用户通常为 `/data/user/0/dev.rynamix/files/` |
 | HarmonyOS | 应用沙箱的 `files/rynamix/` |
 
+## 单局模拟
+
+`rdnx-game` 是一个静态库。应用先读取谱面并调用 `prepareChart`，使用变换后的谱面验证回放签名。会话持有 `PreparedChart`，重试时复用谱面和判定窗口。角色修正、段位初始血量、场地宽度、播放速率及结束动画时长在 `Session::start` 时传入。
+
+- `src/session/session.cpp` 推进预滚、歌曲时钟和结束演出，维护单局状态并通过 `takeResult()` 一次性交付成绩、血量和可选的录制帧。
+- `src/session/input.cpp` 处理当前帧的指针输入、录制和重演。事件时间与帧时间使用同源的单调时钟纳秒值。回放保存帧内时间差，追赶时逐条保留原始帧的 `dt` 和输入顺序。
+- `src/rules/` 负责手动及自动判定、Hold、Mixer、计分与血量。模拟只读取传入的数据，可以在没有窗口、音频设备和资源包的环境下运行。
+- `src/render/` 接收应用准备的动画数据、借用纹理和网格采样。应用保有纹理及顶点缓冲区的所有权，负责解析 JSON、主题回退、音频播放和回放持久化。
+
+## 绘制设备与画布
+
+`rdnx-render` 的通用接口位于 `include/dnx/render/`。应用创建并持有 `render::Device`，负责切换场景、准备资源和提交整帧。游戏绘制只接收 `render::Canvas&` 和素材视图，模拟层保持独立。逻辑尺寸由应用传入，画布的 `viewport()` 提供实际输出像素与逻辑坐标之间的变换。
+
+- CMake 将所选后端源码直接编入 `rdnx-render`。每个 `Device` 独占后端状态，`Canvas` 通过引用访问它。后端跟踪存活纹理，销毁时统一使这些纹理失效。
+- `Texture` 可由应用缓存与当前场景共享。纹理的创建、使用和释放都在绘制线程进行。最后一个所有者释放纹理后，借用的 `TextureView` 失效。不同设备之间不能混用视图。
+- `render::Color` 使用浮点 RGBA，允许动画的 RGB 倍率超过 1。纹理上传使用字节数据。绘制批次按传入顺序执行，离屏目标和裁剪区在退出作用域时恢复。
+- SDL3 适配头仅供应用的窗口接入、视频互操作、旧 ImGui 页面和后端测试使用。通用绘制测试可用 `Device::offscreen` 和内存像素，无需挂载资源。
+
 ## 验证
 
 ```sh

@@ -11,6 +11,25 @@ constexpr std::array<std::string_view, 3> judgeModes{"default", "fixed",
                                                      "strict"};
 }
 
+AutoMode parseAutoMode(std::string_view name) {
+  if (name == "off") {
+    return AutoMode::Off;
+  }
+  if (name == "l") {
+    return AutoMode::LeftAuto;
+  }
+  if (name == "r") {
+    return AutoMode::RightAuto;
+  }
+  if (name == "lr") {
+    return AutoMode::LeftRightAuto;
+  }
+  if (name == "full") {
+    return AutoMode::FullAuto;
+  }
+  throw std::invalid_argument("Auto mode must be off, l, r, lr or full");
+}
+
 std::string_view backgroundDisplayValue(BackgroundDisplay display) {
   switch (display) {
   case BackgroundDisplay::Bga:

@@ -64,16 +64,15 @@ void ResultsStage::enterRank(AppState &st, const RankEntry &rank,
 void ResultsStage::prepare(AppState &st, Grade grade) {
   elapsed_ = 0;
   grade_.load(st.render, st.theme(), grade);
-  st.playing = false;
+  st.session.setPlaying(false);
   if (failed_) {
     st.audio.unload();
     return;
   }
   const bool highGrade = grade == Grade::S || grade == Grade::X ||
                          grade == Grade::Y || grade == Grade::O;
-  const auto music = rank_ ? (highGrade ? "rank_pass.ogg"
-                                        : "rank_fail.ogg")
-                          : "result.ogg";
+  const auto music =
+      rank_ ? (highGrade ? "rank_pass.ogg" : "rank_fail.ogg") : "result.ogg";
   st.audio.load(gameAssets / "audio" / music);
   st.audio.setRate(1);
   st.audio.play(true, .65);
@@ -197,9 +196,11 @@ ResultAction ResultsStage::draw(AppState &st) {
                std::format("Rank {}", rank_->level));
   } else if (!rank_) {
     rightLabel(
-        draw, page::right, levelY, ui::difficultyColor(st.chart.difficulty),
-        std::format("{} {}", difficultyDisplayName(st.chart.difficulty, tr),
-                    st.chart.level));
+        draw, page::right, levelY,
+        ui::difficultyColor(st.session.chart().difficulty),
+        std::format("{} {}",
+                    difficultyDisplayName(st.session.chart().difficulty, tr),
+                    st.session.chart().level));
   }
 
   if (score) {

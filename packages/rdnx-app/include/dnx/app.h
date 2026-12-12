@@ -78,6 +78,7 @@ public:
   void applySettings(bool persist);
   void saveSettings();
   void setFrameMode(FrameMode mode, bool persist = true);
+  void setPlayback(bool playing);
   void togglePlayback();
   void restartPlayback();
   void startSelected();
@@ -114,7 +115,7 @@ private:
   void handleLifecycle(platform::LifecycleEvent event);
   void runLoop(std::optional<double> seconds);
   std::filesystem::path replayDatabase() const;
-  std::optional<Replay> takeRecordedReplay();
+  std::optional<Replay> takeRecordedReplay(game::RunResult &result);
 
   AppState state_;
   std::unique_ptr<SongSelectStage> select_;
@@ -125,7 +126,6 @@ private:
   std::unique_ptr<StartupStage> startup_;
   bool startupReveal_ = false;
   SceneTransition transition_;
-  double gameplayLeadIn_ = 0;
   ScenePresentation presentation_;
   ResourceId chartAudio_;
   ResourceBytes chartBytes_;

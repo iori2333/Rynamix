@@ -5,7 +5,7 @@ target_include_directories(rdnx-app-test-resources INTERFACE support)
 target_compile_definitions(rdnx-app-test-resources INTERFACE DNX_TEST_ARCHIVE="${app_archive}")
 
 rdnx_test(rdnx-test-song-features unit/song_features.cpp rdnx-app viewer_song_features library smoke)
-rdnx_test(rdnx-test-animation unit/animation.cpp rdnx-app rdnx_animation animation smoke)
+rdnx_test(rdnx-test-animation-reader unit/animation.cpp rdnx-app rdnx_animation_reader animation smoke)
 rdnx_test(rdnx-test-scene-transition unit/scene_transition.cpp rdnx-app viewer_scene_transition startup smoke)
 rdnx_test(rdnx-test-settings unit/settings.cpp rdnx-app rdnx_settings_schema settings smoke)
 rdnx_test(rdnx-test-rank-rewards unit/rank_rewards.cpp rdnx-app rdnx_rank_rewards rewards smoke)

@@ -3,6 +3,7 @@
 #include "dnx/app.h"
 #include "dnx/game/note_geometry.h"
 #include "dnx/platform.h"
+#include "session_access.h"
 
 #include <algorithm>
 #include <chrono>
@@ -128,7 +129,7 @@ int testMain() {
   auto &options = app.state().settings.gameOptions;
   options.autoplay.mode = dnx::AutoMode::Off;
   expect(app.loadSelectedChart(), "manual chart loads");
-  auto &inputChart = app.state().chart;
+  auto &inputChart = SessionTestAccess::chart(app.state().session);
   inputChart.barPerMin = 60;
   inputChart.timeOffset = 0;
   inputChart.notes = {{dnx::NoteId{0}, dnx::NoteType::Tap, 1, 2, 1}};
@@ -138,8 +139,7 @@ int testMain() {
   const auto &note = inputChart.notes.front();
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(note.time);
-  app.state().playing = true;
-  app.state().audio.play();
+  app.setPlayback(true);
 
   const float designX = dnx::noteStart(note, dnx::NoteSide::Center,
                                        app.state().layout.pianoWidth()) +
@@ -165,18 +165,18 @@ int testMain() {
   auto &state = app.state();
   state.audio.unload();
   state.settings.gameOptions.autoplay.mode = dnx::AutoMode::LeftRightAuto;
-  state.chart.timeOffset = 0;
-  state.chart.barPerMin = 60;
-  state.chart.leftRegion = dnx::RegionType::Mixer;
-  state.chart.rightRegion = dnx::RegionType::Pad;
-  state.chart.notes = {{dnx::NoteId{1}, dnx::NoteType::Tap, .75f, 2, 1},
-                       {dnx::NoteId{2}, dnx::NoteType::Tap, .8f, 2, 1},
-                       {dnx::NoteId{3}, dnx::NoteType::Tap, .925f, 2, 1}};
-  state.chart.notesLeft = {{dnx::NoteId{4}, dnx::NoteType::Chain, .79f, 2, 1}};
-  state.chart.notesRight = {{dnx::NoteId{5}, dnx::NoteType::Tap, .8f, 2, 1}};
+  inputChart.timeOffset = 0;
+  inputChart.barPerMin = 60;
+  inputChart.leftRegion = dnx::RegionType::Mixer;
+  inputChart.rightRegion = dnx::RegionType::Pad;
+  inputChart.notes = {{dnx::NoteId{1}, dnx::NoteType::Tap, .75f, 2, 1},
+                      {dnx::NoteId{2}, dnx::NoteType::Tap, .8f, 2, 1},
+                      {dnx::NoteId{3}, dnx::NoteType::Tap, .925f, 2, 1}};
+  inputChart.notesLeft = {{dnx::NoteId{4}, dnx::NoteType::Chain, .79f, 2, 1}};
+  inputChart.notesRight = {{dnx::NoteId{5}, dnx::NoteType::Tap, .8f, 2, 1}};
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.8);
-  state.playing = true;
+  state.session.setPlaying(true);
   manualTap.tfinger.x = .5f;
   manualRelease.tfinger.x = .5f;
   const auto now = SDL_GetTicksNS();
@@ -202,21 +202,22 @@ int testMain() {
          "manual input preserves both pending side Auto judgments");
 
   auto tapAt = [&](double bars) {
-    state.nowBars = bars;
+    SessionTestAccess::setBars(state.session, bars);
     manualTap.common.timestamp = SDL_GetTicksNS();
     manualRelease.common.timestamp = manualTap.common.timestamp;
     expect(SDL_PushEvent(&manualTap) && SDL_PushEvent(&manualRelease),
            "queue a repeated Tap");
     app.runFor(0);
   };
-  const float tapInterval = (state.windows.perfect + state.windows.good) / 2;
-  state.chart.notes = {
+  const float tapInterval =
+      (state.session.windows().perfect + state.session.windows().good) / 2;
+  inputChart.notes = {
       {dnx::NoteId{1}, dnx::NoteType::Tap, 1, 2, 1},
       {dnx::NoteId{2}, dnx::NoteType::Tap, 1 + tapInterval, 2, 1}};
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(1);
-  state.playing = true;
-  tapAt(1 + (state.windows.perfect + tapInterval) / 2);
+  state.session.setPlaying(true);
+  tapAt(1 + (state.session.windows().perfect + tapInterval) / 2);
   const auto orderedTaps = run.track(dnx::NoteSide::Center);
   expect(orderedTaps[0].result == dnx::Judgment::Good && !orderedTaps[1].result,
          "an older playable Tap takes priority over a closer Tap");
@@ -224,15 +225,16 @@ int testMain() {
   expect(orderedTaps[1].result == dnx::Judgment::Perfect,
          "a second press hits the next Tap after recovering the older one");
 
-  const float earlyMiss = (state.windows.good + state.windows.miss) / 2;
-  state.chart.notes = {
+  const float earlyMiss =
+      (state.session.windows().good + state.session.windows().miss) / 2;
+  inputChart.notes = {
       {dnx::NoteId{1}, dnx::NoteType::Tap, 1, 2, 1},
       {dnx::NoteId{2}, dnx::NoteType::Tap, 1 + earlyMiss, 2, 1},
       {dnx::NoteId{3}, dnx::NoteType::Tap, 1 + earlyMiss, 2.1f, 1},
       {dnx::NoteId{4}, dnx::NoteType::Tap, 1 + 2 * earlyMiss, 2, 1}};
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(1 - earlyMiss);
-  state.playing = true;
+  state.session.setPlaying(true);
   tapAt(1 - earlyMiss);
   const auto drift = run.track(dnx::NoteSide::Center);
   expect(drift[0].result == dnx::Judgment::Miss && drift[0].time < 1,
@@ -249,17 +251,17 @@ int testMain() {
          "the following group is still playable");
 
   state.settings.gameOptions.autoplay.mode = dnx::AutoMode::Off;
-  state.chart.notes.clear();
-  state.chart.leftRegion = dnx::RegionType::None;
-  state.chart.notesLeft.clear();
-  state.chart.notesRight = {
+  inputChart.notes.clear();
+  inputChart.leftRegion = dnx::RegionType::None;
+  inputChart.notesLeft.clear();
+  inputChart.notesRight = {
       {dnx::NoteId{8}, dnx::NoteType::Hold, 1, .5f, 4, dnx::NoteId{9}},
       {dnx::NoteId{9}, dnx::NoteType::Sub, 1, .5f, 4},
       {dnx::NoteId{6}, dnx::NoteType::Tap, 1, .5f, 4},
       {dnx::NoteId{7}, dnx::NoteType::Tap, 1, .5f, 4}};
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.99);
-  state.playing = true;
+  state.session.setPlaying(true);
   manualTap.tfinger.x = .9f;
   manualTap.tfinger.y = .5f;
   manualTap.common.timestamp = 0;
@@ -272,11 +274,11 @@ int testMain() {
          "a side Pad press can hit a Hold and two Taps with the same timing "
          "and hit area, including a zero-length Hold tail");
 
-  state.chart.notesRight[1].time = 2;
-  std::ranges::stable_sort(state.chart.notesRight, {}, &dnx::Note::time);
+  inputChart.notesRight[1].time = 2;
+  std::ranges::stable_sort(inputChart.notesRight, {}, &dnx::Note::time);
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.99);
-  state.playing = true;
+  state.session.setPlaying(true);
   manualTap.common.timestamp = 0;
   manualRelease.common.timestamp = 0;
   SDL_PushEvent(&manualTap);
@@ -307,13 +309,13 @@ int testMain() {
     expect(SDL_PushEvent(&down) && SDL_PushEvent(&up), "queue an overlap tap");
   };
   auto startOverlap = [&](float bottomTime, float padTime, double bars) {
-    state.chart.notes = {
+    inputChart.notes = {
         {dnx::NoteId{10}, NoteType::Tap, bottomTime, bottomPosition, .6f}};
-    state.chart.notesRight = {
+    inputChart.notesRight = {
         {dnx::NoteId{11}, NoteType::Tap, padTime, padPosition, .6f}};
     app.setStage(dnx::Stage::Gameplay);
     app.seekBars(bars);
-    state.playing = true;
+    state.session.setPlaying(true);
   };
   auto bottomResult = [&] { return run.track(NoteSide::Center)[0].result; };
   auto padResult = [&] { return run.track(NoteSide::Right)[0].result; };
@@ -331,13 +333,13 @@ int testMain() {
          "a late press also only hits the closer chart time");
 
   startOverlap(1, 1, .99);
-  state.chart.notesRight.push_back(
+  inputChart.notesRight.push_back(
       {dnx::NoteId{12}, NoteType::Hold, 1, padPosition, .6f, dnx::NoteId{13}});
-  state.chart.notesRight.push_back(
+  inputChart.notesRight.push_back(
       {dnx::NoteId{13}, NoteType::Sub, 2, padPosition, .6f});
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.99);
-  state.playing = true;
+  state.session.setPlaying(true);
   press(10, overlapY, SDL_GetTicksNS());
   app.runFor(0);
   expect(bottomResult() == Judgment::Perfect &&
@@ -371,13 +373,14 @@ int testMain() {
 
   // Sakura Fubuki MEGA right-hand three-Hold pattern. The same positions
   // recur two sixteenth-note steps later, inside the Default Miss window.
-  state.chart.leftRegion = state.chart.rightRegion = dnx::RegionType::None;
-  state.chart.notesRight.clear();
-  state.chart.barPerMin = 43.75;
-  state.windows = dnx::JudgeWindows::forLevel(dnx::LevelName::Hard)
-                      .scaledForTempo(state.chart.barPerMin);
+  inputChart.leftRegion = inputChart.rightRegion = dnx::RegionType::None;
+  inputChart.notesRight.clear();
+  inputChart.barPerMin = 43.75;
+  SessionTestAccess::prepared(state.session).windows =
+      dnx::JudgeWindows::forLevel(dnx::LevelName::Hard)
+          .scaledForTempo(inputChart.barPerMin);
   constexpr float nextChord = 1.125f;
-  state.chart.notes = {
+  inputChart.notes = {
       {dnx::NoteId{20}, NoteType::Hold, 1, 2.4f, 1, dnx::NoteId{23}},
       {dnx::NoteId{21}, NoteType::Hold, 1, 3.3f, 1.2f, dnx::NoteId{24}},
       {dnx::NoteId{22}, NoteType::Hold, 1, 4.4f, 1, dnx::NoteId{25}},
@@ -400,7 +403,7 @@ int testMain() {
   auto startHolds = [&] {
     app.setStage(dnx::Stage::Gameplay);
     app.seekBars(1);
-    state.playing = true;
+    state.session.setPlaying(true);
   };
   for (bool splitFrames : {false, true}) {
     startHolds();
@@ -422,7 +425,7 @@ int testMain() {
     expect(!holds[6].result,
            "the redundant third press leaves the later Hold pending");
 
-    state.nowBars = nextChord;
+    SessionTestAccess::setBars(state.session, nextChord);
     holdPress(22, 4.9f, SDL_GetTicksNS());
     app.runFor(0);
     expect(holds[6].result == Judgment::Perfect,
@@ -430,8 +433,8 @@ int testMain() {
   }
 
   // Remove the nearer overlapping group to keep this press unambiguous.
-  state.chart.notes.erase(state.chart.notes.begin(),
-                          state.chart.notes.begin() + 6);
+  inputChart.notes.erase(inputChart.notes.begin(),
+                         inputChart.notes.begin() + 6);
   startHolds();
   holdPress(22, 4.9f, SDL_GetTicksNS());
   app.runFor(0);
@@ -439,7 +442,7 @@ int testMain() {
          "an unambiguous press in the early Miss band still misses");
 
   // The narrow opening and ending streams repeat this exact pair.
-  state.chart.notes = {
+  inputChart.notes = {
       {dnx::NoteId{30}, NoteType::Hold, 1, .85f, .5f, dnx::NoteId{32}},
       {dnx::NoteId{31}, NoteType::Hold, 1.0625f, .15f, .5f, dnx::NoteId{33}},
       {dnx::NoteId{32}, NoteType::Sub, 1.0625f, .85f, .5f},
@@ -448,7 +451,8 @@ int testMain() {
   for (bool splitFrames : {false, true}) {
     startHolds();
     const auto now = SDL_GetTicksNS();
-    state.nowBars = 1 + .0625 - 48 * barsPerMillisecond;
+    SessionTestAccess::setBars(state.session,
+                               1 + .0625 - 48 * barsPerMillisecond);
     holdPress(20, 1.1f, now - 38 * SDL_NS_PER_MS);
     if (splitFrames) {
       app.runFor(0);
@@ -467,13 +471,14 @@ int testMain() {
   manualRelease = manualTap;
   manualRelease.type = SDL_EVENT_FINGER_UP;
   // A tap to hit an isolated Chain must stay in the Chain's group.
-  const float afterChain = 1 + (state.windows.good + state.windows.miss) / 2;
-  state.chart.notes = {{dnx::NoteId{40}, NoteType::Chain, 1, 2, 1},
-                       {dnx::NoteId{41}, NoteType::Tap, afterChain, 2, 1}};
+  const float afterChain =
+      1 + (state.session.windows().good + state.session.windows().miss) / 2;
+  inputChart.notes = {{dnx::NoteId{40}, NoteType::Chain, 1, 2, 1},
+                      {dnx::NoteId{41}, NoteType::Tap, afterChain, 2, 1}};
   for (bool slide : {false, true}) {
     app.setStage(dnx::Stage::Gameplay);
     app.seekBars(.995);
-    state.playing = true;
+    state.session.setPlaying(true);
     auto event =
         fingerEvent(SDL_EVENT_FINGER_DOWN, slide ? .2f : .5f, 940.f / 1080);
     event.tfinger.windowID = windowId(app);
@@ -503,11 +508,11 @@ int testMain() {
     const dnx::Note tap{dnx::NoteId{46}, NoteType::Tap, tapTime, tapPosition,
                         .5f};
     const bool chainFirst = chainTime < tapTime;
-    state.chart.notes =
+    inputChart.notes =
         chainFirst ? std::vector{chain, tap} : std::vector{tap, chain};
     app.setStage(dnx::Stage::Gameplay);
     app.seekBars(.99);
-    state.playing = true;
+    state.session.setPlaying(true);
     tapAt(pressTime);
     const auto results = run.track(NoteSide::Center);
     const auto &chainResult = results[chainFirst ? 0 : 1].result;
@@ -521,10 +526,11 @@ int testMain() {
   overlappingChainAndTap(closeTime, 1, 1 + 13 * barsPerMillisecond, 2.25f,
                          true);
   overlappingChainAndTap(1, closeTime, 1 + 5 * barsPerMillisecond, 2.7f, false);
-  const float goodOnly = 1 + (state.windows.perfect + state.windows.good) / 2;
+  const float goodOnly =
+      1 + (state.session.windows().perfect + state.session.windows().good) / 2;
   overlappingChainAndTap(1, goodOnly, 1, 2.25f, false);
 
-  state.chart.notes = {
+  inputChart.notes = {
       {dnx::NoteId{40}, NoteType::Chain, 1, 2, 1},
       {dnx::NoteId{41}, NoteType::Tap, 1, 2, 1},
       {dnx::NoteId{42}, NoteType::Hold, 1, 2, 1, dnx::NoteId{43}},
@@ -532,7 +538,7 @@ int testMain() {
       {dnx::NoteId{44}, NoteType::Tap, afterChain, 2, 1}};
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(.995);
-  state.playing = true;
+  state.session.setPlaying(true);
   tapAt(.995);
   const auto stackedHeads = run.track(NoteSide::Center);
   expect(stackedHeads[0].result == Judgment::Perfect &&

@@ -199,8 +199,8 @@ int main(int argc, char **argv) try {
   }
 
   if (!startup) {
-    const Stage stage = opt.stage.value_or(opt.song >= 0 ? Stage::Gameplay
-                                                        : Stage::SongSelect);
+    const Stage stage =
+        opt.stage.value_or(opt.song >= 0 ? Stage::Gameplay : Stage::SongSelect);
     if (opt.song >= 0 || stage == Stage::Gameplay) {
       const int song = opt.song >= 0 ? opt.song : 0;
       if (!app.loadChartAt(song, opt.chart)) {
@@ -218,8 +218,7 @@ int main(int argc, char **argv) try {
       if (opt.bars) {
         app.seekBars(*opt.bars);
       }
-      app.state().playing = true;
-      app.state().audio.play();
+      app.setPlayback(true);
     }
   }
 

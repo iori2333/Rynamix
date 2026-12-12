@@ -31,20 +31,19 @@ int testMain() {
   expect(app.loadChartAt(sampleSong(app), 0),
          "one gameplay lifecycle sample loads");
   app.setStage(dnx::Stage::Gameplay);
-  app.state().playing = true;
-  app.state().audio.play();
+  app.setPlayback(true);
   app.runFor(.08);
   notify(true);
-  const auto frozen = app.state().nowBars;
+  const auto frozen = app.state().session.nowBars();
   app.runFor(.12);
-  expect(!app.state().playing && !app.state().audio.isPlaying() &&
-             std::abs(app.state().nowBars - frozen) < .0001,
+  expect(!app.state().session.playing() && !app.state().audio.isPlaying() &&
+             std::abs(app.state().session.nowBars() - frozen) < .0001,
          "backgrounding freezes gameplay and music together");
   notify(false);
-  expect(!app.state().playing && !app.state().audio.isPlaying(),
+  expect(!app.state().session.playing() && !app.state().audio.isPlaying(),
          "foregrounding leaves gameplay paused for the player");
   click(app, 960, 72, true);
-  expect(app.state().playing && app.state().audio.isPlaying(),
+  expect(app.state().session.playing() && app.state().audio.isPlaying(),
          "HUD resumes gameplay after a platform pause");
   app.shutdown();
   std::println("preview and gameplay lifecycle integration checks passed");

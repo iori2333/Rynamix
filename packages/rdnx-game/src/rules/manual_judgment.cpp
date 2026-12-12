@@ -1,34 +1,31 @@
-#include "dnx/manual_judgment.h"
-#include "dnx/app_state.h"
-#include "dnx/field_renderer.h"
-#include "dnx/hit_sound.h"
+#include "dnx/game/manual_judgment.h"
 #include <algorithm>
 #include <cmath>
 #include <span>
 #include <utility>
 
-namespace dnx {
+namespace dnx::game {
 namespace {
 
 struct TouchSample {
-  PointerInput::Id id;
+  PointerFrame::Id id;
   Point point;
   bool began;
-  Uint64 timestamp;
+  std::uint64_t timestamp;
 };
 
-std::vector<TouchSample> frameTouches(const PointerInput &input,
-                                      Uint64 frameTime) {
+std::vector<TouchSample> frameTouches(const PointerFrame &input,
+                                      std::uint64_t frameTime) {
   std::vector<TouchSample> touches;
   touches.reserve(input.active().size() + input.events().size());
   for (const auto &event : input.events()) {
-    if ((event.phase == PointerInput::Phase::Down ||
-         event.phase == PointerInput::Phase::Move) &&
+    if ((event.phase == PointerFrame::Phase::Down ||
+         event.phase == PointerFrame::Phase::Move) &&
         canvas::contains(event.x, event.y)) {
       touches.push_back(
           {event.id,
            {event.x, event.y},
-           event.phase == PointerInput::Phase::Down,
+           event.phase == PointerFrame::Phase::Down,
            event.timestamp ? std::min(event.timestamp, frameTime) : frameTime});
     }
   }
@@ -75,11 +72,11 @@ std::optional<Judgment> mixerGrade(double delta, const JudgeWindows &windows) {
 } // namespace
 
 struct ManualJudgment::Frame {
-  AppState &st;
+  const JudgmentInput &st;
   JudgmentRun &judgments_;
-  FieldRenderer &field_;
+  MixerState &mixer_;
   std::vector<HoldState> &holds_;
-  std::array<std::optional<PointerInput::Id>, 2> &mixerPointers_;
+  std::vector<NoteType> &sounds;
   double sampleBars;
 
   void scoreNote(NoteSide side, std::size_t index, const Note &note,
@@ -89,7 +86,7 @@ struct ManualJudgment::Frame {
       return;
     }
     if (event->result != Judgment::Miss) {
-      st.audio.hitSound().play(event->type);
+      sounds.push_back(event->type);
     }
     if (event->type != NoteType::Hold || event->result == Judgment::Miss) {
       return;
@@ -109,7 +106,7 @@ struct ManualJudgment::Frame {
     }
     if (side == NoteSide::Center) {
       if (pianoHitRegion(touch.point.x, touch.point.y)) {
-        return pianoTouchRectX(touch.point.x, st.layout.pianoWidth());
+        return pianoTouchRectX(touch.point.x, st.pianoWidth);
       }
     } else if (touch.began && sideHitRegion(RegionType::Pad, side,
                                             touch.point.x, touch.point.y)) {
@@ -304,12 +301,12 @@ struct ManualJudgment::Frame {
   void updateMixerSlider(NoteSide side, std::span<const TouchSample> samples) {
     const bool left = side == NoteSide::Left;
     const auto slot = left ? 0 : 1;
-    auto &captured = mixerPointers_[slot];
+    auto &captured = mixer_.captured[slot];
     for (const auto &sample : samples) {
       if ((captured && sample.id == *captured) ||
           sideHitRegion(RegionType::Mixer, side, sample.point.x,
                         sample.point.y)) {
-        field_.setSliderY(side, sample.point.y);
+        mixer_.positions[slot] = clampMixerSliderY(sample.point.y);
         captured = sample.id;
       }
     }
@@ -321,7 +318,8 @@ struct ManualJudgment::Frame {
     }
     updateMixerSlider(side, samples);
     const auto notes = notesFor(st.chart, side);
-    const float rectX = mixerTouchRectX(field_.sliderY(side));
+    const float rectX =
+        mixerTouchRectX(mixer_.positions[side == NoteSide::Left ? 0 : 1]);
     const auto first = std::ranges::lower_bound(
         notes, sampleBars - st.windows.miss, {}, &Note::time);
     for (std::size_t index = first - notes.begin(); index < notes.size();
@@ -419,8 +417,9 @@ struct ManualJudgment::Frame {
     }
   }
 
-  void judgeSamples(std::span<const TouchSample> samples, Uint64 frameTime) {
-    const double barsPerSecond = st.chart.barPerMin / 60.0 * st.gameRate();
+  void judgeSamples(std::span<const TouchSample> samples,
+                    std::uint64_t frameTime) {
+    const double barsPerSecond = st.chart.barPerMin / 60.0 * st.rate;
     while (!samples.empty() && samples.front().timestamp < frameTime) {
       const auto time = samples.front().timestamp;
       const auto end =
@@ -429,7 +428,7 @@ struct ManualJudgment::Frame {
           });
       const auto count = static_cast<std::size_t>(end - samples.begin());
       sampleBars = st.nowBars - static_cast<double>(frameTime - time) /
-                                    SDL_NS_PER_SECOND * barsPerSecond;
+                                    1'000'000'000.0 * barsPerSecond;
       processSample(samples.first(count));
       samples = samples.subspan(count);
     }
@@ -437,17 +436,17 @@ struct ManualJudgment::Frame {
     processSample(samples);
   }
 
-  void releaseMixers(const PointerInput &input) {
-    for (auto &captured : mixerPointers_) {
+  void releaseMixers(const PointerFrame &input) {
+    for (auto &captured : mixer_.captured) {
       if (captured && std::ranges::find(input.active(), *captured,
-                                        &PointerInput::Pointer::id) ==
+                                        &PointerFrame::Pointer::id) ==
                           input.active().end()) {
         captured.reset();
       }
     }
   }
 
-  void sustainHolds(const PointerInput &input, double dt) {
+  void sustainHolds(const PointerFrame &input, double dt) {
     for (auto hold = holds_.begin(); hold != holds_.end();) {
       const auto notes = notesFor(st.chart, hold->side);
       const auto &tail = notes[hold->tailIndex];
@@ -460,7 +459,7 @@ struct ManualJudgment::Frame {
         const auto event = judgments_.judge(hold->side, hold->tailIndex,
                                             st.nowBars, Judgment::Perfect);
         if (event && event->result != Judgment::Miss) {
-          st.audio.hitSound().play(event->type);
+          sounds.push_back(event->type);
         }
         hold = holds_.erase(hold);
         continue;
@@ -476,8 +475,7 @@ struct ManualJudgment::Frame {
             if (hold->side == NoteSide::Center) {
               return pianoHitRegion(point.x, point.y) &&
                      touchRectOverlapsNote(
-                         head, pianoTouchRectX(point.x, st.layout.pianoWidth()),
-                         .6f);
+                         head, pianoTouchRectX(point.x, st.pianoWidth), .6f);
             }
             return sideHitRegion(RegionType::Pad, hold->side, point.x,
                                  point.y) &&
@@ -513,26 +511,24 @@ struct ManualJudgment::Frame {
       const auto event =
           judgments_.judge(hold->side, hold->tailIndex, st.nowBars, grade);
       if (event && event->result != Judgment::Miss) {
-        st.audio.hitSound().play(event->type);
+        sounds.push_back(event->type);
       }
       hold = holds_.erase(hold);
     }
   }
 };
 
-void ManualJudgment::reset() {
-  holds_.clear();
-  mixerPointers_.fill(std::nullopt);
-}
+void ManualJudgment::reset() { holds_.clear(); }
 
-void ManualJudgment::process(AppState &st, JudgmentRun &judgments,
-                             FieldRenderer &field, const PointerInput &input,
-                             double dt, Uint64 frameTime) {
-  Frame frame{st, judgments, field, holds_, mixerPointers_, st.nowBars};
+void ManualJudgment::process(const JudgmentInput &st, JudgmentRun &judgments,
+                             MixerState &mixer, const PointerFrame &input,
+                             double dt, std::uint64_t frameTime,
+                             std::vector<NoteType> &sounds) {
+  Frame frame{st, judgments, mixer, holds_, sounds, st.nowBars};
   const auto touches = frameTouches(input, frameTime);
   frame.judgeSamples(touches, frameTime);
   frame.releaseMixers(input);
   frame.sustainHolds(input, dt);
 }
 
-} // namespace dnx
+} // namespace dnx::game

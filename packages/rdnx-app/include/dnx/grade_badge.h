@@ -19,6 +19,6 @@ private:
   float referenceSize_ = 1, glowScale_ = 1;
   Point glowOffset_{};
   bool prewarm_ = false;
-  SDL_BlendMode blend_ = SDL_BLENDMODE_BLEND;
+  render::BlendMode blend_ = render::BlendMode::Alpha;
 };
 } // namespace dnx

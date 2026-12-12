@@ -5,6 +5,7 @@
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
 #include "dnx/ui_widgets.h"
+#include "session_access.h"
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -244,11 +245,12 @@ int testMain() {
            "earned rank titles reuse the ordinary decoration catalog");
   }
 
-  expect(app.loadSelectedChart() && app.state().chart.mapId == "replay-map",
+  expect(app.loadSelectedChart() &&
+             app.state().session.chart().mapId == "replay-map",
          "select the replay fixture");
   app.setStage(dnx::Stage::Gameplay);
-  app.state().playing = true;
-  app.state().nowBars = .24;
+  app.state().session.setPlaying(true);
+  SessionTestAccess::setBars(app.state().session, .24);
   const auto now = SDL_GetTicksNS();
   touch(app, SDL_EVENT_FINGER_DOWN, 2, .84f, .53f, now);
   app.runFor(0);
@@ -256,14 +258,14 @@ int testMain() {
              app.judgments().track(NoteSide::Right)[0].result ==
                  Judgment::Perfect,
          "the closer Pad receives the first overlap press");
-  app.state().nowBars = .345;
+  SessionTestAccess::setBars(app.state().session, .345);
   const auto bottomTime = SDL_GetTicksNS();
   touch(app, SDL_EVENT_FINGER_DOWN, 1, .84f, .85f, bottomTime);
   touch(app, SDL_EVENT_FINGER_UP, 1, .84f, .85f, bottomTime);
   app.runFor(0);
-  app.state().nowBars = .56;
+  SessionTestAccess::setBars(app.state().session, .56);
   app.runFor(0);
-  expect(app.judgments().score().perfect == 3 && !app.state().playing,
+  expect(app.judgments().score().perfect == 3 && !app.state().session.playing(),
          "manual input settles both lanes and the held tail");
   // Persistence owns the settled result, not the banner's display duration.
   // Playback below still exercises natural completion through the real loop.
@@ -309,7 +311,8 @@ int testMain() {
       "recorded input plays through to results");
   expect(app.stage() == dnx::Stage::Results && app.state().replay &&
              app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
-             std::abs(app.state().windows.perfectSec(60) - .040f) < 1e-5f &&
+             std::abs(app.state().session.windows().perfectSec(60) - .040f) <
+                 1e-5f &&
              app.judgments().track(NoteSide::Center)[0].result ==
                  Judgment::Good &&
              app.judgments().score().value() < records.front().result.score,
@@ -342,12 +345,14 @@ int testMain() {
   app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
   app.state().settings.gameOptions.bleed = true;
   expect(app.loadSelectedChart(), "reload the failed-run fixture");
-  app.state().chart.notes.resize(22, app.state().chart.notes.front());
+  SessionTestAccess::chart(app.state().session)
+      .notes.resize(
+          22, SessionTestAccess::chart(app.state().session).notes.front());
   app.setStage(dnx::Stage::Gameplay);
   app.state().audio.load(test::cue);
   app.state().audio.seek(.54);
   app.state().audio.play();
-  app.state().playing = true;
+  app.state().session.setPlaying(true);
   app.runFor(.3);
   expect(app.stage() == dnx::Stage::Gameplay && app.judgments().failed() &&
              app.state().audio.isPlaying() && app.state().audio.isFading(),

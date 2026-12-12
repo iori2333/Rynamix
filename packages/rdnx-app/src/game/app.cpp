@@ -225,23 +225,22 @@ bool App::loadChartAt(int songIndex, int chartIndex,
   auto chart = parseChart(bytes);
   chart.difficulty = ref.difficulty;
   const auto &options = state_.gameOptions();
-  const auto windows =
-      prepareChart(chart, {options.mirror, options.narrow, options.judgeMode});
+  auto prepared = prepareChart(
+      std::move(chart), {options.mirror, options.narrow, options.judgeMode});
   if (state_.replay) {
     if (replayChart.sha256.empty()) {
       replayChart.sha256 = replayChartHash(bytes);
     }
     if (state_.replay->chart != replayChart ||
-        replayChartSignature(chart) != state_.replay->chartSignature) {
+        replayChartSignature(prepared.chart) != state_.replay->chartSignature) {
       return false;
     }
   }
-  state_.chart = std::move(chart);
-  state_.chart.mapId = ref.mapId;
-  state_.chart.songName = song.name;
-  state_.chart.level = ref.level;
-  state_.chart.bpm = ref.media.bpm;
-  state_.windows = windows;
+  prepared.chart.mapId = ref.mapId;
+  prepared.chart.songName = song.name;
+  prepared.chart.level = ref.level;
+  prepared.chart.bpm = ref.media.bpm;
+  state_.session = game::Session(std::move(prepared));
   state_.replayChart = std::move(replayChart);
   // Hash the exact chart that was played if this run produces a saved replay.
   chartBytes_ = std::move(bytes);
@@ -305,29 +304,27 @@ void App::closeDecorations() {
     requestStage(Stage::SongSelect);
   }
 }
-void App::togglePlayback() {
-  if (gameplayLeadIn_ > 0) {
+void App::setPlayback(bool playing) {
+  if (state_.session.preparing() || state_.session.ending().active())
     return;
-  }
-  state_.playing = !state_.playing;
-  if (state_.playing) {
+  state_.session.setPlaying(playing);
+  if (playing)
     state_.audio.play();
-  } else {
+  else
     state_.audio.pause();
-  }
 }
+void App::togglePlayback() { setPlayback(!state_.session.playing()); }
 void App::restartPlayback() {
-  gameplayLeadIn_ = 0;
+  input_.reset();
   gameplay_->restart(state_);
-  state_.playing = true;
-  state_.audio.play();
+  setPlayback(true);
 }
 void App::startSelected() { requestStage(Stage::Gameplay, Entry::Selection); }
 std::filesystem::path App::replayDatabase() const {
   return settingsPath_.parent_path() / "replays.sqlite3";
 }
-std::optional<Replay> App::takeRecordedReplay() {
-  auto replay = gameplay_->takeReplay();
+std::optional<Replay> App::takeRecordedReplay(game::RunResult &result) {
+  auto replay = gameplay_->takeReplay(result);
   if (replay) {
     if (state_.replayChart.sha256.empty()) {
       state_.replayChart.sha256 = replayChartHash(chartBytes_);
@@ -374,20 +371,20 @@ void App::commitTutorial() {
   tutorialPlaybackRate_ = state_.playbackRate;
   state_.playbackRate = 1;
   state_.audio.setRate(1);
-  state_.chart = std::move(tutorial.chart);
+  const auto windows = JudgeWindows::forLevel(LevelName::Basic)
+                           .scaledForTempo(tutorial.chart.barPerMin);
+  state_.session = game::Session({std::move(tutorial.chart), windows});
   state_.chartLoaded = true;
   chartBytes_.clear();
   chartAudio_.clear();
   state_.replayChart = {};
   state_.tutorial = std::move(tutorial.hints);
-  state_.windows = JudgeWindows::forLevel(LevelName::Basic)
-                       .scaledForTempo(state_.chart.barPerMin);
 }
 void App::leaveTutorial() {
   state_.tutorial.reset();
-  state_.playing = false;
+  state_.session.setPlaying(false);
   state_.chartLoaded = false;
-  state_.chart = {};
+  state_.session = {};
   state_.playbackRate = tutorialPlaybackRate_;
   state_.audio.stop();
   select_->restoreSelection(state_);
@@ -454,7 +451,7 @@ void App::requestStage(Stage target, Entry entry) {
   // A finishing chart already owns its fade, even if the audio thread
   // is still playing the last buffer when the scene transition starts.
   if (!profile.keepBackground && state_.audio.isPlaying() &&
-      !(stage_ == Stage::Gameplay && gameplay_->finishing())) {
+      !(stage_ == Stage::Gameplay && state_.session.ending().active())) {
     state_.audio.fadeOut(profile.fadeOut);
   }
 }
@@ -511,8 +508,7 @@ void App::commitStage() {
     applyStage(pendingStage_);
   }
   if (stage_ == Stage::Gameplay) {
-    state_.playing = false;
-    gameplayLeadIn_ = GameplayStage::leadInDuration;
+    state_.session.beginLeadIn();
   }
 #ifdef SDL_PLATFORM_OPENHARMONY
   reportForegroundGameScene(stage_);
@@ -524,7 +520,7 @@ void App::setStage(Stage target) {
   presentation_.resetBackgroundTransition();
   applyStage(target);
 }
-const JudgmentRun &App::judgments() const { return gameplay_->judgments(); }
+const JudgmentRun &App::judgments() const { return state_.session.judgments(); }
 void App::applyStage(Stage target) {
   touchUi().cancel();
   const Stage previous = stage_;
@@ -534,7 +530,8 @@ void App::applyStage(Stage target) {
   if (stage_ == Stage::Decorations && target != Stage::Decorations) {
     decorations_->leave();
   }
-  gameplayLeadIn_ = 0;
+  input_.reset();
+  state_.session.cancelLeadIn();
   const bool leavingTutorial = state_.tutorial && target != Stage::Gameplay;
   if (leavingTutorial) {
     if (target == Stage::Results) {
@@ -552,7 +549,7 @@ void App::applyStage(Stage target) {
   }
   if (stage_ == Stage::SongSelect) {
     state_.replay.reset();
-    state_.playing = false;
+    state_.session.setPlaying(false);
     const bool returningFromMenu =
         previous == Stage::Settings || previous == Stage::Decorations;
     if (!leavingTutorial && !returningFromMenu) {
@@ -569,7 +566,7 @@ void App::applyStage(Stage target) {
     state_.replay.reset();
     rankRecording_.clear();
     replayingRank_ = false;
-    state_.playing = false;
+    state_.session.setPlaying(false);
     rankPreview_ = {};
     playRankPreview();
   } else if (stage_ == Stage::Results) {
@@ -578,16 +575,19 @@ void App::applyStage(Stage target) {
                           rankScores_, rankFailed_);
       return;
     }
-    if (auto replay = takeRecordedReplay()) {
-      try {
-        saveReplays(replayDatabase(), std::span(&*replay, 1));
-      } catch (const std::exception &error) {
-        dnx::println(stderr, "save replay: {}", error.what());
-        state_.replayError = TextId::ReplaySaveError;
+    auto result = state_.session.takeResult();
+    if (result) {
+      if (auto replay = takeRecordedReplay(*result)) {
+        try {
+          saveReplays(replayDatabase(), std::span(&*replay, 1));
+        } catch (const std::exception &error) {
+          dnx::println(stderr, "save replay: {}", error.what());
+          state_.replayError = TextId::ReplaySaveError;
+        }
       }
     }
-    results_->enter(state_, gameplay_->judgments().score(),
-                    gameplay_->judgments().failed());
+    results_->enter(state_, result ? result->score : judgments().score(),
+                    result ? result->failed : judgments().failed());
   } else if (stage_ == Stage::Gameplay) {
     gameplay_->enter(state_);
   }
@@ -628,27 +628,26 @@ void App::step(double dt) {
   if (stage_ == Stage::SongSelect) {
     select_->update(state_, dt);
   } else if (stage_ == Stage::Gameplay) {
-    if (gameplayLeadIn_ > 0) {
-      if (!wasTransitioning) {
-        gameplayLeadIn_ = std::max(0.0, gameplayLeadIn_ - dt);
-        if (gameplayLeadIn_ == 0) {
-          input_.reset();
-          state_.playing = true;
-          state_.audio.play();
-        }
+    if (state_.session.preparing()) {
+      if (!wasTransitioning && state_.session.advanceLeadIn(dt)) {
+        input_.reset();
+        state_.audio.play();
       }
       return;
     }
     if (gameplay_->update(state_, input_, !transition_.active(), dt) &&
         !transition_.active()) {
       if (state_.rankOptions) {
-        rankScores_.push_back(judgments().score());
-        rankFailed_ = judgments().failed();
-        if (auto replay = takeRecordedReplay()) {
+        auto result = state_.session.takeResult();
+        if (!result)
+          return;
+        rankScores_.push_back(result->score);
+        rankFailed_ = result->failed;
+        if (auto replay = takeRecordedReplay(*result)) {
           rankRecording_.push_back(std::move(*replay));
         }
         if (!rankFailed_ && rankStage_ + 1 < rankStages_.size()) {
-          state_.rankHealth = judgments().health().current;
+          state_.rankHealth = result->health;
           ++rankStage_;
           requestStage(Stage::Gameplay, Entry::Rank);
         } else {
@@ -701,7 +700,7 @@ void App::drawFrame() {
   ResourceId cover;
   ResourceId bga;
   float decorationRate = 1;
-  const bool preparingGameplay = gameplayLeadIn_ > 0;
+  const bool preparingGameplay = state_.session.preparing();
   if ((stage_ == Stage::RankSelect ||
        (stage_ == Stage::Results && state_.rankOptions)) &&
       selectedRank_ < state_.library.ranks.size()) {
@@ -741,10 +740,11 @@ void App::drawFrame() {
   }
   std::optional<double> backgroundTime = 0;
   if (!bga.empty() && !preparingGameplay) {
-    if (gameplay_->finishing()) {
+    if (state_.session.ending().active()) {
       backgroundTime.reset();
     } else {
-      backgroundTime = audioSeconds(state_.nowBars, state_.chart);
+      backgroundTime =
+          audioSeconds(state_.session.nowBars(), state_.session.chart());
     }
   }
   const bool backgroundReady = presentation_.background(
@@ -769,7 +769,7 @@ void App::drawFrame() {
     select_->drawDecoration(state_, decorationRate);
     playSelected = select_->draw(*this);
   } else if (stage_ == Stage::Gameplay) {
-    gameAction = gameplay_->draw(state_, gameplayLeadIn_);
+    gameAction = gameplay_->draw(state_);
   } else if (stage_ == Stage::RankSelect) {
     drawRankSelect();
   } else if (stage_ == Stage::Results) {
@@ -856,9 +856,9 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
     decorations_->stopMotion();
     resumeAudio_ =
         (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
-        (stage_ != Stage::Gameplay || gameplay_->finishing());
-    if (stage_ == Stage::Gameplay && !gameplay_->finishing()) {
-      state_.playing = false;
+        (stage_ != Stage::Gameplay || state_.session.ending().active());
+    if (stage_ == Stage::Gameplay && !state_.session.ending().active()) {
+      state_.session.setPlaying(false);
     }
     state_.audio.pause();
     suspended_ = true;
@@ -884,8 +884,8 @@ void App::runLoop(std::optional<double> seconds) {
   std::uint64_t frames = 0;
   if (seconds) {
     dnx::println(stderr, "run: mode={} playing={} audioLoaded={}",
-                 frameModeName(state_.settings.frameMode), state_.playing,
-                 state_.audio.isLoaded());
+                 frameModeName(state_.settings.frameMode),
+                 state_.session.playing(), state_.audio.isLoaded());
   }
   while (!quit_) {
     processEvents();
@@ -901,13 +901,13 @@ void App::runLoop(std::optional<double> seconds) {
     const double elapsed =
         static_cast<double>(SDL_GetTicksNS() - start) / 1000000000.0;
     if (seconds && elapsed >= nextReport) {
-      const auto &score = gameplay_->judgments().score();
+      const auto &score = state_.session.judgments().score();
       dnx::println(stderr,
                    "run t={:.1f}s audioPos={:.3f}s playing={} bar={:.3f} "
                    "fps={:.1f} P={} G={} M={}",
                    elapsed, state_.audio.position(), state_.audio.isPlaying(),
-                   state_.nowBars, framePacer_.fps(), score.perfect, score.good,
-                   score.miss);
+                   state_.session.nowBars(), framePacer_.fps(), score.perfect,
+                   score.good, score.miss);
       nextReport += .5;
     }
     if (seconds && elapsed >= *seconds) {

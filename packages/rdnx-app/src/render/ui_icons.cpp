@@ -1,4 +1,5 @@
 #include "dnx/render.h"
+#include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
 #include "dnx/ui_widgets.h"
 #include <SDL3_image/SDL_image.h>
@@ -11,12 +12,12 @@
 namespace dnx::ui {
 namespace {
 constexpr std::array<std::string_view, static_cast<std::size_t>(Icon::Count)>
-    iconFiles{
-        "settings.svg", "close.svg",      "back.svg",       "forward.svg",
-        "retry.svg",    "replay.svg",     "play.svg",       "pause.svg",
-        "sort.svg",     "narrow.svg",     "mirror.svg",     "character.svg",
-        "bleed.svg",    "accel.svg",      "auto.svg",       "background.svg",
-        "chevron-up.svg", "chevron-down.svg"};
+    iconFiles{"settings.svg",   "close.svg",      "back.svg",
+              "forward.svg",    "retry.svg",      "replay.svg",
+              "play.svg",       "pause.svg",      "sort.svg",
+              "narrow.svg",     "mirror.svg",     "character.svg",
+              "bleed.svg",      "accel.svg",      "auto.svg",
+              "background.svg", "chevron-up.svg", "chevron-down.svg"};
 
 struct IconCache {
   Renderer &renderer;
@@ -83,7 +84,8 @@ void icon(ImDrawList &draw, Icon type, ImVec2 center, float radius,
   const auto scale = radius / std::max(texture.w, texture.h);
   const auto x = texture.w * scale;
   const auto y = texture.h * scale;
-  draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(texture.tex)},
+  draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(
+                    render::sdl3::texture(texture))},
                 {center.x - x, center.y - y}, {center.x + x, center.y + y},
                 {0, 0}, {1, 1}, color);
 }

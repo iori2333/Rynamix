@@ -1,5 +1,6 @@
 #include "dnx/app.h"
 #include "dnx/print.h"
+#include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
 #include "dnx/stage_songselect.h"
 #include "dnx/ui_text.h"
@@ -75,7 +76,8 @@ void App::startRank(bool replay) {
     stages.push_back(*stage);
   }
   if (replay && (!rankBest_ || rankBest_->stages.size() != stages.size())) {
-    dnx::println(stderr, "rank replay does not match the stages: {}", rankKey());
+    dnx::println(stderr, "rank replay does not match the stages: {}",
+                 rankKey());
     return;
   }
   replayingRank_ = replay;
@@ -161,7 +163,8 @@ void App::drawRankSelect() {
     draw.PushClipRect(pos, end, true);
     if (!rank.cover.empty() && resources().exists(rank.cover)) {
       const auto texture = state_.render.loadImage(rank.cover);
-      draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(texture.tex)},
+      draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(
+                        render::sdl3::texture(texture))},
                     {pos.x + ui::unit(12), pos.y + ui::unit(13.5f)},
                     {pos.x + ui::unit(144), pos.y + ui::unit(88.5f)});
     }

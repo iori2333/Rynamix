@@ -1,5 +1,5 @@
 #include "dnx/decoration_animation.h"
-#include "dnx/animation.h"
+#include "dnx/animation_reader.h"
 #include "dnx/json.h"
 #include <algorithm>
 #include <cmath>
@@ -17,7 +17,7 @@ struct SpriteClip {
   AnimationClip timeline;
   static SpriteClip still(ResourceId image) {
     return {{std::move(image)},
-            AnimationClip::read({{"duration", 1}, {"tracks", {{"frame", 0}}}})};
+            readAnimationClip({{"duration", 1}, {"tracks", {{"frame", 0}}}})};
   }
 };
 
@@ -103,7 +103,7 @@ SpriteClip readSprites(const Json &data, const ResourceId &directory) {
   for (const auto &image : data.at("images"))
     result.images.push_back(
         decorationImage(directory, image.get<std::string>()));
-  result.timeline = AnimationClip::read(data);
+  result.timeline = readAnimationClip(data);
   result.timeline.track("frame").validateFrames(result.images.size());
   return result;
 }

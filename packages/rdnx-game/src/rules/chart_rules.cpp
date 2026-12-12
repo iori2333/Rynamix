@@ -12,7 +12,7 @@ void applyNarrow(Chart &chart, NarrowMode mode) {
   }
 }
 
-JudgeWindows prepareChart(Chart &chart, ChartRules rules) {
+PreparedChart prepareChart(Chart chart, ChartRules rules) {
   if (rules.mirror) {
     for (auto &note : chart.notes) {
       note.position = 5.f - note.position - note.width;
@@ -22,7 +22,8 @@ JudgeWindows prepareChart(Chart &chart, ChartRules rules) {
   }
   applyNarrow(chart, rules.narrow);
 
-  return JudgeWindows::forDifficulty(chart.difficulty)
-      .scaledForTempo(chart.barPerMin, rules.judgeMode);
+  const auto windows = JudgeWindows::forDifficulty(chart.difficulty)
+                           .scaledForTempo(chart.barPerMin, rules.judgeMode);
+  return {std::move(chart), windows};
 }
 } // namespace dnx

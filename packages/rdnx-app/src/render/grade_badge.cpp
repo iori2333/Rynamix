@@ -56,15 +56,13 @@ void GradeBadge::draw(Renderer &renderer, Point center, float size,
     const auto first = std::max<std::int64_t>(
         0, static_cast<std::int64_t>(
                std::floor((time - glow_.maxLife) * glow_.emission)));
-    SDL_SetTextureBlendMode(glow_.texture->tex, blend_);
     for (auto i = first; i <= last; ++i) {
       glow_.draw(
           renderer,
           static_cast<float>(time - static_cast<double>(i) / glow_.emission),
           static_cast<unsigned>(i + 17), emitter, {glowScale, glowScale},
-          glowScale);
+          glowScale, blend_);
     }
-    SDL_SetTextureBlendMode(glow_.texture->tex, SDL_BLENDMODE_BLEND);
   }
   renderer.drawTexture(*image_, center.x - size / 2, center.y - size / 2, size,
                        size);

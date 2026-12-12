@@ -1,6 +1,7 @@
 #include "dnx/stage_decorations.h"
 #include "dnx/app.h"
 #include "dnx/print.h"
+#include "dnx/render/sdl3.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <cfloat>
@@ -22,7 +23,8 @@ void picture(ImDrawList &draw, const Texture &texture, ImVec2 anchor,
              float scale, float alignY, ImU32 tint = primary) {
   const float x = anchor.x - texture.w * scale / 2;
   const float y = anchor.y - texture.h * scale * alignY;
-  draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(texture.tex)},
+  draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(
+                    render::sdl3::texture(texture))},
                 {x, y}, {x + texture.w * scale, y + texture.h * scale}, {0, 0},
                 {1, 1}, tint);
 }

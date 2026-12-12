@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/animation.h"
+#include "dnx/game/animation.h"
 #include "dnx/render.h"
 #include <array>
 #include <nlohmann/json.hpp>
@@ -33,7 +33,8 @@ struct ParticleProfile {
   float emissionRate(float width) const;
   void readTransform(const nlohmann::json &data);
   void draw(Renderer &renderer, float age, unsigned seed, Point root,
-            Point rootScale, float sizeScale = 1) const;
+            Point rootScale, float sizeScale = 1,
+            render::BlendMode blend = render::BlendMode::Add) const;
 
 private:
   float scaledAmount(float amount, float width) const;

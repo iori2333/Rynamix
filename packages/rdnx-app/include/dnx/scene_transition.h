@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/animation.h"
+#include "dnx/game/animation.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>

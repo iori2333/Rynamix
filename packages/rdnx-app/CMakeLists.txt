@@ -3,7 +3,7 @@ find_package(Threads REQUIRED)
 add_library(rdnx-app STATIC
   src/audio/audio.cpp
   src/audio/hit_sound.cpp
-  src/data/animation.cpp
+  src/data/animation_reader.cpp
   src/data/chart.cpp
   src/data/chart_modifiers.cpp
   src/data/decoration.cpp
@@ -26,7 +26,6 @@ add_library(rdnx-app STATIC
   src/game/touch_ui.cpp
   src/game/song_order.cpp
   src/game/stage_decorations.cpp
-  src/game/manual_judgment.cpp
   src/game/stage_gameplay.cpp
   src/game/stage_results.cpp
   src/game/stage_settings.cpp
@@ -54,10 +53,11 @@ target_include_directories(rdnx-app PUBLIC include)
 target_link_libraries(rdnx-app PUBLIC
   Threads::Threads
   rdnx-game
+  rdnx-render
   rdnx-platform
   nlohmann_json::nlohmann_json
   SDL3_mixer::SDL3_mixer
   imgui
 )
-target_link_libraries(rdnx-app PRIVATE rdnx_sqlite rdnx_picosha2 SDL3_image::SDL3_image)
+target_link_libraries(rdnx-app PRIVATE rdnx-render-sdl3 rdnx_sqlite rdnx_picosha2 SDL3_image::SDL3_image)
 rdnx_target_defaults(rdnx-app)

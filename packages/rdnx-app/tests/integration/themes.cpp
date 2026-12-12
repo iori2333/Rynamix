@@ -11,6 +11,7 @@
 #include "dnx/tests/fixtures.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
+#include "session_access.h"
 #include <algorithm>
 #include <imgui.h>
 #include <imgui_impl_sdlrenderer3.h>
@@ -89,14 +90,16 @@ void checkField(dnx::AppState &state) {
          "precomposed strip preserves asymmetric end caps");
 
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  field.drawSliders(state.render, layout, chart, SliderLayer::Frame);
+  field.drawSliders(state.render, layout, chart, SliderLayer::Frame,
+                    {canvas::centerY, canvas::centerY});
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   expect(samplePixel(image, x - 22, 540) == 0xff0000 &&
              samplePixel(image, canvas::mirrorX(x) + 22, 540) == 0xff0000 &&
              samplePixel(image, x + 22, 540) == 0xff &&
              samplePixel(image, canvas::mirrorX(x) - 22, 540) == 0xff,
          "slider frame uses its full canvas and mirrors on the left");
-  field.drawSliders(state.render, layout, chart, SliderLayer::Body);
+  field.drawSliders(state.render, layout, chart, SliderLayer::Body,
+                    {canvas::centerY, canvas::centerY});
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   expect(samplePixel(image, x - 35, 540) == 0xff00 &&
              samplePixel(image, canvas::mirrorX(x), 540) == 0xff00,
@@ -149,12 +152,14 @@ void checkField(dnx::AppState &state) {
 void checkProgress(dnx::AppState &state) {
   using namespace dnx;
   GameplayHud hud;
-  const auto saved = state.nowBars;
-  const double length = state.audio.isLoaded()
-                            ? chartBars(state.audio.duration(), state.chart)
-                            : state.chart.lastNoteTime();
+  const auto saved = state.session.nowBars();
+  const double length =
+      state.audio.isLoaded()
+          ? chartBars(state.audio.duration(),
+                      SessionTestAccess::chart(state.session))
+          : SessionTestAccess::chart(state.session).lastNoteTime();
   const auto draw = [&](double fraction) {
-    state.nowBars = fraction * length;
+    SessionTestAccess::setBars(state.session, fraction * length);
     state.render.beginFrame(Color::rgb(0, 0, 0));
     ImGui::NewFrame();
     hud.draw(state, Score{}, Health{}, 0, false);
@@ -193,7 +198,7 @@ void checkProgress(dnx::AppState &state) {
            "the default progress glow meets the core");
   expect(samplePixel(fallback, 840, 2) == samplePixel(original, 840, 2),
          "mismatched glow heights revert both progress layers");
-  state.nowBars = saved;
+  SessionTestAccess::setBars(state.session, saved);
 }
 
 void checkTextStyles(dnx::AppState &state) {
@@ -228,11 +233,12 @@ void checkHudColors(dnx::AppState &state) {
              invalid.score.r == 171 && invalid.score.a == 0 &&
              invalid.combo.a == 255,
          "bad and missing HUD colors fall back independently");
-  const auto savedTitle = state.chart.songName;
+  const auto savedTitle = SessionTestAccess::chart(state.session).songName;
   const auto savedBleed = state.settings.gameOptions.bleed;
   const auto savedTutorial = state.tutorial;
   state.settings.gameOptions.bleed = true;
-  state.chart.songName = std::string(90, 'W') + " 長い曲名";
+  SessionTestAccess::chart(state.session).songName =
+      std::string(90, 'W') + " 長い曲名";
   GameplayHud hud;
   const auto draw = [&](const char *id, bool tutorial) {
     if (tutorial)
@@ -277,7 +283,7 @@ void checkHudColors(dnx::AppState &state) {
          "fixed pause fade multiplies the icon and overlay alpha");
   expect(has(draw("archive", true), IM_COL32(65, 66, 67, 255)),
          "tutorial hint uses the subtitle color");
-  state.chart.songName = savedTitle;
+  SessionTestAccess::chart(state.session).songName = savedTitle;
   state.settings.gameOptions.bleed = savedBleed;
   state.tutorial = savedTutorial;
 }
@@ -511,43 +517,37 @@ void checkNoteSizing(dnx::AppState &state) {
     near(greenAt(NoteType::Tap, -.125f), 191, 3, "exit cannot loop");
   }
   // A fractional presentation scale exposes seams hidden at the logical size.
-  auto *device = state.render.handle();
-  Texture target;
-  target.tex = SDL_CreateTexture(device, SDL_PIXELFORMAT_RGBA8888,
-                                 SDL_TEXTUREACCESS_TARGET, 1366, 768);
-  auto *previous = SDL_GetRenderTarget(device);
-  expect(target.valid() && SDL_SetRenderTarget(device, target.tex) &&
-             SDL_SetRenderLogicalPresentation(
-                 device, canvas::width, canvas::height,
-                 SDL_LOGICAL_PRESENTATION_LETTERBOX),
-         "prepare fractional-scale note target");
-  for (auto lane : noteSides) {
-    side = lane;
-    const bool center = side == NoteSide::Center;
-    const auto path = state.layout.movement(side, {2});
-    const float distance = (center ? path.end.y - path.start.y
-                                   : std::abs(path.end.x - path.start.x)) /
-                           2;
-    for (const float width : {.38f, 1.033f}) {
-      const float half = width * (center ? 150 : 72);
-      for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
-        const bool hold = type == NoteType::Hold;
-        draw(type, width, hold, true, false, .25f);
-        for (float x = -half + 4; x < half - 4; x += .5f) {
-          expect(sample(x) != 0, "fractional-scale strip join");
-          if (hold)
-            expect(sample(x, distance) != 0, "fractional-scale Hold tail");
-        }
-        if (hold && half > 60) {
-          for (float y = 2; y < distance - 2; y += .5f)
-            expect((sample(-half + 5, y) & red) &&
-                       (sample(half - 5, y) & blue) && sample(0, y),
-                   "continuous Hold rails, accent and tiled fill");
+  {
+    auto &device = state.render.device();
+    const auto target = device.createTarget({1366, 768});
+    render::Device::Target scope(device, target);
+    for (auto lane : noteSides) {
+      side = lane;
+      const bool center = side == NoteSide::Center;
+      const auto path = state.layout.movement(side, {2});
+      const float distance = (center ? path.end.y - path.start.y
+                                     : std::abs(path.end.x - path.start.x)) /
+                             2;
+      for (const float width : {.38f, 1.033f}) {
+        const float half = width * (center ? 150 : 72);
+        for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
+          const bool hold = type == NoteType::Hold;
+          draw(type, width, hold, true, false, .25f);
+          for (float x = -half + 4; x < half - 4; x += .5f) {
+            expect(sample(x) != 0, "fractional-scale strip join");
+            if (hold)
+              expect(sample(x, distance) != 0, "fractional-scale Hold tail");
+          }
+          if (hold && half > 60) {
+            for (float y = 2; y < distance - 2; y += .5f)
+              expect((sample(-half + 5, y) & red) &&
+                         (sample(half - 5, y) & blue) && sample(0, y),
+                     "continuous Hold rails, accent and tiled fill");
+          }
         }
       }
     }
   }
-  expect(SDL_SetRenderTarget(device, previous), "restore gameplay target");
 
   side = NoteSide::Center;
   const auto loadMiss = [&](const char *file) {
@@ -652,11 +652,12 @@ int testMain() {
   checkFlashes(state);
   checkGradeStyles(state);
   checkParticles(state);
-  state.chart = {};
-  state.chart.barPerMin = 30;
-  state.chart.songName = "Theme";
-  state.chart.difficulty = "NORMAL";
-  state.chart.notes.push_back({NoteId{1}, NoteType::Tap, .1f, 2.f, 1.f});
+  SessionTestAccess::chart(state.session) = {};
+  SessionTestAccess::chart(state.session).barPerMin = 30;
+  SessionTestAccess::chart(state.session).songName = "Theme";
+  SessionTestAccess::chart(state.session).difficulty = "NORMAL";
+  SessionTestAccess::chart(state.session)
+      .notes.push_back({NoteId{1}, NoteType::Tap, .1f, 2.f, 1.f});
   state.chartLoaded = true;
   checkProgress(state);
   checkTextStyles(state);
@@ -674,7 +675,7 @@ int testMain() {
       stage.enter(state);
       state.render.beginFrame(Color::rgb(10, 20, 30));
       ImGui::NewFrame();
-      stage.draw(state, 0);
+      stage.draw(state);
       ImGui::EndFrame();
       return pixels();
     };
@@ -729,9 +730,9 @@ int testMain() {
     const std::array judgments{NoteJudgment{Judgment::Perfect, .1}};
     const auto effect = [&](HitEffectLayer layer, double age) {
       state.render.beginFrame(Color::rgb(10, 20, 30));
-      effects.draw(state.render, state.chart.notes, NoteSide::Center,
-                   RegionType::None, state.layout, .1 + age, 1, 1, judgments,
-                   layer);
+      effects.draw(state.render, SessionTestAccess::chart(state.session).notes,
+                   NoteSide::Center, RegionType::None, state.layout, .1 + age,
+                   1, 1, judgments, layer);
       return pixels();
     };
     const auto clear = effect(HitEffectLayer::Flash, 1);
@@ -742,24 +743,11 @@ int testMain() {
            "shortening the flash leaves the particle lifetime intact");
     GameplayEnding ending;
     ending.load(state.render, state.theme());
-    ending.begin(EndingKind::Failed);
-    near(ending.failureDuration(), .5, 1e-6,
-         "song fade follows the themed failure clip");
-    expect(!ending.update(.25, false) && ending.update(.25, false),
-           "failure ends on its own animation boundary");
-    ending.begin(EndingKind::Failed);
-    expect(!ending.update(.125, false) && !ending.update(.125, true) &&
-               ending.update(.25, true),
-           "an early song ending does not cut the failure animation short");
-    ending.begin(EndingKind::FullCombo);
-    expect(!ending.update(.75) && !ending.update(.25, false) &&
-               ending.update(0),
-           "success restarts its clock and still waits for the music");
+    near(ending.durations().failed, .5, 1e-6, "themed failure clip duration");
+    near(ending.durations().fullCombo, 1, 1e-6, "themed combo clip duration");
     const auto renderEnding = [&](EndingKind kind, double elapsed) {
-      ending.begin(kind);
-      ending.update(elapsed);
       state.render.beginFrame(Color::rgb(10, 20, 30));
-      ending.draw(state.render);
+      ending.draw(state.render, {kind, elapsed});
       return pixels();
     };
     expect(renderEnding(EndingKind::FullCombo, 1) == clear,
@@ -767,7 +755,7 @@ int testMain() {
     const auto inheritedAP = renderEnding(EndingKind::AllPerfect, 1.2);
     const auto customEnding = renderEnding(EndingKind::FullCombo, .5);
     ending.load(state.render, builtin);
-    const auto defaultFade = ending.failureDuration();
+    const auto defaultFade = ending.durations().failed;
     near(defaultFade,
          readAnimationJson(builtin.file("animations.ending.failed"))
              .at("duration")
@@ -788,13 +776,12 @@ int testMain() {
     ending.load(state.render, state.themes.selected("corrupt"));
     expect(renderEnding(EndingKind::FullCombo, 1.2) == fc,
            "truncated vertex data falls back to the built-in geometry");
-    expect(ending.failureDuration() == defaultFade &&
+    expect(ending.durations().failed == defaultFade &&
                renderEnding(EndingKind::Failed, .9) == failed,
            "a broken texture falls back with the whole animation including "
            "timing");
-    expect(renderEnding(EndingKind::Cleared, 0) == clear &&
-               !ending.update(0, false) && ending.update(0, true),
-           "ordinary clears have no overlay and still wait for music");
+    expect(renderEnding(EndingKind::Cleared, 0) == clear,
+           "ordinary clears have no overlay");
     GradeBadge badge;
     for (auto grade : {Grade::O, Grade::Y, Grade::X, Grade::S, Grade::A,
                        Grade::B, Grade::C, Grade::D, Grade::E, Grade::F}) {

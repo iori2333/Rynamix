@@ -1,6 +1,5 @@
 #include "dnx/scene_presentation.h"
-#include <algorithm>
-#include <stdexcept>
+#include "dnx/game/background.h"
 #include <utility>
 
 namespace dnx {
@@ -35,47 +34,28 @@ bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
   if (blend >= 1) {
     previousBackground_ = {};
   }
-  game::drawBackground(*renderer.handle(), previousBackground_.view(),
+  game::drawBackground(renderer.canvas(), previousBackground_.view(),
                        target.valid() ? 1 : 1 - blend);
-  game::drawBackground(*renderer.handle(), target.view(), blend);
+  game::drawBackground(renderer.canvas(), target.view(), blend);
   renderer.fillRect(0, 0, canvas::width, canvas::height,
                     {0, 0, 0, static_cast<Uint8>(shade)});
   return !video_.awaitingFirstFrame();
 }
 
 void ScenePresentation::beginForeground(Renderer &r) {
-  int width, height;
-  SDL_GetRenderOutputSize(r.handle(), &width, &height);
-  if (width != foreground_.w || height != foreground_.h) {
-    foreground_ = {};
-    foreground_.tex =
-        SDL_CreateTexture(r.handle(), SDL_PIXELFORMAT_RGBA8888,
-                          SDL_TEXTUREACCESS_TARGET, width, height);
-    if (!foreground_.tex) {
-      throw std::runtime_error(SDL_GetError());
-    }
-    foreground_.w = width;
-    foreground_.h = height;
-    SDL_SetTextureBlendMode(foreground_.tex, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
-  }
-  SDL_SetRenderTarget(r.handle(), foreground_.tex);
-  SDL_SetRenderLogicalPresentation(r.handle(), canvas::width, canvas::height,
-                                   SDL_LOGICAL_PRESENTATION_LETTERBOX);
-  SDL_SetRenderDrawColor(r.handle(), 0, 0, 0, 0);
-  SDL_RenderClear(r.handle());
+  const auto size = r.device().outputSize();
+  if (!foreground_.valid() || size.width != foreground_.w ||
+      size.height != foreground_.h)
+    foreground_ = r.device().createTarget(size);
+  target_.emplace(r.device(), foreground_);
+  r.canvas().clear({0, 0, 0, 0});
 }
 void ScenePresentation::composeForeground(Renderer &r, float opacity) {
-  SDL_SetRenderTarget(r.handle(), nullptr);
-  SDL_SetRenderLogicalPresentation(r.handle(), 0, 0,
-                                   SDL_LOGICAL_PRESENTATION_DISABLED);
-  // Render-target RGB is premultiplied: scale both RGB and alpha once.
-  SDL_SetTextureColorModFloat(foreground_.tex, opacity, opacity, opacity);
-  SDL_SetTextureAlphaModFloat(foreground_.tex, opacity);
-  SDL_RenderTexture(r.handle(), foreground_.tex, nullptr, nullptr);
-  SDL_SetRenderLogicalPresentation(r.handle(), canvas::width, canvas::height,
-                                   SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  target_.reset();
+  r.device().composite(foreground_.view(), opacity);
 }
 void ScenePresentation::clear() {
+  target_.reset();
   previousBackground_ = {};
   foreground_ = {};
   cover_ = {};

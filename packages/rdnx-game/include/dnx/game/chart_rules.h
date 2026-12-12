@@ -10,5 +10,10 @@ struct ChartRules {
   JudgeMode judgeMode;
 };
 
-JudgeWindows prepareChart(Chart &chart, ChartRules rules);
+struct PreparedChart {
+  Chart chart;
+  JudgeWindows windows;
+};
+
+PreparedChart prepareChart(Chart chart, ChartRules rules);
 } // namespace dnx

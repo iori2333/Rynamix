@@ -1,9 +1,9 @@
 #pragma once
 #include "dnx/field_renderer.h"
+#include "dnx/game/session.h"
 #include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
 #include "dnx/hit_effects.h"
-#include "dnx/manual_judgment.h"
 #include "dnx/note_renderer.h"
 #include "dnx/replay.h"
 #include <array>
@@ -14,35 +14,24 @@ namespace dnx {
 struct AppState;
 class GameplayStage {
 public:
-  static constexpr double leadInDuration = 1.0;
   void enter(AppState &state);
-  bool update(AppState &state, const PointerInput &input, bool interactive,
+  bool update(AppState &state, const PointerFrame &input, bool interactive,
               double dt);
-  GameplayAction draw(AppState &state, double leadInRemaining);
+  GameplayAction draw(AppState &state);
   void restart(AppState &state);
   void seek(AppState &state, double bars);
-  std::optional<Replay> takeReplay();
-  bool finishing() const { return ending_.active(); }
-  const JudgmentRun &judgments() const { return judgments_; }
+  std::optional<Replay> takeReplay(game::RunResult &result);
 
 private:
   void loadHud(AppState &state, const GameplayTheme &theme);
-  void beginEnding(AppState &state, EndingKind kind);
-  void judgeFrame(AppState &state, const PointerInput &input, bool interactive,
-                  double dt, Uint64 frameTime);
+  void resetPresentation(AppState &state);
   NoteRenderer notes_;
   FieldRenderer field_;
   HitEffects effects_;
   GameplayHud hud_;
   GameplayEnding ending_;
-  JudgmentRun judgments_;
   ChordHighlights chordHighlights_;
-  ManualJudgment manualJudgment_;
   std::optional<std::string> loadedTheme_;
-  double lastNoteBars_ = 0;
-  bool audioFadeStarted_ = false;
   std::optional<Replay> recording_;
-  std::size_t replayFrame_ = 0;
-  PointerInput replayInput_;
 };
 } // namespace dnx

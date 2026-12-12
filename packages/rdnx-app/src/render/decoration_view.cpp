@@ -1,5 +1,6 @@
 #include "dnx/decoration_view.h"
 #include "dnx/print.h"
+#include "dnx/render/sdl3.h"
 #include <algorithm>
 
 namespace dnx {
@@ -14,7 +15,8 @@ void drawSprite(ImDrawList &draw, const Texture &texture,
   const auto point = [&](float localX, float localY) {
     return ImVec2{anchor.x + localX * scale, anchor.y + localY * scale};
   };
-  draw.AddImageQuad(ImTextureRef{reinterpret_cast<ImTextureID>(texture.tex)},
+  draw.AddImageQuad(ImTextureRef{reinterpret_cast<ImTextureID>(
+                        render::sdl3::texture(texture))},
                     point(x, y), point(x + ux, y + uy),
                     point(x + ux + vx, y + uy + vy), point(x + vx, y + vy),
                     {0, 0}, {1, 0}, {1, 1}, {0, 1}, tint);
@@ -101,7 +103,8 @@ void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
       if (inserted) {
         texture = loadDecorationTexture(renderer, resource);
         if (additive && texture.valid()) {
-          SDL_SetTextureBlendMode(texture.tex, SDL_BLENDMODE_ADD);
+          SDL_SetTextureBlendMode(render::sdl3::texture(texture),
+                                  SDL_BLENDMODE_ADD);
         }
       }
       if (texture.valid()) {

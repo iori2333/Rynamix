@@ -1,6 +1,7 @@
 #include "dnx/bga_video.h"
 #include "dnx/platform.h"
 #include "dnx/print.h"
+#include "dnx/render/sdl3.h"
 #include "dnx/video_decoder.h"
 #include <algorithm>
 #include <array>
@@ -76,9 +77,8 @@ std::optional<VideoLoop> readLoop(const std::filesystem::path &path,
                                   double duration) {
   // A final ISO BMFF uuid box with two big-endian timestamps in microseconds.
   constexpr std::array<Uint8, 24> header{
-      0,    0,    0,    40,   'u',  'u',  'i',  'd',
-      0x51, 0x4f, 0x53, 0x46, 0xad, 0xa9, 0x47, 0xd9,
-      0xa5, 0x1b, 0x5e, 0x06, 0xfa, 0xfb, 0xb5, 0x67};
+      0,    0,    0,    40,   'u',  'u',  'i',  'd',  0x51, 0x4f, 0x53, 0x46,
+      0xad, 0xa9, 0x47, 0xd9, 0xa5, 0x1b, 0x5e, 0x06, 0xfa, 0xfb, 0xb5, 0x67};
   std::array<Uint8, 40> box;
   std::ifstream file(path, std::ios::binary);
   file.seekg(-static_cast<std::streamoff>(box.size()), std::ios::end);
@@ -136,7 +136,8 @@ public:
       const double end = loop_ ? loop_->end : decoder_->duration();
       if (canDrop && end > 0) {
         // Keep the final frames even if playback jumps beyond the clip.
-        range.first = std::max(range.first, std::min(target - offset_, end) - .12);
+        range.first =
+            std::max(range.first, std::min(target - offset_, end) - .12);
       }
       const auto result = decoder_->read(frame, range);
       if (result == platform::VideoRead::Frame) {
@@ -165,76 +166,16 @@ private:
   double offset_ = 0, first_ = 0;
 };
 
-Texture createFrameTexture(Renderer &renderer,
-                           const platform::VideoFrame &frame) {
-  const auto props = SDL_CreateProperties();
-  SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,
-                        frame.width);
-  SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,
-                        frame.height);
-  SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,
-                        frame.format);
-  SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER,
-                        SDL_TEXTUREACCESS_STATIC);
-  SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER,
-                        SDL_COLORSPACE_BT709_LIMITED);
-  Texture texture;
-  texture.tex = SDL_CreateTextureWithProperties(renderer.handle(), props);
-  SDL_DestroyProperties(props);
-  texture.w = frame.width;
-  texture.h = frame.height;
-  if (texture.valid()) {
-    SDL_SetTextureBlendMode(texture.tex, SDL_BLENDMODE_BLEND);
-  }
-  return texture;
-}
-
 RdnxVulkanUploadResult uploadFrame(Renderer &renderer, const Texture &texture,
-                                  const platform::VideoFrame &frame) {
+                                   const platform::VideoFrame &frame) {
   if (frame.hasVulkanUpload())
-    return frame.uploadVulkan(texture.tex);
-  auto *transfer = frame.uploadBuffer();
-  if (!transfer) {
-    const bool updated =
-        SDL_UpdateNVTexture(texture.tex, nullptr, frame.pixels.data(),
-                            frame.pitch, frame.pixels.data() + frame.uvOffset,
-                            frame.pitch);
-    return updated ? RDNX_VULKAN_UPLOAD_OK : RDNX_VULKAN_UPLOAD_ERROR;
-  }
-  const auto rendererProps = SDL_GetRendererProperties(renderer.handle());
-  auto *const *frameCommands = static_cast<SDL_GPUCommandBuffer *const *>(
-      SDL_GetPointerProperty(rendererProps, "rdnx.renderer.gpu.frame_commands",
-                             nullptr));
-  const auto props = SDL_GetTextureProperties(texture.tex);
-  auto *y = static_cast<SDL_GPUTexture *>(SDL_GetPointerProperty(
-      props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
-  auto *uv = static_cast<SDL_GPUTexture *>(SDL_GetPointerProperty(
-      props, SDL_PROP_TEXTURE_GPU_TEXTURE_UV_POINTER, nullptr));
-  if (!frameCommands || !*frameCommands || !y || !uv)
-    return RDNX_VULKAN_UPLOAD_ERROR;
-  // This runs before the frame queues any draw using the video texture.
-  auto *pass = SDL_BeginGPUCopyPass(*frameCommands);
-  if (!pass)
-    return RDNX_VULKAN_UPLOAD_ERROR;
-  const auto uploadPlane = [&](SDL_GPUTexture *plane, Uint32 offset, Uint32 width,
-                               Uint32 height, Uint32 bytesPerPixel) {
-    const SDL_GPUTextureTransferInfo source{
-        transfer, offset, static_cast<Uint32>(frame.pitch) / bytesPerPixel, height};
-    SDL_GPUTextureRegion destination{};
-    destination.texture = plane;
-    destination.w = width;
-    destination.h = height;
-    destination.d = 1;
-    // Both planes are fully replaced, so prior reads can keep their backing
-    // image while this frame writes to a different one.
-    SDL_UploadToGPUTexture(pass, &source, &destination, true);
-  };
-  const Uint32 bytes = frame.format == SDL_PIXELFORMAT_P010 ? 2 : 1;
-  uploadPlane(y, 0, frame.width, frame.height, bytes);
-  uploadPlane(uv, static_cast<Uint32>(frame.uvOffset), (frame.width + 1) / 2,
-              (frame.height + 1) / 2, 2 * bytes);
-  SDL_EndGPUCopyPass(pass);
-  return RDNX_VULKAN_UPLOAD_OK;
+    return frame.uploadVulkan(render::sdl3::texture(texture));
+  return render::sdl3::uploadVideo(
+             renderer.device(), texture, frame.uploadBuffer(),
+             frame.pixels.data(), frame.pitch,
+             static_cast<Uint32>(frame.uvOffset), frame.format)
+             ? RDNX_VULKAN_UPLOAD_OK
+             : RDNX_VULKAN_UPLOAD_ERROR;
 }
 } // namespace
 
@@ -338,7 +279,7 @@ struct BgaVideo::Worker {
           if (!decoded) {
             recycle(std::move(frame));
           } else if (!ready.empty() && frame.seconds <= request.seconds &&
-              ready.back().seconds <= request.seconds) {
+                     ready.back().seconds <= request.seconds) {
             std::swap(ready.back(), frame);
             recycle(std::move(frame));
           } else {
@@ -387,9 +328,9 @@ void BgaVideo::setSource(const ResourceId &path, SDL_Renderer *renderer) {
     upload.vulkan = static_cast<const RdnxVulkanVideoUpload *>(
         SDL_GetPointerProperty(props, RDNX_PROP_VULKAN_VIDEO_UPLOAD, nullptr));
     if (upload.vulkan) {
-      const auto *formats = static_cast<const SDL_PixelFormat *>(
-          SDL_GetPointerProperty(props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER,
-                                 nullptr));
+      const auto *formats =
+          static_cast<const SDL_PixelFormat *>(SDL_GetPointerProperty(
+              props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, nullptr));
       for (; formats && *formats != SDL_PIXELFORMAT_UNKNOWN; ++formats) {
         upload.nv12 |= *formats == SDL_PIXELFORMAT_NV12;
         upload.p010 |= *formats == SDL_PIXELFORMAT_P010;
@@ -418,7 +359,8 @@ void BgaVideo::freeze() {
       return;
     }
     // Keep the displayed texture for the ending and the transition. The worker
-    // can release the decoder and queued frames while the texture stays visible.
+    // can release the decoder and queued frames while the texture stays
+    // visible.
     worker_->request.path.clear();
     ++worker_->request.source;
     worker_->clearFrames();
@@ -478,10 +420,12 @@ const Texture &BgaVideo::frame(Renderer &renderer,
   }
   if (frame) {
     const bool replace = !texture_.valid() || frame->width != texture_.w ||
-                         frame->height != texture_.h || frame->format != format_;
+                         frame->height != texture_.h ||
+                         frame->format != format_;
     Texture next;
     if (replace) {
-      next = createFrameTexture(renderer, *frame);
+      next = render::sdl3::createVideoTexture(
+          renderer.device(), {frame->width, frame->height}, frame->format);
     }
     const Texture &target = replace ? next : texture_;
     const auto result = target.valid() ? uploadFrame(renderer, target, *frame)

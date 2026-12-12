@@ -38,7 +38,9 @@ int testMain() {
   source.notes[0].width = -2;
   source.difficulty = "BASIC";
   source.barPerMin = 60;
-  prepareChart(source, {true, NarrowMode::Percent50, JudgeMode::Default});
+  source =
+      prepareChart(source, {true, NarrowMode::Percent50, JudgeMode::Default})
+          .chart;
   near(source.notes[0].position, 5.5, .0001,
        "Mirror then Narrow keeps signed center");
   near(source.notes[0].width, -1, .0001,

@@ -1,40 +1,64 @@
 #include "dnx/game/background.h"
+#include "dnx/game/layered_clip.h"
+#include "dnx/render/device.h"
 #include "dnx/tests/test.h"
-#include <SDL3/SDL.h>
+#include <array>
+#include <cmath>
 #include <memory>
+#include <utility>
 
 int testMain() {
-  using Surface = std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)>;
-  Surface surface(SDL_CreateSurface(1920, 1080, SDL_PIXELFORMAT_RGBA32),
-                  SDL_DestroySurface);
-  expect(surface != nullptr, SDL_GetError());
-  std::unique_ptr<SDL_Renderer, decltype(&SDL_DestroyRenderer)> renderer(
-      SDL_CreateSoftwareRenderer(surface.get()), SDL_DestroyRenderer);
-  expect(renderer != nullptr, SDL_GetError());
-  Surface image(SDL_CreateSurface(4, 4, SDL_PIXELFORMAT_RGBA32),
-                SDL_DestroySurface);
-  expect(image != nullptr, SDL_GetError());
-  SDL_FillSurfaceRect(image.get(), nullptr,
-                      SDL_MapSurfaceRGB(image.get(), 230, 50, 100));
-  std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> texture(
-      SDL_CreateTextureFromSurface(renderer.get(), image.get()),
-      SDL_DestroyTexture);
-  expect(texture != nullptr, SDL_GetError());
-  SDL_SetTextureAlphaMod(texture.get(), 80);
-  SDL_SetTextureColorMod(texture.get(), 12, 34, 56);
-  dnx::game::drawBackground(*renderer, {texture.get(), 4, 4}, 1);
-  dnx::game::drawBackground(*renderer, {}, 1);
-  SDL_FlushRenderer(renderer.get());
-  Uint8 red, green, blue, alpha;
+  auto device = dnx::render::Device::offscreen({1920, 1080}, {1920, 1080});
+  expect(device != nullptr, "offscreen device");
+  auto &canvas = device->canvas();
+  std::array<std::uint8_t, 64> pixels;
+  for (unsigned i = 0; i < pixels.size(); i += 4) {
+    pixels[i] = 230;
+    pixels[i + 1] = 50;
+    pixels[i + 2] = 100;
+    pixels[i + 3] = 255;
+  }
+  auto texture = device->upload({4, 4}, pixels);
+  dnx::game::drawBackground(canvas, texture.view(), 1);
+  dnx::game::drawBackground(canvas, {}, 1);
   for (int x : {0, 960, 1919}) {
-    expect(SDL_ReadSurfacePixel(surface.get(), x, 1079, &red, &green, &blue,
-                                &alpha) &&
-               red == 230 && green == 50 && blue == 100,
+    const auto color = device->readPixel(x, 1079);
+    expect(std::abs(color.r * 255 - 230) < 1 &&
+               std::abs(color.g * 255 - 50) < 1 &&
+               std::abs(color.b * 255 - 100) < 1,
            "Background covers the canvas");
   }
-  SDL_GetTextureColorMod(texture.get(), &red, &green, &blue);
-  SDL_GetTextureAlphaMod(texture.get(), &alpha);
-  expect(red == 12 && green == 34 && blue == 56 && alpha == 80,
-         "Borrowed texture retains its modulation");
+
+  // Render an in-memory two-frame mesh without a resource mount or UI context.
+  using namespace dnx;
+  const auto constant = [](float value) {
+    AnimationTrack::Curve curve;
+    curve.constant = value;
+    return AnimationTrack(std::move(curve));
+  };
+  game::LayeredClip clip;
+  clip.timeline =
+      AnimationClip(1, false,
+                    {{"opacity", constant(1)},
+                     {"shade", constant(0)},
+                     {"frame", AnimationTrack(AnimationTrack::Curve{
+                                   Interpolation::Linear, {{0, 0}, {1, 1}}})}});
+  const std::array<render::Point, 6> points{
+      {{0, 0}, {40, 0}, {0, 40}, {0, 0}, {160, 0}, {0, 160}}};
+  clip.meshes.push_back({points, 2, {{0, 0}, {1, 0}, {0, 1}}, {0, 1, 2}});
+  auto &layer = clip.layers.emplace_back();
+  layer.texture = texture.view();
+  layer.geometry = 0;
+  layer.scaleX = layer.scaleY = layer.opacity = constant(1);
+  game::EndingRenderer ending;
+  auto drawn = [&](EndingKind kind, double elapsed) {
+    canvas.clear({0, 0, 0, 1});
+    ending.draw(canvas, {clip, clip, clip}, {kind, elapsed});
+    return device->readPixel(36, 36).r != 0;
+  };
+  expect(!drawn(EndingKind::FullCombo, 0) && drawn(EndingKind::FullCombo, .5) &&
+             !drawn(EndingKind::FullCombo, 1) &&
+             !drawn(EndingKind::Cleared, .5),
+         "mesh interpolates between frames and disappears on completion");
   return 0;
 }

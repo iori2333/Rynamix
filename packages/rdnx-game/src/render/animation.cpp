@@ -1,69 +1,13 @@
-#include "dnx/animation.h"
+#include "dnx/game/animation.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <nlohmann/json.hpp>
 #include <stdexcept>
 
 namespace dnx {
-namespace {
-Interpolation interpolation(std::string_view name) {
-  if (name == "step")
-    return Interpolation::Step;
-  if (name == "linear")
-    return Interpolation::Linear;
-  if (name == "easeInQuad")
-    return Interpolation::EaseInQuad;
-  if (name == "sqrt")
-    return Interpolation::Sqrt;
-  if (name == "smoothStep")
-    return Interpolation::SmoothStep;
-  if (name == "hermite")
-    return Interpolation::Hermite;
-  throw std::invalid_argument("unknown interpolation: " + std::string(name));
-}
-float number(const nlohmann::json &data) {
-  if (!data.is_number())
-    throw std::invalid_argument("expected numeric animation value");
-  const auto value = data.get<float>();
-  if (!std::isfinite(value))
-    throw std::invalid_argument("non-finite animation value");
-  return value;
-}
-} // namespace
-
 float smoothStep(double progress) {
   const float t = static_cast<float>(std::clamp(progress, 0., 1.));
   return t * t * (3 - 2 * t);
-}
-
-AnimationTrack::Curve AnimationTrack::Curve::read(const nlohmann::json &data,
-                                                  double duration) {
-  Curve curve;
-  if (data.is_number()) {
-    curve.constant = number(data);
-    return curve;
-  }
-  curve.mode = interpolation(data.value("interpolation", "linear"));
-  const auto &keys = data.at("keys");
-  if (!keys.is_array() || keys.empty())
-    throw std::invalid_argument("empty animation curve");
-  for (const auto &item : keys) {
-    const bool hermite = curve.mode == Interpolation::Hermite;
-    if (!item.is_array() || item.size() != (hermite ? 4u : 2u) ||
-        !item.at(0).is_number())
-      throw std::invalid_argument("invalid keyframe");
-    Key key{item.at(0).get<double>(), number(item.at(1))};
-    if (!(key.time >= 0 && key.time <= duration) ||
-        (!curve.keys.empty() && key.time <= curve.keys.back().time))
-      throw std::invalid_argument("key time outside clip or out of order");
-    if (hermite) {
-      key.inSlope = number(item.at(2));
-      key.outSlope = number(item.at(3));
-    }
-    curve.keys.push_back(key);
-  }
-  return curve;
 }
 
 float AnimationTrack::Curve::sample(double time) const {
@@ -94,15 +38,6 @@ float AnimationTrack::Curve::sample(double time) const {
   return std::lerp(a.value, b.value, t);
 }
 
-AnimationTrack AnimationTrack::read(const nlohmann::json &data,
-                                    double duration) {
-  AnimationTrack track;
-  track.range_ = data.contains("min") || data.contains("max");
-  if (track.range_)
-    track.lower_ = Curve::read(data.at("min"), duration);
-  track.upper_ = Curve::read(track.range_ ? data.at("max") : data, duration);
-  return track;
-}
 float AnimationTrack::sample(double time, float random) const {
   const auto upper = upper_.sample(time);
   return range_ ? std::lerp(lower_.sample(time), upper, random) : upper;
@@ -140,20 +75,6 @@ std::size_t AnimationClip::frame(double elapsed, bool reverse) const {
         value < static_cast<float>(std::numeric_limits<std::size_t>::max())))
     throw std::out_of_range("invalid sprite index");
   return static_cast<std::size_t>(value);
-}
-AnimationClip AnimationClip::read(const nlohmann::json &data) {
-  AnimationClip clip;
-  if (!data.at("duration").is_number())
-    throw std::invalid_argument("expected numeric animation duration");
-  clip.duration_ = data.at("duration");
-  clip.loop_ = data.value("loop", false);
-  const auto &tracks = data.at("tracks");
-  if (!std::isfinite(clip.duration_) || clip.duration_ <= 0 ||
-      !tracks.is_object() || tracks.empty())
-    throw std::invalid_argument("invalid animation clip");
-  for (const auto &[name, value] : tracks.items())
-    clip.tracks_.emplace(name, AnimationTrack::read(value, clip.duration_));
-  return clip;
 }
 double AnimationClip::localTime(double elapsed) const {
   if (!std::isfinite(elapsed))

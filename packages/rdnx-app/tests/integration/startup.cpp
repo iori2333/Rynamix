@@ -95,7 +95,8 @@ int testMain() {
              "the new database routes the first activation directly to the "
              "tutorial");
       test::waitFor(
-          app, [&] { return app.state().playing; }, std::chrono::seconds(5),
+          app, [&] { return app.state().session.playing(); },
+          std::chrono::seconds(5),
           "first-run tutorial starts after the lead-in");
       const auto &tutorial = test::tutorial;
       const auto data = dnx::readJson(tutorial);
@@ -113,7 +114,7 @@ int testMain() {
                  "localized tutorial hint at its declared start bar");
       }
       app.seekBars(dnx::chartBars(app.state().audio.duration() - .15,
-                                  app.state().chart));
+                                  app.state().session.chart()));
       test::waitFor(
           app,
           [&] {

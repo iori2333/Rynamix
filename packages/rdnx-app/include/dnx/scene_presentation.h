@@ -19,5 +19,6 @@ private:
   Texture cover_, foreground_, previousBackground_;
   ResourceId coverPath_;
   BgaVideo video_;
+  std::optional<render::Device::Target> target_;
 };
 } // namespace dnx

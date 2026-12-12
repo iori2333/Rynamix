@@ -6,6 +6,8 @@
 #include <string_view>
 
 namespace dnx {
+AutoMode parseAutoMode(std::string_view name);
+
 enum class BackgroundDisplay { Bga, Image, Off };
 inline constexpr std::array backgroundDisplays{
     BackgroundDisplay::Bga, BackgroundDisplay::Image, BackgroundDisplay::Off};
