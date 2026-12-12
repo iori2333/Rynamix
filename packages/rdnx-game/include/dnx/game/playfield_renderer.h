@@ -1,11 +1,88 @@
 #pragma once
-#include "dnx/game/ending_renderer.h"
-#include "dnx/game/field_renderer.h"
-#include "dnx/game/hit_effects.h"
-#include "dnx/game/note_renderer.h"
-#include "dnx/game/session.h"
+#include "dnx/game/playfield_visuals.h"
+#include "dnx/game/presentation.h"
+#include <array>
+#include <span>
+#include <vector>
 
 namespace dnx::game {
+class Session;
+
+enum class SliderLayer { Frame, Body };
+class FieldRenderer {
+public:
+  void update(const Chart &chart, double now, double dt, float scrollSpeed);
+  void seek(const Chart &chart, double now, float scrollSpeed);
+  void draw(render::Canvas &renderer, const FieldVisuals &field,
+            const Chart &chart, double now, Judgment judgment,
+            bool apFcIndicator = true) const;
+  void drawSliders(render::Canvas &renderer, const FieldVisuals &field,
+                   const Chart &chart, SliderLayer layer,
+                   std::array<float, 2> positions) const;
+
+private:
+  class SideCue {
+  public:
+    void reset(std::span<const Note> notes, double now, double lead);
+    void update(std::span<const Note> notes, double now, double dt,
+                double lead);
+    bool dark() const;
+
+  private:
+    std::size_t cursor_ = 0;
+    double lastSpawn_ = -10;
+    static constexpr double interval = 7. / 60;
+    static constexpr double duration = 6 * interval;
+    double elapsed_ = duration;
+  };
+  std::array<SideCue, 2> cues_;
+};
+
+enum class NoteLayer { Hold, Regular };
+class NoteRenderer {
+public:
+  // Prepare once per chart. Draw with the same lane and its judgment array.
+  void prepareLane(NoteSide side, std::span<const Note> notes);
+  void prepareMeasureGuides(const Chart &chart);
+  void drawMeasureGuides(render::Canvas &renderer, LineEdges edges,
+                         const Chart &chart, double now, ScrollTiming timing,
+                         double lastNote) const;
+  void draw(render::Canvas &renderer, const NoteVisuals &visuals,
+            std::span<const Note> notes, NoteSide side, double now,
+            float perfectWindow, ScrollTiming timing, float barPerMin,
+            std::span<const NoteJudgment> judgments, NoteLayer layer,
+            double playbackRate, bool chainCenterPattern,
+            std::span<const std::uint8_t> highlights) const;
+
+private:
+  struct Entry {
+    std::size_t head, tail;
+  };
+  struct Block {
+    std::size_t first, count;
+    float start, end;
+  };
+  struct Layer {
+    std::vector<Entry> entries;
+    std::vector<Block> blocks;
+  };
+  std::array<std::array<Layer, 2>, 3> lanes_;
+  std::vector<double> measureGuideTimes_;
+};
+
+enum class HitEffectLayer { Flash, Particles };
+class HitEffects {
+public:
+  void draw(render::Canvas &renderer, const HitVisuals &visuals,
+            std::span<const Note> notes, NoteSide side, RegionType region,
+            double now, double barTime, double rate,
+            std::span<const NoteJudgment> judgments, HitEffectLayer layer,
+            ParticleDetail detail = ParticleDetail::More) const;
+
+private:
+  mutable std::vector<render::Sprite> particles_;
+};
+
 struct PlayfieldOptions {
   float scrollSpeed = 1;
   bool accel = false;
@@ -22,8 +99,7 @@ public:
   void seek(const Session &session, float scrollSpeed);
   void update(const Session &session, double dt, float scrollSpeed);
   void draw(render::Canvas &canvas, const Session &session,
-            const FieldLayout &layout, const PlayfieldVisuals &visuals,
-            const FieldAnimations &animations, EndingClips endings,
+            const PlayfieldVisuals &visuals, EndingClips endings,
             PlayfieldOptions options);
 
 private:

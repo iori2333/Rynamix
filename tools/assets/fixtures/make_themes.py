@@ -28,7 +28,8 @@ rails = {"left": strip["left"], "right": strip["right"]}
 notes = {"tap": {"normal": strip, "chord": {**strip, "right": "art/clear.png"}},
          "chain": {"normal": strip, "emblem": "art/emblem.png"},
          "hold": {"head": strip, "headChord": strip, "tail": strip, "rails": rails,
-                  "railsChord": rails, "pattern": strip["body"], "chordFill": strip["body"],
+                  "railsChord": rails, "chordFill": strip["body"],
+                  "pattern": {"normal": strip["body"], "holding": strip["right"]},
                   "tailPivot": .75, "patternLength": 120, "patternOpacity": .75,
                   "chordLength": 65}}
 
@@ -48,16 +49,7 @@ def folder(key, files):
 folder("default", tap)  # Must never shadow the built-in theme.
 sprite = {"images": ["art/west.png", "art/east.png"], "duration": 1, "loop": True,
           "tracks": {"frame": {"interpolation": "step", "keys": [[0, 0], [0.25, 1]]}}}
-folder("folder", {**tap, "sprite.json": json.dumps({"actions": {"idle": sprite}}).encode(),
-    "theme.json": manifest("folder", notes=notes, animations={"notes": {
-        "holding": "pulse.json", "approach": {"sideTap": "geometry.json", "sideHold": "range.json"},
-        "exit": "loop.json", "holdMiss": "loop.json"}}),
-    "pulse.json": b'{"duration":1,"loop":true,"tracks":{"color.g":{"keys":[[0,0.5],[1,1]]}}}',
-    "geometry.json": b'{"duration":1,"tracks":{"opacity":0,"scaleX":2}}',
-    "range.json": b'{"duration":1,"tracks":{"opacity":0,"color.g":17}}',
-    "loop.json": b'{"duration":1,"loop":true,"tracks":{"opacity":0}}',
-    "short.json": b'{"duration":0.25,"tracks":{"opacity":1}}',
-    "long.json": b'{"duration":2,"tracks":{"opacity":{"keys":[[0,1],[2,0]]}}}'})
+folder("folder", {**tap, "sprite.json": json.dumps({"actions": {"idle": sprite}}).encode()})
 folder("oversized", art(10))
 
 # Stationary, additive particles make emission counts observable as brightness.

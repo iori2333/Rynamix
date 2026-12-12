@@ -1,9 +1,6 @@
 {
   "version": 1,
   "resources": [
-    "res://data/hud/layout.json",
-    "res://data/hud/background.json",
-    "res://data/hud/side_cue.json",
     "res://tutorial/tutorial.json",
     "res://audio/hit.ogg",
     "res://audio/hit_chain.ogg",

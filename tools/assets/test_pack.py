@@ -39,10 +39,10 @@ class PackTests(unittest.TestCase):
                     list(theme_files(manifest, root))
 
     def test_theme_note_style(self):
-        hold = {"pattern": "fill.png", "tailPivot": .6, "chordLength": 0,
+        hold = {"pattern": {"normal": "fill.png", "holding": "active.png"}, "tailPivot": .6, "chordLength": 0,
                 "patternOpacity": 0, "patternLength": 128}
         theme = {"formatVersion": 1, "notes": {"hold": hold}}
-        self.assertEqual(list(theme_files(theme)), ["fill.png"])
+        self.assertEqual(list(theme_files(theme)), ["fill.png", "active.png"])
         for key, value in (("tailPivot", -1), ("patternLength", 0), ("chordLength", True),
                            ("patternOpacity", [1, 1]), ("patternOpacity", "fake.png")):
             with self.subTest(key=key), self.assertRaises(ValueError):
@@ -126,46 +126,53 @@ class PackTests(unittest.TestCase):
         self.assertEqual(negate({"min": 2, "max": curve}), {
             "min": {"interpolation": "hermite", "keys": [[.25, -42, -3, 6]]}, "max": -2})
 
-    def test_note_state_animations(self):
+    def test_hold_patterns(self):
+        from PIL import Image
+
+        with self.assertRaises(ValueError):
+            list(theme_files({"formatVersion": 1, "animations": {"notes": {"holding": "pulse.json"}}}))
+        with self.assertRaises(ValueError):
+            list(theme_files({"formatVersion": 1, "notes": {"hold": {"pattern": {"normal": "fill.png"}}}}))
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             theme = Path("themes/default")
-            approach = {key: f"entry/{key}.json" for key in ("piano", "sideTap", "sideChain", "sideHold")}
-            notes = {"approach": approach, "exit": "out.json", "holding": "held.json", "holdMiss": "lost.json"}
-            manifest = {"formatVersion": 1, "layout": {"slider": {}}, "animations": {
-                "notes": notes, "flash": {}, "hit": {}, "grade": {}, "ending": {}}}
+            pattern = {"holding": "held.png", "normal": "fill.png"}
+            manifest = {"formatVersion": 1, "layout": {"slider": {}}, "notes": {"hold": {"pattern": pattern}},
+                        "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": {}}}
             write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
             write_json(root / "authored" / theme / "theme.json", manifest)
+            source = root / "staging/hud/notes/hold/note-hold-pattern.png"
+            source.parent.mkdir(parents=True)
+            image = Image.new("RGBA", (2, 1), (11, 100, 33, 44))
+            image.putpixel((1, 0), (22, 200, 55, 0))
+            image.save(source)
             with patch("prepare.AUTHORED", root / "authored"):
                 prepare_resources(root / "staging", root / "assets", root / "roots.json", "themes/default/")
             output = root / "assets" / theme
-            self.assertEqual(set(theme_files(manifest, output)), {
-                *approach.values(), "entry/_common.json", "out.json", "held.json", "lost.json"})
-            self.assertEqual(json.loads((output / "lost.json").read_bytes())["duration"], .5)
-            self.assertEqual(json.loads((output / "held.json").read_bytes())["tracks"], {"color.g": 1.6})
+            self.assertEqual(set(theme_files(manifest, output)), {"fill.png", "held.png"})
+            self.assertEqual((output / "fill.png").read_bytes(), source.read_bytes())
+            with Image.open(output / "held.png") as held:
+                self.assertEqual(held.getpixel((0, 0)), (11, 160, 33, 44))
+                self.assertEqual(held.getpixel((1, 0)), (22, 255, 55, 0))
 
-    def test_flash_geometry_moves_from_layout_to_theme(self):
+    def test_flash_geometry_is_only_in_theme(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             staging, assets, authored = root / "staging", root / "assets", root / "authored"
             theme = Path("themes/default")
             paths = {"normal": "fx/normal.json", "mixer": "fx/slider.json"}
-            write_json(root / "roots.json", {"resources": ["res://data/hud/layout.json",
-                                                           "res://themes/default/theme.json"]})
-            rects = ("pianoLine", "sideLine", "beatGlow", "bottomShade", "sideShade")
-            write_json(staging / "hud/layout.json", {**dict.fromkeys(rects, [0, -400, 200, 10]),
-                "pianoTravel": [550, -550], "sideExit": 980, "hitFlash": {
+            write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
+            write_json(staging / "hud/flash.json", {
                 "sizes": [[1, 2], [3, 4], [5, 6]], "pianoYOffsets": [10, 20, 30],
                 "padXOffsets": [7, 8, 9], "padYOffset": 11,
-                "mixerSize": [12, 13], "mixerPivot": [.2, .3]}})
+                "mixerSize": [12, 13], "mixerPivot": [.2, .3]})
             write_json(authored / theme / "theme.json", {"formatVersion": 1, "layout": {"slider": {}},
-                "animations": {"notes": {"approach": {}}, "flash": paths, "hit": {}, "grade": {}, "ending": {}}})
+                "animations": {"flash": paths, "hit": {}, "grade": {}, "ending": {}}})
             for name in paths:
                 write_json(authored / theme / f"animations/flash/{name}.json", {"duration": 1, "textures": {}})
             with patch("prepare.AUTHORED", authored):
                 prepare_resources(staging, assets, root / "roots.json")
-            self.assertEqual(json.loads((assets / "data/hud/layout.json").read_bytes()), {
-                **dict.fromkeys(rects, [960, 940, 200, 10]), "sideExit": 1940, "pianoTravel": [-10, 1090]})
+            self.assertFalse((assets / "data/hud").exists())
             normal = json.loads((assets / theme / paths["normal"]).read_bytes())
             self.assertEqual(normal["judgments"]["good"], {"size": [3, 4], "pianoYOffset": -20, "padXOffset": 8})
             self.assertEqual(normal["padYOffset"], -11)

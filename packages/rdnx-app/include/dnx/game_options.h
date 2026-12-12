@@ -1,6 +1,6 @@
 #pragma once
 #include "dnx/chart_modifiers.h"
-#include "dnx/game/judgment.h"
+#include "dnx/game/chart_rules.h"
 #include <array>
 #include <nlohmann/json.hpp>
 #include <string_view>

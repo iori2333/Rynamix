@@ -1,4 +1,4 @@
-#include "dnx/game/note_renderer.h"
+#include "dnx/game/playfield_renderer.h"
 #include "scene.h"
 #include <format>
 
@@ -20,48 +20,42 @@ int testMain() {
     visuals.chainEmblem = scene.solid(60 * density, 54 * density, 0xffffffff);
     visuals.holdRails = visuals.holdChordRails = {strip.left, strip.right};
     visuals.holdPattern = visuals.holdChordFill = strip.body;
+    visuals.holdingPattern = strip.right;
   };
   artwork(1);
   visuals.style = {.75f, 120, .75f, 65};
-  const auto ramp = [](double duration, float start, float end) {
-    render::AnimationTrack::Curve curve;
-    curve.keys = {{0, start}, {duration, end}};
-    return render::AnimationTrack(std::move(curve));
-  };
-  visuals.holding = {1, true, {{"color.g", ramp(1, .5f, 1)}}};
-  visuals.holdMiss = {.5, false, {{"opacity", ramp(.5, 1, 0)}}};
   // Sample along the local width and travel axes at the judgment line.
   NoteSide side = NoteSide::Center;
   const auto draw = [&](NoteType type, float width, bool highlight = false,
                         bool emblem = true, bool held = false,
                         float end = .125f, double breakAge = 0,
-                        double holdAge = 0, float time = 0) {
+                        float time = 0) {
     const float start = 2.5f - width / 2;
     const std::array notes{Note{NoteId{1}, type, time, start, width, NoteId{2}},
                            Note{NoteId{2}, NoteType::Sub, end, start, width}};
     std::array<NoteJudgment, 2> judgments{};
     if (held)
-      judgments[0] = {Judgment::Perfect, -holdAge / 2};
+      judgments[0] = {Judgment::Perfect, -breakAge / 2};
     if (breakAge > 0)
       judgments[1] = {Judgment::Miss, -breakAge / 2};
     const std::array<std::uint8_t, 2> highlights{
         static_cast<std::uint8_t>(highlight), 0};
     scene.clear();
     renderer.prepareLane(side, notes);
-    renderer.draw(device.canvas(), visuals, notes, side, scene.layout, 0, .04f,
-                  {2}, 30, judgments,
+    renderer.draw(device.canvas(), visuals, notes, side, 0, .04f, {2}, 30,
+                  judgments,
                   type == NoteType::Hold ? game::NoteLayer::Hold
                                          : game::NoteLayer::Regular,
                   1, emblem, highlights);
   };
   const auto sample = [&](float across, float along = 0) {
     const bool center = side == NoteSide::Center;
-    const float right = scene.layout.sideLine.center.x - along;
+    const float right = game::field::sideX - along;
     const float x = center                   ? canvas::centerX + across
                     : side == NoteSide::Left ? canvas::mirrorX(right)
                                              : right;
-    const float y = center ? scene.layout.pianoLine.center.y - along
-                           : canvas::centerY - across;
+    const float y =
+        center ? game::field::pianoY - along : canvas::centerY - across;
     return scene.pixel(x, y);
   };
   constexpr int red = 0xff0000, green = 0x00ff00, blue = 0x0000ff;
@@ -85,37 +79,30 @@ int testMain() {
              (sample(0, 80) >> 8) > 170 && sample(0, 256) == green,
          "Hold rail widths, fill opacity and tail pivot follow the theme");
   draw(NoteType::Hold, 1, false, true, true);
-  expect((sample(0, 80) >> 8) > 70 && (sample(0, 80) >> 8) < 120,
-         "holding tint applies on top of pattern opacity");
-  draw(NoteType::Hold, 1, false, true, true, .125f, 0, 1.5);
-  near(sample(0, 80) >> 8, 143, 3, "held pattern loops in seconds");
+  near(sample(0, 80), 191, 3,
+       "holding replaces only the fill with the blue pattern at the same "
+       "opacity");
   expect(sample(-140, 80) == red && sample(0) == green,
-         "held tint is confined to the pattern");
-  draw(NoteType::Hold, 1, false, true, true, .125f, .25, 1.25);
-  near(sample(0, 80) >> 8, 48, 3,
-       "a broken Hold freezes its pattern before fading the whole strip");
+         "held note keeps its rails and head");
+  draw(NoteType::Hold, 1, false, true, true, .125f, .25);
+  near(sample(0, 80), 96, 3, "a broken Hold fades with the held pattern");
   draw(NoteType::Hold, 1, true, true, false, .001f);
   expect(sample(0, 44) == green && sample(0, 59) == 0,
          "short Holds use the actual head and tail extents");
-  draw(NoteType::Hold, 1, false, true, true, .125f, .5, 1.5);
+  draw(NoteType::Hold, 1, false, true, true, .125f, .5);
   expect(sample(0, 80) == 0, "Hold miss ends at half a second");
-  // Use different ramps so a swapped lane animation changes the pixel.
-  visuals.sideTap = {1, false, {{"opacity", ramp(1, .2f, 1)}}};
-  visuals.sideChain = {1, false, {{"opacity", ramp(1, 0, 1)}}};
-  visuals.sideHold = {1, false, {{"opacity", ramp(1, .6f, 1)}}};
-  visuals.exit = {1, false, {{"opacity", ramp(1, 1, 0)}}};
   for (auto lane : {NoteSide::Left, NoteSide::Right}) {
     side = lane;
-    const auto path = scene.layout.movement(side, {2});
+    const auto path = game::field::movement(side, {2});
     const auto greenAt = [&](NoteType type, float time) {
-      draw(type, 1, false, false, false, .5f, 0, 0, time);
+      draw(type, 1, false, false, false, .5f, 0, time);
       const float offset = path.end.x - path.at(time, 0, .04).x;
       // The leading half of a Hold head has no tiled pattern behind it.
       return sample(0, (side == NoteSide::Left ? -offset : offset) - 8) >> 8;
     };
-    near(greenAt(NoteType::Tap, .375f), 102, 3, "side Tap approach");
-    near(greenAt(NoteType::Chain, .375f), 64, 3, "side Chain approach");
-    near(greenAt(NoteType::Hold, .375f), 179, 3, "side Hold approach");
+    near(greenAt(NoteType::Tap, .375f), 153, 3, "side Tap approach");
+    near(greenAt(NoteType::Chain, .375f), 128, 3, "side Chain approach");
+    near(greenAt(NoteType::Hold, .375f), 153, 3, "side Hold approach");
     near(greenAt(NoteType::Tap, -.125f), 191, 3, "side Tap exit");
   }
   // A fractional presentation scale exposes seams hidden at the logical size.
@@ -125,7 +112,7 @@ int testMain() {
     for (auto lane : noteSides) {
       side = lane;
       const bool center = side == NoteSide::Center;
-      const auto path = scene.layout.movement(side, {2});
+      const auto path = game::field::movement(side, {2});
       const float distance = (center ? path.end.y - path.start.y
                                      : std::abs(path.end.x - path.start.x)) /
                              2;
@@ -152,15 +139,11 @@ int testMain() {
 
   side = NoteSide::Center;
   const auto missGreen = [&](double age) {
-    draw(NoteType::Hold, 1, false, true, true, .125f, age, age + .5);
+    draw(NoteType::Hold, 1, false, true, true, .125f, age);
     return sample(0, -8) >> 8;
   };
-  visuals.holdMiss = {.25, false, {{"opacity", test::constant(1)}}};
-  expect(missGreen(.2) == 255 && missGreen(.25) == 0,
-         "a short Hold miss ends at the declared duration");
-  visuals.holdMiss = {2, false, {{"opacity", ramp(2, 1, 0)}}};
-  near(missGreen(.75), 159, 3, "a long Hold miss keeps its original timeline");
-  expect(missGreen(1) == 0, "the system cuts off Hold miss at one second");
+  near(missGreen(.25), 128, 3, "the whole Hold fades linearly after a miss");
+  expect(missGreen(.5) == 0, "Hold miss always ends at half a second");
 
   // Make every fixed part larger than the available note width.
   artwork(10);

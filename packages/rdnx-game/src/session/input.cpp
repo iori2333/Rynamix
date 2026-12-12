@@ -6,14 +6,13 @@ namespace dnx::game {
 void Session::judgeFrame(const PointerFrame &pointers, bool interactive,
                          double dt, std::uint64_t timestampNs, double bars,
                          bool playing, StepOutput &out) {
-  if (interactive && playing) {
-    manual_.process(
-        {chart(), windows(), bars, options_.rate, options_.pianoWidth},
-        judgments_, mixer_, pointers, dt, timestampNs, out.hits);
-  }
-  // Manual Hold releases have their own sound. Automatic releases are silent.
-  for (const auto &event : judgments_.advance(bars)) {
-    if (event.result != Judgment::Miss && event.type != NoteType::Sub)
+  const JudgmentInput input{chart(), mixer_,      pointers,
+                            dt,      timestampNs, options_.rate};
+  for (const auto &event :
+       judgments_.advance(bars, interactive && playing ? &input : nullptr)) {
+    // Only manually held tails have a release sound.
+    if (event.result != Judgment::Miss &&
+        (event.type != NoteType::Sub || judgments_.manual(event.side)))
       out.hits.push_back(event.type);
   }
   if (!playing)

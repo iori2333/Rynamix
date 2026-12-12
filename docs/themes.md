@@ -2,7 +2,7 @@
 
 主题格式 v1 在 `theme.json` 顶层分为 `notes`、`layout`、`hud`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
 
-**全局配置**位于 `assets/v1/data/hud/`。所有主题共用 `layout.json` 的场地几何和视觉锚点、`background.json` 的节拍光晕、`side_cue.json` 的侧轨提示。歌曲 BGA 由曲目提供，主题不参与视频选项和播放。普通闪光和 Mixer 闪光仍由主题提供。
+**场地布局**由 `rdnx-game` 在 1920 × 1080 逻辑画布上固定。主题的 `layout` 分组指定贴图，判定线本体的厚度决定侧线、遮罩和辅助线的截止位置。节拍光晕、侧轨提示和[音符状态切换](animations.md#音符状态)由系统控制。歌曲 BGA 由曲目提供，主题不参与视频选项和播放。普通闪光和 Mixer 闪光仍由主题提供。
 
 ## 安装和切换
 
@@ -60,15 +60,13 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 | --- | --- |
 | `notes.tap` | `normal`、`chord` 各含 `left`、`body`、`right` |
 | `notes.chain` | `normal` 含 `left`、`body`、`right`，`emblem` 指向单张贴图 |
-| `notes.hold` | `head`、`headChord`、`tail` 各含 `left`、`body`、`right`。两组边轨 `rails`、`railsChord` 各含 `left`、`right`。`pattern`、`chordFill` 分别指向单张贴图 |
+| `notes.hold` | `head`、`headChord`、`tail` 各含 `left`、`body`、`right`。两组边轨 `rails`、`railsChord` 各含 `left`、`right`。`pattern` 含 `normal`、`holding` 两张填充贴图。`chordFill` 指向多押高亮贴图 |
 | `layout.piano` | 底轨判定线的 `core` 和 `glow` 各含 `left`、`body`、`right` |
 | `layout.side` | 侧轨判定线的 `core` 和 `glow` 各含 `bottom`、`body`、`top`，其中 `bottom` 靠近底轨 |
 | `layout.progress` | 进度条的 `core` 和 `glow` 各含 `body`、`head` |
 | `layout.slider` | Mixer 滑块的 `body` 和 `frame` |
 | [`hud.colors`](#hud-配色) | 游玩界面专属的八项颜色，按字段覆盖 |
 | `fonts` | `text`、`title` 分别为正文和标题字体 |
-| [`animations.notes.approach`](animations.md#音符状态) | `piano`、`sideTap`、`sideChain`、`sideHold` |
-| [`animations.notes`](animations.md#音符状态) | `exit`、`holding`、`holdMiss` |
 | `animations.flash` | `normal`、`mixer` |
 | [`animations.hit`](animations.md#打击粒子) | `perfect`、`good`、`hold`、`mixer` |
 | `animations.ending` | `ap`、`fc`、`failed` 三种[实时结算演出](animations.md#实时结算演出) |
@@ -133,10 +131,10 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 | `notes.hold.patternOpacity` | `0.5` | 内部纹理透明度，0 至 1 |
 | `notes.hold.chordLength` | `180` | 从头部中心算起的多押高亮长度，0 至 65536 |
 
-按住时内部纹理的颜色和透明度由 [`animations.notes.holding`](animations.md#音符状态) 控制。`patternOpacity` 始终作为基础透明度参与相乘。
+Hold 头部命中时，内部填充从 `notes.hold.pattern.normal` 切换到 `notes.hold.pattern.holding`。两张贴图共用 `patternLength` 和 `patternOpacity`。中断时保留按住态贴图，整条 Hold 一起淡出。替换填充时需同时提供两张贴图，缺失或损坏时整组使用默认填充。
 
 加载外部主题时，无效数值按字段回退。三段贴图高度不一致时整组回退。打包和导出工具会检查这些字段的格式与范围。
 
 ## 更新本地资源
 
-修改判定线或进度条生成代码后，先运行 `python -m tools.assets.generate_hud_strips`。然后从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`，该命令同时写入全局光晕和侧轨提示。使用 `resources.rpak` 的构建需要重新打包。
+修改判定线或进度条生成代码后，先运行 `python -m tools.assets.generate_hud_strips`。然后从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`。使用 `resources.rpak` 的构建需要重新打包。

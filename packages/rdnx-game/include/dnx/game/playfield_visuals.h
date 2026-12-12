@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/game/field_layout.h"
+#include "dnx/game/geometry.h"
 #include "dnx/render/animation.h"
 #include "dnx/render/particles.h"
 #include <array>
@@ -21,21 +21,12 @@ struct NoteStrip {
 struct NoteVisuals {
   NoteStrip tap, tapChord, chain, holdHead, holdTail, holdChordHead;
   std::array<render::TextureView, 2> holdRails, holdChordRails;
-  render::TextureView chainEmblem, holdPattern, holdChordFill;
+  render::TextureView chainEmblem, holdPattern, holdingPattern, holdChordFill;
   NoteStyle style;
-  render::AnimationClip piano, sideTap, sideChain, sideHold, exit, holding,
-      holdMiss;
 };
 
-struct FieldAnimations {
-  std::array<std::array<float, 3>, 3> colors{};
-  std::array<float, 3> opacity{};
-  float midpoint = 0;
-  render::AnimationClip cue, beat;
-};
 struct FieldVisuals {
   render::TextureView pianoLine, sideLine, sliderBody, sliderFrame;
-  FieldRect sideRect{};
   LineEdges edges{};
 };
 

@@ -68,18 +68,6 @@ def system_assets(archive):
               b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
               b'<rect width="16" height="16" fill="white"/></svg>')
     write(archive, "images/startup/dynamix.png", solid(16, 8, (50, 100, 150)))
-    write(archive, "data/hud/layout.json", {
-        "pianoWidth": 1500, "pianoLine": [960, 940, 1920, 41], "sideLine": [1810, 470, 39, 940],
-        "beatGlow": [960, 815, 2000, 248], "bottomShade": [960, 1030, 1920, 180],
-        "sideShade": [1920, 470, 220, 940], "shadeOpacity": .72, "mixerSliderSize": [87, 242],
-        "digits": {"size": [94, 96], "spacing": 61}, "pianoTravel": [-10, 1090], "sideExit": 1940})
-    write(archive, "data/hud/background.json", {
-        "duration": 1, "loop": True, "tracks": {"pulse": 1}, "colors": [[0, 1, 1]] * 3,
-        "opacity": [0, .15, .3], "midpoint": .5})
-    write(archive, "data/hud/side_cue.json", {
-        "duration": 1, "tracks": {
-            key: {"interpolation": "step", "keys": [[0, n], [.1, 1-n], [.2, n]]}
-            for key, n in (("line", 1), ("black", 0))}})
 
 
 def default_theme(archive, themes, font):
@@ -99,6 +87,7 @@ def default_theme(archive, themes, font):
         theme["notes"]["hold"].pop(option)
     white = (255, 255, 255)
     fill = asset("fill.png", solid(8, 36, white))
+    theme["notes"]["hold"]["pattern"]["normal"] = fill
     theme["notes"]["tap"]["normal"] = dict.fromkeys(("left", "body", "right"), fill)
     theme["fonts"] = dict.fromkeys(("text", "title"), asset("fixture.ttf", font.read_bytes()))
     theme["hud"] = {"colors": {"score": "#FFFFFFFF", "combo": "#FFFFFFFF",
@@ -112,18 +101,6 @@ def default_theme(archive, themes, font):
             theme["layout"][name][layer] = dict.fromkeys(strip, image)
 
     animations = theme["animations"]
-    visible = asset("visible.json", {"duration": 1, "tracks": {"opacity": 1}})
-
-    def fade(seconds):
-        return {"duration": seconds, "tracks": {"opacity": {"keys": [[0, 1], [seconds, 0]]}}}
-
-    side = asset("side.json", {"duration": 1, "tracks": {"opacity": {
-        "interpolation": "sqrt", "keys": [[0, .2], [1, 1]]}}})
-    chain = asset("chain.json", {"_base": side, "tracks": {"opacity": {"keys": [[0, 0], [1, 1]]}}})
-    animations["notes"] = {
-        "approach": {"piano": visible, "sideTap": side, "sideHold": side, "sideChain": chain},
-        "holding": visible, "exit": asset("exit.json", fade(1)),
-        "holdMiss": asset("miss.json", fade(.5))}
     grade = json.loads((effects / "A.json").read_text())
     grade["textures"] = {"particle": asset("textures/light.png", solid(4, 4, white))}
     asset("grade.json", grade)

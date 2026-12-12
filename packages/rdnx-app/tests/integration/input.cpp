@@ -1,7 +1,7 @@
 #include "dnx/input.h"
 #include "app.h"
 #include "dnx/app.h"
-#include "dnx/game/note_geometry.h"
+#include "dnx/game/geometry.h"
 #include "dnx/platform.h"
 
 #include <print>
@@ -129,12 +129,9 @@ int testMain() {
   app.seekBars(note.time);
   app.setPlayback(true);
 
-  const float designX = dnx::noteStart(note, dnx::NoteSide::Center,
-                                       app.state().layout.pianoWidth) +
-                        dnx::noteWidth(note, dnx::NoteSide::Center,
-                                       app.state().layout.pianoWidth) /
-                            2;
-  const float designY = 940.f;
+  const float designX = dnx::noteStart(note, dnx::NoteSide::Center) +
+                        dnx::noteWidth(note, dnx::NoteSide::Center) / 2;
+  const float designY = dnx::game::field::pianoY;
   auto manualTap =
       fingerEvent(SDL_EVENT_FINGER_DOWN, designX / 1920.f, designY / 1080.f);
   manualTap.tfinger.windowID = windowId(app);

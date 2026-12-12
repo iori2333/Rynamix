@@ -17,7 +17,6 @@ PreparedChart holdChart() {
 void recordAndReplay() {
   Session live(holdChart());
   StartInfo options{};
-  options.pianoWidth = 1500;
   options.bleed = true;
   options.initialHealth = 1000;
   options.record = true;
@@ -92,7 +91,6 @@ void failureAndMixer() {
   prepared.chart.leftRegion = RegionType::Mixer;
   Session play(std::move(prepared));
   StartInfo options{};
-  options.pianoWidth = 1500;
   options.bleed = true;
   options.initialHealth = 500;
   options.record = true;

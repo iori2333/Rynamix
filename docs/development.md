@@ -60,7 +60,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 - `src/session/input.cpp` 处理当前帧的指针输入、录制和重演。事件时间与帧时间使用同源的单调时钟纳秒值。回放保存帧内时间差，追赶时逐条保留原始帧的 `dt` 和输入顺序。
 - `src/rules/` 负责手动及自动判定、Hold、Mixer、计分与血量。模拟只读取传入的数据，可以在没有窗口、音频设备和资源包的环境下运行。
 - `src/render/` 中的 `PlayfieldRenderer` 在切换谱面时准备和弦标记、小节辅助线和各轨道的音符索引。按原谱面顺序分块，每块的时间范围覆盖 Hold 尾，跳转后仍能绘制跨过当前位置的长音符。绘制时依次提交场地、辅助线、Hold、普通音符、闪光、滑块边框、粒子、滑块本体和结束演出。
-- `rdnx-app/src/assets/` 中的 `PlayfieldAssets` 解析主题和动画、处理资源组回退、保有贴图。游戏按帧借用 `PlayfieldVisuals` 和结束演出数据。节拍背景和侧轨提示单独读取系统配置。应用最后绘制 HUD，失败演出期间隐藏 HUD。
+- `rdnx-app/src/assets/` 中的 `PlayfieldAssets` 解析主题和动画、处理资源组回退、保有贴图。游戏按帧借用 `PlayfieldVisuals` 和结束演出数据。游戏包直接计算节拍光晕、侧轨提示和音符透明度，Hold 命中时切换填充贴图。应用最后绘制 HUD，失败演出期间隐藏 HUD。
 - `Session::backgroundTime()` 提供歌曲时间，进入结束演出时返回空值以冻结视频。`rdnx-app` 从歌曲声明解析循环区间，准备视频源、处理首帧等待和转场资源。`rdnx-render` 的 `VideoPlayer` 管理工作线程、帧缓冲、循环和跳转。平台解码器由应用传入，游戏和渲染层均不读取曲包。`rdnx-game` 根据 `BackgroundFrame` 选择视频帧或封面，完成居中裁剪、转场混合与遮罩绘制。
 
 ## 绘制设备与画布

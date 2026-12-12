@@ -1,4 +1,5 @@
 #include "dnx/game/playfield_renderer.h"
+#include "dnx/game/session.h"
 #include "dnx/render/device.h"
 #include "dnx/tests/test.h"
 #include <array>
@@ -18,16 +19,6 @@ int testMain() {
     return device->upload({4, 8}, pixels);
   };
   auto red = solid(255, 0), green = solid(0, 255);
-  game::FieldLayout layout{};
-  layout.pianoWidth = 1500;
-  layout.pianoLine = {{960, 900}, {1920, 8}};
-  layout.pianoTravel = {0, 1080};
-  layout.sideLine = {{1710, 450}, {8, 900}};
-  game::FieldAnimations animations;
-  render::AnimationTrack::Curve pulse;
-  pulse.constant = 1;
-  animations.beat = render::AnimationClip(
-      1, true, {{"pulse", render::AnimationTrack(std::move(pulse))}});
   game::PlayfieldVisuals visuals;
   visuals.field.pianoLine = red.view();
   visuals.notes.tap = {red.view(), green.view(), red.view()};
@@ -36,7 +27,6 @@ int testMain() {
   chart.notes = {{NoteId{0}, NoteType::Tap, .5f, 2, 1}};
   game::Session session({std::move(chart), {.04f, .1f, .16f}});
   game::StartInfo info{};
-  info.pianoWidth = layout.pianoWidth;
   session.start(info);
   game::PlayfieldRenderer playfield;
   playfield.prepare(session.chart(), false);
@@ -44,19 +34,18 @@ int testMain() {
   auto draw = [&] {
     device->canvas().clear({0, 0, 0, 1});
     playfield.seek(session, 1);
-    playfield.draw(device->canvas(), session, layout, visuals, animations,
-                   {clip, clip, clip}, {});
+    playfield.draw(device->canvas(), session, visuals, {clip, clip, clip}, {});
   };
   draw();
-  near(device->readPixel(960, 450).g, 1, .01, "tap halfway down the lane");
-  near(device->readPixel(811, 450).r, 1, .01,
+  near(device->readPixel(960, 465).g, 1, .01, "tap halfway down the lane");
+  near(device->readPixel(811, 465).r, 1, .01,
        "left cap starts at chart position");
-  near(device->readPixel(960, 900).r, 1, .01, "judgment line under the note");
+  near(device->readPixel(960, 940).r, 1, .01, "judgment line under the note");
   session.seek(.5);
   draw();
-  near(device->readPixel(960, 900).g, 1, .01,
+  near(device->readPixel(960, 940).g, 1, .01,
        "tap drawn above the judgment line");
-  near(device->readPixel(960, 450).g, 0, .01,
+  near(device->readPixel(960, 465).g, 0, .01,
        "seek does not retain old note position");
   // Skip one whole future block and draw a note from the next block, without
   // assuming that the source chart has been sorted by time.
@@ -70,7 +59,7 @@ int testMain() {
   session.start(info);
   playfield.prepare(session.chart(), false);
   draw();
-  near(device->readPixel(960, 675).g, 1, .01,
+  near(device->readPixel(960, 703).g, 1, .01,
        "next chart rebuilds the visible note index");
   expect(session.judgments().health().current == 875,
          "drawing preserves carried rank health");

@@ -1,5 +1,5 @@
 #include "dnx/game/judgment.h"
-#include "dnx/game/note_geometry.h"
+#include "dnx/game/geometry.h"
 #include "dnx/tests/test.h"
 #include <cmath>
 #include <print>
@@ -158,28 +158,45 @@ int testMain() {
   manual.reset(chart, windows, options);
   expect(manual.score().total == 6 && manual.combo() == 0,
          "OFF counts all supported notes without pre-judging them");
-  const auto earlyTap =
-      manual.judge(NoteSide::Center, 0, 1 - windows.miss - .001);
-  expect(!earlyTap && !manual.track(NoteSide::Center)[0].result,
+  const auto tap = [](JudgmentRun &run, const Chart &source, double bars,
+                      float x = 960.f, float y = 940.f) {
+    PointerFrame pointers;
+    pointers.push({{}, PointerFrame::Phase::Down, x, y});
+    pointers.push({{}, PointerFrame::Phase::Up, x, y});
+    game::MixerState mixer;
+    const JudgmentInput input{source, mixer, pointers, .01, 0, 1};
+    return run.advance(bars, &input);
+  };
+  expect(tap(manual, chart, 1 - windows.miss - .001).empty() &&
+             !manual.track(NoteSide::Center)[0].result,
          "OFF ignores input before the miss window opens");
-  const auto perfectTap = manual.judge(NoteSide::Center, 0, 1);
-  const auto perfectHold = manual.judge(NoteSide::Center, 1, 2);
-  const auto perfectRelease = manual.judge(NoteSide::Center, 2, 3);
+  const auto perfectTap = tap(manual, chart, 1);
+  expect(perfectTap.size() == 1 &&
+             perfectTap.front().result == Judgment::Perfect,
+         "a live press emits the tap judgment");
+  expect(tap(manual, chart, 1).empty(), "the same note cannot be judged twice");
   const auto goodChain =
-      manual.judge(NoteSide::Left, 0,
-                   static_cast<double>(chart.notesLeft[0].time) + windows.good);
-  expect(perfectTap && perfectTap->result == Judgment::Perfect && perfectHold &&
-             perfectHold->result == Judgment::Perfect && perfectRelease &&
-             perfectRelease->result == Judgment::Perfect &&
-             perfectRelease->type == NoteType::Sub && goodChain &&
-             goodChain->result == Judgment::Good,
-         "OFF judges immediate pointer input with the original windows");
-  expect(!manual.judge(NoteSide::Center, 0, 1),
-         "OFF never judges the same note twice");
+      tap(manual, chart,
+          static_cast<double>(chart.notesLeft[0].time) + windows.good);
+  expect(goodChain.size() == 1 && goodChain.front().result == Judgment::Good &&
+             goodChain.front().type == NoteType::Chain,
+         "the Mixer receives Good at the inclusive late boundary");
   manual.advance(1.3);
-  expect(manual.score().perfect == 3 && manual.score().good == 1 &&
+  expect(manual.score().perfect == 1 && manual.score().good == 1 &&
              manual.score().miss == 1,
-         "OFF resolves expired notes as Miss once");
+         "only the unplayed Pad expires as Miss");
+  const auto head = tap(manual, chart, 2, 660);
+  expect(head.size() == 1 && head.front().type == NoteType::Hold &&
+             head.front().result == Judgment::Perfect,
+         "a Hold head emits its own judgment");
+  const PointerFrame idle;
+  game::MixerState mixer;
+  const JudgmentInput idleInput{chart, mixer, idle, .1, 0, 1};
+  const auto tail = manual.advance(3, &idleInput);
+  expect(tail.size() == 2 && tail.front().type == NoteType::Sub &&
+             tail.front().result == Judgment::Perfect &&
+             tail.back().result == Judgment::Miss,
+         "a held tail resolves before timeouts in the same frame");
   manual.seek(0);
   expect(manual.score().perfect == 0 && manual.score().good == 0 &&
              manual.score().miss == 0 && manual.combo() == 0,
@@ -195,11 +212,50 @@ int testMain() {
   deadline.advance(1 + windows.miss + .001);
   expect(deadline.score().miss == 1,
          "a note past the exclusive deadline resolves as Miss");
+  // Both deadlines coincide. The automatic event must not be blocked by
+  // the manual lane's exclusive Miss deadline.
+  deadlineChart.leftRegion = RegionType::Pad;
+  deadlineChart.notesLeft.push_back(
+      {NoteId{1}, NoteType::Tap, 1 + windows.miss, 2, 1});
+  deadline.reset(deadlineChart, windows, {AutoMode::LeftAuto});
+  expect(tap(deadline, deadlineChart, 1 + windows.miss - windows.good, 110, 570)
+             .empty(),
+         "an early touch cannot consume the automatic Pad note");
+  const auto due = deadline.advance(1 + windows.miss);
+  expect(due.size() == 1 && due.front().side == NoteSide::Left &&
+             due.front().result == Judgment::Perfect &&
+             due.front().time == 1 + windows.miss &&
+             !deadline.track(NoteSide::Center).front().result,
+         "Auto hits exactly on time before a simultaneous Miss deadline");
+  deadline.advance(2);
+  expect(deadline.score().perfect == 1 && deadline.score().miss == 1 &&
+             deadline.combo() == 0,
+         "the pending manual note expires only once");
+
   JudgmentRun holdRelease;
   holdRelease.reset(chart, windows, options);
-  expect(holdRelease.judge(NoteSide::Center, 1, 2, Judgment::Perfect) &&
-             holdRelease.judge(NoteSide::Center, 2, 2.1, Judgment::Miss),
+  tap(holdRelease, chart, 2, 660);
+  holdRelease.advance(2.1, &idleInput);
+  holdRelease.advance(2.2, &idleInput);
+  holdRelease.advance(2.3, &idleInput);
+  expect(holdRelease.track(NoteSide::Center)[2].result == Judgment::Miss,
          "a released hold tail can resolve before its own MISS window");
+  holdRelease.seek(0);
+  tap(holdRelease, chart, 2, 660);
+  holdRelease.advance(2.1, &idleInput);
+  holdRelease.advance(2.2, &idleInput);
+  holdRelease.advance(3 - windows.good, &idleInput);
+  expect(!holdRelease.track(NoteSide::Center)[2].result,
+         "a released tail stays pending exactly at the Good boundary");
+  holdRelease.advance(3 - windows.good + .001, &idleInput);
+  expect(holdRelease.track(NoteSide::Center)[2].result == Judgment::Good,
+         "a released tail inside the Good window receives Good");
+  holdRelease.seek(0);
+  tap(holdRelease, chart, 2, 660);
+  holdRelease.seek(0);
+  holdRelease.advance(3, &idleInput);
+  expect(!holdRelease.track(NoteSide::Center)[2].result,
+         "seeking clears the active Hold before the tail is reached");
   options.mode = AutoMode::LeftAuto;
   oneFrame.seek(1.5);
   JudgmentRun fresh;
@@ -247,12 +303,12 @@ int testMain() {
   bleed.reset(failureChart, windows, options, true, modifiers);
   expect(bleed.health().maximum == 15000 && bleed.health().fraction() == 1,
          "Bleed starts at the character's modified health cap");
-  bleed.judge(NoteSide::Center, 0, 1, Judgment::Miss);
+  bleed.advance(1.5);
   expect(bleed.health().current == 14625, "Miss uses the damage modifier");
-  bleed.judge(NoteSide::Center, 1, 2, Judgment::Perfect);
+  tap(bleed, failureChart, 2);
   expect(bleed.health().current == 14652,
          "Perfect uses its own healing modifier");
-  bleed.judge(NoteSide::Center, 2, 3, Judgment::Good);
+  tap(bleed, failureChart, 3 + windows.good);
   expect(bleed.health().current == 14627 && bleed.score().good == 1,
          "a negative Good multiplier deals damage without changing judgment");
   bleed.seek(0);
@@ -266,19 +322,11 @@ int testMain() {
   oneFrame.reset(failureChart, windows, options, true);
   manyFrames.reset(failureChart, windows, options, true);
   for (int i = 0; i < 5; ++i) {
-    oneFrame.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1,
-                   Judgment::Perfect);
-    manyFrames.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1,
-                     Judgment::Perfect);
-  }
-  for (int i = 5; i < 15; ++i) {
-    oneFrame.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1,
-                   Judgment::Miss);
-    manyFrames.judge(NoteSide::Center, static_cast<std::size_t>(i), i + 1,
-                     Judgment::Miss);
+    tap(oneFrame, failureChart, i + 1);
+    tap(manyFrames, failureChart, i + 1);
   }
   oneFrame.advance(100);
-  for (int i = 0; i <= 1000; ++i) {
+  for (int i = 51; i <= 1000; ++i) {
     manyFrames.advance(i * .1);
   }
   sameRun(oneFrame, manyFrames);

@@ -10,10 +10,8 @@ void GameplayStage::loadVisuals(AppState &st, const GameplayTheme &theme) {
     assets_.loadNotes(st.render, theme, playfield_.needsChordTextures());
     return;
   }
-  if (!loadedTheme_)
-    animations_ = loadFieldAnimations();
   PlayfieldAssets assets;
-  assets.loadField(st.render, theme, st.layout);
+  assets.loadField(st.render, theme);
   assets.loadNotes(st.render, theme, playfield_.needsChordTextures());
   assets.loadHits(st.render, theme);
   GameplayEnding ending;
@@ -39,8 +37,7 @@ void GameplayStage::enter(AppState &st) {
                                st.settings.decorations.paths[slot])
           : nullptr;
   const auto &chart = st.session.chart();
-  st.session.start({.pianoWidth = st.layout.pianoWidth,
-                    .autoplay = st.effectiveAutoplayOptions(),
+  st.session.start({.autoplay = st.effectiveAutoplayOptions(),
                     .bleed = bleed,
                     .health = character ? character->health : HealthModifiers{},
                     .initialHealth = st.rankHealth,
@@ -132,8 +129,7 @@ GameplayAction GameplayStage::draw(AppState &st) {
     return GameplayAction::None;
   const auto &session = st.session;
   const auto &judgments = session.judgments();
-  playfield_.draw(r.canvas(), session, st.layout, assets_.visuals(),
-                  animations_, ending_.clips(),
+  playfield_.draw(r.canvas(), session, assets_.visuals(), ending_.clips(),
                   {.scrollSpeed = st.settings.scrollSpeed,
                    .accel = !st.tutorial && st.gameOptions().accel,
                    .apFcIndicator = st.settings.apFcIndicator,

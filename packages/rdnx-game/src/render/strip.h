@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/game/note_geometry.h"
+#include "dnx/game/geometry.h"
 #include "dnx/render/canvas.h"
 
 namespace dnx::game {

@@ -1,4 +1,4 @@
-#include "dnx/game/note_renderer.h"
+#include "dnx/game/playfield_renderer.h"
 #include "strip.h"
 #include <algorithm>
 #include <cmath>
@@ -6,26 +6,7 @@
 
 namespace dnx::game {
 namespace {
-constexpr double maxHoldMissSeconds = 1;
-render::Color sampleTint(const render::AnimationClip &clip, double elapsed) {
-  const double time = clip.localTime(elapsed);
-  render::Color tint{1, 1, 1, 1};
-  for (const auto &[name, track] : clip.tracks()) {
-    // Hermite slopes may overshoot even when all keys are within bounds.
-    const float value = track.sample(time);
-    if (!std::isfinite(value))
-      continue;
-    if (name == "opacity")
-      tint.a = std::clamp(value, 0.f, 1.f);
-    else if (name == "color.r")
-      tint.r = std::clamp(value, 0.f, 16.f);
-    else if (name == "color.g")
-      tint.g = std::clamp(value, 0.f, 16.f);
-    else if (name == "color.b")
-      tint.b = std::clamp(value, 0.f, 16.f);
-  }
-  return tint;
-}
+constexpr double holdMissSeconds = .5;
 
 struct NoteCanvas {
   render::Canvas &renderer;
@@ -100,15 +81,14 @@ void NoteRenderer::prepareMeasureGuides(const Chart &chart) {
   measureGuideTimes_.erase(duplicates.begin(), duplicates.end());
 }
 
-void NoteRenderer::drawMeasureGuides(render::Canvas &renderer,
-                                     const FieldLayout &layout, LineEdges edges,
+void NoteRenderer::drawMeasureGuides(render::Canvas &renderer, LineEdges edges,
                                      const Chart &chart, double now,
                                      ScrollTiming timing,
                                      double lastNote) const {
   if (!(timing.rate > 0) || !std::isfinite(timing.rate) || !std::isfinite(now))
     return;
-  const auto piano = layout.movement(NoteSide::Center, timing);
-  const auto side = layout.movement(NoteSide::Right, timing);
+  const auto piano = field::movement(NoteSide::Center, timing);
+  const auto side = field::movement(NoteSide::Right, timing);
   const double visibleEnd = now + timing.travelBars();
   const bool showLeft = chart.leftRegion != RegionType::None;
   const bool showRight = chart.rightRegion != RegionType::None;
@@ -118,8 +98,6 @@ void NoteRenderer::drawMeasureGuides(render::Canvas &renderer,
   const float pianoRight =
       showRight ? std::min(float(canvas::width), std::floor(edges.sideInnerX))
                 : canvas::width;
-  const float sideTop = layout.sideLine.center.y - layout.sideLine.size.y / 2;
-  const float sideHeight = edges.pianoTop - sideTop;
   constexpr float thickness = 4.5f, maxAlpha = 128.f;
   const auto draw = [&](double time) {
     const float y = piano.at(time, now, 0).y;
@@ -132,12 +110,12 @@ void NoteRenderer::drawMeasureGuides(render::Canvas &renderer,
         color);
     const float sideX = side.at(time, now, 0).x;
     if (showLeft) {
-      renderer.fillRect({canvas::mirrorX(sideX) - thickness / 2, sideTop,
-                         thickness, sideHeight},
+      renderer.fillRect({canvas::mirrorX(sideX) - thickness / 2, 0, thickness,
+                         edges.pianoTop},
                         color);
     }
     if (showRight) {
-      renderer.fillRect({sideX - thickness / 2, sideTop, thickness, sideHeight},
+      renderer.fillRect({sideX - thickness / 2, 0, thickness, edges.pianoTop},
                         color);
     }
   };
@@ -156,8 +134,7 @@ void NoteRenderer::drawMeasureGuides(render::Canvas &renderer,
 }
 
 void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
-                        std::span<const Note> notes, NoteSide side,
-                        const FieldLayout &layout, double now,
+                        std::span<const Note> notes, NoteSide side, double now,
                         float perfectWindow, ScrollTiming timing,
                         float barPerMin,
                         std::span<const NoteJudgment> judgments,
@@ -169,7 +146,7 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
   }
   const bool center = side == NoteSide::Center;
   const bool hold = layer == NoteLayer::Hold;
-  const auto movement = layout.movement(side, timing);
+  const auto movement = field::movement(side, timing);
   const auto &prepared =
       lanes_[static_cast<std::size_t>(side)][static_cast<std::size_t>(layer)];
   const double first = now - .5 * perfectWindow - timing.travelBars();
@@ -185,8 +162,8 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
         continue;
       const auto result = judgments[index].result;
       const bool hit = result && *result != Judgment::Miss;
-      const auto start = noteStart(note, side, layout.pianoWidth);
-      const auto width = noteWidth(note, side, layout.pianoWidth);
+      const auto start = noteStart(note, side);
+      const auto width = noteWidth(note, side);
       if (!(width > 0))
         continue;
       const NoteJudgment *holdMiss = nullptr;
@@ -203,24 +180,21 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
       } else if (hit && now >= tail.time) {
         continue;
       }
-      const auto seconds = [&](double bars) {
-        return std::max(0., bars * 60 / barPerMin / playbackRate);
-      };
       render::Color color{1, 1, 1, 1};
       if (holdMiss) {
-        const double age = seconds(now - holdMiss->time);
-        if (age >= std::min(visuals.holdMiss.duration(), maxHoldMissSeconds))
+        const double age = std::max(0., (now - holdMiss->time) * 60 /
+                                            barPerMin / playbackRate);
+        if (age >= holdMissSeconds)
           continue;
-        color = sampleTint(visuals.holdMiss, age);
+        color.a = static_cast<float>(1 - age / holdMissSeconds);
       } else if (!hold && now - .5 * perfectWindow > note.time) {
-        color = sampleTint(visuals.exit, timing.departure(now - note.time));
-      } else if (!hold || !hit) {
-        const auto &approach = center ? visuals.piano
-                               : hold ? visuals.sideHold
-                               : note.type == NoteType::Chain
-                                   ? visuals.sideChain
-                                   : visuals.sideTap;
-        color = sampleTint(approach, timing.approach(note.time - now));
+        color.a = 1 - timing.departure(now - note.time);
+      } else if (!center && (!hold || !hit)) {
+        const float progress =
+            std::clamp(timing.approach(note.time - now), 0.f, 1.f);
+        const float fade = std::sqrt(progress);
+        color.a =
+            note.type == NoteType::Chain ? fade : std::lerp(.2f, 1.f, fade);
       }
       const auto front =
           movement.at(note.time, hit && hold ? note.time : now, perfectWindow);
@@ -272,20 +246,12 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
       const float tailBottom = tailInset - distance;
       const float leftInset = visuals.holdRails[0].w / 2.f;
       const float rightInset = visuals.holdRails[1].w / 2.f;
-      auto pattern = color;
-      if (holding) {
-        // A broken Hold retains the pattern at the instant it broke.
-        const double until = holdMiss ? holdMiss->time : now;
-        const auto tint =
-            sampleTint(visuals.holding, seconds(until - judgments[index].time));
-        pattern.r *= tint.r;
-        pattern.g *= tint.g;
-        pattern.b *= tint.b;
-        pattern.a *= tint.a;
-      }
-      pattern.a *= visuals.style.patternOpacity;
-      canvas.draw(visuals.holdPattern, leftInset, width - rightInset, -distance,
-                  0, pattern, distance / visuals.style.patternLength);
+      const auto &pattern =
+          holding ? visuals.holdingPattern : visuals.holdPattern;
+      auto fill = color;
+      fill.a *= visuals.style.patternOpacity;
+      canvas.draw(pattern, leftInset, width - rightInset, -distance, 0, fill,
+                  distance / visuals.style.patternLength);
       const float fillHeight =
           highlighted ? std::min(distance, visuals.style.chordLength) : 0;
       if (fillHeight > 0) {

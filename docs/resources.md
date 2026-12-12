@@ -8,18 +8,15 @@
 assets/v1/
   audio/                  公共音乐和音效
   tutorial/               教程定义 tutorial.json 和音乐 tutorial.ogg
-  data/                   全局界面数据
-    hud/                  全局 layout.json、background.json、side_cue.json
   images/
     icons/                SVG 图标
     startup/              启动画面
   themes/default/         解压后的默认游玩主题包
     theme.json            主题清单
-    notes/                音符及多押变体
+    notes/                音符、按住态填充及多押变体
     layout/               判定线、Mixer 和进度条
     animations/           打击闪光、粒子、评级光效与结束演出时间轴
       ending/             结算场景、顶点数据和贴图
-      notes/              音符接近、退场、按住和断连动画
       grade/              各评级动画、徽章和共用光效贴图
       flash/              闪光动画和贴图
       hit/                打击粒子动画和贴图
@@ -79,7 +76,7 @@ assets/v1/
 | `note-hold-head-{left,body,right}.png` | 头部以判定端为中心，中段沿宽度拉伸。 |
 | `note-hold-tail-{left,body,right}.png` | 中段沿宽度拉伸。尾端锚点由 `notes.hold.tailPivot` 控制。 |
 | `note-hold-rail-{left,right}.png` | 从头部高度的一半处开始拉伸，连接到尾部底边。 |
-| `note-hold-pattern.png` | 左右各缩进对应边轨宽度的一半，纵向重复平铺，上下边缘需无缝衔接。 |
+| `note-hold-pattern.png`、`note-hold-pattern-holding.png` | 普通和按住态填充。左右各缩进对应边轨宽度的一半，纵向重复平铺，上下边缘需无缝衔接。 |
 | `note-tap-{left,body,right}-chord.png`、`note-hold-head-{left,body,right}-chord.png` | 异侧多押时替换 Tap 或 Hold 头部，接缝和锚点与对应的普通部件对齐。 |
 | `note-hold-rail-{left,right}-chord.png`、`note-hold-fill-chord.png` | 在靠近头部的区域替换侧边和填充，高亮沿长条方向淡出，与普通侧边及填充衔接。 |
 | `frame.png`、`body.png` | 外框和本体共用画布尺寸与中心。左侧滑块由游戏镜像，两层之间绘制打击粒子。 |

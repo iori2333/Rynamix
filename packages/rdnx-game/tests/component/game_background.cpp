@@ -1,5 +1,5 @@
-#include "dnx/game/background.h"
-#include "dnx/game/ending_renderer.h"
+#include "dnx/game/presentation.h"
+#include "dnx/game/session.h"
 #include "dnx/render/device.h"
 #include "dnx/tests/test.h"
 #include <array>

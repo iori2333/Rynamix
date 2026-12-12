@@ -125,7 +125,6 @@ bool App::init(const ResourceId &libraryIndex,
                  state_.settings.gameplayTheme);
   }
   state_.settings.gameplayTheme = theme.id;
-  state_.layout.load(gameAssets / "data/hud/layout.json");
   interface_.init(state_.render, theme);
   settings_ = std::make_unique<SettingsStage>();
   decorations_ = std::make_unique<DecorationStage>();

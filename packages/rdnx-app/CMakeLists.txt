@@ -12,7 +12,6 @@ add_library(rdnx-app STATIC
   src/data/game_options.cpp
   src/data/gameplay_theme.cpp
   src/data/json.cpp
-  src/data/layout.cpp
   src/data/library_selection.cpp
   src/data/music_package.cpp
   src/data/replay.cpp

@@ -55,7 +55,6 @@
 
 | 动画入口 | 定义中使用的贴图名 |
 | --- | --- |
-| `animations.notes.*` | 直接作用于已有音符部件，无独立贴图 |
 | `animations.flash.normal` | `perfect`、`good`、`miss` |
 | `animations.flash.mixer` | `mixer` |
 | `animations.hit.*` | `particle` |
@@ -66,34 +65,16 @@
 
 ## 音符状态
 
-在 `theme.json` 的 `animations.notes` 下为每个状态指定一个 JSON 路径。左右侧轨共用同一份定义。游戏负责移动、尺寸、判定、状态切换和移除时机。
+音符的接近、退场与漏击淡出由 `rdnx-game` 固定，主题通过[音符贴图](themes.md)定义外观。下表中的 `t` 为对应阶段的进度，范围为 0 至 1。
 
-| 入口 | 采样时间 | 默认效果 |
-| --- | --- | --- |
-| `approach.piano` | 底轨所有音符的接近进度 | 全程不透明 |
-| `approach.sideTap`、`approach.sideHold` | 侧轨 Tap、Hold 的接近进度 | 透明度为 `0.2 + 0.8 × sqrt(t)` |
-| `approach.sideChain` | 侧轨 Chain 的接近进度 | 透明度为 `sqrt(t)` |
-| `exit` | Tap、Chain 越过判定线后的退场进度 | 线性淡出 |
-| `holding` | 从 Hold 头部命中起算的秒数 | 仅内部纹理的绿色乘以 1.6 |
-| `holdMiss` | 从 Hold 漏击或中断起算的秒数 | 整条 Hold 在 0.5 秒内线性淡出 |
-
-接近和退场的 `duration` 固定为 1，按游玩进度采样。`holding` 和 `holdMiss` 的时长由主题以秒为单位指定，必须为正数。只有 `holding` 可以开启 `loop`。成功完成 Hold 后立即停止绘制。
-
-`holdMiss` 最多播放 **1 秒**。系统按原始时间轴采样，在片段结束或达到上限时停止绘制。例如 2 秒的线性淡出只播放前 1 秒，透明度降到一半时便会截断。按住后中断时，内部纹理保持中断瞬间的效果，再与整条 Hold 的颜色和透明度相乘。
-
-定义合并后只接受 `duration`、`loop` 和 `tracks`。至少填写一条轨道，可用 `opacity`（0 至 1）和 `color.r`、`color.g`、`color.b`（各 0 至 16）。这些值都是乘数，省略的分量为 1。可用常量或关键帧，不支持随机范围。插值结果限制在分量范围内。越界的关键帧、额外轨道或非法时长会使该入口回退到默认动画。
-
-例如将 `animations.notes.holding` 指向下面的文件，按住时内部纹理的绿色会每秒增强再恢复一次。
-
-```json
-{
-  "duration": 1,
-  "loop": true,
-  "tracks": {
-    "color.g": {"interpolation": "smoothStep", "keys": [[0, 1], [0.5, 1.6], [1, 1]]}
-  }
-}
-```
+| 状态 | 显示规则 |
+| --- | --- |
+| 底轨音符接近 | 保持不透明 |
+| 侧轨 Tap、Hold 接近 | 透明度为 `0.2 + 0.8 × sqrt(t)` |
+| 侧轨 Chain 接近 | 透明度为 `sqrt(t)` |
+| Tap、Chain 退场 | 透明度为 `1 − t` |
+| Hold 头部命中 | 将内部填充从 `notes.hold.pattern.normal` 切换为 `holding`，成功完成后立即移除 |
+| Hold 漏击或中断 | 沿用当前填充，整条 Hold 在 0.5 秒内线性淡出 |
 
 ## 评级徽章
 
@@ -138,9 +119,6 @@ Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范�
 
 | 来源 | 时间单位 | 必需轨道 |
 | --- | --- | --- |
-| 全局 `data/hud/background.json` | 谱面小节 | `pulse` 控制光晕强度 |
-| 全局 `data/hud/side_cue.json` | 秒 | `line` 控制线条，`black` 达到 0.5 时启用黑色遮罩 |
-| 主题 [`animations.notes.*`](#音符状态) | 接近和退场用进度，按住和 Miss 用秒 | 透明度和 RGB 乘数至少填写一项 |
 | 主题 `animations.flash.{normal,mixer}` | 判定后经过的秒数 | `normal`、`mixer` 各有 `opacity`、`scaleX`，不可循环，最长 5 秒 |
 | 主题 `animations.ending.{ap,fc,failed}` | 演出秒数 | `ap`、`fc`、`failed` 各有 `shade`、`opacity`，网格还需 `frame`。不可循环，最长 15 秒 |
 | 主题 `animations.hit.*`、`animations.grade.*` | 归一化寿命 | 时长固定为 1，不循环，见下文 |
@@ -148,7 +126,7 @@ Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范�
 
 粒子在出生时采样 `life`（秒）、`speed`、`size`、`rotation`。随生命进度采样 `sizeScale`、`spin`、`color.r/g/b/a`、`velocity.x/y/z`、`limit.x/y/z` 和 `magnitude`。分量各占一个键，例如 `color.r` 和 `color.g`。形状、发射速率、变换和速度限制开关保留在轨道外。修改粒子时可以复制默认主题中对应的完整文件。
 
-判定线的画布坐标、背景光晕和侧轨提示由系统控制。主题动画的路径由 [theme.json](themes.md) 显式指定。
+背景光晕和侧轨提示由 `rdnx-game` 绘制。每小节的光晕强度从 1 线性降至 0.5，再回升至 1。侧轨提示每隔 7/60 秒切换一次明暗，共闪烁三次。主题动画的路径由 [theme.json](themes.md) 显式指定。
 
 ## 实时结算演出
 
@@ -185,6 +163,6 @@ Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范�
 
 ## 生成与播放
 
-从已有的 `work/asset-staging/` 运行 `python tools/assets/prepare.py --animations-only`，可更新全局动画、默认主题动画和清单。使用资源归档的构建还需重新打包。主题中的动画按完整片段加载。无法解析的覆盖项会回退到默认主题。
+从已有的 `work/asset-staging/` 运行 `python tools/assets/prepare.py --animations-only`，可更新默认主题动画和清单。使用资源归档的构建还需重新打包。主题中的动画按完整片段加载。无法解析的覆盖项会回退到默认主题。
 
 装扮提取工具直接将精灵的显示时长写入 `tracks.frame`。安装和打包工具读取同一份 `decoration.json`，不再转换动画格式。

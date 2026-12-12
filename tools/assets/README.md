@@ -16,12 +16,13 @@ cmake --build build
 
 - `tools/assets/authored/images/` 存放 SVG 图标和多押贴图。
 - `tools/assets/authored/themes/default/` 存放默认主题的 `theme.json` 和 `animations/` 下的手写动画定义。
-- `tools/assets/authored/data/hud/background.json` 定义全局背景动画。
 - `tools/assets/ranks/dynamix.wave-test/`：12 个段位定义及奖励声明。
 
 这些路径已加入 `.gitignore`，后续再完善分发方式。
 
 [教程定义](tutorial.json) 随代码维护，包含四语标题、提示文案、起始小节及校准偏移。已有 `work/asset-staging/tutorial.json` 和 `work/asset-staging/bgm/tutorial.ogg` 时，执行 `python tools/assets/prepare.py --tutorial-only` 即可单独更新[运行时教程](../../docs/resources.md#基础教程)。
+
+默认主题的 Hold 填充在 `prepare.py --theme-only` 或完整准备时生成。普通态沿用提取的贴图，按住态将绿色通道乘以 1.6，保留其他通道。两张图片的输出路径分别由 `notes.hold.pattern.normal` 和 `notes.hold.pattern.holding` 指定。
 
 准备 FFmpeg（含 libx265）、vgmstream-cli 和 Il2CppDumper。APK 目录须包含 `base.apk`、
 `split_config.arm64_v8a.apk`、`split_UnityDataAssetPack.apk`。以下命令在仓库根目录执行；Windows 的渲染器加 `.exe`：

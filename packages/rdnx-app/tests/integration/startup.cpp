@@ -1,6 +1,6 @@
 #include "app.h"
 #include "dnx/app.h"
-#include "dnx/game/note_geometry.h"
+#include "dnx/game/chart_rules.h"
 #include "dnx/platform.h"
 #include <chrono>
 #include <filesystem>

@@ -1,25 +1,65 @@
-#include "dnx/game/field_renderer.h"
+#include "dnx/game/playfield_renderer.h"
 #include "strip.h"
 #include <algorithm>
+#include <cmath>
 
 namespace dnx::game {
 namespace {
-render::Rect bounds(const FieldRect &rect) {
-  return {rect.center.x - rect.size.x / 2, rect.center.y - rect.size.y / 2,
-          rect.size.x, rect.size.y};
-}
 void drawLine(render::Canvas &renderer, const render::TextureView &image,
-              const FieldRect &rect, NoteSide side, float brightness = 1) {
-  const float half =
-      (side == NoteSide::Center ? rect.size.x : rect.size.y) * .5f;
+              NoteSide side, float length, float brightness = 1) {
+  const bool center = side == NoteSide::Center;
+  const float half = length / 2;
   const float radius = image.h * .5f;
-  Point origin = rect.center;
-  if (side == NoteSide::Left)
-    origin.x = canvas::mirrorX(origin.x);
+  const Point origin =
+      center ? Point{canvas::centerX, field::pianoY}
+             : Point{side == NoteSide::Left ? canvas::mirrorX(field::sideX)
+                                            : field::sideX,
+                     half};
   drawStripPart(renderer, image, side, origin, {-half, -radius}, {half, radius},
                 {brightness, brightness, brightness, 1});
 }
 } // namespace
+
+void FieldRenderer::SideCue::reset(std::span<const Note> notes, double now,
+                                   double lead) {
+  cursor_ = 0;
+  lastSpawn_ = -10;
+  elapsed_ = duration;
+  while (cursor_ < notes.size() && notes[cursor_].time - now <= lead) {
+    if (notes[cursor_].type != NoteType::Bar && notes[cursor_].time > now) {
+      lastSpawn_ = now;
+    }
+    ++cursor_;
+  }
+}
+void FieldRenderer::SideCue::update(std::span<const Note> notes, double now,
+                                    double dt, double lead) {
+  elapsed_ = std::min(duration, elapsed_ + dt);
+  while (cursor_ < notes.size()) {
+    const auto &note = notes[cursor_];
+    if (note.type == NoteType::Bar) {
+      ++cursor_;
+      continue;
+    }
+    // CMP_RegionPad.updateNoteTime @ 0x14627F4; Mixer @ 0x14606B4.
+    if (note.type != NoteType::Sub && note.time - now < lead + 1 &&
+        now - lastSpawn_ > lead + 1) {
+      lastSpawn_ = now;
+      elapsed_ = 0;
+    }
+    if (note.time - now > lead) {
+      break;
+    }
+    if (note.time > now) {
+      lastSpawn_ = now;
+    }
+    ++cursor_;
+  }
+}
+bool FieldRenderer::SideCue::dark() const {
+  // Three flashes, each phase lasting seven frames at the reference 60 Hz.
+  return elapsed_ < duration && static_cast<int>(elapsed_ / interval) % 2 == 1;
+}
 
 void FieldRenderer::update(const Chart &chart, double now, double dt,
                            float scrollSpeed) {
@@ -43,62 +83,63 @@ void FieldRenderer::seek(const Chart &chart, double now, float scrollSpeed) {
            scrollSpeed);
   }
 }
-void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &field,
-                         const FieldAnimations &animations,
-                         const FieldLayout &layout, const Chart &chart,
-                         double now, Judgment judgment,
+void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
+                         const Chart &chart, double now, Judgment judgment,
                          bool apFcIndicator) const {
   if (!apFcIndicator) {
     judgment = Judgment::Perfect;
   }
-  const auto pulse = animations.beat.sample("pulse", now);
-  const auto &rgb = animations.colors[static_cast<std::size_t>(judgment)];
-  const auto color = [&](float alpha) {
-    return render::Color{rgb[0], rgb[1], rgb[2], alpha * pulse};
+  const double phase = now - std::floor(now);
+  const float pulse = static_cast<float>(.5 + std::abs(phase - .5));
+  const auto color = [judgment, pulse](float alpha) {
+    return render::Color{0, judgment == Judgment::Miss ? 0.f : 1.f,
+                         judgment == Judgment::Perfect ? 1.f : 0.f,
+                         alpha * pulse};
   };
-  auto glow = bounds(layout.beatGlow);
-  const float split = glow.h * animations.midpoint;
-  const auto middle = color(animations.opacity[1]);
-  renderer.gradient({glow.x, glow.y, glow.w, split},
-                    color(animations.opacity[0]), middle);
-  renderer.gradient({glow.x, glow.y + split, glow.w, glow.h - split}, middle,
-                    color(animations.opacity[2]));
-  const render::Color shade{0, 0, 0, layout.shadeOpacity};
-  renderer.fillRect(bounds(layout.bottomShade), shade);
-  const float pianoCoreTop = field.edges.pianoTop;
+  // The glow meets the bottom shade one pixel above the judgment line.
+  constexpr float shadeTop = field::pianoY - 1;
+  constexpr float glowHeight = 248;
+  constexpr float glowTop = shadeTop - glowHeight;
+  constexpr float split = glowHeight * .55f;
+  const auto middle = color(.15f);
+  renderer.gradient({0, glowTop, canvas::width, split}, color(0), middle);
+  renderer.gradient({0, glowTop + split, canvas::width, glowHeight - split},
+                    middle, color(.3f));
+  constexpr render::Color shade{0, 0, 0, 184.f / 255};
+  renderer.fillRect({0, shadeTop, canvas::width, canvas::height - shadeTop},
+                    shade);
+  const float sideLength = visuals.edges.pianoTop;
   for (bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::None) {
       continue;
     }
-    const auto cue = cues_[left ? 0 : 1].frame(animations.cue);
-    if (cue.black) {
-      auto rect = bounds(layout.sideShade);
-      if (left)
-        rect.x = canvas::mirrorX(rect.x + rect.w);
-      rect.h -= layout.sideShade.bottomInset(pianoCoreTop);
-      renderer.fillRect(rect, shade);
+    const bool dark = cues_[left ? 0 : 1].dark();
+    if (dark) {
+      constexpr float width = canvas::width - field::sideX;
+      renderer.fillRect({left ? 0.f : field::sideX, 0, width, sideLength},
+                        shade);
     }
-    drawLine(renderer, field.sideLine, field.sideRect,
-             left ? NoteSide::Left : NoteSide::Right, cue.line);
+    drawLine(renderer, visuals.sideLine,
+             left ? NoteSide::Left : NoteSide::Right, sideLength,
+             dark ? 0.f : 1.f);
   }
-  drawLine(renderer, field.pianoLine, layout.pianoLine, NoteSide::Center);
+  drawLine(renderer, visuals.pianoLine, NoteSide::Center, canvas::width);
 }
 void FieldRenderer::drawSliders(render::Canvas &renderer,
-                                const FieldVisuals &field,
-                                const FieldLayout &layout, const Chart &chart,
+                                const FieldVisuals &visuals, const Chart &chart,
                                 SliderLayer layer,
                                 std::array<float, 2> positions) const {
   for (const bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::Mixer) {
-      const float x = layout.sideLine.center.x;
+      constexpr float x = field::sideX;
       const Point origin{left ? canvas::mirrorX(x) : x,
                          positions[left ? 0 : 1]};
-      const Point size{layout.mixerSliderSize.x * (left ? -1 : 1),
-                       layout.mixerSliderSize.y};
+      constexpr Point sliderSize{87, 242};
+      const Point size{left ? -sliderSize.x : sliderSize.x, sliderSize.y};
       const auto &image =
-          layer == SliderLayer::Body ? field.sliderBody : field.sliderFrame;
+          layer == SliderLayer::Body ? visuals.sliderBody : visuals.sliderFrame;
       renderer.sprite(image, {.origin = {origin.x, origin.y},
                               .size = {size.x, size.y},
                               .tint = {}});

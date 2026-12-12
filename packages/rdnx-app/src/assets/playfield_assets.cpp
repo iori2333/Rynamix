@@ -3,76 +3,25 @@
 #include "dnx/animation_reader.h"
 #include "dnx/gameplay_theme.h"
 #include "dnx/hud_strips.h"
-#include "dnx/json.h"
 #include "dnx/particles.h"
+#include <algorithm>
 #include <utility>
 
 namespace dnx {
-namespace {
-enum class NoteTiming { Progress, Seconds, LoopableSeconds };
-
-render::AnimationClip loadNoteClip(const GameplayTheme &theme,
-                                   std::string_view key,
-                                   NoteTiming timing = NoteTiming::Progress) {
-  return theme.load(key, [&](const ResourceId &file) {
-    const auto data = readAnimationJson(file);
-    for (const auto &[name, value] : data.items()) {
-      if (name != "duration" && name != "loop" && name != "tracks")
-        throw std::invalid_argument("unsupported note animation field: " +
-                                    name);
-    }
-    auto clip = readAnimationClip(data);
-    if ((timing == NoteTiming::Progress && clip.duration() != 1) ||
-        (timing != NoteTiming::LoopableSeconds && clip.loops()))
-      throw std::invalid_argument("invalid note animation timing");
-    for (const auto &[name, track] : clip.tracks()) {
-      if (name == "opacity")
-        track.validateValues(0, 1);
-      else if (name == "color.r" || name == "color.g" || name == "color.b")
-        track.validateValues(0, 16);
-      else
-        throw std::invalid_argument("unsupported note animation track: " +
-                                    name);
-    }
-    return clip;
-  });
-}
-
-} // namespace
 
 render::TextureView PlayfieldAssets::keep(render::Texture image) {
   textures_.push_back(std::move(image));
   return textures_.back().view();
 }
 
-game::FieldAnimations loadFieldAnimations() {
-  game::FieldAnimations animations;
-  animations.cue = readAnimationClip(
-      readAnimationJson(gameAssets / "data/hud/side_cue.json"));
-  animations.cue.track("line");
-  animations.cue.track("black");
-  const auto data = readAnimationJson(gameAssets / "data/hud/background.json");
-  data.at("colors").get_to(animations.colors);
-  data.at("opacity").get_to(animations.opacity);
-  animations.midpoint = data.at("midpoint");
-  animations.beat = readAnimationClip(data);
-  animations.beat.track("pulse");
-  if (!(animations.midpoint > 0 && animations.midpoint < 1))
-    throw std::invalid_argument("invalid background animation");
-  return animations;
-}
-void PlayfieldAssets::loadField(Renderer &renderer, const GameplayTheme &theme,
-                                const game::FieldLayout &layout) {
+void PlayfieldAssets::loadField(Renderer &renderer,
+                                const GameplayTheme &theme) {
   auto &field = visuals_.field;
-  auto piano =
-      loadJudgmentLine(renderer, theme, false, layout.pianoLine.size.x);
-  field.edges.pianoTop = layout.pianoLine.center.y - piano.halfThickness;
-  field.sideRect = layout.sideLine;
-  const float inset = field.sideRect.bottomInset(field.edges.pianoTop);
-  field.sideRect.center.y -= inset / 2;
-  field.sideRect.size.y -= inset;
-  auto side = loadJudgmentLine(renderer, theme, true, field.sideRect.size.y);
-  field.edges.sideInnerX = field.sideRect.center.x - side.halfThickness;
+  auto piano = loadJudgmentLine(renderer, theme, false, canvas::width);
+  field.edges.pianoTop =
+      std::max(0.f, game::field::pianoY - piano.halfThickness);
+  auto side = loadJudgmentLine(renderer, theme, true, field.edges.pianoTop);
+  field.edges.sideInnerX = game::field::sideX - side.halfThickness;
   field.pianoLine = keep(std::move(piano.image));
   field.sideLine = keep(std::move(side.image));
   auto [body, frame] =
@@ -95,17 +44,10 @@ void PlayfieldAssets::loadNotes(Renderer &renderer, const GameplayTheme &theme,
     return std::array{keep(std::move(left)), keep(std::move(right))};
   };
   if (!notes.holdPattern.valid()) {
-    notes.piano = loadNoteClip(theme, "animations.notes.approach.piano");
-    notes.sideTap = loadNoteClip(theme, "animations.notes.approach.sideTap");
-    notes.sideChain =
-        loadNoteClip(theme, "animations.notes.approach.sideChain");
-    notes.sideHold = loadNoteClip(theme, "animations.notes.approach.sideHold");
-    notes.exit = loadNoteClip(theme, "animations.notes.exit");
-    notes.holding = loadNoteClip(theme, "animations.notes.holding",
-                                 NoteTiming::LoopableSeconds);
-    notes.holdMiss =
-        loadNoteClip(theme, "animations.notes.holdMiss", NoteTiming::Seconds);
-    notes.holdPattern = keep(theme.image(renderer, "notes.hold.pattern"));
+    auto [normal, holding] =
+        theme.group<2>(renderer, "notes.hold.pattern", {"normal", "holding"});
+    notes.holdPattern = keep(std::move(normal));
+    notes.holdingPattern = keep(std::move(holding));
     notes.tap = strip("notes.tap.normal");
     notes.chain = strip("notes.chain.normal");
     notes.chainEmblem = keep(theme.image(renderer, "notes.chain.emblem"));

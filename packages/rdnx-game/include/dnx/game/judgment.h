@@ -1,5 +1,7 @@
 #pragma once
-#include "dnx/game/note_geometry.h"
+#include "dnx/game/canvas.h"
+#include "dnx/game/chart_rules.h"
+#include "dnx/game/input.h"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -7,14 +9,16 @@
 #include <vector>
 
 namespace dnx {
-enum class AutoMode { Off, LeftAuto, RightAuto, LeftRightAuto, FullAuto };
-struct AutoPlayOptions {
-  AutoMode mode = AutoMode::Off;
+namespace game {
+struct MixerState {
+  std::array<float, 2> positions{canvas::centerY, canvas::centerY};
+  std::array<std::optional<PointerFrame::Id>, 2> captured;
+  void advance(const Chart &chart, double bars, double dt,
+               AutoPlayOptions autoplay);
+  void seek(const Chart &chart, double bars, AutoPlayOptions autoplay);
 };
-struct NoteJudgment {
-  std::optional<Judgment> result;
-  double time = 0;
-};
+} // namespace game
+
 struct JudgmentEvent {
   NoteSide side;
   std::size_t index;
@@ -22,27 +26,30 @@ struct JudgmentEvent {
   double time;
   NoteType type;
 };
-struct PendingNote {
-  double time = 0;
-  NoteType type = NoteType::Tap;
+// Borrowed for one interactive frame of live or recorded input.
+struct JudgmentInput {
+  const Chart &chart; // The same chart passed to reset().
+  game::MixerState &mixer;
+  const PointerFrame &pointers;
+  double dt;
+  std::uint64_t timestampNs;
+  double rate;
 };
+
 class JudgmentRun {
 public:
   void reset(const Chart &chart, const JudgeWindows &windows,
              const AutoPlayOptions &options, bool bleed = false,
              HealthModifiers health = {});
   void seek(double bars);
-  std::span<const JudgmentEvent> advance(double bars);
-  std::optional<JudgmentEvent> judge(NoteSide side, std::size_t index,
-                                     double bars);
-  std::optional<JudgmentEvent> judge(NoteSide side, std::size_t index,
-                                     double bars, Judgment result);
+  // Reports all new judgments in application order, valid until the next
+  // advance.
+  std::span<const JudgmentEvent> advance(double bars,
+                                         const JudgmentInput *input = nullptr);
   std::span<const NoteJudgment> track(NoteSide side) const {
     return tracks_[static_cast<std::size_t>(side)];
   }
-  bool manual(NoteSide side) const {
-    return manual_[static_cast<std::size_t>(side)];
-  }
+  bool manual(NoteSide side) const { return !autoplay_.automatic(side); }
   const Score &score() const { return score_; }
   const Health &health() const { return health_; }
   void carryHealth(int value) { health_.current = value; }
@@ -50,16 +57,21 @@ public:
   bool failed() const { return bleed_ && health_.current == 0; }
 
 private:
-  void apply(const JudgmentEvent &event);
-  void scheduleJudgments();
-  Judgment classify(double noteTime, double bars) const;
-  std::optional<JudgmentEvent> judge(NoteSide side, std::size_t index,
-                                     double bars,
-                                     const std::optional<Judgment> &result);
+  struct InputFrame;
+  struct HoldState {
+    NoteSide side;
+    std::size_t headIndex;
+    std::size_t tailIndex;
+    int unheldFrames = 0;
+  };
+  void judge(const JudgmentInput &input, double bars);
+  void beginHold(const Chart &chart, NoteSide side, std::size_t index);
+  void sustainHolds(const JudgmentInput &input, double bars);
+  bool apply(const JudgmentEvent &event);
 
   std::array<std::vector<NoteJudgment>, 3> tracks_;
-  std::array<std::vector<PendingNote>, 3> notes_;
-  std::array<bool, 3> active_{};
+  std::vector<HoldState> holds_;
+  AutoPlayOptions autoplay_;
   std::vector<JudgmentEvent> scheduled_;
   std::vector<JudgmentEvent> frameEvents_;
   std::size_t cursor_ = 0;
@@ -68,6 +80,5 @@ private:
   Health health_;
   int combo_ = 0;
   bool bleed_ = false;
-  std::array<bool, 3> manual_{};
 };
 } // namespace dnx

@@ -94,6 +94,11 @@ def theme_files(manifest, root=None):
             if not key or "." in key:
                 raise ValueError(f"Invalid theme member: {key}")
             name = f"{prefix}.{key}"
+            if name == "animations.notes":
+                raise ValueError("Unsupported animation group: notes")
+            if name == "notes.hold.pattern" and (not isinstance(value, dict) or set(value) != {"normal", "holding"}
+                                                  or not all(isinstance(path, str) for path in value.values())):
+                raise ValueError("Hold patterns require normal and holding textures")
             if name in NOTE_STYLE_RANGES:
                 low, high = NOTE_STYLE_RANGES[name]
                 if type(value) not in (int, float) or not low <= value <= high:
@@ -212,8 +217,6 @@ def dependency_closure(source, roots, package_directories, standalone_package=No
             if path == "tutorial/tutorial.json":
                 pending.append(str(PurePosixPath(path).parent / check_relative_path(data["audio"])))
                 continue
-            if path.startswith("data/hud/") and "_base" in data:
-                pending.extend(animation_files(source, path))
             pending.extend(referenced_resources(data))
             if "decorations" in data:
                 pending.extend(str(PurePosixPath(path).parent / asset)

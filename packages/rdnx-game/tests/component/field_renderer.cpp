@@ -1,16 +1,14 @@
-#include "dnx/game/field_renderer.h"
-#include "dnx/game/note_renderer.h"
+#include "dnx/game/playfield_renderer.h"
 #include "scene.h"
 
 int testMain() {
   test::Scene scene;
   auto &canvasOut = scene.device->canvas();
   using namespace dnx;
-  const auto &layout = scene.layout;
   const auto timing = scrollTiming(1, 30);
-  const auto bottom = layout.movement(NoteSide::Center, timing);
-  const auto left = layout.movement(NoteSide::Left, timing);
-  const auto right = layout.movement(NoteSide::Right, timing);
+  const auto bottom = game::field::movement(NoteSide::Center, timing);
+  const auto left = game::field::movement(NoteSide::Left, timing);
+  const auto right = game::field::movement(NoteSide::Right, timing);
   expect(bottom.start.y == -10 && bottom.end.y == 940 &&
              bottom.exit.y == 1090 && left.start.x == 960 &&
              left.end.x == 110 && left.exit.x == -20 && right.start.x == 960 &&
@@ -18,35 +16,28 @@ int testMain() {
          "all three paths use absolute top-left canvas coordinates");
 
   game::FieldRenderer field;
-  game::FieldAnimations animations;
-  animations.beat = {1, true, {{"pulse", test::constant(1)}}};
-  animations.cue = {
-      1, false, {{"line", test::constant(1)}, {"black", test::constant(1)}}};
   game::FieldVisuals fieldVisuals;
   fieldVisuals.pianoLine = scene.solid(8, 60, 0x00ff0080);
   fieldVisuals.sideLine = scene.texture(8, 48, [](int, int y) {
     return y >= 16 && y < 32 ? 0x0000ffffu : 0xffff00ffu;
   });
-  fieldVisuals.sideRect = {{1810, 464}, {39, 928}};
   fieldVisuals.edges = {928, 1802};
   fieldVisuals.sliderFrame = scene.texture(
       20, 20, [](int x, int) { return x < 10 ? 0xff0000ffu : 0x0000ffffu; });
   fieldVisuals.sliderBody = scene.solid(20, 20, 0x00ff00ff);
   const auto edges = fieldVisuals.edges;
-  const float x = layout.sideLine.center.x;
+  const float x = game::field::sideX;
   Chart chart;
   chart.leftRegion = chart.rightRegion = RegionType::Mixer;
   scene.clear();
-  field.drawSliders(canvasOut, fieldVisuals, layout, chart,
-                    game::SliderLayer::Frame,
+  field.drawSliders(canvasOut, fieldVisuals, chart, game::SliderLayer::Frame,
                     {canvas::centerY, canvas::centerY});
   expect(scene.pixel(x - 22, 540) == 0xff0000 &&
              scene.pixel(canvas::mirrorX(x) + 22, 540) == 0xff0000 &&
              scene.pixel(x + 22, 540) == 0xff &&
              scene.pixel(canvas::mirrorX(x) - 22, 540) == 0xff,
          "slider frame uses its full canvas and mirrors on the left");
-  field.drawSliders(canvasOut, fieldVisuals, layout, chart,
-                    game::SliderLayer::Body,
+  field.drawSliders(canvasOut, fieldVisuals, chart, game::SliderLayer::Body,
                     {canvas::centerY, canvas::centerY});
   expect(scene.pixel(x - 35, 540) == 0xff00 &&
              scene.pixel(canvas::mirrorX(x), 540) == 0xff00,
@@ -54,8 +45,7 @@ int testMain() {
 
   const auto drawField = [&] {
     canvasOut.clear({1, 1, 1, 1});
-    field.draw(canvasOut, fieldVisuals, animations, layout, chart, 0,
-               Judgment::Perfect);
+    field.draw(canvasOut, fieldVisuals, chart, 0, Judgment::Perfect);
   };
   drawField();
   for (const float wall : {canvas::mirrorX(x), x}) {
@@ -82,12 +72,42 @@ int testMain() {
                  blue(canvas::mirrorX(x) - 60, edges.pianoTop + 6),
          "the side shade extends into the glow but stops above the core");
 
+  expect(scene.pixel(x, 540) == 0, "a side cue dims the line with the shade");
+  field.update(chart, .36, .56, 1);
+  drawField();
+  expect(scene.pixel(x, 540) == 0xff &&
+             blue(x + 60, 540) == blue(canvas::mirrorX(x) - 60, 540),
+         "three flashes end after 42 reference frames even across a long step");
+
+  const auto glow = [&](double bars, Judgment result, bool indicator = true) {
+    canvasOut.clear({1, 1, 1, 1});
+    field.draw(canvasOut, {}, Chart{}, bars, result, indicator);
+    return scene.pixel(960, 938);
+  };
+  const int peak = glow(0, Judgment::Perfect);
+  expect(scene.pixel(960, 690) == 0xffffff &&
+             scene.pixel(960, 710) != 0xffffff && (peak & 0xffff) == 0xffff,
+         "cyan beat glow begins above the judgment line");
+  near(peak >> 16, 179, 2, "peak opacity is thirty percent");
+  near(scene.pixel(960, 939) & 255, 71, 1,
+       "shade starts one pixel above the line");
+  near(scene.pixel(960, 1079) & 255, 71, 1, "shade covers the bottom edge");
+  near(glow(.5, Judgment::Perfect) >> 16, 217, 2, "pulse halves at mid-bar");
+  expect(glow(-.5, Judgment::Perfect) == glow(.5, Judgment::Perfect) &&
+             glow(1, Judgment::Perfect) == peak,
+         "pulse wraps in both directions");
+  const int good = glow(0, Judgment::Good);
+  expect((good & 0xff00) == 0xff00 && (good & 255) < 200 &&
+             (glow(0, Judgment::Miss) & 0xffff) < 0xc800 &&
+             glow(0, Judgment::Miss, false) == peak,
+         "Good uses green, Miss uses black, disabling indicators keeps cyan");
+
   game::NoteRenderer notes;
   chart.notes.push_back({NoteId{1}, NoteType::Bar, .25f, 0, 0});
   notes.prepareMeasureGuides(chart);
   scene.clear();
-  notes.drawMeasureGuides(canvasOut, layout, edges, chart, 0, {2}, 1);
-  const float y = layout.movement(NoteSide::Center, {2}).at(.25, 0, 0).y;
+  notes.drawMeasureGuides(canvasOut, edges, chart, 0, {2}, 1);
+  const float y = game::field::movement(NoteSide::Center, {2}).at(.25, 0, 0).y;
   expect(scene.pixel(edges.sideInnerX - 8, y) &&
              !scene.pixel(edges.sideInnerX + 8, y) &&
              scene.pixel((x + 960) / 2, edges.pianoTop - 8) &&

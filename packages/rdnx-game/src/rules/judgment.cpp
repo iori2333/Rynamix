@@ -1,95 +1,41 @@
 #include "dnx/game/judgment.h"
 #include <algorithm>
-#include <limits>
-#include <utility>
 
 namespace dnx {
-namespace {
-int scaledHealth(int base, int modifier) {
-  // CMapPlayer uses single-precision arithmetic and truncates toward zero.
-  const auto scaled =
-      static_cast<std::int64_t>(base * (1.f + modifier / 100.f));
-  return static_cast<int>(
-      std::clamp<std::int64_t>(scaled, std::numeric_limits<int>::min(),
-                               std::numeric_limits<int>::max()));
-}
-} // namespace
-
-Health::Health(HealthModifiers modifiers)
-    : maximum(std::max(1, scaledHealth(baseMaximum, modifiers.max))),
-      current(maximum), perfect_(scaledHealth(20, modifiers.perfect)),
-      good_(scaledHealth(10, modifiers.good)),
-      miss_(scaledHealth(-500, modifiers.miss)) {}
-
-void Health::apply(Judgment judgment) {
-  const int delta = judgment == Judgment::Perfect ? perfect_
-                    : judgment == Judgment::Good  ? good_
-                                                  : miss_;
-  current = static_cast<int>(
-      std::clamp<std::int64_t>(std::int64_t{current} + delta, 0, maximum));
-}
-
 void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
                         const AutoPlayOptions &options, bool bleed,
                         HealthModifiers health) {
   bleed_ = bleed;
   health_ = Health(bleed ? health : HealthModifiers{});
-  manual_ = {
-      options.mode != AutoMode::FullAuto,
-      options.mode == AutoMode::Off || options.mode == AutoMode::RightAuto,
-      options.mode == AutoMode::Off || options.mode == AutoMode::LeftAuto};
+  autoplay_ = options;
   windows_ = windows;
-  frameEvents_.clear();
-  score_.total = 0;
-  const std::array<std::span<const Note>, 3> lists{chart.notes, chart.notesLeft,
-                                                   chart.notesRight};
-  const std::array active{true, chart.leftRegion != RegionType::None,
-                          chart.rightRegion != RegionType::None};
-  active_ = active;
-  for (std::size_t side = 0; side < lists.size(); ++side) {
-    tracks_[side].assign(lists[side].size(), {});
-    notes_[side].clear();
-    notes_[side].reserve(lists[side].size());
-    for (const auto &note : lists[side]) {
-      notes_[side].push_back({note.time, note.type});
-      if (active[side] && note.type != NoteType::Tap &&
-          note.type != NoteType::Chain && note.type != NoteType::Hold &&
-          note.type != NoteType::Sub) {
-        continue;
-      }
-      if (active[side]) {
-        ++score_.total;
-      }
-    }
-  }
-  seek(chart.timeOffset);
-}
-
-void JudgmentRun::scheduleJudgments() {
   scheduled_.clear();
   for (const auto side : noteSides) {
-    const auto slot = static_cast<std::size_t>(side);
-    if (!active_[slot]) {
+    const auto notes = notesFor(chart, side);
+    tracks_[static_cast<std::size_t>(side)].resize(notes.size());
+    if ((side == NoteSide::Left && chart.leftRegion == RegionType::None) ||
+        (side == NoteSide::Right && chart.rightRegion == RegionType::None))
       continue;
-    }
-    for (std::size_t index = 0; index < notes_[slot].size(); ++index) {
-      const auto &note = notes_[slot][index];
+    const bool automatic = autoplay_.automatic(side);
+    for (std::size_t index = 0; index < notes.size(); ++index) {
+      const auto &note = notes[index];
       if (note.type != NoteType::Tap && note.type != NoteType::Chain &&
-          note.type != NoteType::Hold && note.type != NoteType::Sub) {
+          note.type != NoteType::Hold && note.type != NoteType::Sub)
         continue;
-      }
-      const bool manual = manual_[slot];
+      const double time = note.time;
       scheduled_.push_back(
-          {side, index, manual ? Judgment::Miss : Judgment::Perfect,
-           manual ? note.time + windows_.miss : note.time, note.type});
+          {side, index, automatic ? Judgment::Perfect : Judgment::Miss,
+           automatic ? time : time + windows_.miss, note.type});
     }
   }
+  // At a shared deadline Auto is due while the manual Miss is still pending.
   std::ranges::stable_sort(scheduled_, [](const auto &a, const auto &b) {
     if (a.time != b.time) {
       return a.time < b.time;
     }
     return a.result != Judgment::Miss && b.result == Judgment::Miss;
   });
+  seek(chart.timeOffset);
 }
 
 void JudgmentRun::seek(double bars) {
@@ -97,17 +43,18 @@ void JudgmentRun::seek(double bars) {
     std::ranges::fill(track, NoteJudgment{});
   }
   cursor_ = 0;
-  const int total = score_.total;
+  holds_.clear();
   score_ = {};
-  score_.total = total;
-  scheduleJudgments();
+  score_.total = static_cast<int>(scheduled_.size());
   health_.current = health_.maximum;
   combo_ = 0;
   advance(bars);
 }
 
-void JudgmentRun::apply(const JudgmentEvent &event) {
+bool JudgmentRun::apply(const JudgmentEvent &event) {
   auto &note = tracks_[static_cast<std::size_t>(event.side)][event.index];
+  if (failed() || note.result)
+    return false;
   note.result = event.result;
   note.time = event.time;
   if (bleed_) {
@@ -128,71 +75,23 @@ void JudgmentRun::apply(const JudgmentEvent &event) {
     break;
   }
   score_.comboPeak = std::max(score_.comboPeak, combo_);
+  frameEvents_.push_back(event);
+  return true;
 }
 
-Judgment JudgmentRun::classify(double noteTime, double bars) const {
-  const double delta = std::abs(bars - noteTime);
-  if (delta <= windows_.perfect) {
-    return Judgment::Perfect;
-  }
-  if (delta <= windows_.good) {
-    return Judgment::Good;
-  }
-  return Judgment::Miss;
-}
-
-std::optional<JudgmentEvent>
-JudgmentRun::judge(NoteSide side, std::size_t index, double bars) {
-  const auto slot = static_cast<std::size_t>(side);
-  if (slot >= notes_.size() || index >= notes_[slot].size()) {
-    return std::nullopt;
-  }
-  const auto &note = notes_[slot][index];
-  if (bars < note.time - windows_.miss || bars > note.time + windows_.miss) {
-    return std::nullopt;
-  }
-  return judge(side, index, bars, classify(note.time, bars));
-}
-
-std::optional<JudgmentEvent> JudgmentRun::judge(NoteSide side,
-                                                std::size_t index, double bars,
-                                                Judgment result) {
-  return judge(side, index, bars, std::optional<Judgment>(result));
-}
-
-std::optional<JudgmentEvent>
-JudgmentRun::judge(NoteSide side, std::size_t index, double bars,
-                   const std::optional<Judgment> &result) {
-  const auto slot = static_cast<std::size_t>(side);
-  if (slot >= tracks_.size() || !manual_[slot] || !active_[slot] ||
-      index >= tracks_[slot].size() || tracks_[slot][index].result ||
-      failed()) {
-    return std::nullopt;
-  }
-  const auto &note = notes_[slot][index];
-  if (note.type != NoteType::Tap && note.type != NoteType::Chain &&
-      note.type != NoteType::Hold && note.type != NoteType::Sub) {
-    return std::nullopt;
-  }
-  if (!result) {
-    return std::nullopt;
-  }
-  const JudgmentEvent event{side, index, *result, bars, note.type};
-  apply(event);
-  return event;
-}
-std::span<const JudgmentEvent> JudgmentRun::advance(double bars) {
+std::span<const JudgmentEvent>
+JudgmentRun::advance(double bars, const JudgmentInput *input) {
   frameEvents_.clear();
+  // Timestamped samples in this frame may still beat a crossed deadline.
+  if (input && !failed() && autoplay_.mode != AutoMode::FullAuto)
+    judge(*input, bars);
   while (!failed() && cursor_ < scheduled_.size()) {
     const auto &event = scheduled_[cursor_];
-    if (event.time > bars || (manual(event.side) && event.time == bars)) {
+    if (event.time > bars ||
+        (event.result == Judgment::Miss && event.time == bars))
       break;
-    }
     ++cursor_;
-    if (!track(event.side)[event.index].result) {
-      apply(event);
-      frameEvents_.push_back(event);
-    }
+    apply(event);
   }
   return frameEvents_;
 }

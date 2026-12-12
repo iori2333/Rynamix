@@ -1,4 +1,5 @@
 #include "dnx/game/playfield_renderer.h"
+#include "dnx/game/session.h"
 #include <algorithm>
 
 namespace dnx::game {
@@ -21,19 +22,17 @@ void PlayfieldRenderer::update(const Session &session, double dt,
 }
 
 void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
-                             const FieldLayout &layout,
                              const PlayfieldVisuals &visuals,
-                             const FieldAnimations &animations,
                              EndingClips endings, PlayfieldOptions options) {
   const auto &chart = session.chart();
   const auto &judgments = session.judgments();
   const auto timing =
       scrollTiming(options.scrollSpeed, chart.barPerMin, options.accel);
   const double visualBars = session.visualBars(timing);
-  field_.draw(canvas, visuals.field, animations, layout, chart, visualBars,
+  field_.draw(canvas, visuals.field, chart, visualBars,
               judgments.score().worstJudgment(), options.apFcIndicator);
   if (!session.preparing() && options.showMeasureGuides)
-    notes_.drawMeasureGuides(canvas, layout, visuals.field.edges, chart,
+    notes_.drawMeasureGuides(canvas, visuals.field.edges, chart,
                              session.nowBars(), timing, session.lastNoteBars());
 
   const auto eachLane = [&](auto draw) {
@@ -45,7 +44,7 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   };
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
     eachLane([&](NoteSide side, RegionType) {
-      notes_.draw(canvas, visuals.notes, notesFor(chart, side), side, layout,
+      notes_.draw(canvas, visuals.notes, notesFor(chart, side), side,
                   visualBars, session.windows().perfect, timing,
                   chart.barPerMin, judgments.track(side), layer, session.rate(),
                   options.chainCenterPattern,
@@ -57,16 +56,16 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
       return;
     eachLane([&](NoteSide side, RegionType region) {
       effects_.draw(canvas, visuals.hits, notesFor(chart, side), side, region,
-                    layout, session.nowBars(), chart.barDurationSeconds(),
+                    session.nowBars(), chart.barDurationSeconds(),
                     session.rate(), judgments.track(side), layer,
                     options.particleDetail);
     });
   };
   effects(HitEffectLayer::Flash);
-  field_.drawSliders(canvas, visuals.field, layout, chart, SliderLayer::Frame,
+  field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Frame,
                      session.mixer().positions);
   effects(HitEffectLayer::Particles);
-  field_.drawSliders(canvas, visuals.field, layout, chart, SliderLayer::Body,
+  field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Body,
                      session.mixer().positions);
   if (session.ending().active())
     ending_.draw(canvas, endings, session.ending());

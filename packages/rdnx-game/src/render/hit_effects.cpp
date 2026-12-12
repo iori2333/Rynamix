@@ -1,4 +1,4 @@
-#include "dnx/game/hit_effects.h"
+#include "dnx/game/playfield_renderer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -6,9 +6,8 @@
 namespace dnx::game {
 void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
                       std::span<const Note> notes, NoteSide side,
-                      RegionType region, const FieldLayout &layout, double now,
-                      double barTime, double rate,
-                      std::span<const NoteJudgment> judgments,
+                      RegionType region, double now, double barTime,
+                      double rate, std::span<const NoteJudgment> judgments,
                       HitEffectLayer layer, ParticleDetail detail) const {
   if (layer == HitEffectLayer::Particles && detail == ParticleDetail::Off) {
     return;
@@ -24,8 +23,8 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
                  : (result == Judgment::Good ? visuals.good
                                              : visuals.perfect)[profileIndex];
   };
-  const float pianoY = layout.pianoLine.center.y;
-  const float sideX = layout.sideLine.center.x;
+  using field::pianoY;
+  using field::sideX;
   // Only the most recent 10/6 events can contribute. Keep that small ordered
   // set on the stack; equal times retain the original note-list order.
   const std::size_t capacity = center ? 10 : 6;
@@ -77,8 +76,8 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     const auto result = *judgments[index].result;
     const float age =
         static_cast<float>((now - judgments[index].time) * barTime / rate);
-    const float start = noteStart(note, side, layout.pianoWidth);
-    const float width = noteWidth(note, side, layout.pianoWidth);
+    const float start = noteStart(note, side);
+    const float width = noteWidth(note, side);
     if (layer == HitEffectLayer::Flash) {
       const auto &sprite = effect.sprites[static_cast<std::size_t>(result)];
       const float rootScale = mixer ? 1.f : width / effect.referenceWidth;
@@ -161,8 +160,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     } else if (age < 0 || age > duration + holding.maxLife) {
       continue;
     }
-    const float start = noteStart(note, side, layout.pianoWidth),
-                width = noteWidth(note, side, layout.pianoWidth);
+    const float start = noteStart(note, side), width = noteWidth(note, side);
     const float emission = holding.emissionRate(note.width);
     if (emission <= 0)
       continue;

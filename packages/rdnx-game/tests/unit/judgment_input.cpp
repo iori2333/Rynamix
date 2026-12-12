@@ -1,4 +1,4 @@
-#include "dnx/game/note_geometry.h"
+#include "dnx/game/geometry.h"
 #include "dnx/game/session.h"
 #include "dnx/tests/test.h"
 #include <algorithm>
@@ -6,7 +6,6 @@
 int testMain() {
   using namespace dnx;
   using Phase = PointerFrame::Phase;
-  constexpr float pianoWidth = 1500;
   Chart chart;
   auto windows = JudgeWindows::forLevel(LevelName::Normal).scaledForTempo(60);
   auto mode = AutoMode::LeftRightAuto;
@@ -19,7 +18,6 @@ int testMain() {
     frame.reset();
     session = game::Session({chart, windows});
     game::StartInfo info{};
-    info.pianoWidth = pianoWidth;
     info.autoplay.mode = mode;
     session.start(info);
     session.seek(position);
@@ -143,7 +141,7 @@ int testMain() {
 
   constexpr float overlapX = 1610;
   constexpr float overlapY = 840;
-  const float bottomPosition = pianoTouchRectX(overlapX, pianoWidth);
+  const float bottomPosition = pianoTouchRectX(overlapX);
   const float padPosition = sideTouchRectX(overlapY);
   auto press = [&](int id, float y, std::uint64_t time) {
     pressAt(id, overlapX, y, time);
@@ -221,7 +219,8 @@ int testMain() {
                  {NoteId{26}, NoteType::Hold, nextChord, 4.4f, 1, NoteId{27}},
                  {NoteId{27}, NoteType::Sub, 1.1875f, 4.4f, 1}};
   auto holdPress = [&](int id, float position, std::uint64_t time) {
-    const auto x = canvas::centerX + (position / 5.f - .5f) * pianoWidth;
+    const auto x =
+        canvas::centerX + (position / 5.f - .5f) * game::field::pianoWidth;
     pressAt(id, x, 940, time);
   };
   auto startHolds = [&] { start(1); };

@@ -4,7 +4,6 @@
 #include "dnx/chart.h"
 #include "dnx/game/session.h"
 #include "dnx/gameplay_theme.h"
-#include "dnx/layout.h"
 #include "dnx/render.h"
 #include "dnx/replay.h"
 #include "dnx/settings.h"
@@ -22,8 +21,6 @@ struct AppState {
   }
   bool libraryLoaded = false;
 
-  // Scene anchors, extracted from the shipped level via dump_layout.py.
-  Layout layout;
 
   game::Session session;
   bool chartLoaded = false;

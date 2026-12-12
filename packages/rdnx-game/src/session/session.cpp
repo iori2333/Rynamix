@@ -54,9 +54,8 @@ void Session::seek(double bars) {
   recording_.reset();
   replayFrame_ = 0;
   playbackInput_.reset();
-  manual_.reset();
   judgments_.seek(bars);
-  mixer_.seek(chart(), bars, options_.autoplay.mode);
+  mixer_.seek(chart(), bars, options_.autoplay);
 }
 
 void Session::beginLeadIn() {
@@ -135,7 +134,7 @@ StepOutput Session::step(const FrameInput &input) {
       nowBars_ = chartBars(audio->position, chart());
     else
       nowBars_ += delta;
-    mixer_.advance(chart(), nowBars_, input.dt, options_.autoplay.mode);
+    mixer_.advance(chart(), nowBars_, input.dt, options_.autoplay);
     if (!ending_.failed())
       fadeAtEnd();
     out.finished = ending_.advance(input.dt, !musicPlaying, options_.durations);
@@ -158,7 +157,7 @@ StepOutput Session::step(const FrameInput &input) {
       playing_ = false;
   }
   processInput(input, out);
-  mixer_.advance(chart(), nowBars_, input.dt, options_.autoplay.mode);
+  mixer_.advance(chart(), nowBars_, input.dt, options_.autoplay);
   const auto &score = judgments_.score();
   if (options_.tutorial) {
     out.finished = !playing_;

@@ -16,19 +16,8 @@ inline dnx::render::AnimationTrack constant(float value) {
 struct Scene {
   std::unique_ptr<dnx::render::Device> device =
       dnx::render::Device::offscreen({1920, 1080}, {1920, 1080});
-  dnx::game::FieldLayout layout{};
   std::vector<dnx::render::Texture> textures;
-  Scene() {
-    expect(device != nullptr, "offscreen playfield");
-    layout.pianoWidth = 1500;
-    layout.pianoLine = {{960, 940}, {1920, 41}};
-    layout.sideLine = {{1810, 470}, {39, 940}};
-    layout.pianoTravel = {-10, 1090};
-    layout.sideExit = 1940;
-    layout.sideShade = {{1920, 470}, {220, 940}};
-    layout.shadeOpacity = .72f;
-    layout.mixerSliderSize = {87, 242};
-  }
+  Scene() { expect(device != nullptr, "offscreen playfield"); }
   template <class Paint>
   dnx::render::TextureView texture(int width, int height, Paint paint) {
     std::vector<std::uint8_t> rgba;

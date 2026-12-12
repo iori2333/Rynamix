@@ -25,7 +25,6 @@ private:
   void loadVisuals(AppState &state, const GameplayTheme &theme);
   void resetPresentation(AppState &state);
   game::PlayfieldRenderer playfield_;
-  game::FieldAnimations animations_;
   PlayfieldAssets assets_;
   GameplayHud hud_;
   GameplayEnding ending_;

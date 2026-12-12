@@ -1,7 +1,7 @@
 #pragma once
 
+#include "dnx/game/input.h"
 #include "dnx/game/model.h"
-#include "dnx/game/replay_frame.h"
 #include <array>
 #include <filesystem>
 #include <optional>

@@ -1,5 +1,6 @@
 #include "app.h"
 #include "dnx/decoration_animation.h"
+#include "dnx/game/playfield_renderer.h"
 #include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
 #include "dnx/json.h"
@@ -35,7 +36,6 @@ int samplePixel(const ImageSurface &image, float x, float y) {
 
 void checkField(dnx::AppState &state) {
   using namespace dnx;
-  const auto &layout = state.layout;
   const auto &theme = state.themes.selected("effects");
   const auto &builtin = state.themes.selected("default");
   const auto slider = [&](const GameplayTheme &source) {
@@ -47,19 +47,17 @@ void checkField(dnx::AppState &state) {
          "inconsistent slider canvases revert both layers");
   game::FieldRenderer field;
   PlayfieldAssets assets;
-  const auto animations = loadFieldAnimations();
   const auto &fieldVisuals = assets.visuals().field;
-  const float x = layout.sideLine.center.x;
-  const float floorY = layout.pianoLine.center.y;
-  assets.loadField(state.render, state.themes.selected("invalid"), layout);
+  const float x = game::field::sideX;
+  const float floorY = game::field::pianoY;
+  assets.loadField(state.render, state.themes.selected("invalid"));
   expect(fieldVisuals.edges.pianoTop == floorY - 3.5f &&
              fieldVisuals.edges.sideInnerX == x - 2.5f,
          "a malformed glow also restores the default core");
   Chart chart;
   chart.leftRegion = chart.rightRegion = RegionType::Mixer;
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart, 0,
-             Judgment::Miss);
+  field.draw(state.render.canvas(), fieldVisuals, chart, 0, Judgment::Miss);
   ImageSurface image(SDL_RenderReadPixels(native(state.render), nullptr));
   for (int offset = -7; offset <= 7; ++offset) {
     expect(samplePixel(image, 960, floorY + offset) &&
@@ -73,13 +71,12 @@ void checkField(dnx::AppState &state) {
     expect(samplePixel(image, xPos, floorY) != 0, "continuous piano strip");
 
   assets = {};
-  assets.loadField(state.render, theme, layout);
+  assets.loadField(state.render, theme);
   const auto edges = fieldVisuals.edges;
   expect(edges.sideInnerX == x - 8 && edges.pianoTop == floorY - 12,
          "only the core strip determines judgment line edges");
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  field.draw(state.render.canvas(), fieldVisuals, animations, layout, chart, 0,
-             Judgment::Miss);
+  field.draw(state.render.canvas(), fieldVisuals, chart, 0, Judgment::Miss);
   image.reset(SDL_RenderReadPixels(native(state.render), nullptr));
   const int blended = samplePixel(image, 960, floorY);
   expect((blended >> 16) > ((blended >> 8) & 255) && (blended & 0xff00) != 0,
@@ -91,9 +88,7 @@ void checkField(dnx::AppState &state) {
          "precomposed strip preserves asymmetric end caps");
 
   expect(fieldVisuals.sliderBody.valid() && fieldVisuals.sliderFrame.valid() &&
-             fieldVisuals.sideRect.center.y +
-                     fieldVisuals.sideRect.size.y / 2 ==
-                 edges.pianoTop,
+             fieldVisuals.sideLine.w == edges.pianoTop,
          "field loader assembles the slider and trims side lines to the piano "
          "core");
 }
@@ -294,26 +289,15 @@ void checkNoteAssets(dnx::AppState &state) {
              notes.tap.body.h == 36 && notes.chainEmblem.w == 60 &&
              notes.chainEmblem.h == 54 && notes.holdChordFill.valid(),
          "note components retain the declared texture sizes");
-  expect(!notes.holdMiss.loops() && notes.holdMiss.duration() == .5 &&
-             !notes.exit.loops() && notes.holding.loops(),
-         "only the holding animation can loop");
-  near(notes.sideTap.sample("opacity", .25), .6, 1e-5,
-       "reject geometry tracks");
-  near(notes.sideHold.sample("opacity", .25), .6, 1e-5,
-       "reject invalid color gain");
-  near(notes.sideChain.sample("opacity", .25), .5, 1e-5,
-       "Chain inherits square root");
-  near(notes.exit.sample("opacity", .25), .75, 1e-5, "invalid exit falls back");
-  for (const auto &[file, duration] :
-       {std::pair{"short.json", .25}, std::pair{"long.json", 2.}}) {
-    auto custom = theme;
-    custom.overrides.at("animations.notes.holdMiss") =
-        ResourceId("themes/folder") / file;
-    PlayfieldAssets loaded;
-    loaded.loadNotes(state.render, custom);
-    near(loaded.visuals().notes.holdMiss.duration(), duration, 1e-6,
-         "loader preserves the complete Miss timeline");
-  }
+  expect(notes.holdPattern.w == 1 && notes.holdingPattern.w == 30,
+         "the theme provides normal and held fills separately");
+  auto partial = theme;
+  partial.overrides.erase("notes.hold.pattern.holding");
+  PlayfieldAssets fallback;
+  fallback.loadNotes(state.render, partial);
+  expect(fallback.visuals().notes.holdPattern.w == 8 &&
+             fallback.visuals().notes.holdingPattern.w == 30,
+         "a missing held fill falls back to both default textures");
   PlayfieldAssets oversized;
   oversized.loadNotes(state.render, state.themes.selected("oversized"), true);
   expect(oversized.visuals().notes.tap.left.w == 180,
@@ -390,9 +374,7 @@ int testMain() {
   chart.notes.push_back({NoteId{1}, NoteType::Tap, .1f, 2.f, 1.f});
   state.session = game::Session(prepareChart(
       std::move(chart), {false, NarrowMode::Off, JudgeMode::Default}));
-  game::StartInfo info{};
-  info.pianoWidth = state.layout.pianoWidth;
-  state.session.start(info);
+  state.session.start({});
   state.chartLoaded = true;
   checkProgress(state);
   checkTextStyles(state);
@@ -468,8 +450,7 @@ int testMain() {
       state.render.beginFrame(Color::rgb(10, 20, 30));
       effects.draw(state.render.canvas(), assets.visuals().hits,
                    state.session.chart().notes, NoteSide::Center,
-                   RegionType::None, state.layout, .1 + age, 1, 1, judgments,
-                   layer);
+                   RegionType::None, .1 + age, 1, 1, judgments, layer);
       return pixels();
     };
     const auto clear = effect(game::HitEffectLayer::Flash, 1);

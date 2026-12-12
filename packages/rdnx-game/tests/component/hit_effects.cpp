@@ -1,4 +1,4 @@
-#include "dnx/game/hit_effects.h"
+#include "dnx/game/playfield_renderer.h"
 #include "scene.h"
 
 namespace {
@@ -23,15 +23,14 @@ void flashes(test::Scene &scene) {
   hits.mixerFlash.pivot = {.25f, .5f};
   hits.mixerFlash.sprites.fill({scene.solid(1, 1, 0xffffffff), {60, 40}});
   const std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2}};
-  const float x = scene.layout.sideLine.center.x;
-  const float y = scene.layout.pianoLine.center.y;
+  const float x = game::field::sideX;
+  const float y = game::field::pianoY;
   const auto draw = [&](NoteSide side, Judgment judgment,
                         RegionType region = RegionType::None, double age = .1) {
     const std::array judgments{NoteJudgment{judgment, 0}};
     scene.clear();
-    effects.draw(scene.device->canvas(), hits, notes, side, region,
-                 scene.layout, age, 1, 1, judgments,
-                 game::HitEffectLayer::Flash, ParticleDetail::Off);
+    effects.draw(scene.device->canvas(), hits, notes, side, region, age, 1, 1,
+                 judgments, game::HitEffectLayer::Flash, ParticleDetail::Off);
   };
   for (auto result : {Judgment::Perfect, Judgment::Good, Judgment::Miss}) {
     const int i = static_cast<int>(result);
@@ -102,12 +101,10 @@ void particles(test::Scene &scene) {
                         ParticleDetail detail = ParticleDetail::More,
                         RegionType region = RegionType::None) {
     scene.clear();
-    effects.draw(scene.device->canvas(), hits, notes, side, region,
-                 scene.layout, age, 1, 1, judgments,
-                 game::HitEffectLayer::Particles, detail);
+    effects.draw(scene.device->canvas(), hits, notes, side, region, age, 1, 1,
+                 judgments, game::HitEffectLayer::Particles, detail);
   };
-  const float x = scene.layout.sideLine.center.x,
-              y = scene.layout.pianoLine.center.y;
+  const float x = game::field::sideX, y = game::field::pianoY;
   const auto brightness = [&](float px, float py) {
     return scene.pixel(px, py) & 255;
   };

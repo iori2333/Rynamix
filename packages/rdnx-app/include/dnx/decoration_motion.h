@@ -1,7 +1,7 @@
 #pragma once
 
+#include "dnx/game/canvas.h"
 #include "dnx/game/input.h"
-#include "dnx/game/note_geometry.h"
 #include <array>
 #include <cstdint>
 #include <optional>

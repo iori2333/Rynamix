@@ -1,5 +1,5 @@
+#include "dnx/game/geometry.h"
 #include "dnx/game/model.h"
-#include "dnx/game/note_geometry.h"
 #include "dnx/tests/test.h"
 int testMain() {
   dnx::Chart chart;

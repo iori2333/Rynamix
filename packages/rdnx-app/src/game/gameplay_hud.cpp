@@ -68,12 +68,9 @@ void GameplayHud::load(Renderer &renderer, const GameplayTheme &theme) {
   progress_ = loadProgressStrip(renderer, theme);
   colors_ = theme.hudColors;
 }
-void GameplayHud::number(ImDrawList &draw, const Layout &layout,
-                         std::string_view value, float edgeX,
+void GameplayHud::number(ImDrawList &draw, std::string_view value, float edgeX,
                          Alignment alignment, Color color) const {
-  const float width = layout.digitSize.x;
-  const float height = layout.digitSize.y;
-  const float spacing = layout.digitSpacing;
+  constexpr int width = 94, height = 96, spacing = 61;
   // Size the glyph inside the existing cell and keep its original right inset.
   constexpr float fontScale = .98f, rightAnchor = .73f;
   constexpr float centerY = 72, baselineShift = .03f;
@@ -113,12 +110,12 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                 colors_.healthGradient,
                 std::min(healthFeather, canvas::centerX - halfWidth));
   }
-  const float sideLine = st.layout.sideLine.center.x;
+  constexpr float sideLine = game::field::sideX;
   constexpr float sideGap = 48;
-  number(draw, st.layout, std::to_string(score.value()),
+  number(draw, std::to_string(score.value()),
          canvas::mirrorX(sideLine) + sideGap, Alignment::Left, colors_.score);
-  number(draw, st.layout, std::to_string(combo), sideLine - sideGap,
-         Alignment::Right, colors_.combo);
+  number(draw, std::to_string(combo), sideLine - sideGap, Alignment::Right,
+         colors_.combo);
   const double duration =
       st.audio.isLoaded()
           ? st.audio.duration()
@@ -130,9 +127,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                     duration,
                 0.0, 1.0))
           : 0;
-  const auto &pianoLine = st.layout.pianoLine;
-  const float footerTop = pianoLine.center.y;
-  const float footerCenter = (footerTop + canvas::height) / 2;
+  constexpr float footerCenter = (game::field::pianoY + canvas::height) / 2;
   constexpr float footerMargin = 36, titleLimit = 1425, lineGap = 15;
   constexpr float rightEdge = canvas::width - footerMargin;
   const float statusWidth = ui::drawGameModeSummary(

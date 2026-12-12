@@ -1,13 +1,25 @@
 #pragma once
-#include "dnx/game/chart_rules.h"
-#include "dnx/game/ending.h"
-#include "dnx/game/manual_judgment.h"
-#include "dnx/game/replay_frame.h"
+#include "dnx/game/geometry.h"
+#include "dnx/game/judgment.h"
 
-namespace dnx::game {
+namespace dnx {
+enum class EndingKind { None, AllPerfect, FullCombo, Cleared, Failed };
+
+namespace game {
+struct EndingDurations {
+  double allPerfect = 0;
+  double fullCombo = 0;
+  double failed = 0;
+};
+struct EndingState {
+  EndingKind kind = EndingKind::None;
+  double elapsed = 0;
+  bool active() const { return kind != EndingKind::None; }
+  bool failed() const { return kind == EndingKind::Failed; }
+  bool advance(double dt, bool musicFinished, EndingDurations durations);
+};
 
 struct StartInfo {
-  float pianoWidth; // Logical pixels, supplied by the system layout.
   AutoPlayOptions autoplay;
   bool bleed = false;
   HealthModifiers health;
@@ -87,7 +99,6 @@ private:
   PreparedChart prepared_;
   StartInfo options_{};
   JudgmentRun judgments_;
-  ManualJudgment manual_;
   MixerState mixer_;
   EndingState ending_;
   double lastNoteBars_ = 0;
@@ -101,4 +112,5 @@ private:
   PointerFrame playbackInput_;
 };
 
-} // namespace dnx::game
+} // namespace game
+} // namespace dnx

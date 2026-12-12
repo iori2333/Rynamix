@@ -7,7 +7,6 @@
 struct ImDrawList;
 namespace dnx {
 struct AppState;
-struct Layout;
 enum class GameplayAction { None, TogglePlayback, Library, Restart };
 class GameplayHud {
 public:
@@ -20,8 +19,8 @@ public:
 
 private:
   enum class Alignment { Left, Right };
-  void number(ImDrawList &draw, const Layout &layout, std::string_view value,
-              float edgeX, Alignment alignment, Color color) const;
+  void number(ImDrawList &draw, std::string_view value, float edgeX,
+              Alignment alignment, Color color) const;
   HudColors colors_;
   ProgressStrip progress_;
   float pauseProgress_ = 0;

@@ -1,13 +1,12 @@
-// Core data structures shared by the viewer.
+// Shared chart, timing and scoring types.
 //
 // The numbers here are transcribed from Dynamix 3.20.01's IL2CPP metadata and
 // disassembly (see docs/gameplay.md). Each constant names the field it came
 // from so the code stays traceable to the original.
 #pragma once
 
-#include <algorithm>
 #include <cmath>
-#include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -85,17 +84,7 @@ struct Chart {
   float barDurationSeconds() const {
     return barPerMin > 0.f ? 60.f / barPerMin : 0.f;
   }
-  float lastNoteTime() const {
-    float m = 0;
-    for (const auto *track : {&notes, &notesLeft, &notesRight}) {
-      for (const auto &note : *track) {
-        if (note.type != NoteType::Bar) {
-          m = std::max(m, note.time);
-        }
-      }
-    }
-    return m;
-  }
+  float lastNoteTime() const;
 };
 
 // ---------------------------------------------------------------------------
@@ -105,6 +94,11 @@ struct Chart {
 // chart's CSongList.MapData.LevelName. CMapPlayer.setMapAsset then rescales
 // those bar windows when the chart tempo is outside 120–160 BPM.
 // ---------------------------------------------------------------------------
+enum class Judgment { Perfect, Good, Miss };
+struct NoteJudgment {
+  std::optional<Judgment> result;
+  double time = 0;
+};
 enum class JudgeMode { Default = 0, Fixed = 1, Strict = 2 };
 
 struct JudgeWindows {
@@ -112,48 +106,17 @@ struct JudgeWindows {
   float good = 0.1015625f;
   float miss = 0.15625f;
 
-  static JudgeWindows forLevel(LevelName lv) {
-    JudgeWindows w;
-    switch (lv) {
-    case LevelName::Basic:
-      w.perfect = 0.0625f;
-      w.good = 0.125f;
-      w.miss = 0.15625f;
-      break;
-    case LevelName::Normal:
-      w.perfect = 0.0390625f;
-      w.good = 0.125f;
-      w.miss = 0.15625f;
-      break;
-    default: // HARD / MEGA / GIGA share one table
-      w.perfect = 0.0390625f;
-      w.good = 0.1015625f;
-      w.miss = 0.15625f;
-      break;
-    }
-    return w;
+  Judgment grade(double delta) const {
+    const double distance = std::abs(delta);
+    if (distance <= perfect)
+      return Judgment::Perfect;
+    return distance <= good ? Judgment::Good : Judgment::Miss;
   }
-  static JudgeWindows forDifficulty(std::string_view difficulty) {
-    difficulty = canonicalDifficulty(difficulty);
-    return forLevel(difficulty == "BASIC"    ? LevelName::Basic
-                    : difficulty == "NORMAL" ? LevelName::Normal
-                                             : LevelName::Hard);
-  }
+
+  static JudgeWindows forLevel(LevelName lv);
+  static JudgeWindows forDifficulty(std::string_view difficulty);
   JudgeWindows scaledForTempo(float barPerMin,
-                              JudgeMode mode = JudgeMode::Default) const {
-    if (mode == JudgeMode::Strict) {
-      const float barsPerSecond = barPerMin / 60.f;
-      return {.040f * barsPerSecond, .110f * barsPerSecond,
-              .160f * barsPerSecond};
-    }
-    const float reference =
-        mode == JudgeMode::Fixed ? 40.f : std::clamp(barPerMin, 30.f, 40.f);
-    if (barPerMin == reference) {
-      return *this;
-    }
-    return {perfect * barPerMin / reference, good * barPerMin / reference,
-            miss * barPerMin / reference};
-  }
+                              JudgeMode mode = JudgeMode::Default) const;
   // Seconds for a given bar rate.
   float perfectSec(float barPerMin) const { return perfect * 60.f / barPerMin; }
   float goodSec(float barPerMin) const { return good * 60.f / barPerMin; }
@@ -166,8 +129,6 @@ struct JudgeWindows {
 // CMapPlayer::set_m_score @ 0x1454710, three independent terms:
 //   score = (perfect*920000 + good*552000 + comboPeak*80000) / totalNotes
 // ---------------------------------------------------------------------------
-enum class Judgment { Perfect, Good, Miss };
-
 struct HealthModifiers {
   int max = 0;
   int perfect = 0;
@@ -211,65 +172,12 @@ constexpr bool gradeAtLeast(Grade value, Grade minimum) {
 }
 
 struct Score {
-  static constexpr int kPerfectWeight = 920000;
-  static constexpr int kGoodWeight = 552000;
-  static constexpr int kComboWeight = 80000;
-  // Full-perfect, full-combo = 1,000,000. Full-good, full-combo = 632,000.
-
   int perfect = 0, good = 0, miss = 0, comboPeak = 0, total = 0;
 
-  Judgment worstJudgment() const {
-    if (miss > 0) {
-      return Judgment::Miss;
-    }
-    if (good > 0) {
-      return Judgment::Good;
-    }
-    return Judgment::Perfect;
-  }
-
-  int value() const {
-    if (total <= 0) {
-      return 0;
-    }
-    const auto base = (std::int64_t{perfect} * kPerfectWeight +
-                       std::int64_t{comboPeak} * kComboWeight) /
-                      total;
-    return static_cast<int>(base) +
-           static_cast<int>(static_cast<float>(kGoodWeight) * good / total);
-  }
-  // CGameSetting::getGrade @ 0x136b2bc
+  Judgment worstJudgment() const;
+  int value() const;
   Grade grade() const { return gradeForValue(value()); }
-  static Grade gradeForValue(int s) {
-    if (s > 999999) {
-      return Grade::O;
-    }
-    if (s > 980000) {
-      return Grade::Y;
-    }
-    if (s > 950000) {
-      return Grade::X;
-    }
-    if (s > 900000) {
-      return Grade::S;
-    }
-    if (s > 800000) {
-      return Grade::A;
-    }
-    if (s > 700000) {
-      return Grade::B;
-    }
-    if (s > 600000) {
-      return Grade::C;
-    }
-    if (s > 500000) {
-      return Grade::D;
-    }
-    if (s > 400000) {
-      return Grade::E;
-    }
-    return Grade::F;
-  }
+  static Grade gradeForValue(int s);
 };
 
 } // namespace dnx

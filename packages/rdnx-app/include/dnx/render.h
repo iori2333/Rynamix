@@ -1,6 +1,7 @@
 // Application resource cache and adapters for the remaining legacy screens.
 #pragma once
 
+#include "dnx/game/canvas.h"
 #include "dnx/render/device.h"
 #include "dnx/render/image.h"
 #include "dnx/resources.h"
@@ -11,8 +12,6 @@
 #include <vector>
 
 #include <SDL3/SDL.h>
-
-#include "dnx/game/note_geometry.h"
 
 namespace dnx {
 
