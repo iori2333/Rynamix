@@ -52,7 +52,7 @@ void App::playRankPreview() {
   try {
     state_.audio.load(path);
     state_.audio.setRate(1);
-    state_.audio.play(true, SceneTransition::scene.fadeIn);
+    state_.audio.play(true, ui::Transition::scene.fadeIn);
   } catch (const std::exception &error) {
     dnx::println(stderr, "load rank preview {}: {}", path.uri(), error.what());
     state_.audio.unload();
@@ -65,7 +65,7 @@ std::string App::rankKey() const {
 }
 
 void App::startRank(bool replay) {
-  if (transition_.active() || selectedRank_ >= state_.library.ranks.size()) {
+  if (screens_.active() || selectedRank_ >= state_.library.ranks.size()) {
     return;
   }
   std::vector<std::pair<int, int>> stages;

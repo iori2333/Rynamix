@@ -133,12 +133,14 @@ private:
 
 每帧同步数据后可以直接调 `context.layout(canvas)`。上下文会检查视口，无变化时立即返回。测量使用逻辑单位，仅输出缩放改变时重新计算像素边界和裁剪。可滚动的容器在测量时记录各行位置，滚动时二分查找首行，放置、绘制和命中检测共用可见区间。首次测量仍覆盖全部行。
 
-`context.needsRedraw()` 表示从上次成功绘制后 UI 是否失效。设置页通过 `ScenePresentation` 复用已有前景纹理。内容未变时只合成前景与背景，转场透明度独立更新。图层重建、目标已清空或直接在动态背景上绘制时，应用仍需调用 `context.draw(canvas)` 绘制全部可见内容。页面卸载时应清空旧图层。UI 不持有渲染目标，也不决定整帧是否提交。
+`ui::ScreenHost` 管理整页的组件上下文、前景纹理和转场时钟。应用调用 `begin(timing)` 后，宿主取消指针捕获并关闭弹层。每帧调用 `advance(dt, readyToSwitch)`，淡出结束且允许切换时卸载旧组件，仅返回一次 `true`。此时应用切换场景，组件页通过 `host.context().mount(page)` 挂载。新画面就绪后开始淡入，淡入结束时恢复输入。
+
+组件页调用 `host.draw(device, frameReady)`。宿主检查 `context.needsRedraw()` 和输出尺寸，内容未变时只合成前景与背景。设备重置时调用 `host.invalidate()`。启动页、ImGui 和动态游玩使用 `host.drawImmediate(device, frameReady, paint)`，前景完全可见时直接绘制。应用仍负责音频准备、背景选择、BGA 首帧等待和整帧提交。独立使用 `Context` 在动态背景上绘制时，仍需每帧调用 `context.draw(canvas)`。
 
 单独构建和验证组件可运行以下命令。
 
 ```sh
-cmake --build build --target rdnx-test-ui-layout rdnx-test-ui-components rdnx-test-ui-settings
+cmake --build build --target rdnx-test-ui-layout rdnx-test-ui-components rdnx-test-ui-settings rdnx-test-ui-screens
 ctest --test-dir build -L rdnx-ui --output-on-failure
 ```
 

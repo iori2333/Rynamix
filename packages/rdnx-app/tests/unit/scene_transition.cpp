@@ -1,34 +1,46 @@
-#include "dnx/scene_transition.h"
+#include "dnx/chart.h"
+#include "dnx/scene_presentation.h"
 #include "dnx/tests/test.h"
+
 int testMain() {
-  using dnx::SceneTransition;
-  SceneTransition transition;
-  transition.begin(169, 190);
-  expect(!transition.update(SceneTransition::scene.fadeOut, false) &&
-             transition.fadingOut(),
-         "unprepared content cannot switch the scene");
-  expect(!transition.update(10, false),
-         "slow loading cannot bypass preparation");
-  expect(transition.update(0, true),
-         "ready content permits exactly one scene switch");
-  transition.update(10);
-  expect(transition.active(),
-         "input stays gated until the new frame is prepared");
-  transition.framePrepared();
-  transition.update(0);
-  transition.update(SceneTransition::scene.fadeIn + .01);
-  expect(!transition.active(), "prepared incoming scene releases input");
-  transition.begin(100, 200, SceneTransition::menu);
-  const auto half = SceneTransition::menu.fadeOut / 2;
-  expect(!transition.update(half, false) && transition.keepsBackground(),
-         "menu transition keeps the current background");
-  near(transition.opacity(), .5, 1e-6, "menu fades out at half duration");
-  near(transition.shade(100), 150, 1e-6, "shade follows the outgoing fade");
-  near(transition.backgroundBlend(), 1, 1e-6, "background does not fade");
-  expect(transition.update(half, false), "menu does not wait for new audio");
-  transition.framePrepared();
-  transition.update(0);
-  transition.update(SceneTransition::menu.fadeIn);
-  expect(!transition.active(), "menu releases input after fade-in");
+  using namespace dnx;
+  Library library;
+  SongEntry song;
+  song.resourceRoot = ResourceId("fixture/song");
+  ChartMedia media;
+  media.cover = "cover.png";
+  auto source = [&](BackgroundDisplay mode) {
+    return SceneBackground::forChart(library, song, media, mode);
+  };
+  const auto image = source(BackgroundDisplay::Image);
+  expect(
+      !image.cover.empty() && image.bga.path.empty() &&
+          source(BackgroundDisplay::Bga).sameVisibleSource(image, false, false),
+      "missing BGA retains the menu cover");
+  media.bga = BgaReference{"clip.mp4", {}};
+  const auto movie = source(BackgroundDisplay::Bga);
+  const auto off = source(BackgroundDisplay::Off);
+  expect(off.cover.empty() && off.bga.path.empty() &&
+             !off.sameVisibleSource(image, false, false) &&
+             off.sameVisibleSource({}, false, false),
+         "disabled background is black");
+  expect(movie.cover == image.cover && !movie.bga.path.empty() &&
+             source(BackgroundDisplay::Image).bga.path.empty() &&
+             !movie.sameVisibleSource(image, true, false) &&
+             !image.sameVisibleSource(movie, false, true),
+         "entering or leaving video fades even with the same cover");
+  expect(movie.sameVisibleSource(image, false, false),
+         "decoder failure keeps a matching cover");
+  media.cover = "other.png";
+  const auto other = source(BackgroundDisplay::Bga);
+  expect(other.sameVisibleSource(movie, true, true) &&
+             !other.sameVisibleSource(movie, false, false),
+         "only the visible media determines identity");
+  media.bga->loop = render::VideoLoop{1, 3};
+  expect(!source(BackgroundDisplay::Bga).sameVisibleSource(movie, true, true),
+         "different loop points change the BGA timeline");
+  media.cover.clear();
+  expect(source(BackgroundDisplay::Bga).sameVisibleSource(off, false, false),
+         "no usable media falls back to black");
   return 0;
 }

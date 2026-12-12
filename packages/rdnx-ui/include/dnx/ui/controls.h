@@ -83,7 +83,6 @@ private:
   }
   render::TextureView icon_;
   bool iconOnly_ = false, selected_ = false;
-  float contentHeight_ = 0;
 };
 
 class Button : public ButtonBase {

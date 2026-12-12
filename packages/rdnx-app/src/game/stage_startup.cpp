@@ -32,13 +32,11 @@ bool StartupStage::ready() const {
 
 StartupContent StartupStage::takeContent() { return loading_.get(); }
 
-void StartupStage::draw(Renderer &renderer, bool loaded, float opacity,
-                        Texts tr) const {
+void StartupStage::draw(Renderer &renderer, bool loaded, Texts tr) const {
   constexpr float width = 840;
   const float height = width * logo_.h / logo_.w;
-  renderer.drawTexture(
-      logo_, (canvas::width - width) / 2, 480 - height / 2, width, height,
-      Color::white().withAlpha(static_cast<std::uint8_t>(opacity * 255)));
+  renderer.drawTexture(logo_, (canvas::width - width) / 2, 480 - height / 2,
+                       width, height, Color::white());
   auto *draw = ImGui::GetForegroundDrawList();
   const char *label = !loaded      ? tr(TextId::Loading)
                       : activated_ ? ""
@@ -47,7 +45,7 @@ void StartupStage::draw(Renderer &renderer, bool loaded, float opacity,
   const ImVec2 size = ImGui::CalcTextSize(label);
   const auto center = ui::position(canvas::centerX, 802.5f);
   draw->AddText({center.x - size.x / 2, center.y - size.y / 2},
-                ImGui::GetColorU32(ui::ink::onLight, opacity * pulse), label);
+                ImGui::GetColorU32(ui::ink::onLight, pulse), label);
 }
 
 } // namespace dnx

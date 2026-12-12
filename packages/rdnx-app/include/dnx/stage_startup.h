@@ -23,7 +23,7 @@ public:
   void activate() { activated_ = true; }
   bool activated() const { return activated_; }
   void update(double dt) { elapsed_ += dt; }
-  void draw(Renderer &renderer, bool loaded, float opacity, Texts tr) const;
+  void draw(Renderer &renderer, bool loaded, Texts tr) const;
 
 private:
   std::future<StartupContent> loading_;

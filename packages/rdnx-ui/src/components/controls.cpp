@@ -103,9 +103,8 @@ SizeHint ButtonBase::onMeasure(const Layout &layout, Extent available) {
   const auto content = children().front().node->measure(
       layout,
       {std::max(0.f, available.width - 2 * padding - icon), available.height});
-  contentHeight_ = content.preferred.height;
   const float size = std::max(style.controlHeight, style.minTouch);
-  const float height = std::max(size, contentHeight_);
+  const float height = std::max(size, content.preferred.height);
   return {
       {std::max(size, content.preferred.width + 2 * padding + icon), height},
       {size, height}};
@@ -114,12 +113,12 @@ void ButtonBase::onArrange(const Layout &layout, Rect area) {
   if (iconOnly_)
     return;
   const float padding = std::min(layout.style.buttonPadding, area.w / 4);
+  // Clip at the button edges so descenders can extend past the line box.
   children().front().node->arrange(
-      layout,
-      {area.x + padding, area.y + std::max(0.f, area.h - contentHeight_) / 2,
-       std::max(0.f, area.w - 2 * padding -
-                         (icon_.valid() ? layout.style.iconSize : 0)),
-       contentHeight_});
+      layout, {area.x + padding, area.y,
+               std::max(0.f, area.w - 2 * padding -
+                                 (icon_.valid() ? layout.style.iconSize : 0)),
+               area.h});
 }
 void ButtonBase::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto b = bounds();

@@ -203,6 +203,53 @@ void marquee() {
          "exact fit never scrolls");
 }
 
+void checkDescenders(dnx::render::Device &device, Style style) {
+  auto &canvas = device.canvas();
+  ChoiceGroup choices;
+  choices.options.setOptions(std::array{Option{"en", "English"}});
+  Button button;
+  button.setText("English");
+  Column rows;
+  rows.add(choices);
+  rows.add(button);
+  Context context;
+  context.mount(rows);
+  style.button = {0, 0, 0, 1};
+  style.primary = {1, 1, 1, 1};
+  context.setStyle(style);
+  context.layout(
+      canvas.viewport(), [&](const dnx::render::TextRun &run, float size) {
+        auto m = canvas.measure(run);
+        m.lineHeight = size; // The fixture's g extends below this nominal line.
+        return m;
+      });
+  const dnx::render::TextRun run{"English", style.font(TextSize::Body),
+                                 style.primary};
+  const float width = canvas.measure(run).width;
+  auto pixels = [&] {
+    std::vector<float> result;
+    for (auto box : {choices.bounds(), button.bounds()}) {
+      const auto center =
+          canvas.viewport().toPixels({box.w / 2, box.y + box.h / 2});
+      for (int y = -25; y < 30; ++y)
+        for (int x = -86; x < 86; x += 2)
+          result.push_back(
+              device.readPixel(int(center.x) + x, int(center.y) + y).r);
+    }
+    return result;
+  };
+  canvas.clear({0, 0, 0, 1});
+  context.draw(canvas);
+  auto actual = pixels();
+  canvas.clear({0, 0, 0, 1});
+  for (auto box : {choices.bounds(), button.bounds()})
+    canvas.text({(box.w - width) / 2,
+                 box.y + (box.h - Style::size(TextSize::Body)) / 2},
+                run);
+  expect(actual == pixels(),
+         "buttons preserve the full descender at the same baseline");
+}
+
 void checkControlText(dnx::render::Device &device, Style style) {
   auto &canvas = device.canvas();
   Column rows;
@@ -339,6 +386,7 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
   for (auto size : {Size{1920, 1080}, Size{1366, 768}, Size{2880, 1620}}) {
     auto device = Device::offscreen(size, {1920, 1080});
     expect(device != nullptr, "standalone settings device");
+    checkDescenders(*device, style);
     checkControlText(*device, style);
     checkMenuEdges(*device, style);
     auto &canvas = device->canvas();

@@ -87,7 +87,8 @@ void MarqueeLabel::onDraw(render::Canvas &c, const Style &style) const {
                   spare * (align_ == Align::Center ? .5f
                            : align_ == Align::End  ? 1.f
                                                    : 0);
-  c.text({x, b.y}, {offset_ > 0 ? std::string_view(text_) : preview(),
-                    style.font(role_), style.primary});
+  c.text({x, b.y + (b.h - height_) / 2},
+         {offset_ > 0 ? std::string_view(text_) : preview(), style.font(role_),
+          style.primary});
 }
 } // namespace dnx::ui

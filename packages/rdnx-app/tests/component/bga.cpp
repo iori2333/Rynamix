@@ -58,6 +58,16 @@ int testMain() {
         return r >= 0 && r < .1f;
       },
       std::chrono::seconds(3), "advance to dark frame");
+  auto held = video.takeFrame();
+  video.freeze();
+  video.setSource({test::cue, {}}, device.get());
+  test::waitUntil([&] { return sample(0) > .9f; }, std::chrono::seconds(3),
+                  "retry the same video from the beginning");
+  expect(held.valid() && !video.awaitingFirstFrame(),
+         "retry waits for its own first frame");
+  device->canvas().image(held.view(), {0, 0, 8, 8}, {0, 0, 8, 8});
+  expect(device->readPixel(4, 4).r < .1f,
+         "retry preserves the last frame of the previous playback");
   video.setSource({test::cue, render::VideoLoop{1, 2}}, device.get());
   expect(video.awaitingFirstFrame(), "loop changes reopen the same video");
   test::waitUntil(

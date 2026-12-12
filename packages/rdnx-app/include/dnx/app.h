@@ -13,7 +13,7 @@
 #include "dnx/interface.h"
 #include "dnx/platform.h"
 #include "dnx/scene_presentation.h"
-#include "dnx/scene_transition.h"
+#include "dnx/ui/screen_host.h"
 
 namespace dnx {
 
@@ -66,7 +66,7 @@ public:
   bool loadSelectedChart();
   void seekBars(double bars);
   Stage stage() const { return stage_; }
-  bool transitioning() const { return transition_.active(); }
+  bool transitioning() const { return screens_.active(); }
   double fps() const { return state_.render.device().fps(); }
   const PointerFrame &input() const { return input_; }
   ui::TouchUi &touchUi() { return interface_.touch(); }
@@ -118,6 +118,7 @@ private:
   std::optional<Replay> takeRecordedReplay(game::RunResult &result);
 
   AppState state_;
+  ui::ScreenHost screens_;
   std::string activeTheme_;
   std::unique_ptr<SongSelectStage> select_;
   std::unique_ptr<GameplayStage> gameplay_;
@@ -126,7 +127,7 @@ private:
   std::unique_ptr<ResultsStage> results_;
   std::unique_ptr<StartupStage> startup_;
   bool startupReveal_ = false;
-  SceneTransition transition_;
+  bool keepPreview_ = false;
   ScenePresentation presentation_;
   ResourceId chartAudio_;
   ResourceBytes chartBytes_;

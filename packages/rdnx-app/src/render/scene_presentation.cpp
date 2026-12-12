@@ -1,65 +1,81 @@
 #include "dnx/scene_presentation.h"
+#include "dnx/chart.h"
 #include "dnx/game/presentation.h"
-#include <utility>
 
 namespace dnx {
+SceneBackground SceneBackground::forChart(const Library &library,
+                                          const SongEntry &song,
+                                          const ChartMedia &media,
+                                          BackgroundDisplay display) {
+  SceneBackground source;
+  if (display == BackgroundDisplay::Off)
+    return source;
+  if (!media.cover.empty())
+    source.cover = library.resolve(song, media.cover);
+  if (display == BackgroundDisplay::Bga && media.bga)
+    source.bga = {library.resolveBga(song, media.bga->file), media.bga->loop};
+  return source;
+}
+
+bool SceneBackground::sameVisibleSource(const SceneBackground &other,
+                                        bool video, bool otherVideo) const {
+  return video == otherVideo &&
+         (video ? bga == other.bga : cover == other.cover);
+}
+
 void ScenePresentation::captureBackground() {
+  previous_ = current_;
   previousBackground_ = video_.takeFrame();
-  if (!previousBackground_.valid()) {
-    previousBackground_ = std::move(cover_);
-    coverPath_.clear();
+  previousVideo_ = previousBackground_.valid();
+  if (previousVideo_) {
+    // A retry can use the same file at a new song time. Keep the outgoing
+    // frame visible but never count it as the new timeline's first frame.
+    video_.freeze();
+  } else {
+    previousBackground_ = cover_;
   }
-  video_.setSource({});
 }
 
 void ScenePresentation::resetBackgroundTransition() {
   previousBackground_ = {};
-  video_.setSource({});
+  previous_ = {};
+  previousVideo_ = false;
+  video_.clear();
+  current_.bga = {};
 }
 
-bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
-                                   const BgaSource &bga,
+bool ScenePresentation::background(Renderer &renderer,
+                                   const SceneBackground &source,
                                    std::optional<double> seconds, float blend,
                                    float shade) {
-  if (cover != coverPath_) {
-    cover_ = cover.empty() ? Texture{} : renderer.loadImage(cover);
-    coverPath_ = cover;
+  if (source.cover != current_.cover) {
+    cover_ =
+        source.cover.empty() ? Texture{} : renderer.loadImage(source.cover);
+    current_.cover = source.cover;
   }
-  video_.setSource(bga, &renderer.device());
+  if (source.bga != current_.bga) {
+    video_.setSource(source.bga, &renderer.device());
+    current_.bga = source.bga;
+  }
   const auto &frame = video_.frame(seconds);
-  if (!seconds) {
+  if (!seconds)
     video_.freeze();
-  }
+  const bool ready = !video_.awaitingFirstFrame();
+  if (blend < 1 && ready &&
+      current_.sameVisibleSource(previous_, frame.valid(), previousVideo_))
+    blend = 1;
   if (blend >= 1)
     previousBackground_ = {};
   game::drawBackground(
       renderer.canvas(),
       {previousBackground_.view(), cover_.view(), frame.view()}, blend,
       shade / 255.f);
-  return !video_.awaitingFirstFrame();
+  return ready;
 }
 
-bool ScenePresentation::beginForeground(Renderer &r, bool redraw) {
-  const auto size = r.device().outputSize();
-  if (!foreground_.valid() || size.width != foreground_.w ||
-      size.height != foreground_.h)
-    foreground_ = r.device().createTarget(size);
-  else if (!redraw)
-    return false;
-  target_.emplace(r.device(), foreground_);
-  r.canvas().clear({0, 0, 0, 0});
-  return true;
-}
-void ScenePresentation::composeForeground(Renderer &r, float opacity) {
-  target_.reset();
-  r.device().composite(foreground_.view(), opacity);
-}
 void ScenePresentation::clear() {
-  target_.reset();
-  previousBackground_ = {};
-  foreground_ = {};
+  resetBackgroundTransition();
   cover_ = {};
-  coverPath_.clear();
-  video_.clear();
+  current_ = {};
 }
 } // namespace dnx

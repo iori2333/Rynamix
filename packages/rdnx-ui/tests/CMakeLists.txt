@@ -1,3 +1,4 @@
+rdnx_test(rdnx-test-ui-screens component/screen_host.cpp rdnx-ui rdnx_ui_screens ui smoke)
 rdnx_test(rdnx-test-ui-layout unit/layout.cpp rdnx-ui rdnx_ui_layout ui smoke)
 rdnx_test(rdnx-test-ui-components component/components.cpp rdnx-ui rdnx_ui_components ui smoke)
 

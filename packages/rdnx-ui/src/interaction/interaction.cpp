@@ -23,8 +23,16 @@ void Context::forget(Component &node) {
   if (gesture_ == &node || capture_ == &node || pan_ == &node)
     cancel();
 }
+void Context::setInputEnabled(bool enabled) {
+  inputEnabled_ = enabled;
+  if (!enabled) {
+    cancel();
+    closePopup();
+    setHover(nullptr);
+  }
+}
 Component *Context::pick(Point point) const {
-  if (!root_ || needsLayout())
+  if (!inputEnabled_ || !root_ || needsLayout())
     return nullptr;
   return (popup_ ? popup_ : root_)->pick(point);
 }
@@ -51,7 +59,7 @@ bool Context::hitTest(Point point) const {
   return false;
 }
 bool Context::press(Point point, double time) {
-  if (capture_ || panning_)
+  if (!inputEnabled_ || capture_ || panning_)
     return false;
   setHover(nullptr);
   if (popup_ && !inside(popup_->bounds(), point))

@@ -6,7 +6,8 @@ namespace dnx::ui {
 namespace {
 class TextOptionRow final : public OptionRow {
 public:
-  explicit TextOptionRow(Align align) : label_(TextSize::Body, align) {
+  explicit TextOptionRow(Align align)
+      : OptionRow(Align::Stretch), label_(TextSize::Body, align) {
     row_.add(label_, 1);
   }
   void update(const Option &option) override { label_.setText(option.label); }

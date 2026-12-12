@@ -241,7 +241,7 @@ void SettingsStage::apply(App &app) {
       }
   }
 }
-bool SettingsStage::prepare(App &app, Interface &interface) {
+void SettingsStage::prepare(App &app, Interface &interface) {
   auto &state = app.state();
   auto &s = state.settings;
   const auto viewport = state.render.viewport();
@@ -266,8 +266,6 @@ bool SettingsStage::prepare(App &app, Interface &interface) {
     fpsValue_ = fps;
   }
   page_.update(viewOf(s, fps_));
-  context_.layout(state.render.canvas());
-  return context_.needsRedraw();
 }
 void SettingsStage::enter(App &app, Interface &interface) {
   context_.mount(page_);
@@ -281,10 +279,6 @@ void SettingsStage::cancel(App &app) {
   context_.closePopup();
   context_.hover({-1, -1});
   apply(app);
-}
-void SettingsStage::leave(App &app) {
-  cancel(app);
-  context_.unmount();
 }
 void SettingsStage::processEvent(App &app, const SDL_Event &event,
                                  const PointerFrame::Event *input) {

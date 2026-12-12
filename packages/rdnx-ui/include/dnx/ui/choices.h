@@ -13,8 +13,11 @@ public:
   virtual void update(const Option &option) = 0;
 
 protected:
-  OptionRow() { setContent(row_); }
-  Row row_{Justify::Start, Align::Center};
+  explicit OptionRow(Align align = Align::Center)
+      : row_(Justify::Start, align) {
+    setContent(row_);
+  }
+  Row row_;
 };
 using RowFactory = std::function<std::unique_ptr<OptionRow>()>;
 

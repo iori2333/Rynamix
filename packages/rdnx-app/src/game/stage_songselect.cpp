@@ -3,7 +3,6 @@
 #include "dnx/music_package.h"
 #include "dnx/platform.h"
 #include "dnx/print.h"
-#include "dnx/scene_transition.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include "dnx/window.h"
@@ -77,7 +76,7 @@ void SongSelectStage::enter(AppState &st) {
   }
   scrollToSelection_ = true;
   previewPath_.clear();
-  loadSelection(st, SceneTransition::scene.fadeIn);
+  loadSelection(st, ui::Transition::scene.fadeIn);
 }
 
 void SongSelectStage::rebuildFilter(AppState &st) {

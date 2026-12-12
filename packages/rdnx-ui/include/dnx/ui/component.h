@@ -123,6 +123,7 @@ public:
   void layout(Viewport viewport, const MeasureText &measure);
   void layout(render::Canvas &canvas);
   void draw(render::Canvas &canvas);
+  void setInputEnabled(bool enabled);
   bool hitTest(Point point) const;
   bool press(Point point, double time = 0);
   void move(Point point, double time = 0);
@@ -157,7 +158,7 @@ private:
   Viewport viewport_{};
   Component *root_ = nullptr, *capture_ = nullptr;
   std::uint64_t nextId_ = 1;
-  bool redraw_ = false;
+  bool redraw_ = false, inputEnabled_ = true;
 };
 
 template <class Action> class ActionQueue {

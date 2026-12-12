@@ -10,6 +10,7 @@ add_library(rdnx-ui STATIC
   src/layout/scroll.cpp
   src/screens/gameplay.cpp
   src/screens/settings.cpp
+  src/screens/screen_host.cpp
   src/style/style.cpp
 )
 target_include_directories(rdnx-ui PUBLIC include)
