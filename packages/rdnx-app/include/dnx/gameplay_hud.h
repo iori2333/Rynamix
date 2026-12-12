@@ -1,7 +1,7 @@
 #pragma once
+#include "dnx/game/model.h"
 #include "dnx/gameplay_theme.h"
 #include "dnx/hud_strips.h"
-#include "dnx/model.h"
 #include "dnx/render.h"
 #include <string_view>
 struct ImDrawList;

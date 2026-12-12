@@ -1,0 +1,43 @@
+get_target_property(app_archive rdnx-app-fixtures RDNX_FIXTURE_ARCHIVE)
+add_library(rdnx-app-test-resources INTERFACE)
+add_dependencies(rdnx-app-test-resources rdnx-app-fixtures)
+target_include_directories(rdnx-app-test-resources INTERFACE support)
+target_compile_definitions(rdnx-app-test-resources INTERFACE DNX_TEST_ARCHIVE="${app_archive}")
+
+rdnx_test(rdnx-test-song-features unit/song_features.cpp rdnx-app viewer_song_features library smoke)
+rdnx_test(rdnx-test-animation unit/animation.cpp rdnx-app rdnx_animation animation smoke)
+rdnx_test(rdnx-test-scene-transition unit/scene_transition.cpp rdnx-app viewer_scene_transition startup smoke)
+rdnx_test(rdnx-test-settings unit/settings.cpp rdnx-app rdnx_settings_schema settings smoke)
+rdnx_test(rdnx-test-rank-rewards unit/rank_rewards.cpp rdnx-app rdnx_rank_rewards rewards smoke)
+rdnx_test(rdnx-test-hit-sound component/hit_sound.cpp rdnx-app viewer_hit_sound audio smoke rdnx-app-test-resources)
+rdnx_test(rdnx-test-audio-fade component/audio_fade.cpp rdnx-app viewer_audio_fade audio full rdnx-app-test-resources)
+rdnx_test(rdnx-test-audio-playback component/audio_playback.cpp rdnx-app rdnx_audio_playback audio full rdnx-app-test-resources)
+rdnx_test(rdnx-test-chart-media component/chart_media.cpp rdnx-app rdnx_chart_media library smoke)
+get_target_property(RDNX_MUSIC_FIXTURES rdnx-music-fixtures RDNX_FIXTURE_DIRECTORY)
+rdnx_test(rdnx-test-music-packages component/music_packages.cpp rdnx-app rdnx_music_packages library smoke)
+target_compile_definitions(rdnx-test-music-packages PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
+add_dependencies(rdnx-test-music-packages rdnx-music-fixtures)
+
+rdnx_test(rdnx-test-packaged-content component/packaged_content.cpp rdnx-app rdnx_packaged_content resources full rdnx-app-test-resources)
+
+# Application-only fixtures never enter the shared test library.
+add_library(rdnx-app-test-fixture STATIC support/app.cpp)
+target_include_directories(rdnx-app-test-fixture PUBLIC support)
+target_link_libraries(rdnx-app-test-fixture PUBLIC rdnx-app rdnx-tests rdnx-app-test-resources)
+rdnx_target_defaults(rdnx-app-test-fixture)
+
+# Applications: each executable/profile is isolated; no shared temp database.
+rdnx_test(rdnx-test-input integration/input.cpp rdnx-app viewer_pointer_input input smoke rdnx-app-test-fixture)
+rdnx_test(rdnx-test-replay integration/replay.cpp rdnx-app rdnx_replay replay full rdnx-app-test-fixture)
+target_link_libraries(rdnx-test-replay PRIVATE rdnx_sqlite)
+get_target_property(RDNX_THEME_FIXTURES rdnx-theme-fixtures RDNX_FIXTURE_DIRECTORY)
+rdnx_test(rdnx-test-themes integration/themes.cpp rdnx-app rdnx_gameplay_themes resources smoke rdnx-app-test-fixture)
+target_compile_definitions(rdnx-test-themes PRIVATE DNX_THEME_FIXTURES="${RDNX_THEME_FIXTURES}")
+add_dependencies(rdnx-test-themes rdnx-theme-fixtures)
+rdnx_test(rdnx-test-startup integration/startup.cpp rdnx-app rdnx_startup startup full rdnx-app-test-fixture)
+target_compile_definitions(rdnx-test-startup PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
+add_dependencies(rdnx-test-startup rdnx-music-fixtures)
+
+rdnx_test(rdnx-test-settings-ui integration/app/settings.cpp rdnx-app rdnx_settings_ui settings full rdnx-app-test-fixture)
+rdnx_test(rdnx-test-lifecycle integration/app/lifecycle.cpp rdnx-app rdnx_lifecycle platform full rdnx-app-test-fixture)
+rdnx_test(rdnx-test-pause integration/app/pause.cpp rdnx-app viewer_pause input full rdnx-app-test-fixture)

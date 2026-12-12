@@ -1,0 +1,62 @@
+#include "dnx/audio.h"
+#include "dnx/platform.h"
+#include "dnx/tests/fixtures.h"
+#include "dnx/tests/runtime.h"
+#include "dnx/tests/wait.h"
+#include "test_assets.h"
+#include <SDL3/SDL.h>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <print>
+#include <stdexcept>
+
+int testMain() {
+  dnx::platform::initialize();
+  test::mountAssets();
+  test::SdlRuntime runtime(SDL_INIT_AUDIO);
+  dnx::Audio audio;
+  audio.init();
+  audio.load(test::cue);
+  audio.play(true);
+  audio.fadeOut(.05);
+  test::waitUntil([&] { return !audio.isPlaying(); }, std::chrono::seconds(1),
+                  "native fade-out stops playback");
+  audio.play(true);
+
+  test::TempDirectory fixture;
+  const auto &directory = fixture.path;
+  const auto file = directory / "song.wav";
+  const auto resultCue = test::cue;
+  const auto bytes = dnx::resources().read(resultCue);
+  {
+    std::ofstream stream(file, std::ios::binary);
+    expect(static_cast<bool>(
+               stream.write(reinterpret_cast<const char *>(bytes.data()),
+                            static_cast<std::streamsize>(bytes.size()))),
+           "create the preload fixture");
+  }
+  const dnx::ResourceId songs("audio-preload-fixture");
+  dnx::resources().mount(directory, songs);
+  const auto song = songs / "song.wav";
+  audio.prepareSong(song);
+  test::waitUntil([&] { return audio.songReady(); }, std::chrono::seconds(5),
+                  "background song preparation completes");
+  expect(audio.songReady() && audio.isPlaying() && audio.isLooping(),
+         "song decoding finishes in the background while the cue plays");
+  expect(std::filesystem::remove(file), "remove the decoded source file");
+  audio.loadSong(song);
+  audio.play();
+  expect(audio.isPlaying() && !audio.isLooping(),
+         "play the prepared song from its decoded data");
+  audio.load(resultCue);
+  audio.play(true);
+  audio.prepareSong(song);
+  expect(audio.songReady(), "the game song stays ready during results");
+  audio.loadSong(song);
+  expect(!audio.isPlaying() && audio.position() == 0 && audio.duration() > 0,
+         "retry reuses the same decoded data and resets playback");
+  audio.shutdown();
+  std::println("audio fades, background preparation and retry reuse passed");
+  return 0;
+}

@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/canvas.h"
+#include "dnx/game/canvas.h"
 #include <algorithm>
 #include <cmath>
 #include <imgui.h>
@@ -10,8 +10,7 @@ inline constexpr float small = 18, caption = 24, body = 30, heading = 36,
                        title = 48, display = 60, score = 120;
 }
 namespace page {
-inline constexpr float left = canvas::width * .05f,
-                       top = canvas::height * .06f;
+inline constexpr float left = canvas::width * .05f, top = canvas::height * .06f;
 inline constexpr float right = canvas::width - left,
                        bottom = canvas::height - top;
 inline constexpr float dividerY = top + type::title + 30, bodyY = dividerY + 24;

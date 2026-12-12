@@ -1,5 +1,6 @@
 #include "dnx/replay.h"
-#include "dnx/canvas.h"
+#include <SDL3/SDL_stdinc.h>
+#include "dnx/game/canvas.h"
 #include "dnx/pathutil.h"
 #include <algorithm>
 #include <cmath>
@@ -93,14 +94,14 @@ json writePayload(const ReplayData &replay) {
   for (const auto &frame : replay.frames) {
     auto events = json::array();
     for (const auto &e : frame.events) {
-      events.push_back({e.id.source == PointerInput::Source::Touch,
+      events.push_back({e.id.source == PointerFrame::Source::Touch,
                         std::to_underlying(e.id.device),
                         std::to_underlying(e.id.finger),
                         static_cast<int>(e.phase), e.x, e.y, e.timestamp});
     }
     auto active = json::array();
     for (const auto &p : frame.active) {
-      active.push_back({p.id.source == PointerInput::Source::Touch,
+      active.push_back({p.id.source == PointerFrame::Source::Touch,
                         std::to_underlying(p.id.device),
                         std::to_underlying(p.id.finger), p.x, p.y});
     }
@@ -111,11 +112,11 @@ json writePayload(const ReplayData &replay) {
           {"frames", std::move(frames)}};
 }
 
-PointerInput::Id readPointerId(const json &data) {
-  return {data.at(0).get<bool>() ? PointerInput::Source::Touch
-                                 : PointerInput::Source::Mouse,
-          data.at(1).get<PointerInput::DeviceId>(),
-          data.at(2).get<PointerInput::FingerId>()};
+PointerFrame::Id readPointerId(const json &data) {
+  return {data.at(0).get<bool>() ? PointerFrame::Source::Touch
+                                 : PointerFrame::Source::Mouse,
+          data.at(1).get<PointerFrame::DeviceId>(),
+          data.at(2).get<PointerFrame::FingerId>()};
 }
 
 void readPayload(ReplayData &result, const json &payload) {
@@ -147,12 +148,12 @@ void readPayload(ReplayData &result, const json &payload) {
       }
       const auto phase = e.at(3).get<int>();
       const auto x = e.at(4).get<float>(), y = e.at(5).get<float>();
-      if (phase < 0 || phase > static_cast<int>(PointerInput::Phase::Cancel) ||
+      if (phase < 0 || phase > static_cast<int>(PointerFrame::Phase::Cancel) ||
           !std::isfinite(x) || !std::isfinite(y)) {
         throw std::runtime_error("Invalid replay input event");
       }
       frame.events.push_back({readPointerId(e),
-                              static_cast<PointerInput::Phase>(phase), x, y,
+                              static_cast<PointerFrame::Phase>(phase), x, y,
                               e.at(6).get<Uint64>()});
     }
     for (const auto &p : value.at(5)) {

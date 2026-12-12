@@ -1,6 +1,6 @@
 #include "dnx/ui_widgets.h"
 #include "dnx/app_state.h"
-#include "dnx/model.h"
+#include "dnx/game/model.h"
 #include "dnx/ui_text.h"
 #include <algorithm>
 #include <array>
@@ -70,7 +70,8 @@ float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
       !state.tutorial && options.narrow != NarrowMode::Off
           ? tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow)))
           : std::string{};
-  const auto judgeMode = state.tutorial ? JudgeMode::Default : options.judgeMode;
+  const auto judgeMode =
+      state.tutorial ? JudgeMode::Default : options.judgeMode;
   const char *judgeLabel =
       judgeMode == JudgeMode::Default ? "" : tr(judgeModeText(judgeMode));
   std::array optionLabels{
@@ -84,7 +85,8 @@ float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
   };
   const SeparatedTextLine statusLine(statusLabels, fontSize, titleFont);
   const SeparatedTextLine optionLine(optionLabels, fontSize, titleFont);
-  const float gap = statusLine.height() > 0 && optionLine.height() > 0 ? rowGap : 0;
+  const float gap =
+      statusLine.height() > 0 && optionLine.height() > 0 ? rowGap : 0;
   const auto left = [&](const SeparatedTextLine &line) {
     return alignment == TextAlignment::Right ? edgeX - line.width() : edgeX;
   };
@@ -104,11 +106,10 @@ void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
     icon(draw, *type, {p.x + left + unit(15), p.y + dimensions.y / 2}, unit(15),
          color);
   }
-  draw.AddText(
-      ImGui::GetFont(), unit(fontSize),
-      {p.x + left + unit(iconSpace - bounds.left),
-       p.y + dimensions.y / 2 + unit(bounds.centeredY(0))},
-      color, label);
+  draw.AddText(ImGui::GetFont(), unit(fontSize),
+               {p.x + left + unit(iconSpace - bounds.left),
+                p.y + dimensions.y / 2 + unit(bounds.centeredY(0))},
+               color, label);
 }
 bool actionButton(const char *id, const char *label, Icon type,
                   ImVec2 dimensions, bool primary) {

@@ -2,8 +2,6 @@
 
 #include "dnx/render.h"
 
-#include <algorithm>
-
 namespace dnx {
 bool PointerInput::processEvent(const SDL_Event &event,
                                 const Renderer &renderer) {
@@ -60,55 +58,6 @@ bool PointerInput::processEvent(const SDL_Event &event,
     return false;
   }
 
-  auto active = std::ranges::find(active_, pointerEvent.id, &Pointer::id);
-  const Pointer position{pointerEvent.id, pointerEvent.x, pointerEvent.y};
-  if (active == active_.end()) {
-    if (pointerEvent.phase != Phase::Down) {
-      return false;
-    }
-    active_.push_back(position);
-  } else if (pointerEvent.phase == Phase::Up ||
-             pointerEvent.phase == Phase::Cancel) {
-    active_.erase(active);
-  } else {
-    *active = position;
-  }
-  events_.push_back(pointerEvent);
-  return true;
+  return push(pointerEvent);
 }
-
-void PointerInput::restoreFrame(std::span<const Event> events,
-                                std::span<const Pointer> active,
-                                Uint64 frameTime) {
-  events_.assign(events.begin(), events.end());
-  active_.assign(active.begin(), active.end());
-  for (auto &event : events_) {
-    event.timestamp = frameTime - std::min(frameTime, event.timestamp);
-  }
-}
-
-bool PointerInput::pressedInside(float x, float y, float width,
-                                 float height) const {
-  return std::ranges::any_of(events_, [&](const Event &event) {
-    return event.phase == Phase::Down && event.x >= x && event.x < x + width &&
-           event.y >= y && event.y < y + height;
-  });
-}
-
-bool PointerInput::releasedInside(float x, float y, float width,
-                                  float height) const {
-  return std::ranges::any_of(events_, [&](const Event &event) {
-    return event.phase == Phase::Up && event.x >= x && event.x < x + width &&
-           event.y >= y && event.y < y + height;
-  });
-}
-
-bool PointerInput::activeInside(float x, float y, float width,
-                                float height) const {
-  return std::ranges::any_of(active_, [&](const Pointer &pointer) {
-    return pointer.x >= x && pointer.x < x + width && pointer.y >= y &&
-           pointer.y < y + height;
-  });
-}
-
 } // namespace dnx

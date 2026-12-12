@@ -1,6 +1,6 @@
 #pragma once
+#include "dnx/game/model.h"
 #include "dnx/grade_badge.h"
-#include "dnx/model.h"
 #include <optional>
 #include <span>
 #include <vector>

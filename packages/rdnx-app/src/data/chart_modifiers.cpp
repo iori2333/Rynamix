@@ -37,13 +37,4 @@ TextId narrowText(NarrowMode mode) {
   }
   std::unreachable();
 }
-void applyNarrow(Chart &chart, NarrowMode mode) {
-  const float ratio = static_cast<int>(mode) / 100.f;
-  for (auto *track : {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
-    for (auto &note : *track) {
-      note.position += note.width * (1 - ratio) * .5f;
-      note.width *= ratio;
-    }
-  }
-}
 } // namespace dnx

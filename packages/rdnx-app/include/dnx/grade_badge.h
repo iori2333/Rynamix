@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/model.h"
+#include "dnx/game/model.h"
 #include "dnx/particles.h"
 
 namespace dnx {

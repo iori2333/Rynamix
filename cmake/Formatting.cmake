@@ -1,7 +1,7 @@
 set(RDNX_CLANG_FORMAT clang-format CACHE STRING "clang-format executable")
 set(RDNX_FORMAT_PATTERNS)
 foreach(module rdnx rdnx-*)
-  foreach(directory include src unit component integration support)
+  foreach(directory include src tests)
     foreach(extension c cc cpp cxx h hh hpp hxx)
       list(APPEND RDNX_FORMAT_PATTERNS
         "${PROJECT_SOURCE_DIR}/packages/${module}/${directory}/*.${extension}"

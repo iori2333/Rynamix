@@ -8,10 +8,10 @@
 
 #include "dnx/app_state.h"
 #include "dnx/frame_pacer.h"
+#include "dnx/game/judgment.h"
 #include "dnx/grade_badge.h"
-#include "dnx/interface.h"
 #include "dnx/input.h"
-#include "dnx/judgment.h"
+#include "dnx/interface.h"
 #include "dnx/platform.h"
 #include "dnx/scene_presentation.h"
 #include "dnx/scene_transition.h"
@@ -27,7 +27,15 @@ enum class ResultAction;
 class StartupStage;
 struct StartupContent;
 enum class StartupMode { Direct, Interactive };
-enum class Stage { SongSelect, Gameplay, Settings, Results, Startup, Decorations, RankSelect };
+enum class Stage {
+  SongSelect,
+  Gameplay,
+  Settings,
+  Results,
+  Startup,
+  Decorations,
+  RankSelect
+};
 
 class App {
 public:
@@ -90,7 +98,8 @@ private:
   void playRankPreview();
   void startRank(bool replay = false);
   std::string rankKey() const;
-  std::optional<std::pair<int, int>> resolveRankStage(const RankStageRef &ref) const;
+  std::optional<std::pair<int, int>>
+  resolveRankStage(const RankStageRef &ref) const;
   void commitTutorial();
   void leaveTutorial();
   void attachChartAudio();

@@ -11,6 +11,7 @@ for name, data in payloads.items():
     path = loose / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
+(loose / "loose-only.txt").write_text("not in the archive", encoding="utf-8")
 with zipfile.ZipFile(root / "resources.rpak", "w", compression=zipfile.ZIP_DEFLATED) as archive:
     for name, data in payloads.items():
         archive.writestr(name, b"packed" if name == "shared.txt" else data)

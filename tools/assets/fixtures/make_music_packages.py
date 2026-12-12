@@ -4,6 +4,8 @@ from pathlib import Path
 import sys
 import zipfile
 
+from fixture_media import tone
+
 root = Path(sys.argv[1])
 
 
@@ -34,7 +36,7 @@ def write_files(directory, payloads):
         target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-write_files(root / "builtin", {"packages/index.json": {"version": 3, "packages": ["res://packages/builtin/package.json"]}})
+write_files(root / "builtin", {"catalog.json": {"version": 3, "packages": ["res://packages/builtin/package.json"]}})
 write_files(root / "builtin/packages/builtin", {
     "package.json": package("builtin", "Built-in", ["same-song-id"]), **song_files("Builtin"),
 })
@@ -77,7 +79,7 @@ single["audio"] = single["preview"] = "audio/test.wav"
 with zipfile.ZipFile(singles / "standalone.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
     archive.writestr("song.json", json.dumps(single, indent=2))
     archive.writestr("maps/chart.json", json.dumps(chart(single["name"]), indent=2))
-    archive.write(Path(sys.argv[2]), "audio/test.wav")
+    archive.writestr("audio/test.wav", tone(.1, rate=44100))
 write_files(singles / "loose.single", {
     "song.json": song("Loose Single", "loose-song-id"),
     "maps/chart.json": chart("Loose Single"),

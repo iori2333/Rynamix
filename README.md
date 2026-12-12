@@ -30,9 +30,11 @@ SDK 版本、构建产物、安装和测试命令见 [构建与安装](docs/deve
 | 路径 | 内容 |
 | --- | --- |
 | `packages/rdnx/` | 程序入口和命令行 |
-| `packages/rdnx-app/` | 游戏规则、音频、渲染和页面 |
+| `packages/rdnx-app/` | 应用流程、资源、音频、渲染和页面 |
+| `packages/rdnx-game/` | 谱面变换、游玩判定、输入帧和 SDL 场景绘制 |
 | `packages/rdnx-platform/` | 各平台的窗口、资源、生命周期和视频接口 |
-| `packages/rdnx-tests/` | 原生测试和交互回归 |
+| `packages/rdnx-*/tests/` | 各包的单元和组件测试，应用全流程测试在 `rdnx-app/tests/integration/` |
+| `packages/rdnx-tests/` | 共享测试库，提供入口、断言、夹具和 CTest 登记函数 |
 | `android/`、`harmonyos/` | 移动端应用工程 |
 | `third_party/`、`cmake/` | 第三方依赖与构建配置 |
 | `tools/` | [素材整理、打包与离线渲染工具](tools/README.md) |

@@ -60,7 +60,7 @@ ctest --test-dir build -L full --output-on-failure
 ctest --test-dir build --output-on-failure -j 4
 ```
 
-不带标签会执行全部 20 项。`smoke`/`full` 是执行门禁；`unit`/`component`/`integration` 是职责层次，两者相互独立。可用 `-L unit`、`-L audio`、`-L replay` 定位修改范围。`format`/`format-check` 包括测试的新目录。
+不带筛选条件会执行全部用例。`smoke` 和 `full` 区分执行范围，`unit`、`component` 和 `integration` 区分职责。可用 `-L unit`、`-L audio`、`-L replay` 定位修改范围。`format` 和 `format-check` 包括各包的测试目录。
 
 ### 只保留核心故障验证
 
@@ -68,9 +68,9 @@ ctest --test-dir build --output-on-failure -j 4
 
 | 目录 | 保留范围 |
 | --- | --- |
-| `unit/`（5 项） | 判定/评分/血量/Hold 和帧率无关性；排序和 Narrow；时钟逆变换与 BPM 无关运动；设置读写与缺省值；异步转场准备门控。使用合成数据，不初始化 SDL、加载素材或真实等待。 |
-| `component/`（8 项） | 资源打包和 VFS、曲包命名空间/优先级、媒体解析、平台 IO/生命周期、音频播放/混音/预解码复用。 |
-| `integration/`（7 项） | SDL 输入到判定、回放数据完整性、打包谱面 Hold 引用、首次/再次启动，以及 3 个应用场景：代表性设置保存/重启、系统挂起恢复、玩家暂停/继续/退出/重试。 |
+| 各包的 `tests/unit/` | 判定、谱面变换、时钟、排序、设置、动画和转场等纯计算。使用合成数据，无需初始化 SDL、加载素材或等待真实时间。 |
+| 各包的 `tests/component/` | SDL 内存绘制、资源和 VFS、曲包与谱面、平台 IO、音频播放与混音。 |
+| `rdnx-app/tests/integration/` | SDL 输入到判定、录制与重演、主题切换、启动、设置保存与重启、挂起恢复和暂停重试。 |
 
 不再保留粒子缓存像素等价、特效表现、装饰状态机、驱动回退、和弦高亮等单独的自动验证。独立的排序、语言/字形、曲包/单曲筛选、装饰、教程、系统音效和成功结算 UI 流程也已删除。这里明确放弃的是这些低优先级表现和逐控件验证；没有把它们转移到另一个默认执行标签或隐藏运行入口。
 
@@ -97,12 +97,20 @@ ctest --test-dir build --output-on-failure -j 4
 
 ### 公共支持与登记
 
-`support/` 提供统一入口、源位置/数值断言、SDL 生命周期、临时目录、应用夹具、有界等待及输入注入。`AppFixture` 的设置和数据库位于独立目录，外部音乐目录默认是空目录；需要外部曲包的组件/启动测试直接使用生成夹具。临时目录通过 RAII 清理，不能只随机化设置文件名却共享临时数据库。
+各包测试链接独立静态库 `rdnx-tests`，实现 `int testMain()`。公共头位于 `dnx/tests/`，提供源位置及数值断言、临时目录、有界等待和可选的 SDL 生命周期管理。需要平台初始化的测试在入口显式调用 `dnx::platform::initialize()`。共享入口不启动 SDL 或应用。
+
+`packages/rdnx-app/tests/support/` 提供应用夹具和输入注入。应用流程测试链接 `rdnx-app-test-fixture`，通过 `test::initApp` 初始化应用。设置、数据库和默认的外部曲包、主题搜索路径都限定在每个测试的临时目录。需要外部曲包或主题时，显式传入生成的测试目录。
 
 真实音频条件使用 `waitUntil`，应用状态条件使用 `waitFor` 泵送帧，两者均有截止时间；暂停期间时钟不变化等负向断言保留必要观察间隔。非时间契约不通过固定长等待验证。
 
-`packages/rdnx-tests/CMakeLists.txt` 登记游戏原生测试，生成 CTest 标签、超时、`test-catalog.tsv` 和应用分发表。CMake 拒绝缺少分类/契约、重复契约、未注册源码和 unit 的直接运行时依赖。登记约束只保证组织一致，不能替代测试价值判断。`build/bin/rdnx-test-app --list`（Windows 加 `.exe`）列出剩余 3 个应用场景；未知参数直接失败。
+各包在自己的 `tests/CMakeLists.txt` 调用 `rdnx_test` 登记用例，统一设置 CTest 标签、超时和 SDL 环境变量。每个用例对应一个可执行文件。用 `ctest --test-dir build -N` 列出测试，加 `-L integration` 查看应用流程。用 `ctest --test-dir build -L rdnx-game --output-on-failure` 单独运行游戏包测试。需要机器可读清单时使用 `ctest --test-dir build --show-only=json-v1`。
 
-离线工具的构建开关统一由 `tools/CMakeLists.txt` 管理。资源打包、`rdnx_asset_pack` 工具测试及资源夹具生成在 `tools/assets/`，BGA 渲染器及其测试在 `tools/bga/`。游戏测试通过夹具目标依赖读取生成目录，生成脚本位于 `tools/assets/fixtures/`；测试音频原件保留在 `packages/rdnx-tests/data/`。
+### 测试资源
+
+应用组件测试需要虚拟文件系统时，链接 `rdnx-app-test-resources`，在首次读取前调用 `test::mountAssets()`。应用流程测试由 `test::initApp` 自动执行这一步。它用 `Vfs::useSource` 替换整个搜索路径，缺失的文件会直接报错。纯单元测试继续使用内存数据。
+
+`tools/assets/fixtures/make_app.py` 在构建目录生成 `fixtures/app.zip`，包含测试曲库、教学、布局、默认主题、简单图形和合成音频。字体取自 ImGui 自带的 Roboto 示例。系统音效沿用应用要求的虚拟文件名，内容为合成 WAV，由混音器识别流格式。测试覆盖资源读取、谱面关联、渲染和播放行为。正式曲库完整性、字体覆盖和 Ogg 编码需在发布资源验收时另行检查。
+
+离线工具的构建开关统一由 `tools/CMakeLists.txt` 管理。资源打包、`rdnx_asset_pack` 工具测试及资源夹具生成在 `tools/assets/`，BGA 渲染器及其测试在 `tools/bga/`。
 
 原始素材提取、转换和版本对齐实验留在 `tools/`，不由主 CTest 注册。例如，具备缓存及依赖时独立运行 `python -m tools.extract.dynamix3.bga.test_bga_profiles`。

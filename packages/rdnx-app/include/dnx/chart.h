@@ -1,5 +1,6 @@
 // Library and chart loading through logical resource IDs.
 #pragma once
+#include "dnx/text.h"
 
 #include "dnx/resources.h"
 #include <cstdint>
@@ -10,8 +11,8 @@
 #include <string>
 #include <vector>
 
-#include "dnx/model.h"
 #include "dnx/decoration.h"
+#include "dnx/game/model.h"
 
 namespace dnx {
 

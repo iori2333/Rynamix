@@ -1,7 +1,7 @@
 #pragma once
 
+#include "dnx/game/judgment.h"
 #include "dnx/input.h"
-#include "dnx/judgment.h"
 
 namespace dnx {
 struct AppState;

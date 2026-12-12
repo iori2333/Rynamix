@@ -4,25 +4,6 @@
 #include <utility>
 
 namespace dnx {
-namespace {
-void drawBackground(Renderer &renderer, const Texture &texture, float opacity) {
-  if (!texture.valid() || opacity <= 0) {
-    return;
-  }
-  const float width = static_cast<float>(canvas::width);
-  const float height = static_cast<float>(canvas::height);
-  const float scale = std::max(width / texture.w, height / texture.h);
-  const float sourceWidth = width / scale, sourceHeight = height / scale;
-  const SDL_FRect source{(texture.w - sourceWidth) / 2,
-                         (texture.h - sourceHeight) / 2, sourceWidth,
-                         sourceHeight};
-  const SDL_FRect target{0, 0, width, height};
-  SDL_SetTextureColorMod(texture.tex, 255, 255, 255);
-  SDL_SetTextureAlphaMod(texture.tex, static_cast<Uint8>(255 * opacity));
-  SDL_RenderTexture(renderer.handle(), texture.tex, &source, &target);
-}
-} // namespace
-
 void ScenePresentation::captureBackground() {
   previousBackground_ = video_.takeFrame();
   if (!previousBackground_.valid()) {
@@ -54,8 +35,9 @@ bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
   if (blend >= 1) {
     previousBackground_ = {};
   }
-  drawBackground(renderer, previousBackground_, target.valid() ? 1 : 1 - blend);
-  drawBackground(renderer, target, blend);
+  game::drawBackground(*renderer.handle(), previousBackground_.view(),
+                       target.valid() ? 1 : 1 - blend);
+  game::drawBackground(*renderer.handle(), target.view(), blend);
   renderer.fillRect(0, 0, canvas::width, canvas::height,
                     {0, 0, 0, static_cast<Uint8>(shade)});
   return !video_.awaitingFirstFrame();

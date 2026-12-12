@@ -1,0 +1,5 @@
+rdnx_test(rdnx-test-platform component/platform.cpp rdnx-platform rdnx_platform platform smoke)
+get_target_property(RDNX_VFS_FIXTURES rdnx-resource-fixtures RDNX_FIXTURE_DIRECTORY)
+rdnx_test(rdnx-test-resources component/resources.cpp rdnx-platform rdnx_resources resources smoke)
+target_compile_definitions(rdnx-test-resources PRIVATE DNX_VFS_FIXTURES="${RDNX_VFS_FIXTURES}")
+add_dependencies(rdnx-test-resources rdnx-resource-fixtures)

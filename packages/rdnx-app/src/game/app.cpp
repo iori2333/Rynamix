@@ -13,8 +13,8 @@
 #include <string_view>
 #include <tuple>
 
-#include "dnx/stage_gameplay.h"
 #include "dnx/stage_decorations.h"
+#include "dnx/stage_gameplay.h"
 #include "dnx/stage_results.h"
 #include "dnx/stage_settings.h"
 #include "dnx/stage_songselect.h"
@@ -35,9 +35,9 @@ ReplayChart chartIdentity(const Library &library, const SongEntry &song,
 #ifdef SDL_PLATFORM_OPENHARMONY
 void reportForegroundGameScene(Stage stage) {
   using platform::GameScene;
-  const auto scene = stage == Stage::Startup   ? GameScene::Startup
+  const auto scene = stage == Stage::Startup    ? GameScene::Startup
                      : stage == Stage::Gameplay ? GameScene::Playing
-                                                 : GameScene::Menu;
+                                                : GameScene::Menu;
   platform::reportGameScene(scene);
 }
 #endif
@@ -223,16 +223,10 @@ bool App::loadChartAt(int songIndex, int chartIndex,
     }
   }
   auto chart = parseChart(bytes);
-  if (state_.gameOptions().mirror) {
-    for (auto &note : chart.notes) {
-      note.position = 5.f - note.position - note.width;
-    }
-    std::swap(chart.notesLeft, chart.notesRight);
-    std::swap(chart.leftRegion, chart.rightRegion);
-  }
-  applyNarrow(chart, state_.gameOptions().narrow);
-
   chart.difficulty = ref.difficulty;
+  const auto &options = state_.gameOptions();
+  const auto windows =
+      prepareChart(chart, {options.mirror, options.narrow, options.judgeMode});
   if (state_.replay) {
     if (replayChart.sha256.empty()) {
       replayChart.sha256 = replayChartHash(bytes);
@@ -247,9 +241,7 @@ bool App::loadChartAt(int songIndex, int chartIndex,
   state_.chart.songName = song.name;
   state_.chart.level = ref.level;
   state_.chart.bpm = ref.media.bpm;
-  state_.windows = JudgeWindows::forDifficulty(ref.difficulty)
-                       .scaledForTempo(state_.chart.barPerMin,
-                                       state_.gameOptions().judgeMode);
+  state_.windows = windows;
   state_.replayChart = std::move(replayChart);
   // Hash the exact chart that was played if this run produces a saved replay.
   chartBytes_ = std::move(bytes);
@@ -344,11 +336,12 @@ std::optional<Replay> App::takeRecordedReplay() {
   }
   return replay;
 }
-ReplayChart App::replayChartFor(const SongEntry &song, const ChartRef &ref) const {
+ReplayChart App::replayChartFor(const SongEntry &song,
+                                const ChartRef &ref) const {
   auto chart = chartIdentity(state_.library, song, ref);
   if (hasReplayCandidates(replayDatabase(), chart)) {
-    chart.sha256 =
-        replayChartHash(resources().read(state_.library.resolve(song, ref.file)));
+    chart.sha256 = replayChartHash(
+        resources().read(state_.library.resolve(song, ref.file)));
   }
   return chart;
 }
@@ -411,7 +404,8 @@ void App::retryResult() {
     requestStage(Stage::Gameplay, Entry::Rank);
     return;
   }
-  requestStage(Stage::Gameplay, state_.tutorial ? Entry::Current : Entry::Retry);
+  requestStage(Stage::Gameplay,
+               state_.tutorial ? Entry::Current : Entry::Retry);
 }
 void App::requestStage(Stage target, Entry entry) {
   if (transition_.active()) {
@@ -530,9 +524,7 @@ void App::setStage(Stage target) {
   presentation_.resetBackgroundTransition();
   applyStage(target);
 }
-const JudgmentRun &App::judgments() const {
-  return gameplay_->judgments();
-}
+const JudgmentRun &App::judgments() const { return gameplay_->judgments(); }
 void App::applyStage(Stage target) {
   touchUi().cancel();
   const Stage previous = stage_;
@@ -694,7 +686,7 @@ void App::step(double dt) {
 
 void App::drawFrame() {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
-                                                   : Color::rgb(0, 0, 0));
+                                                    : Color::rgb(0, 0, 0));
   interface_.useFonts(state_.theme());
   interface_.beginFrame();
   if (stage_ == Stage::Startup) {
@@ -704,20 +696,21 @@ void App::drawFrame() {
     return;
   }
   const bool libraryPage = isLibraryPage(stage_);
-  const int songIndex = libraryPage
-                            ? select_->selectedLibraryIndex()
-                            : state_.currentSong;
+  const int songIndex =
+      libraryPage ? select_->selectedLibraryIndex() : state_.currentSong;
   ResourceId cover;
   ResourceId bga;
   float decorationRate = 1;
   const bool preparingGameplay = gameplayLeadIn_ > 0;
-  if ((stage_ == Stage::RankSelect || (stage_ == Stage::Results && state_.rankOptions)) &&
+  if ((stage_ == Stage::RankSelect ||
+       (stage_ == Stage::Results && state_.rankOptions)) &&
       selectedRank_ < state_.library.ranks.size()) {
     const auto &rank = state_.library.ranks[selectedRank_];
     cover = stage_ == Stage::Results ? results_->rankCover(state_) : rank.cover;
     if (stage_ == Stage::RankSelect && selectedRankStage_ &&
         *selectedRankStage_ < rank.stages.size()) {
-      if (const auto stage = resolveRankStage(rank.stages[*selectedRankStage_])) {
+      if (const auto stage =
+              resolveRankStage(rank.stages[*selectedRankStage_])) {
         const auto &song = state_.library.songs[stage->first];
         const auto &media = song.charts[stage->second].media;
         if (!media.cover.empty()) {
@@ -725,11 +718,11 @@ void App::drawFrame() {
         }
       }
     }
-  } else if (songIndex >= 0 && !(stage_ == Stage::Gameplay && state_.tutorial)) {
+  } else if (songIndex >= 0 &&
+             !(stage_ == Stage::Gameplay && state_.tutorial)) {
     const auto &song = state_.library.songs[songIndex];
-    const int chartIndex = libraryPage
-                               ? select_->selectedChartIndex()
-                               : state_.currentChart;
+    const int chartIndex =
+        libraryPage ? select_->selectedChartIndex() : state_.currentChart;
     const auto &media = song.charts[chartIndex].media;
     if ((stage_ == Stage::SongSelect || stage_ == Stage::Decorations) &&
         media.bpm > 0) {
@@ -755,8 +748,7 @@ void App::drawFrame() {
     }
   }
   const bool backgroundReady = presentation_.background(
-      state_.render, cover, bga, backgroundTime,
-      transition_.backgroundBlend(),
+      state_.render, cover, bga, backgroundTime, transition_.backgroundBlend(),
       transition_.shade(pageShade(stage_, state_.settings)));
   const float opacity = transition_.opacity();
   if (startupReveal_) {
@@ -801,7 +793,8 @@ void App::drawFrame() {
     togglePlayback();
   } else if (gameAction == GameplayAction::Library) {
     requestStage(state_.rankOptions ? Stage::RankSelect
-                                  : state_.tutorial ? tutorialReturnStage_ : Stage::SongSelect);
+                 : state_.tutorial  ? tutorialReturnStage_
+                                    : Stage::SongSelect);
   } else if (gameAction == GameplayAction::Restart) {
     retryResult();
   }

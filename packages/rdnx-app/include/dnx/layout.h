@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dnx/note_geometry.h"
+#include "dnx/game/note_geometry.h"
 #include "dnx/resources.h"
 
 namespace dnx {

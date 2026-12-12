@@ -1,85 +1,25 @@
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-include(cmake/Contracts.cmake)
+add_library(rdnx-tests STATIC src/main.cpp)
+target_include_directories(rdnx-tests PUBLIC include)
+rdnx_target_defaults(rdnx-tests)
 
-# Rules: no SDL initialization, music catalogue, renderer or wall-clock waits.
-rdnx_native(rdnx-test-judgments unit/judgment.cpp rdnx-app viewer_judgments unit judgment smoke judgment-boundaries-and-frame-invariance)
-rdnx_native(rdnx-test-song-features unit/song_features.cpp rdnx-app viewer_song_features unit library smoke ordering-and-note-modifier-invariants)
-rdnx_native(rdnx-test-timing unit/timing.cpp rdnx-app rdnx_timing unit timing smoke clock-inverse-and-bpm-independent-travel)
-rdnx_native(rdnx-test-animation unit/animation.cpp rdnx-app rdnx_animation unit animation smoke animation-timing-curves-and-boundaries)
-rdnx_native(rdnx-test-scene-transition unit/scene_transition.cpp rdnx-app viewer_scene_transition unit startup smoke asynchronous-scene-preparation-gate)
-rdnx_native(rdnx-test-settings unit/settings.cpp rdnx-app rdnx_settings_schema unit settings smoke settings-roundtrip-and-defaults)
-rdnx_native(rdnx-test-rank-rewards unit/rank_rewards.cpp rdnx-app rdnx_rank_rewards unit rewards smoke cumulative-persistent-rank-rewards)
+# One executable per CTest case. The source directory supplies the layer label.
+function(rdnx_test target source library name domain gate)
+  string(REGEX MATCH "^[^/]+" layer "${source}")
+  add_executable(${target} "${source}")
+  target_link_libraries(${target} PRIVATE rdnx-tests ${library} ${ARGN})
+  rdnx_target_defaults(${target})
 
-# Components: test native adapters or packaged resource contracts directly.
-rdnx_native(rdnx-test-hit-sound component/hit_sound.cpp rdnx-app viewer_hit_sound component audio smoke offline-hit-mixing)
-rdnx_native(rdnx-test-audio-fade component/audio_fade.cpp rdnx-app viewer_audio_fade component audio full native-fade-and-predecode-reuse)
-rdnx_native(rdnx-test-audio-playback component/audio_playback.cpp rdnx-app rdnx_audio_playback component audio full sample-rate-seek-pause-eof-loop)
-target_compile_definitions(rdnx-test-audio-playback PRIVATE DNX_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
-rdnx_native(rdnx-test-chart-media component/chart_media.cpp rdnx-app rdnx_chart_media component library smoke media-schema-and-filter-contract)
-rdnx_native(rdnx-test-platform component/platform.cpp rdnx-platform rdnx_platform component platform smoke platform-io-and-lifecycle-translation)
+  set(timeout 15)
+  if(layer STREQUAL "integration")
+    set(timeout 60)
+  endif()
 
-if(Python3_Interpreter_FOUND)
-  get_target_property(RDNX_VFS_FIXTURES rdnx-resource-fixtures RDNX_FIXTURE_DIRECTORY)
-  rdnx_native(rdnx-test-resources component/resources.cpp rdnx-platform rdnx_resources component resources smoke vfs-stream-isolation-and-mount-priority)
-  target_compile_definitions(rdnx-test-resources PRIVATE DNX_VFS_FIXTURES="${RDNX_VFS_FIXTURES}")
-  add_dependencies(rdnx-test-resources rdnx-resource-fixtures)
-
-  get_target_property(RDNX_MUSIC_FIXTURES rdnx-music-fixtures RDNX_FIXTURE_DIRECTORY)
-  rdnx_native(rdnx-test-music-packages component/music_packages.cpp rdnx-app rdnx_music_packages component library smoke package-discovery-namespace-and-precedence)
-  target_compile_definitions(rdnx-test-music-packages PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
-  add_dependencies(rdnx-test-music-packages rdnx-music-fixtures)
-endif()
-
-# Applications: each executable/profile is isolated; no shared temp database.
-rdnx_native(rdnx-test-input integration/input.cpp rdnx-app viewer_pointer_input integration input smoke native-events-to-gameplay-judgments)
-target_sources(rdnx-test-input PRIVATE support/app.cpp)
-rdnx_native(rdnx-test-replay integration/replay.cpp rdnx-app rdnx_replay integration replay full record-replay-integrity-and-retention)
-target_link_libraries(rdnx-test-replay PRIVATE rdnx_sqlite)
-rdnx_native(rdnx-test-packaged-content integration/packaged_content.cpp rdnx-app rdnx_packaged_content integration resources full shipped-chart-order-and-hold-links)
-if(Python3_Interpreter_FOUND)
-  get_target_property(RDNX_THEME_FIXTURES rdnx-theme-fixtures RDNX_FIXTURE_DIRECTORY)
-  rdnx_native(rdnx-test-themes integration/themes.cpp rdnx-app rdnx_gameplay_themes integration resources smoke theme-switch-and-visual-fallback)
-  target_compile_definitions(rdnx-test-themes PRIVATE DNX_THEME_FIXTURES="${RDNX_THEME_FIXTURES}")
-  add_dependencies(rdnx-test-themes rdnx-theme-fixtures)
-  rdnx_native(rdnx-test-startup integration/startup.cpp rdnx-app rdnx_startup integration startup full first-run-and-returning-startup-routing)
-  target_compile_definitions(rdnx-test-startup PRIVATE DNX_MUSIC_FIXTURES="${RDNX_MUSIC_FIXTURES}")
-  add_dependencies(rdnx-test-startup rdnx-music-fixtures)
-endif()
-
-rdnx_executable(rdnx-test-app integration/app/runner.cpp rdnx-app integration)
-target_sources(rdnx-test-app PRIVATE support/app.cpp
-  integration/app/settings.cpp integration/app/pause.cpp integration/app/lifecycle.cpp)
-target_compile_definitions(rdnx-test-app PRIVATE RDNX_TEST_SCENARIOS=1)
-
-# This registry generates both CTest entries and the C++ dispatch table, so an
-# unregistered argument can never silently run a different/default scenario.
-set(app_cases "// Generated from the single CMake contract registry.\n")
-function(rdnx_app_case name callback domain contract)
-  rdnx_case(${name} rdnx-test-app integration ${domain} full ${contract} --${name})
-  set(app_cases "${app_cases}RDNX_APP_CASE(${name}, ${callback}, \"${contract}\")\n" PARENT_SCOPE)
+  add_test(NAME ${name} COMMAND ${target})
+  set_tests_properties(${name} PROPERTIES
+    LABELS "${layer};${domain};${gate};${library}"
+    TIMEOUT ${timeout})
+  if(NOT layer STREQUAL "unit")
+    set_tests_properties(${name} PROPERTIES
+      ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+  endif()
 endfunction()
-rdnx_app_case(rdnx_settings_ui runSettings settings representative-settings-input-and-restart)
-rdnx_app_case(rdnx_lifecycle runLifecycle platform app-suspend-resume-audio-policy)
-rdnx_app_case(viewer_pause runPause input player-pause-retry-and-exit)
-file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/app_cases.inc" "${app_cases}")
-
-# Test code cannot accumulate unregistered standalone experiments. Optional
-# Python-fixture clients are the only excluded translation units.
-get_property(test_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
-set(registered_sources)
-foreach(target IN LISTS test_targets)
-  get_target_property(sources ${target} SOURCES)
-  if(sources)
-    list(APPEND registered_sources ${sources})
-  endif()
-endforeach()
-file(GLOB_RECURSE test_sources CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
-  unit/*.cpp component/*.cpp integration/*.cpp support/*.cpp)
-if(NOT Python3_Interpreter_FOUND)
-  list(REMOVE_ITEM test_sources component/resources.cpp component/music_packages.cpp integration/startup.cpp integration/themes.cpp)
-endif()
-foreach(source IN LISTS test_sources)
-  if(NOT source IN_LIST registered_sources)
-    message(FATAL_ERROR "Unregistered test source: ${source}; assign a layer and failure contract")
-  endif()
-endforeach()

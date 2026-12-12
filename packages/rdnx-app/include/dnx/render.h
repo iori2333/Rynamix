@@ -2,6 +2,7 @@
 // Everything the game UI draws is a textured quad, so that is all we need.
 #pragma once
 
+#include "dnx/game/background.h"
 #include "dnx/resources.h"
 #include <memory>
 #include <span>
@@ -11,7 +12,7 @@
 
 #include <SDL3/SDL.h>
 
-#include "dnx/note_geometry.h"
+#include "dnx/game/note_geometry.h"
 
 namespace dnx {
 
@@ -37,6 +38,7 @@ struct Texture {
   Texture(const Texture &) = delete;
   Texture &operator=(const Texture &) = delete;
   bool valid() const { return tex != nullptr; }
+  game::TextureView view() const { return {tex, w, h}; }
 };
 
 struct DestroyImageSurface {

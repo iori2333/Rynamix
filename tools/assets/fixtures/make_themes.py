@@ -2,26 +2,16 @@
 import base64
 import json
 from pathlib import Path
-import struct
 import sys
-import zlib
 import zipfile
+
+from fixture_media import solid
 
 root = Path(sys.argv[1])
 root.mkdir(exist_ok=True, parents=True)
 pixel = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
-
-
-def solid(width, height, rgb, right=None):
-    def chunk(name, data):
-        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
-
-    header = struct.pack(">IIBBBBB", width, height, 8, 6 if len(rgb) == 4 else 2, 0, 0, 0)
-    split = width // 2 if right else width
-    rows = (b"\0" + bytes(rgb) * split + bytes(right or rgb) * (width - split)) * height
-    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
 def art(density):

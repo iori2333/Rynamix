@@ -1,6 +1,6 @@
 #pragma once
 #include "dnx/animation.h"
-#include "dnx/note_geometry.h"
+#include "dnx/game/note_geometry.h"
 #include <optional>
 #include <vector>
 

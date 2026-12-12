@@ -1,7 +1,7 @@
 #pragma once
 #include "dnx/animation.h"
+#include "dnx/game/judgment.h"
 #include "dnx/gameplay_theme.h"
-#include "dnx/judgment.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
 #include <array>

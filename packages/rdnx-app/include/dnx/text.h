@@ -41,4 +41,6 @@ public:
 private:
   Language language_;
 };
+std::string difficultyDisplayName(std::string_view name,
+                                  Texts tr = Texts(defaultLanguage));
 } // namespace dnx

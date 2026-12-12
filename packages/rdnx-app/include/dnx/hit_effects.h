@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/judgment.h"
+#include "dnx/game/judgment.h"
 #include "dnx/layout.h"
 #include "dnx/particles.h"
 #include "dnx/render.h"

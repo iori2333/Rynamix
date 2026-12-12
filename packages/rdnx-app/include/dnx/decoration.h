@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dnx/model.h"
+#include "dnx/game/model.h"
 #include "dnx/resources.h"
 #include <array>
 #include <nlohmann/json.hpp>

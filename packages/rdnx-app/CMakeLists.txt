@@ -11,11 +11,9 @@ add_library(rdnx-app STATIC
   src/data/game_options.cpp
   src/data/gameplay_theme.cpp
   src/data/json.cpp
-  src/data/judgment.cpp
   src/data/layout.cpp
   src/data/library_selection.cpp
   src/data/music_package.cpp
-  src/data/note_geometry.cpp
   src/data/replay.cpp
   src/data/settings.cpp
   src/data/text.cpp
@@ -55,6 +53,7 @@ add_library(rdnx-app STATIC
 target_include_directories(rdnx-app PUBLIC include)
 target_link_libraries(rdnx-app PUBLIC
   Threads::Threads
+  rdnx-game
   rdnx-platform
   nlohmann_json::nlohmann_json
   SDL3_mixer::SDL3_mixer

@@ -1,27 +1,15 @@
 #pragma once
 
-#include "dnx/input.h"
-#include "dnx/model.h"
+#include "dnx/game/model.h"
+#include "dnx/game/replay_frame.h"
 #include <array>
 #include <filesystem>
 #include <optional>
 #include <string>
-#include <vector>
 #include <unordered_map>
+#include <vector>
 
 namespace dnx {
-inline constexpr std::size_t maxReplayFrames = 1'000'000;
-
-struct ReplayFrame {
-  double bars = 0;
-  double dt = 0;
-  bool interactive = false;
-  bool playing = true;
-  // Event timestamps are stored as nanoseconds before this frame.
-  std::vector<PointerInput::Event> events;
-  std::vector<PointerInput::Pointer> active;
-};
-
 struct ReplayScore {
   int score = 0;
   int perfect = 0;
@@ -70,8 +58,8 @@ std::vector<ReplaySummary> listReplays(const std::filesystem::path &database,
 std::optional<ReplayData> loadReplay(const std::filesystem::path &database,
                                      const ReplayChart &chart, ReplayId id);
 ReplayScore saveReplays(const std::filesystem::path &database,
-                 std::span<const Replay> replays,
-                 const std::string &rankKey = {});
+                        std::span<const Replay> replays,
+                        const std::string &rankKey = {});
 struct RankReplayScore {
   struct Stage {
     ReplayId replayId;
