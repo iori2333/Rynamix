@@ -8,6 +8,7 @@
 #include "dnx/replay.h"
 #include <array>
 #include <optional>
+#include <string>
 
 namespace dnx {
 struct AppState;
@@ -26,7 +27,7 @@ public:
   const JudgmentRun &judgments() const { return judgments_; }
 
 private:
-  void loadHud(AppState &state);
+  void loadHud(AppState &state, const GameplayTheme &theme);
   void beginEnding(AppState &state, EndingKind kind);
   void judgeFrame(AppState &state, const PointerInput &input, bool interactive,
                   double dt, Uint64 frameTime);
@@ -38,7 +39,7 @@ private:
   JudgmentRun judgments_;
   ChordHighlights chordHighlights_;
   ManualJudgment manualJudgment_;
-  bool hudLoaded_ = false;
+  std::optional<std::string> loadedTheme_;
   double lastNoteBars_ = 0;
   bool audioFadeStarted_ = false;
   std::optional<Replay> recording_;

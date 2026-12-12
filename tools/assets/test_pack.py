@@ -10,7 +10,7 @@ from contextlib import ExitStack
 from install_bga import rewrite_archives, write_bga_directory
 from install_song_decorations import install as install_song_decorations
 from pack import build, build_music_package, read_library, write_archive
-from prepare import prepare, prepare_library
+from prepare import prepare, prepare_library, prepare_resources
 from song_pack import build_song
 from song_metadata import bga_assets, published_video_valid
 
@@ -21,6 +21,33 @@ def write_json(path, value):
 
 
 class PackTests(unittest.TestCase):
+    def test_default_theme_survives_preparation_and_packaging(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staging = root / "staging"
+            assets = root / "assets"
+            theme = "themes/default/"
+            manifest = root / "roots.json"
+            files = ["effects/perfect.png", "notes/tap/note-tap-body.png"]
+            write_json(manifest, {"resources": ["res://" + theme + path for path in files]})
+            notes = staging / "hud/notes"
+            (notes / "tap").mkdir(parents=True)
+            (notes / "_mp_noteEffect_P.png").write_bytes(b"flash")
+            (notes / "tap/note-tap-body.png").write_bytes(b"tap")
+            with patch("prepare.AUTHORED", root / "authored"):
+                prepare_resources(staging, assets, manifest)
+            write_json(assets / theme / "theme.json", {"id": "default", "resources": {
+                "effects.perfect": files[0], "notes.tap": [files[1], files[1], files[1]]}})
+            write_json(manifest, {"resources": ["res://themes/default/theme.json"]})
+            write_json(assets / "packages/index.json", {"version": 3, "packages": []})
+            output = root / "core.rpak"
+            build(assets, manifest, output, [])
+            with zipfile.ZipFile(output) as archive:
+                self.assertEqual(json.loads(archive.read(theme + "theme.json"))["id"], "default")
+                self.assertEqual(archive.read(theme + "effects/perfect.png"), b"flash")
+                self.assertEqual(archive.read(theme + "notes/tap/note-tap-body.png"), b"tap")
+                self.assertFalse(any(name.startswith("images/hud/notes/") for name in archive.namelist()))
+
     def test_install_song_decorations_preserves_existing_song_metadata_and_index(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

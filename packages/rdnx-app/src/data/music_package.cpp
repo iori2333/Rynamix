@@ -159,7 +159,7 @@ bool applyRankRewards(DecorationCatalog &catalog, const RankEntry &rank,
 void loadMusicPackages(Library &library,
                        std::span<const std::filesystem::path> sources) {
   for (const auto &source : sources) {
-    const auto root = ResourceId(platform::musicPackageId(source));
+    const auto root = ResourceId(platform::packageId(source));
     resources().mount(source, root);
     if (resources().exists(root / "package.json")) {
       loadMusicPackage(library, root / "package.json", false);

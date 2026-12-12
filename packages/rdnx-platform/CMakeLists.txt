@@ -35,4 +35,6 @@ cmake_path(CONVERT "${RDNX_RESOURCE_SOURCE}" TO_CMAKE_PATH_LIST RDNX_RESOURCE_SO
 target_compile_definitions(rdnx-platform PRIVATE DNX_RESOURCE_SOURCE="${RDNX_RESOURCE_SOURCE_PATH}")
 cmake_path(CONVERT "${RDNX_MUSIC_PACKAGES_DIR}" TO_CMAKE_PATH_LIST RDNX_MUSIC_PACKAGES_PATH)
 target_compile_definitions(rdnx-platform PRIVATE DNX_MUSIC_PACKAGES_DIR="${RDNX_MUSIC_PACKAGES_PATH}")
+cmake_path(CONVERT "${RDNX_THEMES_DIR}" TO_CMAKE_PATH_LIST RDNX_THEMES_PATH)
+target_compile_definitions(rdnx-platform PRIVATE DNX_THEMES_DIR="${RDNX_THEMES_PATH}")
 rdnx_target_defaults(rdnx-platform)

@@ -31,18 +31,23 @@ std::array<bool, 2> automaticMixers(const AppState &state) {
 
 } // namespace
 
-void GameplayStage::loadHud(AppState &st) {
-  if (hudLoaded_) {
+void GameplayStage::loadHud(AppState &st, const GameplayTheme &theme) {
+  if (loadedTheme_ == theme.id) {
     return;
   }
-  effects_.load(st.render);
-  hud_.load(st.render);
-  ending_.load(st.render);
-  hudLoaded_ = true;
+  if (!loadedTheme_) {
+    field_.loadAnimations();
+  }
+  ending_.load(st.render, theme);
+  notes_ = {};
+  field_.load(st.render, theme);
+  effects_.load(st.render, theme);
+  hud_.load(st.render, theme);
+  loadedTheme_ = theme.id;
 }
 void GameplayStage::enter(AppState &st) {
-  loadHud(st);
-  field_.load(st.render);
+  const auto &theme = st.theme();
+  loadHud(st, theme);
   const auto &options = st.gameOptions();
   const bool bleed = !st.tutorial && options.bleed;
   const auto slot = slotIndex(DecorationSlot::Character);
@@ -56,9 +61,9 @@ void GameplayStage::enter(AppState &st) {
   chordHighlights_ = st.settings.chordHighlight && !st.tutorial
                          ? chordHighlights(st.chart)
                          : ChordHighlights{};
-  notes_.load(st.render, !chordHighlights_[0].empty() ||
-                             !chordHighlights_[1].empty() ||
-                             !chordHighlights_[2].empty());
+  notes_.load(st.render, theme,
+              !chordHighlights_[0].empty() || !chordHighlights_[1].empty() ||
+                  !chordHighlights_[2].empty());
   if (st.settings.showMeasureGuides) {
     notes_.prepareMeasureGuides(st.chart);
   }

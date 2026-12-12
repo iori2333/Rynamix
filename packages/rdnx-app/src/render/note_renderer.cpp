@@ -1,8 +1,10 @@
 #include "dnx/note_renderer.h"
+#include "dnx/gameplay_theme.h"
 #include "dnx/resources.h"
 #include <algorithm>
 #include <cmath>
-#include <format>
+#include <string_view>
+#include <utility>
 
 namespace dnx {
 namespace {
@@ -48,32 +50,26 @@ void sprite(Renderer &renderer, const Texture &texture, Point origin,
                      vertices.size(), indices.data(), indices.size());
 }
 } // namespace
-void NoteRenderer::load(Renderer &renderer, bool chordCue) {
-  const auto root = gameAssets / "images/hud/notes";
-  const auto tap = root / "tap", chain = root / "chain", hold = root / "hold";
-  const auto loadStrip = [&](const ResourceId &folder, std::string_view prefix,
-                             std::string_view suffix = "") {
-    const auto load = [&](std::string_view part) {
-      return renderer.loadImage(folder / std::format("{}-{}{}.png", prefix, part, suffix));
-    };
-    return NoteStrip{load("left"), load("body"), load("right")};
+void NoteRenderer::load(Renderer &renderer, const GameplayTheme &theme,
+                        bool chordCue) {
+  const auto strip = [&](std::string_view key) {
+    auto [left, body, right] = theme.group<3>(renderer, key);
+    return NoteStrip{std::move(left), std::move(body), std::move(right)};
   };
   if (!holdPattern_.valid()) {
-    holdPattern_ = renderer.loadImage(hold / "note-hold-pattern.png");
-    tap_ = loadStrip(tap, "note-tap");
-    chain_ = loadStrip(chain, "note-chain");
-    chainEmblem_ = renderer.loadImage(chain / "note-chain-emblem.png");
-    holdHead_ = loadStrip(hold, "note-hold-head");
-    holdTail_ = loadStrip(hold, "note-hold-tail");
-    holdRails_ = {renderer.loadImage(hold / "note-hold-rail-left.png"),
-                  renderer.loadImage(hold / "note-hold-rail-right.png")};
+    holdPattern_ = theme.image(renderer, "notes.holdPattern");
+    tap_ = strip("notes.tap");
+    chain_ = strip("notes.chain");
+    chainEmblem_ = theme.image(renderer, "notes.chainEmblem");
+    holdHead_ = strip("notes.holdHead");
+    holdTail_ = strip("notes.holdTail");
+    holdRails_ = theme.group<2>(renderer, "notes.holdRails");
   }
   if (chordCue && !holdChordFill_.valid()) {
-    tapChord_ = loadStrip(tap, "note-tap", "-chord");
-    holdChordHead_ = loadStrip(hold, "note-hold-head", "-chord");
-    holdChordRails_ = {renderer.loadImage(hold / "note-hold-rail-left-chord.png"),
-                       renderer.loadImage(hold / "note-hold-rail-right-chord.png")};
-    holdChordFill_ = renderer.loadImage(hold / "note-hold-fill-chord.png");
+    tapChord_ = strip("notes.tapChord");
+    holdChordHead_ = strip("notes.holdHeadChord");
+    holdChordRails_ = theme.group<2>(renderer, "notes.holdRailsChord");
+    holdChordFill_ = theme.image(renderer, "notes.holdChordFill");
   }
 }
 void NoteRenderer::prepareMeasureGuides(const Chart &chart) {

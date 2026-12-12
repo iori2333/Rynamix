@@ -736,16 +736,18 @@ bool SongSelectStage::drawPreview(App &app) {
       st.replayError = TextId::ReplayReadError;
     }
   }
-  if (selectUi::drawGameOptions(st.settings.gameOptions, width,
-                                !selectedChart.media.bga.empty(), tr)) {
+  if (selectUi::drawGameOptions(
+          st.settings.gameOptions, width,
+          !selectedChart.media.bga.empty() ||
+              !st.theme().file("background.video").empty(),
+          tr)) {
     app.saveSettings();
   }
   if (mobile) {
     ImGui::EndChild();
   }
   const auto footer = selectUi::previewFooter(footerY, playHeight);
-  drawBestReplay(st.render, footerY, playHeight, footer.replayX - ui::unit(44),
-                 tr);
+  drawBestReplay(st, footerY, playHeight, footer.replayX - ui::unit(44), tr);
   play = selectUi::drawFooter(footer, tr(TextId::Start), true);
   drawReplayMenu(app, footer.popupAnchor);
   if (!ImGui::IsPopupOpen("##replayMenu") && st.replayError) {
@@ -779,22 +781,21 @@ bool selectUi::drawFooter(const PreviewFooter &footer, const char *label,
   return ui::playButton({footer.width, footer.height}, label, available);
 }
 
-void SongSelectStage::drawBestReplay(Renderer &renderer, float footerY,
+void SongSelectStage::drawBestReplay(AppState &st, float footerY,
                                      float playHeight, float availableWidth,
                                      Texts tr) {
   if (replays_.empty() || availableWidth <= 0) {
     return;
   }
   const auto &summary = replays_.front();
-  selectUi::drawScoreCard(renderer, footerY, playHeight, availableWidth,
+  selectUi::drawScoreCard(st, footerY, playHeight, availableWidth,
                           summary.result, tr, summary.judgeMode, replayGrade_,
                           elapsed_);
 }
 
-void selectUi::drawScoreCard(Renderer &renderer, float footerY,
-                             float playHeight, float availableWidth,
-                             const ReplayScore &result, Texts tr,
-                             JudgeMode judgeMode, GradeBadge &badge,
+void selectUi::drawScoreCard(AppState &st, float footerY, float playHeight,
+                             float availableWidth, const ReplayScore &result,
+                             Texts tr, JudgeMode judgeMode, GradeBadge &badge,
                              double elapsed) {
   if (availableWidth <= 0) {
     return;
@@ -809,7 +810,8 @@ void selectUi::drawScoreCard(Renderer &renderer, float footerY,
   const float scale = std::min(1.f, size.x / ui::unit(192));
   const float badgeSize = ui::unit(44 * scale);
   const float centerY = position.y + size.y / 2;
-  badge.load(renderer, result.grade);
+  auto &renderer = st.render;
+  badge.load(renderer, st.theme(), result.grade);
   Point center;
   float right;
   if (SDL_RenderCoordinatesFromWindow(renderer.handle(),

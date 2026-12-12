@@ -3,10 +3,11 @@
 #include <optional>
 
 namespace dnx {
+struct GameplayTheme;
 enum class EndingKind { None, AllPerfect, FullCombo, Cleared, Failed };
 class GameplayEnding {
 public:
-  void load(Renderer &renderer);
+  void load(Renderer &renderer, const GameplayTheme &theme);
   void preload(Renderer &renderer, EndingKind kind);
   void releaseVideo();
   void reset();

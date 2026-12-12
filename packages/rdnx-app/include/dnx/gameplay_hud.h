@@ -4,12 +4,13 @@
 #include <string_view>
 struct ImDrawList;
 namespace dnx {
+struct GameplayTheme;
 struct AppState;
 class Layout;
 enum class GameplayAction { None, TogglePlayback, Library, Restart };
 class GameplayHud {
 public:
-  void load(Renderer &renderer);
+  void load(Renderer &renderer, const GameplayTheme &theme);
   void reset() { pauseProgress_ = 0; }
   void update(bool paused, double dt);
   GameplayAction draw(const AppState &state, const Score &score,

@@ -14,7 +14,9 @@ cmake --build build
 
 以下独立素材输入不随仓库分发，运行前需要另行提供到指定位置：
 
-- `tools/assets/authored/`：SVG 图标和多押贴图。
+- `tools/assets/authored/images/` 存放 SVG 图标和多押贴图。
+- `tools/assets/authored/themes/default/` 存放默认主题的 `theme.json` 和 `animations/` 下的手写动画定义。
+- `tools/assets/authored/data/hud/background.json` 定义全局背景动画。
 - `tools/assets/ranks/dynamix.wave-test/`：12 个段位定义及奖励声明。
 - `tools/assets/tutorial.json`：教程文案和已校准偏移。
 
@@ -49,7 +51,7 @@ python tools/assets/zip_bundles.py
 
 `prepare.py` 读取 `work/asset-staging/library.json` 和公共资源清单，将原始歌曲归入 `assets/v1/packages/` 与外部曲包目录。目录和包 ID 来自 `package_catalog.json`。`zip_bundles.py` 将外部包目录生成同名 ZIP，把源目录移到 `work/bundles-before-zip-*`。已有构建使用的内置树可能包含额外歌曲和谱面。想在单独目录预演时，给 `prepare.py` 指定 `--output` 和 `--bundles`，并让 ZIP 工具扫描对应的曲包目录。
 
-另行提供的图标和多押贴图位于 `authored/`，不从已有运行目录反向读取。
+`prepare.py` 从 `authored/` 读取手写素材，不从已有运行目录反向读取。
 `work/asset-staging/rank-packages/<包ID>/ranks.json` 声明待安装的段位，资源位于同级 `ranks/` 和 `preview/`。
 重新整理已有曲包时保留其 `ranks` 与 `decorations`；有新段位提取结果时使用新的段位清单。
 

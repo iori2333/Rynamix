@@ -1,5 +1,6 @@
 #include "dnx/field_renderer.h"
-#include "dnx/resources.h"
+#include "dnx/gameplay_theme.h"
+#include "dnx/json.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -82,19 +83,21 @@ void drawLine(Renderer &renderer, const std::array<Texture, 3> &parts,
 
 } // namespace
 
-void FieldRenderer::load(Renderer &renderer) {
-  cueAnimation_.load(gameAssets / "data/hud" / "side_cue.json");
-  const auto root = gameAssets / "images/hud/layout";
-  const auto loadLine = [&](const std::string &track) {
-    const auto folder = root / track;
-    const auto prefix = "judgment-" + track;
-    return std::array{renderer.loadImage(folder / (prefix + "-start.png")),
-                      renderer.loadImage(folder / (prefix + "-body.png")),
-                      renderer.loadImage(folder / (prefix + "-end.png"))};
-  };
-  pianoLine_ = loadLine("piano");
-  sideLine_ = loadLine("side");
-  mixerSlider_ = renderer.loadImage(root / "mixer-slider.png");
+void FieldRenderer::loadAnimations() {
+  cueAnimation_.load(gameAssets / "data/hud/side_cue.json");
+  const auto data = readJson(gameAssets / "data/hud/background.json");
+  data.at("colors").get_to(colors_);
+  data.at("opacity").get_to(opacity_);
+  midpoint_ = data.at("midpoint");
+  pulseMinimum_ = data.at("pulseMinimum");
+  if (!(midpoint_ > 0 && midpoint_ < 1 && pulseMinimum_ >= 0 &&
+        pulseMinimum_ <= 1))
+    throw std::invalid_argument("invalid background animation");
+}
+void FieldRenderer::load(Renderer &renderer, const GameplayTheme &theme) {
+  pianoLine_ = theme.group<3>(renderer, "field.piano");
+  sideLine_ = theme.group<3>(renderer, "field.side");
+  mixerSlider_ = theme.image(renderer, "field.slider");
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,
                            const ViewerSettings &settings,
@@ -143,15 +146,16 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   }
   // CMapPlayer.playUpdate @ 0x1455A78 pulses alpha on the fractional bar.
   const auto beat = now - std::floor(now);
-  const auto pulse = static_cast<float>(std::abs(beat - .5) + .5);
-  const float green = judgment == Judgment::Miss ? 0.f : 1.f;
-  const float blue = judgment == Judgment::Perfect ? 1.f : 0.f;
+  const auto pulse = std::lerp(pulseMinimum_, 1.f,
+                               static_cast<float>(2 * std::abs(beat - .5)));
+  const auto &rgb = colors_[static_cast<std::size_t>(judgment)];
   const auto color = [&](float alpha) {
-    return SDL_FColor{0, green, blue, alpha * pulse};
+    return SDL_FColor{rgb[0], rgb[1], rgb[2], alpha * pulse};
   };
   drawStrip(renderer, layout.beatGlow, Axis::Y,
-            std::array{ColorStop{0, color(.30f)}, ColorStop{.45f, color(.15f)},
-                       ColorStop{1, color(0)}});
+            std::array{ColorStop{0, color(opacity_[0])},
+                       ColorStop{midpoint_, color(opacity_[1])},
+                       ColorStop{1, color(opacity_[2])}});
   const SDL_FColor shade{0, 0, 0, layout.shadeOpacity};
   const std::array solidShade{ColorStop{0, shade}, ColorStop{1, shade}};
   drawStrip(renderer, layout.bottomShade, Axis::Y, solidShade);

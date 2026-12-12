@@ -17,7 +17,10 @@ enum class LifecycleEvent { None, Suspend, Resume };
 void initialize();
 std::filesystem::path settingsFile();
 std::filesystem::path musicPackagesDirectory();
-std::string musicPackageId(const std::filesystem::path &source);
+std::filesystem::path themesDirectory();
+std::vector<std::filesystem::path>
+discoverThemes(const std::filesystem::path &directory);
+std::string packageId(const std::filesystem::path &source);
 std::vector<std::filesystem::path>
 discoverMusicPackages(const std::filesystem::path &directory);
 FileBytes readFile(const std::filesystem::path &file);

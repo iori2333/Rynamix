@@ -41,7 +41,7 @@ PreviewFooter previewFooter(float y, float height);
 bool drawFooter(const PreviewFooter &footer, const char *label, bool available);
 bool beginReplayMenu(ImVec2 anchor);
 bool replayEntry(const ReplaySummary &replay, Texts tr);
-void drawScoreCard(Renderer &renderer, float y, float height, float width,
+void drawScoreCard(AppState &st, float y, float height, float width,
                    const ReplayScore &score, Texts tr, JudgeMode judgeMode,
                    GradeBadge &badge, double elapsed);
 } // namespace selectUi
@@ -83,7 +83,7 @@ private:
                            float width, float height);
   bool drawDifficulties(const SongEntry &song, float width, Texts tr);
   bool drawPreview(App &app);
-  void drawBestReplay(Renderer &renderer, float footerY, float playHeight,
+  void drawBestReplay(AppState &st, float footerY, float playHeight,
                       float availableWidth, Texts tr);
   void drawReplayMenu(App &app, ImVec2 anchor);
   void rebuildFilter(AppState &st);

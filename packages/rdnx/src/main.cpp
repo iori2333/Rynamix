@@ -19,6 +19,7 @@ struct Options {
   dnx::ResourceId libraryIndex{"packages/index.json"};
   std::optional<std::string> assetSource;
   std::optional<std::filesystem::path> musicPackages;
+  std::optional<std::filesystem::path> themes;
   std::optional<dnx::Stage> stage;
   bool bleed = false;
   bool mirror = false;
@@ -40,6 +41,7 @@ void usage() {
       "  libraryIndex            logical library index (default: "
       "packages/index.json)\n"
       "  --assets SOURCE      resource directory or .rpak archive\n"
+      "  --themes DIR         external gameplay theme directory\n"
       "  --packages DIR       external music package directory\n"
       "  --stage N            0 = song select, 1 = gameplay, 2 = settings, "
       "4 = startup, 6 = rank select\n"
@@ -107,6 +109,8 @@ Options parseArgs(int argc, char **argv) {
 
     if (a == "--assets") {
       o.assetSource = next("--assets");
+    } else if (a == "--themes") {
+      o.themes = dnx::pathFromUtf8(next("--themes"));
     } else if (a == "--packages") {
       o.musicPackages = dnx::pathFromUtf8(next("--packages"));
     } else if (a == "--stage") {
@@ -167,7 +171,8 @@ int main(int argc, char **argv) try {
       opt.stage == Stage::Startup || (!opt.stage && opt.song < 0);
   if (!app.init(opt.libraryIndex, {}, opt.musicPackages,
                 startup ? dnx::StartupMode::Interactive
-                        : dnx::StartupMode::Direct)) {
+                        : dnx::StartupMode::Direct,
+                opt.themes)) {
     app.shutdown();
     return 1;
   }

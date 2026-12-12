@@ -27,6 +27,17 @@ def referenced_resources(value):
             yield from referenced_resources(child)
 
 
+def theme_files(manifest):
+    for key, value in manifest["resources"].items():
+        if key == "background.video" and value is None:
+            continue
+        for path in value if isinstance(value, list) else [value]:
+            if (not isinstance(path, str) or any(c in path for c in ("\\", ":", "\0"))
+                    or any(part in ("", ".", "..") for part in path.split("/"))):
+                raise ValueError(f"Invalid theme path: {path}")
+            yield path
+
+
 def relative_resources(data):
     bga = data.get("bga", [])
     yield from (path for path in (bga if isinstance(bga, list) else [bga])
@@ -96,6 +107,9 @@ def dependency_closure(source, roots, package_directories, standalone_package=No
         files[path] = file
         if path.endswith(".json"):
             data = read_json(file)
+            if len(parts) == 3 and parts[0] == "themes" and parts[2] == "theme.json":
+                pending.extend(str(PurePosixPath(path).parent / item) for item in theme_files(data))
+                continue
             pending.extend(referenced_resources(data))
             if "decorations" in data:
                 pending.extend(str(PurePosixPath(path).parent / asset)

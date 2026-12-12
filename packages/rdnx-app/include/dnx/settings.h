@@ -2,6 +2,7 @@
 #include "dnx/decoration.h"
 #include "dnx/frame_mode.h"
 #include "dnx/game_options.h"
+#include "dnx/gameplay_theme.h"
 #include "dnx/library_selection.h"
 #include "dnx/text.h"
 #include <filesystem>
@@ -27,6 +28,7 @@ struct ViewerSettings {
   Language language = defaultLanguage;
   std::vector<std::string> unlockedDecorations;
   float bgmVolume = 1.f;
+  std::string gameplayTheme = defaultThemeId;
   Texts texts() const { return Texts(language); }
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;

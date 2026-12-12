@@ -39,7 +39,8 @@ public:
   init(const ResourceId &libraryIndex = ResourceId("packages/index.json"),
        const std::filesystem::path &settingsFile = {},
        const std::optional<std::filesystem::path> &musicPackages = std::nullopt,
-       StartupMode startup = StartupMode::Direct);
+       StartupMode startup = StartupMode::Direct,
+       const std::optional<std::filesystem::path> &themes = std::nullopt);
   void run();
   void shutdown();
 

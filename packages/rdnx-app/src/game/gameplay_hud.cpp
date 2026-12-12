@@ -1,5 +1,6 @@
 #include "dnx/gameplay_hud.h"
 #include "dnx/app_state.h"
+#include "dnx/gameplay_theme.h"
 #include "dnx/resources.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
@@ -7,6 +8,7 @@
 #include <cfloat>
 #include <cstdint>
 #include <format>
+#include <utility>
 
 namespace dnx {
 namespace {
@@ -111,10 +113,10 @@ TextId tutorialHint(double bars) {
 }
 
 } // namespace
-void GameplayHud::load(Renderer &renderer) {
-  const auto root = gameAssets / "images/hud";
-  progressBody_ = renderer.loadImage(root / "layout/progress/progress-body.png");
-  progressHead_ = renderer.loadImage(root / "layout/progress/progress-head.png");
+void GameplayHud::load(Renderer &renderer, const GameplayTheme &theme) {
+  auto [body, head] = theme.group<2>(renderer, "hud.progress");
+  progressBody_ = std::move(body);
+  progressHead_ = std::move(head);
 }
 void GameplayHud::number(ImDrawList &draw, const Layout &layout,
                          std::string_view value, float edgeX,

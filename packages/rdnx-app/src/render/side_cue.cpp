@@ -9,6 +9,9 @@ void SideCueAnimation::load(const ResourceId &file) {
   for (const auto &key : data.at("keys")) {
     keys_.push_back({key.at("time"), {key.at("line"), key.at("black")}});
   }
+  if (keys_.empty() || keys_.front().time > 0 ||
+      !std::ranges::is_sorted(keys_, {}, &Key::time))
+    throw std::invalid_argument("invalid side cue keyframes");
 }
 SideCueFrame SideCueAnimation::frame(double age) const {
   const auto next = std::ranges::upper_bound(keys_, age, {}, &Key::time);

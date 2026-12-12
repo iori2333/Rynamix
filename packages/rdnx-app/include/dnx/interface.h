@@ -10,9 +10,11 @@ struct ImGuiContext;
 
 namespace dnx {
 class App;
+struct GameplayTheme;
 class Interface {
 public:
-  void init(Renderer &renderer);
+  void init(Renderer &renderer, const GameplayTheme &theme);
+  void useFonts(const GameplayTheme &theme);
   void shutdown();
   void processEvent(const SDL_Event &event);
   void beginFrame();
@@ -23,6 +25,8 @@ public:
 
 private:
   std::array<std::vector<std::uint8_t>, 2> fontData_;
+  std::string fontTheme_;
+  std::array<ResourceId, 2> fontPaths_;
   ImGuiContext *context_ = nullptr;
   SDL_Window *window_ = nullptr;
   float scale_ = 1;

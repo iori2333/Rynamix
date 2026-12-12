@@ -68,7 +68,7 @@ void ResultsStage::enterRank(AppState &st, const RankEntry &rank,
 
 void ResultsStage::prepare(AppState &st, Grade grade) {
   elapsed_ = 0;
-  grade_.load(st.render, grade);
+  grade_.load(st.render, st.theme(), grade);
   st.playing = false;
   if (failed_) {
     st.audio.unload();
@@ -179,7 +179,8 @@ ResultAction ResultsStage::draw(AppState &st) {
   const bool failed =
       failed_ && (overall || *selectedStage_ + 1 == stageScores_.size());
   if (score) {
-    grade_.load(st.render, rank_ && overall ? overallGrade_ : score->grade());
+    grade_.load(st.render, st.theme(),
+                rank_ && overall ? overallGrade_ : score->grade());
     grade_.draw(st.render, {330, 372}, 360, elapsed_);
   }
   const auto tr = st.settings.texts();

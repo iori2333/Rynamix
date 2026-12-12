@@ -7,10 +7,12 @@
 #include <vector>
 
 namespace dnx {
+struct GameplayTheme;
 enum class NoteLayer { Hold, Regular };
 class NoteRenderer {
 public:
-  void load(Renderer &renderer, bool chordCue = false);
+  void load(Renderer &renderer, const GameplayTheme &theme,
+            bool chordCue = false);
   void prepareMeasureGuides(const Chart &chart);
   void drawMeasureGuides(Renderer &renderer, const Layout &layout,
                          const Chart &chart, double now, float dropSpeed,

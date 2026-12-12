@@ -27,6 +27,7 @@ __pycache__/
 # conversion outputs are stored under work/.
 /assets/
 /bundles/
+/themes/
 work/
 
 # Authored asset inputs are supplied separately from the source repository.

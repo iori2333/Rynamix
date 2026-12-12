@@ -1,4 +1,5 @@
 #include "dnx/gameplay_ending.h"
+#include "dnx/gameplay_theme.h"
 #include <algorithm>
 #include <string>
 
@@ -10,15 +11,14 @@ float smooth(double value) {
 }
 } // namespace
 
-void GameplayEnding::load(Renderer &r) {
-  const auto loadClip = [&](const std::string &name) {
-    return Clip{
-        gameAssets / "videos" / (name + ".mp4"),
-        r.loadImage(gameAssets / "images/endings" / (name + "-fallback.png"))};
+void GameplayEnding::load(Renderer &r, const GameplayTheme &theme) {
+  releaseVideo();
+  const auto loadClip = [&](const std::string &key) {
+    return Clip{theme.file(key + ".video"), theme.image(r, key + ".image")};
   };
-  allPerfect_ = loadClip("ap");
-  fullCombo_ = loadClip("fc");
-  failure_ = loadClip("failed");
+  allPerfect_ = loadClip("ending.ap");
+  fullCombo_ = loadClip("ending.fc");
+  failure_ = loadClip("ending.failed");
 }
 const GameplayEnding::Clip *GameplayEnding::clip(EndingKind kind) const {
   switch (kind) {

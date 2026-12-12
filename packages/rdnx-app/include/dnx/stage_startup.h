@@ -1,7 +1,6 @@
 #pragma once
 
 #include "dnx/chart.h"
-#include "dnx/layout.h"
 #include "dnx/render.h"
 #include <filesystem>
 #include <future>
@@ -10,7 +9,6 @@ namespace dnx {
 
 struct StartupContent {
   Library library;
-  Layout layout;
 };
 
 StartupContent loadStartupContent(const ResourceId &index,

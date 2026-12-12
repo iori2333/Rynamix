@@ -38,6 +38,14 @@ if(BUILD_TESTING)
   add_custom_target(rdnx-resource-fixtures DEPENDS "${resource_fixtures}/resources.rpak")
   set_property(TARGET rdnx-resource-fixtures PROPERTY RDNX_FIXTURE_DIRECTORY "${resource_fixtures}")
 
+  set(theme_fixtures "${CMAKE_CURRENT_BINARY_DIR}/fixtures/themes")
+  add_custom_command(
+    OUTPUT "${theme_fixtures}/archive.zip"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/make_themes.py" "${theme_fixtures}"
+    DEPENDS fixtures/make_themes.py VERBATIM)
+  add_custom_target(rdnx-theme-fixtures DEPENDS "${theme_fixtures}/archive.zip")
+  set_property(TARGET rdnx-theme-fixtures PROPERTY RDNX_FIXTURE_DIRECTORY "${theme_fixtures}")
+
   set(music_fixtures "${CMAKE_CURRENT_BINARY_DIR}/fixtures/music")
   set(test_audio "${PROJECT_SOURCE_DIR}/packages/rdnx-tests/data/44100.wav")
   add_custom_command(

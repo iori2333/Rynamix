@@ -71,7 +71,8 @@ App::~App() = default;
 bool App::init(const ResourceId &libraryIndex,
                const std::filesystem::path &settingsFile,
                const std::optional<std::filesystem::path> &musicPackages,
-               StartupMode startup) {
+               StartupMode startup,
+               const std::optional<std::filesystem::path> &themes) {
   if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) {
     dnx::println(stderr, "SDL_Init: {}", SDL_GetError());
     return false;
@@ -121,7 +122,16 @@ bool App::init(const ResourceId &libraryIndex,
   state_.audio.setEffectsVolume(state_.settings.hitSoundVolume);
   dnx::println(stderr, "renderer ready: {}", state_.render.driverName());
 
-  interface_.init(state_.render);
+  state_.themes = loadThemes(themes.value_or(platform::themesDirectory()));
+  const auto &theme = state_.themes.selected(state_.settings.gameplayTheme);
+  if (!state_.settings.gameplayTheme.empty() &&
+      theme.id != state_.settings.gameplayTheme) {
+    dnx::println(stderr, "theme {} not available, using default",
+                 state_.settings.gameplayTheme);
+  }
+  state_.settings.gameplayTheme = theme.id;
+  state_.layout.load(gameAssets / "data/hud/layout.json");
+  interface_.init(state_.render, theme);
   settings_ = std::make_unique<SettingsStage>();
   decorations_ = std::make_unique<DecorationStage>();
   results_ = std::make_unique<ResultsStage>();
@@ -157,7 +167,6 @@ void App::acceptContent(StartupContent content) {
     return std::tie(packages[a.packageIndex].id, a.order, a.id) <
            std::tie(packages[b.packageIndex].id, b.order, b.id);
   });
-  state_.layout = std::move(content.layout);
   state_.libraryLoaded = true;
   std::unordered_map<std::string, Grade> grades;
   try {
@@ -688,6 +697,7 @@ void App::step(double dt) {
 void App::drawFrame() {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
                                                    : Color::rgb(0, 0, 0));
+  interface_.useFonts(state_.theme());
   interface_.beginFrame();
   if (stage_ == Stage::Startup) {
     startup_->draw(state_.render, state_.libraryLoaded, transition_.opacity(),
@@ -733,9 +743,9 @@ void App::drawFrame() {
         (stage_ != Stage::Gameplay || display != BackgroundDisplay::Off)) {
       cover = state_.library.resolve(song, media.cover);
     }
-    if (stage_ == Stage::Gameplay && display == BackgroundDisplay::Bga &&
-        !media.bga.empty()) {
-      bga = state_.library.resolveBga(song, media.bga);
+    if (stage_ == Stage::Gameplay && display == BackgroundDisplay::Bga) {
+      bga = media.bga.empty() ? state_.theme().file("background.video")
+                              : state_.library.resolveBga(song, media.bga);
     }
   }
   std::optional<double> backgroundTime = 0;
@@ -930,6 +940,7 @@ void App::shutdown() {
   startup_.reset();
   lifecycle_.reset();
   interface_.shutdown();
+  rankReplayGrade_ = {};
   results_.reset();
   decorations_.reset();
   settings_.reset();

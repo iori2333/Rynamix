@@ -1,4 +1,5 @@
 #include "dnx/hit_effects.h"
+#include "dnx/gameplay_theme.h"
 #include "dnx/json.h"
 #include "dnx/resources.h"
 #include <algorithm>
@@ -7,27 +8,34 @@
 #include <utility>
 
 namespace dnx {
-void HitEffects::load(Renderer &renderer) {
-  auto load = [&](const char *name) {
-    return renderer.loadImage(gameAssets / "images/hud/notes" / name);
-  };
-  flashes_[0] = load("_mp_noteEffect_P.png");
-  flashes_[1] = load("_mp_noteEffect_G.png");
-  flashes_[2] = load("_mp_noteEffect_M.png");
-  mixerFlash_ = load("_mp_noteEffect_Mixer.png");
-  particle_ = load("_mp_note_effect_particle.png");
-  const auto profiles = gameAssets / "data/hud/hit";
-  const auto loadPair = [&](std::string_view file) {
-    const auto data = readJson(profiles / file);
+void HitEffects::load(Renderer &renderer, const GameplayTheme &theme) {
+  flashes_[0] = theme.image(renderer, "effects.perfect");
+  flashes_[1] = theme.image(renderer, "effects.good");
+  flashes_[2] = theme.image(renderer, "effects.miss");
+  mixerFlash_ = theme.image(renderer, "effects.mixer");
+  particle_ = theme.image(renderer, "effects.particle");
+  theme.load("animation.flash", [&](const ResourceId &file) {
+    const auto data = readJson(file);
+    duration_ = data.at("duration");
+    mixerDuration_ = data.at("mixerDuration");
+    endWidth_ = data.at("endWidth");
+    if (!(duration_ > 0 && duration_ <= 5 && mixerDuration_ > 0 &&
+          mixerDuration_ <= 5 && endWidth_ >= 0 && endWidth_ <= 5))
+      throw std::invalid_argument("invalid hit flash animation");
+  });
+  const auto loadPair = [](const ResourceId &file) {
+    const auto data = readJson(file);
     auto piano = ParticleProfile::read(data);
     auto pad = piano;
     pad.readTransform(data.at("pad"));
     return std::array{std::move(piano), std::move(pad)};
   };
-  perfect_ = loadPair("perfect.json");
-  good_ = loadPair("good.json");
-  hold_ = loadPair("hold.json");
-  mixer_ = ParticleProfile::read(readJson(profiles / "mixer.json"));
+  perfect_ = theme.load("particles.perfect", loadPair);
+  good_ = theme.load("particles.good", loadPair);
+  hold_ = theme.load("particles.hold", loadPair);
+  mixer_ = theme.load("particles.mixer", [](const ResourceId &file) {
+    return ParticleProfile::read(readJson(file));
+  });
   hold_[0].position = hold_[1].position = {0, 0, -150};
   auto &q = hold_[1].quaternion;
   const auto original = q;
@@ -69,7 +77,7 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
         (mixer || (note.type == NoteType::Sub && state.time >= note.time))) {
       continue;
     }
-    const double lifetime = mixer ? .5 : .4;
+    const double lifetime = mixer ? mixerDuration_ : duration_;
     const double age = (now - state.time) * barTime / rate;
     if (age >= 0 && age < lifetime) {
       auto end = active.begin() + activeCount;
@@ -96,14 +104,15 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const bool miss = result == Judgment::Miss;
     const bool good = result == Judgment::Good;
     const bool mixerHit = mixer && !miss;
-    const float lifetime = mixerHit ? .5f : .4f;
+    const float lifetime =
+        static_cast<float>(mixerHit ? mixerDuration_ : duration_);
     const float age =
         static_cast<float>((now - judgments[index].time) * barTime / rate);
     const float start = noteStart(note, side, layout.pianoWidth());
     const float width = noteWidth(note, side, layout.pianoWidth());
     const float rootScale = mixer ? 1.f : width / 310.f;
     const float t = age / lifetime;
-    const float shrink = mixer ? 1.f : std::lerp(1.f, .6f, t * t);
+    const float shrink = mixer ? 1.f : std::lerp(1.f, endWidth_, t * t);
     if (layer == HitEffectLayer::Flash) {
       const auto grade = static_cast<std::size_t>(result);
       const auto &image = mixerHit ? mixerFlash_ : flashes_[grade];

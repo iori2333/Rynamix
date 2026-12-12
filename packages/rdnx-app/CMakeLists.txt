@@ -8,6 +8,7 @@ add_library(rdnx-app STATIC
   src/data/decoration.cpp
   src/data/decoration_animation.cpp
   src/data/game_options.cpp
+  src/data/gameplay_theme.cpp
   src/data/json.cpp
   src/data/judgment.cpp
   src/data/layout.cpp

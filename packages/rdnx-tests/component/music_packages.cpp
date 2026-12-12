@@ -69,7 +69,7 @@ int testMain(int, char **) {
                                  }),
          "directories suppress matching ZIP files regardless of enumeration "
          "order");
-  expect(platform::musicPackageId(fixtures / "precedence/literal.zip") ==
+  expect(platform::packageId(fixtures / "precedence/literal.zip") ==
              "literal.zip",
          "a ZIP-named directory keeps its full package ID");
   loadMusicPackages(library, preferred);

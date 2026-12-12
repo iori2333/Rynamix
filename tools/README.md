@@ -17,7 +17,7 @@
 | 从本地场景生成和安装 BGA 视频 | [离线 BGA 工具](bga/README.md) |
 | 重新生成原创打击音 | `python tools/audio/create_hitsound.py` |
 
-原始输入、完整提取素材和转换结果放在 `work/asset-staging/`，CDN 缓存放在 `work/cdn/`。游戏公共资源与内置曲包存放在 `assets/v1/`，外部曲包存放在 `bundles/`。提取目录可保留未收录的曲目、音轨和图像。这些目录不纳入 Git。按用途更新已有资料时，优先使用增量安装脚本，避免用整套重新整理的输出覆盖已有曲包。
+原始输入、完整提取素材和转换结果放在 `work/asset-staging/`，CDN 缓存放在 `work/cdn/`。游戏公共资源与内置曲包存放在 `assets/v1/`，外部曲包存放在 `bundles/`。默认游玩主题位于 `assets/v1/themes/default/`，可用 `python tools/assets/prepare.py --theme-only` 单独生成。详见[游玩主题包](../docs/themes.md)。提取目录可保留未收录的曲目、音轨和图像。这些目录不纳入 Git。按用途更新已有资料时，优先使用增量安装脚本，避免用整套重新整理的输出覆盖已有曲包。
 
 游戏接受的文件格式与运行行为见 [游戏文档](../docs/README.md)。
 

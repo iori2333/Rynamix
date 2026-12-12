@@ -203,6 +203,25 @@ void SettingsStage::drawDisplaySettings(App &app) {
   toggle(app, "chainCenterPattern", st.settings.chainCenterPattern);
   ImGui::TextUnformatted(tr(TextId::MeasureGuides));
   toggle(app, "showMeasureGuides", st.settings.showMeasureGuides);
+  ImGui::TextUnformatted(tr(TextId::GameplayTheme));
+  ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+  const auto labelForTheme = [&](const GameplayTheme &theme) {
+    return theme.id == defaultThemeId ? tr(TextId::DefaultTheme)
+                                      : theme.name.c_str();
+  };
+  const auto &current = st.themes.selected(st.settings.gameplayTheme);
+  if (ImGui::BeginCombo("##gameplayTheme", labelForTheme(current))) {
+    for (const auto &theme : st.themes.entries) {
+      ImGui::PushID(&theme);
+      if (ImGui::Selectable(labelForTheme(theme), &theme == &current, 0,
+                            {0, ui::target(0)})) {
+        st.settings.gameplayTheme = theme.id;
+        app.saveSettings();
+      }
+      ImGui::PopID();
+    }
+    ImGui::EndCombo();
+  }
   ImGui::TextUnformatted(tr(TextId::RendererBackend));
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
   const bool automaticBackend = st.settings.rendererBackend == "auto";

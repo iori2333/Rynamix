@@ -2,6 +2,7 @@
 #include "dnx/platform.h"
 #include "platform_internal.h"
 #include <algorithm>
+#include <initializer_list>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -27,18 +28,29 @@ std::filesystem::path desktopMusicPackagesDirectory() {
   return directory.is_absolute() ? directory
                                  : pathFromUtf8(SDL_GetBasePath()) / directory;
 }
-std::string musicPackageId(const std::filesystem::path &source) {
+std::filesystem::path themesDirectory() {
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_OPENHARMONY)
+  return settingsFile().parent_path() / "themes";
+#else
+  const auto directory = pathFromUtf8(DNX_THEMES_DIR);
+  return directory.is_absolute() ? directory
+                                 : pathFromUtf8(SDL_GetBasePath()) / directory;
+#endif
+}
+std::string packageId(const std::filesystem::path &source) {
   return pathToUtf8(std::filesystem::is_directory(source) ? source.filename()
                                                           : source.stem());
 }
-std::vector<std::filesystem::path>
-discoverMusicPackages(const std::filesystem::path &directory) {
+static std::vector<std::filesystem::path>
+discoverPackages(const std::filesystem::path &directory,
+                 std::initializer_list<const char *> manifests) {
   std::filesystem::create_directories(directory);
   std::map<std::string, std::filesystem::path> selected;
   for (const auto &entry : std::filesystem::directory_iterator(directory)) {
     if (entry.is_directory()) {
-      if (std::filesystem::is_regular_file(entry.path() / "package.json") ||
-          std::filesystem::is_regular_file(entry.path() / "song.json")) {
+      if (std::ranges::any_of(manifests, [&](const char *name) {
+            return std::filesystem::is_regular_file(entry.path() / name);
+          })) {
         selected.insert_or_assign(pathToUtf8(entry.path().filename()),
                                   entry.path());
       }
@@ -55,6 +67,14 @@ discoverMusicPackages(const std::filesystem::path &directory) {
     sources.push_back(source);
   }
   return sources;
+}
+std::vector<std::filesystem::path>
+discoverMusicPackages(const std::filesystem::path &directory) {
+  return discoverPackages(directory, {"package.json", "song.json"});
+}
+std::vector<std::filesystem::path>
+discoverThemes(const std::filesystem::path &directory) {
+  return discoverPackages(directory, {"theme.json"});
 }
 
 std::filesystem::path desktopResourceSource() {

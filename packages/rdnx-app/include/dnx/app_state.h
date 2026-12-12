@@ -2,6 +2,7 @@
 
 #include "dnx/audio.h"
 #include "dnx/chart.h"
+#include "dnx/gameplay_theme.h"
 #include "dnx/layout.h"
 #include "dnx/render.h"
 #include "dnx/replay.h"
@@ -14,6 +15,10 @@ struct AppState {
   Renderer render;
   Audio audio;
   Library library;
+  ThemeCatalog themes;
+  const GameplayTheme &theme() const {
+    return themes.selected(settings.gameplayTheme);
+  }
   bool libraryLoaded = false;
 
   // Scene anchors, extracted from the shipped level via dump_layout.py.

@@ -205,7 +205,7 @@ void App::drawRankSelect() {
       rank.level >= 0 ? std::format("Lv. {}", rank.level) : "", width,
       controlsHeight, stagesHeight + ui::target(54) + ui::unit(42));
   bool available = true;
-  bool hasBga = false;
+  bool hasBga = !state_.theme().file("background.video").empty();
   ImGui::SetCursorPosX(ui::unit(32));
   ImGui::BeginChild("##rankStages", {width, stagesHeight});
   for (std::size_t i = 0; i < rank.stages.size(); ++i) {
@@ -295,10 +295,9 @@ void App::drawRankSelect() {
           i < rankBest_->stages.size() ? &rankBest_->stages[i].score : nullptr;
     }
     if (score) {
-      selectUi::drawScoreCard(state_.render, footerY, playHeight,
-                              footer.replayX - ui::unit(44), *score, tr,
-                              JudgeMode::Default, rankReplayGrade_,
-                              SDL_GetTicks() / 1000.0);
+      selectUi::drawScoreCard(
+          state_, footerY, playHeight, footer.replayX - ui::unit(44), *score,
+          tr, JudgeMode::Default, rankReplayGrade_, SDL_GetTicks() / 1000.0);
     }
   }
   const bool play =

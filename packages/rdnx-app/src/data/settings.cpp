@@ -47,10 +47,12 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
           data.value("decorations", DecorationSelection{}),
           parseLanguage(data.value("language", std::string{})),
           data.value("unlockedDecorations", std::vector<std::string>{}),
-          data.value("bgmVolume", 1.f)};
+          data.value("bgmVolume", 1.f),
+          data.value("gameplayTheme", defaultThemeId)};
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json{{"frameMode", frameModeName(frameMode)},
+                                   {"gameplayTheme", gameplayTheme},
                                    {"rendererBackend", rendererBackend},
                                    {"volume", volume},
                                    {"bgmVolume", bgmVolume},

@@ -10,16 +10,55 @@
 #include <imgui_impl_sdlrenderer3.h>
 
 namespace dnx {
-void Interface::init(Renderer &renderer) {
-  window_ = SDL_GetRenderWindow(renderer.handle());
-  IMGUI_CHECKVERSION();
-  context_ = ImGui::CreateContext();
+namespace {
+ResourceBytes readFont(const ResourceId &file) {
+  auto stream = resources().open(file);
+  const auto size = SDL_GetIOSize(stream.get());
+  if (size < 1024 || size > 64 * 1024 * 1024)
+    throw std::invalid_argument("invalid font size");
+  Uint32 signature;
+  Uint16 count;
+  if (!SDL_ReadU32BE(stream.get(), &signature) ||
+      (signature != 0x00010000 && signature != 0x4f54544f) ||
+      !SDL_ReadU16BE(stream.get(), &count) || !count || 12 + count * 16 > size)
+    throw std::invalid_argument("invalid font header");
+  bool cmap = false, head = false, outlines = false;
+  for (int i = 0; i < count; ++i) {
+    Uint32 tag, checksum, offset, length;
+    if (SDL_SeekIO(stream.get(), 12 + 16 * i, SDL_IO_SEEK_SET) < 0 ||
+        !SDL_ReadU32BE(stream.get(), &tag) ||
+        !SDL_ReadU32BE(stream.get(), &checksum) ||
+        !SDL_ReadU32BE(stream.get(), &offset) ||
+        !SDL_ReadU32BE(stream.get(), &length) ||
+        static_cast<Sint64>(offset) + length > size)
+      throw std::invalid_argument("invalid font directory");
+    cmap |= tag == 0x636d6170;
+    head |= tag == 0x68656164;
+    outlines |= tag == 0x676c7966 || tag == 0x43464620;
+  }
+  if (!cmap || !head || !outlines)
+    throw std::invalid_argument("missing font tables");
+  return resources().read(file);
+}
+} // namespace
+
+void Interface::useFonts(const GameplayTheme &theme) {
+  if (fontTheme_ == theme.id)
+    return;
+  const std::array paths{theme.file("fonts.text"), theme.file("fonts.title")};
+  if (paths == fontPaths_) {
+    fontTheme_ = theme.id;
+    return;
+  }
   auto &io = ImGui::GetIO();
-  io.IniFilename = nullptr;
-  fontData_[0] =
-      resources().read(gameAssets / "fonts" / "NotoSansCJKtc-Medium.ttf");
-  fontData_[1] = resources().read(gameAssets / "fonts" /
-                                  "DynamixFeatureStandard_Dynamic.ttf");
+  auto text = theme.load("fonts.text", readFont);
+  auto title = theme.load("fonts.title", readFont);
+  if (!fontTheme_.empty()) {
+    io.FontDefault = nullptr;
+    io.Fonts->ClearFonts();
+  }
+  fontData_[0] = std::move(text);
+  fontData_[1] = std::move(title);
   ImFontConfig config;
   config.FontDataOwnedByAtlas = false;
   io.FontDefault = io.Fonts->AddFontFromMemoryTTF(
@@ -32,6 +71,17 @@ void Interface::init(Renderer &renderer) {
   io.Fonts->AddFontFromMemoryTTF(fontData_[0].data(),
                                  static_cast<int>(fontData_[0].size()), 20,
                                  &fallback);
+  fontPaths_ = paths;
+  fontTheme_ = theme.id;
+}
+
+void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
+  window_ = SDL_GetRenderWindow(renderer.handle());
+  IMGUI_CHECKVERSION();
+  context_ = ImGui::CreateContext();
+  auto &io = ImGui::GetIO();
+  io.IniFilename = nullptr;
+  useFonts(theme);
   ImGui::StyleColorsDark();
   auto &style = ImGui::GetStyle();
   style.WindowRounding = 0;
@@ -83,6 +133,8 @@ void Interface::shutdown() {
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext(context_);
   fontData_ = {};
+  fontTheme_.clear();
+  fontPaths_ = {};
   context_ = nullptr;
 }
 void Interface::processEvent(const SDL_Event &event) {

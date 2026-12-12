@@ -14,6 +14,8 @@ LOCALIZED(FrameRate, "Frame rate", "帧率", "畫面更新率", "フレームレ
 LOCALIZED(Unlimited, "Unlimited", "无限制", "無限制", "無制限")
 LOCALIZED(VSync, "VSync", "垂直同步", "垂直同步", "垂直同期")
 LOCALIZED(BackgroundOpacity, "Gameplay background opacity", "游戏内背景不透明度", "遊戲背景不透明度", "プレイ中の背景の不透明度")
+LOCALIZED(GameplayTheme, "Gameplay theme", "游玩主题", "遊玩主題", "プレイテーマ")
+LOCALIZED(DefaultTheme, "Default", "默认", "預設", "デフォルト")
 LOCALIZED(ApFcIndicator, "AP/FC indicator", "AP/FC 提示", "AP/FC 提示", "AP/FC 表示")
 LOCALIZED(ColorfulEffects, "Colorful effects", "彩色特效", "彩色特效", "カラーエフェクト")
 LOCALIZED(EffectsMore, "More", "较多", "較多", "多め")

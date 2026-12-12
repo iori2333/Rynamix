@@ -52,6 +52,13 @@ ParticleCurve ParticleCurve::read(const nlohmann::json &data) {
   };
   read(data.at("maxCurve"), result.upper);
   read(data.at("minCurve"), result.lower);
+  if (!std::ranges::is_sorted(result.upper, {}, &Key::time) ||
+      !std::ranges::is_sorted(result.lower, {}, &Key::time))
+    throw std::invalid_argument("unordered particle curve");
+  if ((result.mode == Mode::Curve || result.mode == Mode::TwoCurves) &&
+      (result.upper.empty() ||
+       (result.mode == Mode::TwoCurves && result.lower.empty())))
+    throw std::invalid_argument("empty particle curve");
   return result;
 }
 float ParticleCurve::sample(float t, float random) const {
@@ -119,6 +126,10 @@ ParticleProfile ParticleProfile::read(const nlohmann::json &data) {
     p.spin.scalar = 0;
   }
   p.emission = data.at("EmissionModule").at("rateOverTime").at("scalar");
+  if (p.colors.empty() || p.alphas.empty() ||
+      !(p.maxLife > 0 && p.maxLife <= 30) ||
+      !(p.emission >= 0 && p.emission <= 4096))
+    throw std::invalid_argument("invalid particle profile");
   return p;
 }
 void ParticleProfile::readTransform(const nlohmann::json &data) {
