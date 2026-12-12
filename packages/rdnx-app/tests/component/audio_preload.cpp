@@ -2,6 +2,7 @@
 #include "dnx/platform.h"
 #include "dnx/tests/fixtures.h"
 #include "dnx/tests/wait.h"
+#include "dnx/theme.h"
 #include "test_assets.h"
 #include <filesystem>
 #include <format>
@@ -38,6 +39,9 @@ int testMain() {
   expect(audio.songReady() && audio.isPlaying() && audio.isLooping(),
          "song decoding finishes in the background while the cue plays");
   expect(std::filesystem::remove(file), "remove the decoded source file");
+  audio.loadEffects(dnx::loadThemes(directory).entries.front());
+  expect(audio.isPlaying() && audio.isLooping(),
+         "loading theme effects preserves preview playback");
   audio.loadSong(song);
   audio.play();
   expect(audio.isPlaying() && !audio.isLooping(),

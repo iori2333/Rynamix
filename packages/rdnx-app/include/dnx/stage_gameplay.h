@@ -22,7 +22,7 @@ public:
   std::optional<Replay> takeReplay(game::RunResult &result);
 
 private:
-  void loadVisuals(AppState &state, const GameplayTheme &theme);
+  void loadVisuals(AppState &state, const Theme &theme);
   void resetPresentation(AppState &state);
   game::PlayfieldRenderer playfield_;
   PlayfieldAssets assets_;

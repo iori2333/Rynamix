@@ -2,16 +2,20 @@
 
 #include "dnx/resources.h"
 #include <memory>
+#include <string_view>
 
 namespace dnx {
 
 enum class NoteType : int;
+struct Theme;
 class Audio {
 public:
   Audio();
   ~Audio();
 
   void init();
+  void loadEffects(const Theme &theme);
+  void loadMusic(const Theme &theme, std::string_view key);
   void shutdown();
   void unload();
   void setRate(double rate);

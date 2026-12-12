@@ -41,7 +41,7 @@ void usage() {
       "  libraryIndex            logical library index (default: "
       "packages/index.json)\n"
       "  --assets SOURCE      resource directory or .rpak archive\n"
-      "  --themes DIR         external gameplay theme directory\n"
+      "  --themes DIR         external theme directory\n"
       "  --packages DIR       external music package directory\n"
       "  --stage N            0 = song select, 1 = gameplay, 2 = settings, "
       "4 = startup, 6 = rank select\n"

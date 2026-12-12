@@ -1,20 +1,22 @@
 #pragma once
+#include "dnx/icons.h"
 #include "dnx/render.h"
 #include "dnx/touch_ui.h"
 #include <array>
 #include <cstdint>
 #include <imgui.h>
+#include <optional>
 #include <vector>
 
 struct ImGuiContext;
 
 namespace dnx {
 class App;
-struct GameplayTheme;
+struct Theme;
 class Interface {
 public:
-  void init(Renderer &renderer, const GameplayTheme &theme);
-  void useFonts(const GameplayTheme &theme);
+  void init(Renderer &renderer);
+  void useTheme(Renderer &renderer, const Theme &theme);
   void shutdown();
   void processEvent(const SDL_Event &event);
   void beginFrame();
@@ -29,7 +31,7 @@ private:
     render::Font face;
   };
   std::array<LoadedFont, 2> fonts_;
-  std::string fontTheme_;
+  std::optional<ui::IconCache> icons_;
   std::array<ResourceId, 2> fontPaths_;
   ImGuiContext *context_ = nullptr;
   SDL_Window *window_ = nullptr;

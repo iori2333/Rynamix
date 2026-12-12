@@ -1,7 +1,9 @@
 #include "dnx/audio.h"
 #include "dnx/platform.h"
 #include "dnx/resources.h"
+#include "dnx/tests/fixtures.h"
 #include "dnx/tests/test.h"
+#include "dnx/theme.h"
 #include "test_assets.h"
 #include <print>
 
@@ -24,6 +26,9 @@ void previewAudio() {
 void failureAudio() {
   dnx::Audio audio;
   audio.init();
+  test::TempDirectory themes;
+  const auto catalog = dnx::loadThemes(themes.path);
+  audio.loadEffects(catalog.entries.front());
   audio.playFailureSound();
   check(audio.isFailureSoundPlaying(), "Failure cue plays on a silent chart");
   audio.pause();

@@ -2,7 +2,7 @@
 #include "dnx/render.h"
 
 namespace dnx {
-struct GameplayTheme;
+struct Theme;
 
 struct JudgmentLine {
   Texture image;
@@ -13,7 +13,7 @@ struct ProgressStrip {
   Texture body, head;
 };
 
-JudgmentLine loadJudgmentLine(Renderer &renderer, const GameplayTheme &theme,
+JudgmentLine loadJudgmentLine(Renderer &renderer, const Theme &theme,
                               bool vertical, float length);
-ProgressStrip loadProgressStrip(Renderer &renderer, const GameplayTheme &theme);
+ProgressStrip loadProgressStrip(Renderer &renderer, const Theme &theme);
 } // namespace dnx

@@ -16,7 +16,7 @@ StartupContent loadStartupContent(const ResourceId &index,
 
 class StartupStage {
 public:
-  void begin(Renderer &renderer, const ResourceId &index,
+  void begin(Texture logo, const ResourceId &index,
              const std::filesystem::path &packages);
   bool ready() const;
   StartupContent takeContent();

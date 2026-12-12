@@ -2,9 +2,9 @@
 #include "dnx/decoration.h"
 #include "dnx/frame_mode.h"
 #include "dnx/game_options.h"
-#include "dnx/gameplay_theme.h"
 #include "dnx/library_selection.h"
 #include "dnx/text.h"
+#include "dnx/theme.h"
 #include <filesystem>
 #include <string>
 

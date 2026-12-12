@@ -1,11 +1,11 @@
-"""Small gameplay themes for exercising the real VFS and SDL renderer."""
+"""Small themes for exercising the real VFS and SDL renderer."""
 import base64
 import json
 from pathlib import Path
 import sys
 import zipfile
 
-from fixture_media import solid
+from fixture_media import solid, tone
 
 root = Path(sys.argv[1])
 root.mkdir(exist_ok=True, parents=True)
@@ -139,6 +139,8 @@ folder("invalid", {**tap, "theme.json": manifest("invalid",
                          "glow": {"body": "art/middle.png", "head": "art/emblem.png"}},
             "piano": {"core": strip, "glow": {**strip, "body": "art/emblem.png"}}},
     fonts={"text": "bad.json"},
+    startup={"logo": "bad.json"}, icons={"rank": "bad.json", "back": "../back.svg"},
+    audio={"effects": {"hit": "bad.json", "failed": "absent.ogg"}, "music": {"result": "bad.json"}},
     notes={"tap": {"normal": {**strip, "body": "art/emblem.png"}, "chord": list(tap)},
            "hold": {"tailPivot": 2, "patternLength": 0}},
     animations={"sideCue": "bad.json", "hit": {"perfect": "bad.json"},
@@ -172,11 +174,16 @@ folder("malformed", {"theme.json": b"{"})
 for key in ("folder", "archive"):
     with zipfile.ZipFile(root / (key + ".zip"), "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("theme.json", manifest(key, notes=notes, animations={"flash": {"normal": "fx/flash.json"}},
+            audio={"effects": {"failed": "fx/sample.wav"}, "music": {"result": "fx/sample.wav"}},
+            icons={"rank": "fx/cup.svg"}, startup={"logo": "art/emblem.png"},
             hud={"colors": {"score": "#111213FF", "combo": "#212223FF", "title": "#313233FF",
                             "subtitle": "#414243FF", "icon": "#51525380", "topGradient": "#616263A0",
                             "healthGradient": "#717273CC", "pauseOverlay": "#81828380",
                             "difficulty": "#FFFFFFFF"}, "digits": {"centerY": 500}, "pauseFade": 99}))
         if key == "archive":
+            archive.writestr("fx/sample.wav", tone(.5, rate=16000))
+            archive.writestr("fx/cup.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
+                             b'<rect width="16" height="16" fill="red"/></svg>')
             archive.writestr("fx/flash.json", b'{"_base":"_common.json","tracks":{"scaleX":0.75}}')
             archive.writestr("fx/_common.json", json.dumps({**flash, "duration": .2, "tracks": {"scaleX": 1, "opacity": .5},
                 "textures": {key: "light.png" for key in ("perfect", "good", "miss")}}))

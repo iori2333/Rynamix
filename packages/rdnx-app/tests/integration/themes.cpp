@@ -34,11 +34,61 @@ int samplePixel(const ImageSurface &image, float x, float y) {
   return (r << 16) | (g << 8) | b;
 }
 
+void checkThemeMedia(dnx::App &app) {
+  using namespace dnx;
+  auto &state = app.state();
+  const auto &builtin = state.themes.entries.front();
+  const auto &invalid = state.themes.selected("invalid");
+  expect(invalid.file("icons.back") == builtin.file("icons.back"),
+         "theme icons cannot escape the package");
+  const auto rankPixel = [&] {
+    auto &cache = *static_cast<ui::IconCache *>(ImGui::GetIO().UserData);
+    const auto &icon = cache.get(ui::Icon::Rank, 24);
+    expect(&icon == &cache.get(ui::Icon::Rank, 32),
+           "icon sizes in the same raster bucket reuse one texture");
+    state.render.beginFrame(Color::rgb(0, 0, 0));
+    state.render.drawTexture(icon, 0, 0, 128, 128);
+    return samplePixel(
+        ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr)), 64,
+        64);
+  };
+  state.settings.gameplayTheme = "archive";
+  app.runFor(0);
+  expect(rankPixel() == 0xff0000,
+         "rank uses the SVG declared in the ZIP theme");
+  expect(state.theme().image(state.render, "startup.logo").w == 60,
+         "startup uses the logo declared in the ZIP theme");
+  state.audio.loadMusic(state.theme(), "audio.music.result");
+  near(state.audio.duration(), .5, .01, "result music uses the ZIP override");
+  state.audio.play(true);
+  state.audio.playFailureSound();
+  expect(state.audio.isFailureSoundPlaying(), "theme failure sample starts");
+  state.settings.gameplayTheme = "invalid";
+  app.runFor(0);
+  expect(!state.audio.isFailureSoundPlaying() && state.audio.isPlaying() &&
+             state.audio.isLooping(),
+         "theme switch releases old effects and keeps current music");
+  near(state.audio.duration(), .5, .01,
+       "theme switch does not replace current music");
+  expect(rankPixel() == 0xffffff &&
+             invalid.image(state.render, "startup.logo").w == 16,
+         "invalid SVG and PNG fall back independently after a cache reset");
+  state.audio.loadMusic(invalid, "audio.music.result");
+  near(state.audio.duration(), 3, .01,
+       "invalid theme music falls back after decode");
+  state.audio.playFailureSound();
+  expect(state.audio.isFailureSoundPlaying(),
+         "missing theme effect uses the default clip");
+  state.audio.stop();
+  state.settings.gameplayTheme = "folder";
+  app.runFor(0);
+}
+
 void checkField(dnx::AppState &state) {
   using namespace dnx;
   const auto &theme = state.themes.selected("effects");
   const auto &builtin = state.themes.selected("default");
-  const auto slider = [&](const GameplayTheme &source) {
+  const auto slider = [&](const Theme &source) {
     return source.group<2>(state.render, "layout.slider", {"body", "frame"});
   };
   const auto fallback = slider(state.themes.selected("corrupt"));
@@ -359,10 +409,7 @@ int testMain() {
   expect(state.themes.selected("invalid").file("layout.slider.body") ==
              builtin.file("layout.slider.body"),
          "external resource paths stay inside the theme");
-  for (const auto id : {"invalid", "default", "folder"}) {
-    state.settings.gameplayTheme = id;
-    app.runFor(0);
-  }
+  checkThemeMedia(app);
   checkNoteAssets(state);
   checkField(state);
   checkHitAssets(state);

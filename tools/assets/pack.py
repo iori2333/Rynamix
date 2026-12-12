@@ -116,7 +116,7 @@ def theme_files(manifest, root=None):
     for key, color in hud.get("colors", {}).items():
         if key not in HUD_COLORS or not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{8}", color):
             raise ValueError(f"Invalid HUD color: {key}")
-    for section in ("notes", "layout", "fonts", "animations"):
+    for section in ("notes", "layout", "fonts", "animations", "audio", "icons", "startup"):
         for path in walk(manifest.get(section, {}), section):
             if root is not None and section == "animations":
                 yield from animation_files(root, path)

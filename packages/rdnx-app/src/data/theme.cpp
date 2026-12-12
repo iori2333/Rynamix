@@ -1,4 +1,4 @@
-#include "dnx/gameplay_theme.h"
+#include "dnx/theme.h"
 #include "dnx/json.h"
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
@@ -10,8 +10,8 @@
 #include <stdexcept>
 
 namespace dnx {
-const GameplayTheme &ThemeCatalog::selected(std::string_view id) const {
-  const auto it = std::ranges::find(entries, id, &GameplayTheme::id);
+const Theme &ThemeCatalog::selected(std::string_view id) const {
+  const auto it = std::ranges::find(entries, id, &Theme::id);
   return it == entries.end() ? entries.at(0) : *it;
 }
 
@@ -56,8 +56,7 @@ Color hudColor(const nlohmann::json &value) {
           static_cast<std::uint8_t>(rgba)};
 }
 
-void readHudColors(GameplayTheme &theme, const nlohmann::json &hud,
-                   bool builtin) {
+void readHudColors(Theme &theme, const nlohmann::json &hud, bool builtin) {
   const auto colors = hud.find("colors");
   if (colors == hud.end())
     return;
@@ -84,8 +83,7 @@ void readHudColors(GameplayTheme &theme, const nlohmann::json &hud,
   read("pauseOverlay", c.pauseOverlay);
 }
 
-GameplayTheme readTheme(const std::string &id,
-                        const GameplayTheme *base = nullptr) {
+Theme readTheme(const std::string &id, const Theme *base = nullptr) {
   const auto root = themeRoot(id);
   const auto file = root / "theme.json";
   const auto manifest = resources().read(file, 65536);
@@ -100,7 +98,7 @@ GameplayTheme readTheme(const std::string &id,
       throw std::invalid_argument("invalid theme metadata");
     }
   }
-  GameplayTheme theme;
+  Theme theme;
   theme.id = id;
   theme.name = data.at("name").get<std::string>();
   if (base) {
@@ -110,7 +108,7 @@ GameplayTheme readTheme(const std::string &id,
   }
   if (data.contains("hud"))
     readHudColors(theme, data.at("hud"), !base);
-  GameplayTheme::Slots slots;
+  Theme::Slots slots;
   const auto readSection = [&](auto &&self, const nlohmann::json &section,
                                const std::string &prefix, int depth) -> void {
     if (!section.is_object() || depth > 4)
@@ -136,15 +134,15 @@ GameplayTheme readTheme(const std::string &id,
       }
     }
   };
-  for (const auto section : {"notes", "layout", "fonts", "animations"}) {
+  for (const auto section : {"notes", "layout", "fonts", "animations", "audio",
+                             "icons", "startup"}) {
     if (data.contains(section))
       readSection(readSection, data.at(section), section, 1);
   }
   if (base) {
     theme.overrides = std::move(slots);
   } else {
-    theme.defaults =
-        std::make_shared<const GameplayTheme::Slots>(std::move(slots));
+    theme.defaults = std::make_shared<const Theme::Slots>(std::move(slots));
   }
   return theme;
 }
@@ -207,25 +205,24 @@ AnimationAssets AnimationLoader::load(const ResourceId &file) {
   return assets;
 }
 
-void GameplayTheme::report(std::string_view key,
-                           const std::exception &error) const {
+void Theme::report(std::string_view key, const std::exception &error) const {
   dnx::println(stderr, "theme {} / {}: {}", id, key, error.what());
 }
 
-const ResourceId &GameplayTheme::file(std::string_view key) const {
+const ResourceId &Theme::file(std::string_view key) const {
   const auto it = overrides.find(key);
   return it == overrides.end() ? defaults->at(std::string(key)) : it->second;
 }
 
-Texture GameplayTheme::image(Renderer &renderer, std::string_view key) const {
+Texture Theme::image(Renderer &renderer, std::string_view key) const {
   return load(key, [&](const ResourceId &file) {
     return renderer.device().upload(readPng(file));
   });
 }
 
-bool GameplayTheme::readGroup(const Slots &slots, std::string_view key,
-                              std::span<const std::string_view> parts,
-                              std::span<render::Image> result) {
+bool Theme::readGroup(const Slots &slots, std::string_view key,
+                      std::span<const std::string_view> parts,
+                      std::span<render::Image> result) {
   const auto prefix = std::string(key) + ".";
   if (!std::ranges::all_of(parts, [&](auto part) {
         return slots.contains(prefix + std::string(part));

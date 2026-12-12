@@ -1,9 +1,9 @@
 #include "dnx/gameplay_ending.h"
-#include "dnx/gameplay_theme.h"
+#include "dnx/theme.h"
 #include <stdexcept>
 
 namespace dnx {
-void GameplayEnding::load(Renderer &r, const GameplayTheme &theme) {
+void GameplayEnding::load(Renderer &r, const Theme &theme) {
   AnimationScene::Cache cache;
   AnimationLoader loader(r);
   const auto load = [&](const ResourceId &file) {

@@ -125,7 +125,8 @@ bool App::init(const ResourceId &libraryIndex,
                  state_.settings.gameplayTheme);
   }
   state_.settings.gameplayTheme = theme.id;
-  interface_.init(state_.render, theme);
+  interface_.init(state_.render);
+  syncTheme();
   settings_ = std::make_unique<SettingsStage>();
   decorations_ = std::make_unique<DecorationStage>();
   results_ = std::make_unique<ResultsStage>();
@@ -139,9 +140,10 @@ bool App::init(const ResourceId &libraryIndex,
 #ifdef SDL_PLATFORM_OPENHARMONY
     reportForegroundGameScene(stage_);
 #endif
-    state_.audio.load(gameAssets / "audio" / "intro_loop.ogg");
+    state_.audio.loadMusic(theme, "audio.music.startup");
     state_.audio.play(true);
-    startup_->begin(state_.render, libraryIndex, directory);
+    startup_->begin(theme.image(state_.render, "startup.logo"), libraryIndex,
+                    directory);
   } else {
     try {
       initializeReplayDatabase(replayDatabase());
@@ -683,10 +685,18 @@ void App::step(double dt) {
   }
 }
 
+void App::syncTheme() {
+  if (activeTheme_ == state_.settings.gameplayTheme)
+    return;
+  const auto &theme = state_.theme();
+  state_.audio.loadEffects(theme);
+  interface_.useTheme(state_.render, theme);
+  activeTheme_ = theme.id;
+}
+
 void App::drawFrame() {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
                                                     : Color::rgb(0, 0, 0));
-  interface_.useFonts(state_.theme());
   interface_.beginFrame();
   if (stage_ == Stage::Startup) {
     startup_->draw(state_.render, state_.libraryLoaded, transition_.opacity(),
@@ -735,7 +745,7 @@ void App::drawFrame() {
     }
     if (stage_ == Stage::Gameplay && display == BackgroundDisplay::Bga &&
         media.bga) {
-      bga = {state_.library.resolveBga(song, media.bga->file),media.bga->loop};
+      bga = {state_.library.resolveBga(song, media.bga->file), media.bga->loop};
     }
   }
   const auto backgroundTime = bga.path.empty() || preparingGameplay
@@ -882,6 +892,7 @@ void App::runLoop(std::optional<double> seconds) {
                  state_.session.playing(), state_.audio.isLoaded());
   }
   while (!quit_) {
+    syncTheme();
     processEvents();
     const auto now = platform::ticks();
     const double dt =
@@ -899,8 +910,8 @@ void App::runLoop(std::optional<double> seconds) {
                    "run t={:.1f}s audioPos={:.3f}s playing={} bar={:.3f} "
                    "fps={:.1f} P={} G={} M={}",
                    elapsed, state_.audio.position(), state_.audio.isPlaying(),
-                   state_.session.nowBars(), fps(), score.perfect,
-                   score.good, score.miss);
+                   state_.session.nowBars(), fps(), score.perfect, score.good,
+                   score.miss);
       nextReport += .5;
     }
     if (seconds && elapsed >= *seconds) {
@@ -923,6 +934,7 @@ void App::shutdown() {
   startup_.reset();
   lifecycle_.reset();
   interface_.shutdown();
+  activeTheme_.clear();
   rankReplayGrade_ = {};
   results_.reset();
   decorations_.reset();

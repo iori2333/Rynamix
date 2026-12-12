@@ -1,9 +1,9 @@
 #include "dnx/playfield_assets.h"
 #include "assets/animation_values.h"
 #include "dnx/animation_reader.h"
-#include "dnx/gameplay_theme.h"
 #include "dnx/hud_strips.h"
 #include "dnx/particles.h"
+#include "dnx/theme.h"
 #include <algorithm>
 #include <utility>
 
@@ -14,8 +14,7 @@ render::TextureView PlayfieldAssets::keep(render::Texture image) {
   return textures_.back().view();
 }
 
-void PlayfieldAssets::loadField(Renderer &renderer,
-                                const GameplayTheme &theme) {
+void PlayfieldAssets::loadField(Renderer &renderer, const Theme &theme) {
   auto &field = visuals_.field;
   auto piano = loadJudgmentLine(renderer, theme, false, canvas::width);
   field.edges.pianoTop =
@@ -29,7 +28,7 @@ void PlayfieldAssets::loadField(Renderer &renderer,
   field.sliderBody = keep(std::move(body));
   field.sliderFrame = keep(std::move(frame));
 }
-void PlayfieldAssets::loadNotes(Renderer &renderer, const GameplayTheme &theme,
+void PlayfieldAssets::loadNotes(Renderer &renderer, const Theme &theme,
                                 bool chordCue) {
   auto &notes = visuals_.notes;
   notes.style = theme.notes;
@@ -62,7 +61,7 @@ void PlayfieldAssets::loadNotes(Renderer &renderer, const GameplayTheme &theme,
     notes.holdChordFill = keep(theme.image(renderer, "notes.hold.chordFill"));
   }
 }
-void PlayfieldAssets::loadHits(Renderer &renderer, const GameplayTheme &theme) {
+void PlayfieldAssets::loadHits(Renderer &renderer, const Theme &theme) {
   auto &hits = visuals_.hits;
   const auto particles = [&](ParticleAsset asset) {
     return game::HitParticles{keep(std::move(asset.texture)),

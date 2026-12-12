@@ -553,8 +553,7 @@ class PackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "assets"
             payloads = {
-                "illustrations/title.png": b"image", "videos/background.mp4": b"video",
-                "bgm/result.ogg": b"result",
+                "images/sprites/name.png": b"logo", "bgm/result.ogg": b"result",
                 "bgm/unused.ogg": b"unused", "audio/hit.ogg": b"hit",
                 "bgm/tutorial.ogg": b"tutorial music", "tutorial.json": b'{"mapId":"_map_tutorial"}',
                 "library.json": b'{"songs":[{"dir":"Test","name":"Test","defaultOrder":1}]}',
@@ -565,14 +564,30 @@ class PackTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             manifest = Path(temporary) / "roots.json"
-            write_json(manifest, {"resources": ["res://images/illustrations/title.png", "res://videos/background.mp4", "res://audio/result.ogg", "res://audio/hit.ogg", "res://tutorial/tutorial.json"]})
+            write_json(manifest, {"resources": ["res://themes/default/theme.json", "res://tutorial/tutorial.json"]})
+            authored = Path(temporary) / "authored"
+            patcher = patch("prepare.AUTHORED", authored)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+            write_json(authored / "themes/default/theme.json", {
+                "formatVersion": 1, "layout": {"slider": {}},
+                "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": {}},
+                "icons": {"rank": "symbols/cup.svg"}, "startup": {"logo": "title.png"},
+                "audio": {"music": {"result": "after.ogg"}, "effects": {"hit": "tap.ogg"}}})
+            icon = authored / "images/symbols/cup.svg"
+            icon.parent.mkdir(parents=True)
+            icon.write_bytes(b"icon")
             output = source / "v1"
             bundles = Path(temporary) / "bundles"
             prepare(source, output, manifest, bundles)
             self.assertEqual({name: (source / name).read_bytes() for name in payloads}, payloads)
-            self.assertEqual((output / "images/illustrations/title.png").read_bytes(), b"image")
-            self.assertEqual((output / "videos/background.mp4").read_bytes(), b"video")
-            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg"})
+            theme = output / "themes/default"
+            self.assertEqual((theme / "title.png").read_bytes(), b"logo")
+            self.assertEqual((theme / "symbols/cup.svg").read_bytes(), b"icon")
+            self.assertEqual((theme / "after.ogg").read_bytes(), b"result")
+            self.assertEqual((theme / "tap.ogg").read_bytes(), b"hit")
+            self.assertFalse((output / "audio").exists() or (output / "images").exists())
+            self.assertFalse((theme / "unused.ogg").exists())
             self.assertEqual((output / "tutorial/tutorial.ogg").read_bytes(), b"tutorial music")
             tutorial = json.loads((output / "tutorial/tutorial.json").read_bytes())
             self.assertEqual(tutorial["mapId"], "_map_tutorial")

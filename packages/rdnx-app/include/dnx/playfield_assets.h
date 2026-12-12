@@ -4,15 +4,14 @@
 
 namespace dnx {
 class Renderer;
-struct GameplayTheme;
+struct Theme;
 
 // Own the textures behind a single theme's non-owning visual data.
 class PlayfieldAssets {
 public:
-  void loadField(Renderer &renderer, const GameplayTheme &theme);
-  void loadNotes(Renderer &renderer, const GameplayTheme &theme,
-                 bool chordCue = false);
-  void loadHits(Renderer &renderer, const GameplayTheme &theme);
+  void loadField(Renderer &renderer, const Theme &theme);
+  void loadNotes(Renderer &renderer, const Theme &theme, bool chordCue = false);
+  void loadHits(Renderer &renderer, const Theme &theme);
   const game::PlayfieldVisuals &visuals() const { return visuals_; }
 
 private:

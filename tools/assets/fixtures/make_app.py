@@ -49,25 +49,12 @@ def library(archive):
     write(archive, "tutorial/lesson.wav", song)
 
 
-def system_assets(archive):
-    # The mixer detects the stream format. System cues keep their virtual IDs.
-    cue = tone(3, rate=16000)
-    for key in ("intro_loop", "result", "no_event", "rank_pass", "rank_fail", "dead"):
-        write(archive, f"audio/{key}.ogg", cue)
+def test_audio(archive):
+    write(archive, "test/cue.wav", tone(3, rate=16000))
     for key, hz in (("hit", 440), ("hit_chain", 880)):
-        sample = tone(.05, hz)
-        write(archive, f"audio/{key}.ogg", sample)
-        write(archive, f"test/{key}.wav", sample)
-    write(archive, "test/cue.wav", cue)
+        write(archive, f"test/{key}.wav", tone(.05, hz))
     for rate in (44100, 48000):
         write(archive, f"test/{rate}.wav", tone(1, rate=rate))
-    icons = ("settings close back forward retry replay play pause sort narrow mirror "
-             "character bleed accel auto background chevron-up chevron-down")
-    for icon in icons.split():
-        write(archive, f"images/icons/{icon}.svg",
-              b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
-              b'<rect width="16" height="16" fill="white"/></svg>')
-    write(archive, "images/startup/dynamix.png", solid(16, 8, (50, 100, 150)))
 
 
 def default_theme(archive, themes, font):
@@ -79,6 +66,18 @@ def default_theme(archive, themes, font):
     effects = themes / "effects"
     theme = json.loads((effects / "theme.json").read_text())
     theme.update(id="default", name="Default")
+    music = asset("sound/loop.wav", tone(3, rate=16000))
+    theme["audio"] = {
+        "music": dict.fromkeys(("startup", "empty", "result", "rankPass", "rankFail"), music),
+        "effects": {"hit": asset("sample.wav", tone(.05)), "chain": asset("slide.wav", tone(.05, 880)),
+                    "failed": asset("over.wav", tone(3, rate=16000))},
+    }
+    names = ("settings close back forward retry replay play pause sort narrow mirror "
+             "character bleed accel auto background chevronUp chevronDown rank")
+    icon = asset("glyph.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
+                 b'<rect width="16" height="16" fill="white"/></svg>')
+    theme["icons"] = dict.fromkeys(names.split(), icon)
+    theme["startup"] = {"logo": asset("brand.png", solid(16, 8, (50, 100, 150)))}
     for path in sorted(effects.rglob("*")):
         if path.is_file() and path.name != "theme.json":
             asset(path.relative_to(effects).as_posix(), path.read_bytes())
@@ -132,6 +131,6 @@ if __name__ == "__main__":
     output, themes, font = map(Path, sys.argv[1:])
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
-        system_assets(archive)
+        test_audio(archive)
         library(archive)
         default_theme(archive, themes, font)

@@ -1,8 +1,8 @@
 #pragma once
 #include "dnx/game/model.h"
-#include "dnx/gameplay_theme.h"
 #include "dnx/hud_strips.h"
 #include "dnx/render.h"
+#include "dnx/theme.h"
 #include <string_view>
 struct ImDrawList;
 namespace dnx {
@@ -10,7 +10,7 @@ struct AppState;
 enum class GameplayAction { None, TogglePlayback, Library, Restart };
 class GameplayHud {
 public:
-  void load(Renderer &renderer, const GameplayTheme &theme);
+  void load(Renderer &renderer, const Theme &theme);
   void reset() { pauseProgress_ = 0; }
   void update(bool paused, double dt);
   GameplayAction draw(const AppState &state, const Score &score,

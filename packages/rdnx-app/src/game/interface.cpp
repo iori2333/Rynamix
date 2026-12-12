@@ -11,14 +11,11 @@
 #include <imgui_impl_sdlrenderer3.h>
 
 namespace dnx {
-void Interface::useFonts(const GameplayTheme &theme) {
-  if (fontTheme_ == theme.id)
-    return;
+void Interface::useTheme(Renderer &renderer, const Theme &theme) {
+  ImGui::GetIO().UserData = &icons_.emplace(renderer.device(), theme);
   const std::array paths{theme.file("fonts.text"), theme.file("fonts.title")};
-  if (paths == fontPaths_) {
-    fontTheme_ = theme.id;
+  if (paths == fontPaths_)
     return;
-  }
   auto &io = ImGui::GetIO();
   const auto load = [](const ResourceId &file, render::FontView fallback = {}) {
     auto data = std::make_shared<ResourceBytes>(
@@ -32,7 +29,7 @@ void Interface::useFonts(const GameplayTheme &theme) {
   auto title = theme.load("fonts.title", [&](const ResourceId &file) {
     return load(file, text.face.view());
   });
-  if (!fontTheme_.empty()) {
+  if (fonts_[0].data) {
     io.FontDefault = nullptr;
     io.Fonts->ClearFonts();
   }
@@ -55,16 +52,14 @@ void Interface::useFonts(const GameplayTheme &theme) {
                                  static_cast<int>(bodyData.size()),
                                  ui::type::body, &fallback);
   fontPaths_ = paths;
-  fontTheme_ = theme.id;
 }
 
-void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
+void Interface::init(Renderer &renderer) {
   window_ = renderer.window();
   IMGUI_CHECKVERSION();
   context_ = ImGui::CreateContext();
   auto &io = ImGui::GetIO();
   io.IniFilename = nullptr;
-  useFonts(theme);
   ImGui::StyleColorsDark();
   auto &style = ImGui::GetStyle();
   style.WindowRounding = 0;
@@ -108,18 +103,17 @@ void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
   auto *native = render::sdl3::renderer(renderer.device());
   ImGui_ImplSDL3_InitForSDLRenderer(renderer.window(), native);
   ImGui_ImplSDLRenderer3_Init(native);
-  ui::loadIcons(renderer);
 }
 void Interface::shutdown() {
   if (!context_) {
     return;
   }
-  ui::unloadIcons();
+  ImGui::GetIO().UserData = nullptr;
+  icons_.reset();
   ImGui_ImplSDLRenderer3_Shutdown();
   ImGui_ImplSDL3_Shutdown();
   ImGui::DestroyContext(context_);
   fonts_ = {};
-  fontTheme_.clear();
   fontPaths_ = {};
   context_ = nullptr;
 }

@@ -1,14 +1,13 @@
 #include "dnx/grade_badge.h"
 #include "assets/animation_values.h"
-#include "dnx/gameplay_theme.h"
+#include "dnx/theme.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <utility>
 
 namespace dnx {
-void GradeBadge::load(Renderer &renderer, const GameplayTheme &theme,
-                      Grade grade) {
+void GradeBadge::load(Renderer &renderer, const Theme &theme, Grade grade) {
   if (themeId_ == theme.id && grade == grade_)
     return;
   const auto symbol = std::string(1, std::to_underlying(grade));

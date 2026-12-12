@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <imgui.h>
+#include <utility>
 
 namespace dnx {
 
@@ -17,9 +18,9 @@ StartupContent loadStartupContent(const ResourceId &index,
   return content;
 }
 
-void StartupStage::begin(Renderer &renderer, const ResourceId &index,
+void StartupStage::begin(Texture logo, const ResourceId &index,
                          const std::filesystem::path &packages) {
-  logo_ = renderer.loadImage(gameAssets / "images" / "startup" / "dynamix.png");
+  logo_ = std::move(logo);
   loading_ =
       std::async(std::launch::async, loadStartupContent, index, packages);
 }

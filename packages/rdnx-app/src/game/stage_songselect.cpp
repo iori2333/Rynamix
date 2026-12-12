@@ -130,8 +130,11 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
   auto &saved = st.settings.librarySelection;
   saved.filter = filterScope_;
   saved.packageId = packageFilter_;
-  ResourceId preview = gameAssets / "audio" / "no_event.ogg";
-  if (!visible_.empty()) {
+  constexpr std::string_view emptyMusic = "audio.music.empty";
+  ResourceId preview;
+  if (visible_.empty()) {
+    preview = st.theme().file(emptyMusic);
+  } else {
     const auto &song = st.library.songs[visible_[song_]];
     const auto &chart = song.charts[chart_];
     saved.songKey = st.library.songKey(song);
@@ -145,7 +148,10 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
     if (preview.empty()) {
       st.audio.unload();
     } else {
-      st.audio.load(preview);
+      if (visible_.empty())
+        st.audio.loadMusic(st.theme(), emptyMusic);
+      else
+        st.audio.load(preview);
       st.audio.setRate(1);
       st.audio.play(true, fadeIn);
     }
@@ -731,10 +737,8 @@ bool SongSelectStage::drawPreview(App &app) {
       st.replayError = TextId::ReplayReadError;
     }
   }
-  if (selectUi::drawGameOptions(
-          st.settings.gameOptions, width,
-          selectedChart.media.bga.has_value(),
-          tr)) {
+  if (selectUi::drawGameOptions(st.settings.gameOptions, width,
+                                selectedChart.media.bga.has_value(), tr)) {
     app.saveSettings();
   }
   if (mobile) {

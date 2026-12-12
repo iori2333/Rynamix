@@ -16,7 +16,7 @@
 namespace dnx {
 inline constexpr char defaultThemeId[] = "default";
 
-// Resolved as a unit inside GameplayTheme::load, before committing an override.
+// Resolved as a unit inside Theme::load, before committing an override.
 struct AnimationAssets {
   nlohmann::json definition;
   std::map<std::string, std::shared_ptr<Texture>> textures;
@@ -40,7 +40,7 @@ struct HudColors {
   Color pauseOverlay{0, 0, 0, 145};
 };
 
-struct GameplayTheme {
+struct Theme {
   std::string id, name;
 
   using Slots = std::map<std::string, ResourceId, std::less<>>;
@@ -99,9 +99,9 @@ private:
 };
 
 struct ThemeCatalog {
-  // The first entry always represents the built-in HUD.
-  std::vector<GameplayTheme> entries;
-  const GameplayTheme &selected(std::string_view id) const;
+  // The first entry always represents the built-in theme.
+  std::vector<Theme> entries;
+  const Theme &selected(std::string_view id) const;
 };
 ThemeCatalog loadThemes(const std::filesystem::path &directory);
 } // namespace dnx

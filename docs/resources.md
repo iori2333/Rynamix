@@ -6,13 +6,14 @@
 
 ```text
 assets/v1/
-  audio/                  公共音乐和音效
   tutorial/               教程定义 tutorial.json 和音乐 tutorial.ogg
-  images/
-    icons/                SVG 图标
-    startup/              启动画面
-  themes/default/         解压后的默认游玩主题包
+  themes/default/         解压后的默认游戏主题包
     theme.json            主题清单
+    audio/
+      effects/            普通打击、Chain 打击、失败音效
+      music/              启动、空选曲列表和结算音乐
+    icons/                界面 SVG 图标
+    startup/              启动 Logo
     notes/                音符、按住态填充及多押变体
     layout/               判定线、Mixer 和进度条
     animations/           打击闪光、粒子、评级光效与结束演出时间轴
@@ -30,7 +31,7 @@ assets/v1/
 
 `assets/v1/` 保存游戏公共资源与内置曲包，`bundles/` 保存本机外部曲包。两个目录的内容由本地素材提供。 [素材工具](../tools/README.md) · [音乐包格式](music-packages.md)
 
-图标从 `images/icons/` 的 SVG 加载。替换图标时保留文件名，使用合适的 `viewBox` 和透明背景。界面从白色图形生成纹理并按控件状态着色。替换后重新启动游戏，使用归档的构建还需重新打包。
+音效、界面音乐、图标和启动 Logo 都由[主题清单](themes.md#音频图标和启动画面)指定相对路径。修改默认主题后，使用归档的构建还需重新打包。
 
 ### 基础教程
 
@@ -42,7 +43,7 @@ assets/v1/
 
 ### HUD 贴图目录
 
-以下路径相对于[游玩主题包](themes.md)根目录。内置默认主题位于 `assets/v1/themes/default/`，与外部主题共用清单格式、相对路径和贴图加载流程。下表列出默认主题的文件名，外部主题可在 `theme.json` 中指定静态资源和动画入口路径。动画贴图路径写在动画文件中。PNG 的分辨率可以自行选择，画面中的接缝和相对锚点需要对齐。
+以下路径相对于[游戏主题包](themes.md)根目录。内置默认主题位于 `assets/v1/themes/default/`，与外部主题共用清单格式、相对路径和贴图加载流程。下表列出默认主题的文件名，外部主题可在 `theme.json` 中指定静态资源和动画入口路径。动画贴图路径写在动画文件中。PNG 的分辨率可以自行选择，画面中的接缝和相对锚点需要对齐。
 
 | 子目录 | 内容 |
 | --- | --- |
@@ -83,7 +84,7 @@ assets/v1/
 
 ## 生成 resources.rpak
 
-`packages/rdnx-app/resources.json` 声明公共资源入口。`tools/assets/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
+`packages/rdnx-app/resources.json` 只声明 `tutorial/tutorial.json` 和 `themes/default/theme.json` 两个公共资源入口。`tools/assets/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
 
 生成默认的内置资源包：
 
@@ -115,9 +116,9 @@ build/bin/rdnx --assets resources.rpak
 以下资源名均为示例。
 
 ```cpp
-const auto id = ResourceId::fromUri("res://data/example-config.json");
+const auto id = ResourceId::fromUri("res://themes/default/theme.json");
 const auto bytes = resources().read(id);
-auto stream = resources().open(ResourceId::fromUri("res://audio/example-track.ogg"));
+auto stream = resources().open(ResourceId::fromUri("res://tutorial/tutorial.ogg"));
 ```
 
 `read()` 适合图片、字体和 JSON。`open()` 返回支持读取和定位的资源流，音频可通过 `MIX_LoadAudio_IO` 使用。资源 IO、挂载和依赖收集的定向测试为 `rdnx_resources` 与 `rdnx_asset_pack`。

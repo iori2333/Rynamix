@@ -4,10 +4,10 @@
 #include "dnx/render.h"
 
 namespace dnx {
-struct GameplayTheme;
+struct Theme;
 class GradeBadge {
 public:
-  void load(Renderer &renderer, const GameplayTheme &theme, Grade grade);
+  void load(Renderer &renderer, const Theme &theme, Grade grade);
   void draw(Renderer &renderer, Point center, float size, double elapsed) const;
   Color textColor() const { return textColor_; }
 

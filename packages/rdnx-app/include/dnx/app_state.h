@@ -3,10 +3,10 @@
 #include "dnx/audio.h"
 #include "dnx/chart.h"
 #include "dnx/game/session.h"
-#include "dnx/gameplay_theme.h"
 #include "dnx/render.h"
 #include "dnx/replay.h"
 #include "dnx/settings.h"
+#include "dnx/theme.h"
 #include <optional>
 
 namespace dnx {
@@ -16,11 +16,8 @@ struct AppState {
   Audio audio;
   Library library;
   ThemeCatalog themes;
-  const GameplayTheme &theme() const {
-    return themes.selected(settings.gameplayTheme);
-  }
+  const Theme &theme() const { return themes.selected(settings.gameplayTheme); }
   bool libraryLoaded = false;
-
 
   game::Session session;
   bool chartLoaded = false;

@@ -12,7 +12,7 @@ cmake --build build
 ctest --test-dir build -L smoke --output-on-failure
 ```
 
-运行 `build/bin/rdnx`，Windows 为 `build/bin/rdnx.exe`。可用 `--help` 查看启动参数，`--size 960x540` 临时指定窗口大小，`--fps 120` 临时指定帧率，`--stage 0` 直接进入选曲页。可用 `--assets SOURCE` 指定资源源，`--packages DIR` 指定曲包目录，`--themes DIR` 指定[游玩主题目录](themes.md)。
+运行 `build/bin/rdnx`，Windows 为 `build/bin/rdnx.exe`。可用 `--help` 查看启动参数，`--size 960x540` 临时指定窗口大小，`--fps 120` 临时指定帧率，`--stage 0` 直接进入选曲页。可用 `--assets SOURCE` 指定资源源，`--packages DIR` 指定曲包目录，`--themes DIR` 指定[游戏主题目录](themes.md)。
 
 配置时可用 `-DBUILD_TESTING=OFF` 停用测试，或用 `-DRDNX_ASSET_TOOLS=OFF` 停用桌面资源打包目标。两者均关闭时，CMake 不需要为这两项查找 Python。启用测试的本地构建需有测试用的代表谱面和资源。
 

@@ -64,7 +64,7 @@ void drawSongProgress(ImDrawList &draw, const Texture &body,
   draw.PopClipRect();
 }
 } // namespace
-void GameplayHud::load(Renderer &renderer, const GameplayTheme &theme) {
+void GameplayHud::load(Renderer &renderer, const Theme &theme) {
   progress_ = loadProgressStrip(renderer, theme);
   colors_ = theme.hudColors;
 }

@@ -5,7 +5,7 @@
 #include <utility>
 
 namespace dnx {
-void GameplayStage::loadVisuals(AppState &st, const GameplayTheme &theme) {
+void GameplayStage::loadVisuals(AppState &st, const Theme &theme) {
   if (loadedTheme_ == theme.id) {
     assets_.loadNotes(st.render, theme, playfield_.needsChordTextures());
     return;

@@ -1,12 +1,12 @@
-# 游玩主题包
+# 游戏主题包
 
-主题格式 v1 在 `theme.json` 顶层分为 `notes`、`layout`、`hud`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
+主题格式 v1 在 `theme.json` 顶层分为 `audio`、`icons`、`startup`、`notes`、`layout`、`hud`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
 
 **场地布局**由 `rdnx-game` 在 1920 × 1080 逻辑画布上固定。主题的 `layout` 分组指定贴图，判定线本体的厚度决定侧线、遮罩和辅助线的截止位置。节拍光晕、侧轨提示和[音符状态切换](animations.md#音符状态)由系统控制。歌曲 BGA 由曲目提供，主题不参与视频选项和播放。普通闪光和 Mixer 闪光仍由主题提供。
 
 ## 安装和切换
 
-把主题目录或 ZIP 放在 `themes/` 第一层，重启游戏，在 **设置 → 显示 → 游玩主题** 选择。选择会保存到设置文件的 `gameplayTheme` 字段，游玩资源在下次进入游玩时生效。字体和评级徽章也用于其他页面，切换后会同步更新。增删主题或修改文件后需要重新启动。
+把主题目录或 ZIP 放在 `themes/` 第一层，重启游戏，在 **设置 → 显示 → 主题** 选择。选择会保存到设置文件的 `gameplayTheme` 字段。字体、图标和音效在下一帧切换。当前音乐继续播放，下次加载对应音乐时使用新主题。游玩贴图和演出在下次进入游玩时更新，启动 Logo 在下次启动时更新。增删主题或修改文件后需要重新启动。
 
 桌面开发版默认扫描仓库下的 `themes/`。构建时可设置 `RDNX_THEMES_DIR`，启动时可用 `--themes DIR` 临时覆盖。移动端扫描[应用数据目录](development.md#本地数据)下的 `themes/`。同名目录优先于 ZIP。
 
@@ -20,7 +20,7 @@
 python tools/assets/export_theme.py
 ```
 
-生成的 `themes/example.classic.zip` 与默认外观相同。解压到 `themes/example.classic/` 后，可直接修改目录内的图片。若只想验证加载，可将普通 Tap 的左、中、右三张图片分别替换为对应的多押高亮图片，重启后对比普通 Tap。也可用 `--output themes/my.theme.zip` 导出另一份，再修改清单中的名称和作者。
+生成的 `themes/example.classic.zip` 与默认主题的外观和音频相同。解压到 `themes/example.classic/` 后，可直接修改目录内的图片。若只想验证加载，可将普通 Tap 的左、中、右三张图片分别替换为对应的多押高亮图片，重启后对比普通 Tap。也可用 `--output themes/my.theme.zip` 导出另一份，再修改清单中的名称和作者。
 
 ## 最小替换示例
 
@@ -58,6 +58,10 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 
 | 对象路径 | 字段 |
 | --- | --- |
+| `audio.effects` | `hit` 普通打击、`chain` 连锁打击、`failed` 游玩失败 |
+| `audio.music` | `startup` 启动、`empty` 空选曲列表、`result` 普通结算、`rankPass` 和 `rankFail` 段位结算 |
+| `icons` | `settings`、`close`、`back`、`forward`、`retry`、`replay`、`play`、`pause`、`sort`、`narrow`、`mirror`、`character`、`bleed`、`accel`、`auto`、`background`、`chevronUp`、`chevronDown`、`rank` |
+| `startup` | `logo` 启动页 PNG |
 | `notes.tap` | `normal`、`chord` 各含 `left`、`body`、`right` |
 | `notes.chain` | `normal` 含 `left`、`body`、`right`，`emblem` 指向单张贴图 |
 | `notes.hold` | `head`、`headChord`、`tail` 各含 `left`、`body`、`right`。两组边轨 `rails`、`railsChord` 各含 `left`、`right`。`pattern` 含 `normal`、`holding` 两张填充贴图。`chordFill` 指向多押高亮贴图 |
@@ -73,6 +77,25 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 | `animations.grade` | `O`、`Y`、`X`、`S`、`A`、`B`、`C`、`D`、`E`、`F` 各自的徽章及粒子动画 |
 
 动画按入口整体替换。贴图和顶点文件由[动画定义](animations.md#动画资源)引用，不能在清单中单独覆盖。任一必需素材缺失时，整项动画回退到默认主题。拼接贴图缺少任一部件或图片损坏时，整组回退。每张 PNG 的宽、高各不超过 4096 像素。参见[拼接和锚点约定](resources.md#hud-贴图目录)。
+
+## 音频、图标和启动画面
+
+可以单独替换任意一项。以下字段可以合并到包含主题元数据的 `theme.json` 中。
+
+```json
+{
+  "audio": {
+    "effects": { "hit": "samples/tap.ogg" },
+    "music": { "result": "music/score.ogg" }
+  },
+  "icons": { "rank": "symbols/cup.svg" },
+  "startup": { "logo": "brand.png" }
+}
+```
+
+音效在选定主题后预加载，背景音乐按需读取。建议使用 Ogg Vorbis，打击音应去掉开头的静音。播放时机、循环、淡入淡出和音量由应用控制。段位正常结算时，S、X、Y、O 级播放 `rankPass`，其余播放 `rankFail`。游玩中失败使用 `effects.failed`。歌曲、试听、段位预览和教程音乐由各自的内容提供。
+
+图标使用透明背景的白色 SVG，设置合适的 `viewBox`，控件按状态着色。界面按显示尺寸缓存图标纹理。启动页在白色背景上居中绘制 Logo，按宽 840 个逻辑单位等比缩放。外部主题缺少某项资源或解码失败时，仅该项回退到默认主题。
 
 ## HUD 配色
 

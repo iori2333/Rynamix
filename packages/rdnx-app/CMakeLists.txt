@@ -1,6 +1,7 @@
 find_package(Threads REQUIRED)
 
 add_library(rdnx-app STATIC
+  src/assets/icons.cpp
   src/assets/playfield_assets.cpp
   src/audio/audio.cpp
   src/audio/hit_sound.cpp
@@ -10,7 +11,7 @@ add_library(rdnx-app STATIC
   src/data/decoration.cpp
   src/data/decoration_animation.cpp
   src/data/game_options.cpp
-  src/data/gameplay_theme.cpp
+  src/data/theme.cpp
   src/data/json.cpp
   src/data/library_selection.cpp
   src/data/music_package.cpp

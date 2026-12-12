@@ -1,5 +1,5 @@
 #include "dnx/hud_strips.h"
-#include "dnx/gameplay_theme.h"
+#include "dnx/theme.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -13,7 +13,7 @@ Texture compose(Renderer &renderer, render::Image glow,
 }
 } // namespace
 
-JudgmentLine loadJudgmentLine(Renderer &renderer, const GameplayTheme &theme,
+JudgmentLine loadJudgmentLine(Renderer &renderer, const Theme &theme,
                               bool vertical, float length) {
   using Paths = std::array<std::string_view, 6>;
   constexpr Paths piano{"core.left", "core.body", "core.right",
@@ -45,8 +45,7 @@ JudgmentLine loadJudgmentLine(Renderer &renderer, const GameplayTheme &theme,
       });
 }
 
-ProgressStrip loadProgressStrip(Renderer &renderer,
-                                const GameplayTheme &theme) {
+ProgressStrip loadProgressStrip(Renderer &renderer, const Theme &theme) {
   return theme.buildGroup<4>(
       "layout.progress", {"core.body", "core.head", "glow.body", "glow.head"},
       [&](const auto &images) {

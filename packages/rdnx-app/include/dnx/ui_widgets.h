@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/icons.h"
 #include "dnx/text.h"
 #include "dnx/ui.h"
 #include <algorithm>
@@ -6,33 +7,10 @@
 #include <optional>
 #include <string_view>
 namespace dnx {
-class Renderer;
 struct AppState;
 enum class JudgeMode;
-}
+} // namespace dnx
 namespace dnx::ui {
-enum class Icon {
-  Settings,
-  Close,
-  Back,
-  Forward,
-  Retry,
-  Replay,
-  Play,
-  Pause,
-  Sort,
-  Narrow,
-  Mirror,
-  Character,
-  Bleed,
-  Accel,
-  Auto,
-  Background,
-  ChevronUp,
-  ChevronDown,
-  Rank,
-  Count
-};
 struct JudgmentStyle {
   TextId label;
   ImU32 color;
@@ -52,8 +30,6 @@ bool actionButton(const char *id, const char *label, Icon icon,
 ImU32 difficultyColor(std::string_view name);
 void selectionSurface(ImDrawList &draw, ImVec2 p, ImVec2 edge, ImU32 color,
                       bool selected, bool hovered);
-void loadIcons(Renderer &renderer);
-void unloadIcons();
 void icon(ImDrawList &draw, Icon type, ImVec2 center, float radius,
           ImU32 color);
 bool iconButton(const char *id, Icon type, ImVec2 dimensions);

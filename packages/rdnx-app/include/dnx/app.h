@@ -107,6 +107,7 @@ private:
   void applyStage(Stage target);
   void commitStage();
   void acceptContent(StartupContent content);
+  void syncTheme();
   void step(double dt);
   void render();
   void drawFrame();
@@ -117,6 +118,7 @@ private:
   std::optional<Replay> takeRecordedReplay(game::RunResult &result);
 
   AppState state_;
+  std::string activeTheme_;
   std::unique_ptr<SongSelectStage> select_;
   std::unique_ptr<GameplayStage> gameplay_;
   std::unique_ptr<SettingsStage> settings_;

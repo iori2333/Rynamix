@@ -1,7 +1,7 @@
 #include "dnx/particles.h"
 #include "assets/animation_values.h"
 #include "dnx/animation_reader.h"
-#include "dnx/gameplay_theme.h"
+#include "dnx/theme.h"
 #include <algorithm>
 
 namespace dnx {

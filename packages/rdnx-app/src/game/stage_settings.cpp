@@ -131,7 +131,8 @@ void SettingsStage::drawDisplaySettings(App &app) {
     const auto language = languages[i];
     const bool selected = language == st.settings.language;
     if (ui::choice(languageTag(language).data(), languageName(language),
-                   selected, tileSize) && !selected) {
+                   selected, tileSize) &&
+        !selected) {
       st.settings.language = language;
       app.saveSettings();
     }
@@ -191,13 +192,13 @@ void SettingsStage::drawDisplaySettings(App &app) {
   toggle(app, "chainCenterPattern", st.settings.chainCenterPattern);
   ImGui::TextUnformatted(tr(TextId::MeasureGuides));
   toggle(app, "showMeasureGuides", st.settings.showMeasureGuides);
-  ImGui::TextUnformatted(tr(TextId::GameplayTheme));
+  ImGui::TextUnformatted(tr(TextId::Theme));
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-  const auto labelForTheme = [&](const GameplayTheme &theme) {
+  const auto labelForTheme = [&](const Theme &theme) {
     return theme.id == defaultThemeId ? tr(TextId::DefaultTheme)
                                       : theme.name.c_str();
   };
-  const auto &current = st.themes.selected(st.settings.gameplayTheme);
+  const auto &current = st.theme();
   if (ImGui::BeginCombo("##gameplayTheme", labelForTheme(current))) {
     for (const auto &theme : st.themes.entries) {
       ImGui::PushID(&theme);

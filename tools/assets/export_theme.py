@@ -1,4 +1,4 @@
-"""Export the built-in gameplay resources as an editable format v1 theme ZIP."""
+"""Export the built-in theme resources as an editable format v1 theme ZIP."""
 import argparse
 import json
 from pathlib import Path

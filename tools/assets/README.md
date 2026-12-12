@@ -14,13 +14,15 @@ cmake --build build
 
 以下独立素材输入不随仓库分发，运行前需要另行提供到指定位置：
 
-- `tools/assets/authored/images/` 存放 SVG 图标和多押贴图。
+- `tools/assets/authored/images/` 存放 `icons/` 下的 19 张 SVG 图标（含 `rank.svg`）和多押贴图。
 - `tools/assets/authored/themes/default/` 存放默认主题的 `theme.json` 和 `animations/` 下的手写动画定义。
 - `tools/assets/ranks/dynamix.wave-test/`：12 个段位定义及奖励声明。
 
 这些路径已加入 `.gitignore`，后续再完善分发方式。
 
 [教程定义](tutorial.json) 随代码维护，包含四语标题、提示文案、起始小节及校准偏移。已有 `work/asset-staging/tutorial.json` 和 `work/asset-staging/bgm/tutorial.ogg` 时，执行 `python tools/assets/prepare.py --tutorial-only` 即可单独更新[运行时教程](../../docs/resources.md#基础教程)。
+
+`python tools/assets/prepare.py --theme-only` 会生成完整默认主题。`theme.json` 的 `audio.effects` 和 `audio.music` 从提取目录的 `audio/` 和 `bgm/` 中按用途选取音频，`startup.logo` 使用 `images/sprites/name.png`，`icons` 的文件路径相对于 `tools/assets/authored/images/`。生成目录由主题清单指定。用 `python tools/assets/export_theme.py` 可导出完整示例 ZIP。
 
 默认主题的 Hold 填充在 `prepare.py --theme-only` 或完整准备时生成。普通态沿用提取的贴图，按住态将绿色通道乘以 1.6，保留其他通道。两张图片的输出路径分别由 `notes.hold.pattern.normal` 和 `notes.hold.pattern.holding` 指定。
 

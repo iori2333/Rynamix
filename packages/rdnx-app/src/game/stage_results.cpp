@@ -72,8 +72,9 @@ void ResultsStage::prepare(AppState &st, Grade grade) {
   const bool highGrade = grade == Grade::S || grade == Grade::X ||
                          grade == Grade::Y || grade == Grade::O;
   const auto music =
-      rank_ ? (highGrade ? "rank_pass.ogg" : "rank_fail.ogg") : "result.ogg";
-  st.audio.load(gameAssets / "audio" / music);
+      rank_ ? (highGrade ? "audio.music.rankPass" : "audio.music.rankFail")
+            : "audio.music.result";
+  st.audio.loadMusic(st.theme(), music);
   st.audio.setRate(1);
   st.audio.play(true, .65);
 }
