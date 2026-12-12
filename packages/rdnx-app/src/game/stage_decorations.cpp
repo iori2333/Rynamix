@@ -10,17 +10,16 @@
 
 namespace dnx {
 namespace {
-constexpr ImU32 white = IM_COL32(237, 247, 251, 255);
-constexpr ImU32 muted = IM_COL32(156, 178, 193, 255);
-constexpr ImU32 accent = IM_COL32(146, 236, 235, 255);
-constexpr ImU32 panelBackground = IM_COL32(13, 23, 34, 128);
+using ui::ink::accent;
+using ui::ink::muted;
+using ui::ink::primary;
 constexpr int columns = 6;
 constexpr std::array sectionNames{
     TextId::DecorationCharacter, TextId::DecorationBackground,
     TextId::DecorationForeground, TextId::DecorationTitle};
 
 void picture(ImDrawList &draw, const Texture &texture, ImVec2 anchor,
-             float scale, float alignY, ImU32 tint = white) {
+             float scale, float alignY, ImU32 tint = primary) {
   const float x = anchor.x - texture.w * scale / 2;
   const float y = anchor.y - texture.h * scale * alignY;
   draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(texture.tex)},
@@ -65,12 +64,12 @@ void DecorationStage::draw(App &app, float characterRate) {
                    ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
   ImGui::SetCursorPos(ui::size(54, 40.5f));
-  ImGui::PushFont(nullptr, 48);
+  ImGui::PushFont(nullptr, ui::type::title);
   ImGui::TextUnformatted(tr(TextId::Decorations));
   ImGui::PopFont();
   auto &draw = *ImGui::GetWindowDrawList();
   draw.AddLine(ui::position(54, 124.5f), ui::position(1866, 124.5f),
-               IM_COL32(204, 235, 247, 45));
+               ui::surface::divider);
 
   drawCatalog(app);
   updateThumbnails(app.state().render);
@@ -84,7 +83,7 @@ void DecorationStage::drawPreview(App &app, float characterRate) {
   auto &draw = *ImGui::GetWindowDrawList();
   const auto origin = ui::position(previewTop.x, previewTop.y);
   const auto bottom = ui::position(previewBottom.x, previewBottom.y);
-  draw.AddRectFilled(origin, bottom, panelBackground);
+  draw.AddRectFilled(origin, bottom, ui::surface::previewPanel);
   draw.PushClipRect(origin, bottom, true);
   const auto center = motion_.origin();
   preview_.select(state.library.decorations, state.settings.decorations);
@@ -92,8 +91,8 @@ void DecorationStage::drawPreview(App &app, float characterRate) {
                 ui::unit(DecorationMotion::displayScale), frameTime_,
                 characterRate, motion_.moving(), motion_.takeCollision());
   draw.PopClipRect();
-  draw.AddText(ImGui::GetFont(), ui::unit(27),
-               {origin.x + ui::unit(21), origin.y + ui::unit(15)}, white,
+  draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
+               {origin.x + ui::unit(21), origin.y + ui::unit(15)}, primary,
                state.settings.texts()(TextId::DecorationPreview));
 }
 
@@ -107,9 +106,9 @@ void DecorationStage::drawHealth(App &app) {
   const auto origin = ui::position(previewTop.x, previewBottom.y + 15);
   const auto bottom = ui::position(previewBottom.x, 1026);
   auto &draw = *ImGui::GetWindowDrawList();
-  draw.AddRectFilled(origin, bottom, panelBackground);
-  draw.AddText(ImGui::GetFont(), ui::unit(27),
-               {origin.x + ui::unit(21), origin.y + ui::unit(15)}, white,
+  draw.AddRectFilled(origin, bottom, ui::surface::previewPanel);
+  draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
+               {origin.x + ui::unit(21), origin.y + ui::unit(15)}, primary,
                tr(TextId::CharacterEffects));
   struct Effect {
     const char *label;
@@ -123,21 +122,20 @@ void DecorationStage::drawHealth(App &app) {
       Effect{tr(perfect.label), health.perfect, perfect.color},
       Effect{tr(good.label), health.good, good.color},
       Effect{tr(miss.label), health.miss, miss.color, false}};
-  constexpr ImU32 red = IM_COL32(255, 111, 125, 255);
   const float columnWidth =
       (bottom.x - origin.x - ui::unit(42)) / effects.size();
   for (std::size_t i = 0; i < effects.size(); ++i) {
     const auto &[label, percent, labelColor, increaseIsBeneficial] = effects[i];
     const float x = origin.x + ui::unit(21) + i * columnWidth;
-    draw.AddText(ui::titleFont, ui::unit(22.5f), {x, origin.y + ui::unit(60)},
-                 labelColor, label);
+    draw.AddText(ui::titleFont, ui::unit(ui::type::caption),
+                 {x, origin.y + ui::unit(60)}, labelColor, label);
     const auto change = percent == 0 ? "-" : std::format("{:+d}%", percent);
     const bool beneficial = (percent > 0) == increaseIsBeneficial;
-    const ImU32 color = percent == 0 ? IM_COL32_WHITE
+    const ImU32 color = percent == 0 ? primary
                         : beneficial ? accent
-                                     : red;
-    draw.AddText(ui::titleFont, ui::unit(33), {x, origin.y + ui::unit(91.5f)},
-                 color, change.c_str());
+                                     : ui::ink::warning;
+    draw.AddText(ui::titleFont, ui::unit(ui::type::body),
+                 {x, origin.y + ui::unit(91.5f)}, color, change.c_str());
   }
 }
 
@@ -241,8 +239,8 @@ bool DecorationStage::drawSectionHeader(const char *title, float width,
   ui::selectionSurface(draw, origin, {origin.x + width, origin.y + height},
                        accent, false, ImGui::IsItemHovered());
   const float center = origin.y + height / 2;
-  draw.AddText(ImGui::GetFont(), ui::unit(30),
-               {origin.x + ui::unit(18), center - ui::unit(16.5f)}, white,
+  draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
+               {origin.x + ui::unit(18), center - ui::unit(16.5f)}, primary,
                title);
   if (canExpand) {
     ui::icon(draw, expanded ? ui::Icon::ChevronUp : ui::Icon::ChevronDown,
@@ -301,7 +299,7 @@ bool DecorationStage::drawTile(const DecorationEntry *entry, bool selected,
   draw.PushClipRect(origin, end, true);
   const float x = (origin.x + end.x) / 2;
   const float artTop = origin.y + ui::unit(3);
-  const float labelTop = end.y - ui::unit(27);
+  const float labelTop = end.y - ui::unit(ui::type::caption + 3);
   const float square =
       std::min(size.x - ui::unit(12), labelTop - artTop - ui::unit(9));
   const ImVec2 artCenter{x, artTop + square / 2};
@@ -327,7 +325,7 @@ bool DecorationStage::drawTile(const DecorationEntry *entry, bool selected,
                  selected ? accent : muted, 0, ui::unit(3));
   }
   const char *name = entry ? entry->name.c_str() : emptyLabel;
-  const float textSize = ui::unit(21);
+  const float textSize = ui::unit(ui::type::caption);
   const float textWidth =
       ImGui::GetFont()->CalcTextSizeA(textSize, FLT_MAX, 0, name).x;
   const float textX = std::max(origin.x + ui::unit(9), x - textWidth / 2);

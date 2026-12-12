@@ -10,18 +10,18 @@ namespace dnx::ui {
 ImU32 judgeModeAccent(JudgeMode mode) {
   switch (mode) {
   case JudgeMode::Fixed:
-    return optionAccent;
+    return ink::accent;
   case JudgeMode::Strict:
-    return optionWarningAccent;
+    return ink::warning;
   default:
     return 0;
   }
 }
 float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
                           float centerY, TextAlignment alignment) {
-  constexpr auto muted = IM_COL32(151, 178, 192, 255);
-  constexpr auto gold = IM_COL32(255, 220, 145, 255);
-  constexpr float fontSize = 24;
+  using ink::gold;
+  using ink::muted;
+  constexpr float fontSize = type::caption;
   constexpr float rowGap = 12;
   const auto &options = state.gameOptions();
   const auto tr = state.settings.texts();
@@ -57,11 +57,12 @@ float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
   const char *judgeLabel =
       judgeMode == JudgeMode::Default ? "" : tr(judgeModeText(judgeMode));
   std::array optionLabels{
-      TextLabel{!state.tutorial && options.mirror ? tr(TextId::OptionMirror) : "",
+      TextLabel{!state.tutorial && options.mirror ? tr(TextId::OptionMirror)
+                                                  : "",
                 muted},
       TextLabel{narrow, muted},
       TextLabel{!state.tutorial && options.bleed ? tr(TextId::OptionBleed) : "",
-                optionWarningAccent},
+                ink::warning},
       TextLabel{judgeLabel, judgeModeAccent(judgeMode)},
   };
   const SeparatedTextLine statusLine(statusLabels, fontSize, titleFont);
@@ -93,18 +94,18 @@ void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
       color, label);
 }
 bool actionButton(const char *id, const char *label, Icon type,
-                  ImVec2 dimensions, bool primary, float fontSize) {
+                  ImVec2 dimensions, bool primary) {
   const auto p = ImGui::GetCursorScreenPos();
   const bool clicked = ImGui::InvisibleButton(id, dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   const auto edge = ImVec2{p.x + dimensions.x, p.y + dimensions.y};
-  constexpr auto accent = IM_COL32(149, 237, 239, 255);
+  using ink::accent;
   selectionSurface(draw, p, edge, accent, primary, ImGui::IsItemHovered());
   if (primary) {
-    draw.AddRectFilled(p, edge, IM_COL32(105, 222, 230, 32), unit(6));
+    draw.AddRectFilled(p, edge, surface::primaryAction, unit(6));
   }
-  buttonContent(draw, p, dimensions, label, fontSize,
-                primary ? accent : IM_COL32(237, 247, 251, 255), type);
+  buttonContent(draw, p, dimensions, label, type::body,
+                primary ? accent : ink::primary, type);
   return clicked;
 }
 bool choice(const char *id, const char *label, bool selected,
@@ -113,9 +114,8 @@ bool choice(const char *id, const char *label, bool selected,
   const bool clicked = ImGui::InvisibleButton(id, dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   selectionSurface(draw, p, {p.x + dimensions.x, p.y + dimensions.y},
-                   IM_COL32(149, 237, 239, 255), selected,
-                   ImGui::IsItemHovered());
-  buttonContent(draw, p, dimensions, label, 30, IM_COL32(237, 247, 251, 255),
+                   ink::accent, selected, ImGui::IsItemHovered());
+  buttonContent(draw, p, dimensions, label, type::body, ink::primary,
                 std::nullopt);
   return clicked;
 }
@@ -142,13 +142,13 @@ void text(ImDrawList &draw, ImVec2 pos, float fontSize, ImU32 color,
 } // namespace
 void selectionSurface(ImDrawList &draw, ImVec2 p, ImVec2 edge, ImU32 color,
                       bool selected, bool hovered) {
-  draw.AddRectFilled(p, edge, IM_COL32(7, 14, 24, selected ? 215 : 155),
+  draw.AddRectFilled(p, edge,
+                     selected ? withAlpha(surface::card, 215) : surface::card,
                      unit(6));
   draw.AddRectFilled(p, edge,
-                     (color & 0x00ffffff) | ((selected  ? 46u
-                                              : hovered ? 30u
-                                                        : 12u)
-                                             << 24),
+                     withAlpha(color, selected  ? 46
+                                      : hovered ? 30
+                                                : 12),
                      unit(6));
   if (selected) {
     draw.AddRect(p, edge, color, unit(6), 0, unit(2.25f));
@@ -160,10 +160,10 @@ bool iconButton(const char *id, Icon type, ImVec2 dimensions) {
   auto &draw = *ImGui::GetWindowDrawList();
   if (ImGui::IsItemHovered()) {
     draw.AddRectFilled(p, {p.x + dimensions.x, p.y + dimensions.y},
-                       IM_COL32(174, 226, 239, 25), unit(9));
+                       surface::iconHover, unit(9));
   }
   icon(draw, type, {p.x + dimensions.x / 2, p.y + dimensions.y / 2},
-       unit(19.5f), IM_COL32(236, 246, 251, 255));
+       unit(19.5f), ink::primary);
   return clicked;
 }
 bool difficulty(const char *id, std::string_view name, int level, bool selected,
@@ -180,14 +180,15 @@ bool difficulty(const char *id, std::string_view name, int level, bool selected,
   selectionSurface(draw, p, edge, color, selected, hovered);
   draw.AddRectFilled({p.x + unit(18), p.y + unit(18)},
                      {p.x + unit(45), p.y + unit(21)},
-                     available ? color : IM_COL32(117, 128, 142, 80));
+                     available ? color : withAlpha(ink::disabled, 80));
   const auto label = difficultyDisplayName(name, tr);
-  draw.AddText(titleFont, unit(19.5f), {p.x + unit(18), p.y + unit(33)},
-               available ? color : IM_COL32(117, 128, 142, 140), label.c_str());
+  draw.AddText(titleFont, unit(type::small), {p.x + unit(18), p.y + unit(33)},
+               available ? color : withAlpha(ink::disabled, 140),
+               label.c_str());
   const auto number = available ? std::format("{:02}", level) : "—";
-  text(draw, {p.x + unit(18), p.y + unit(60)}, 45,
-       available ? IM_COL32(245, 247, 251, 255) : IM_COL32(117, 128, 142, 100),
-       number.c_str(), titleFont);
+  text(draw, {p.x + unit(18), p.y + unit(60)}, type::title,
+       available ? ink::primary : withAlpha(ink::disabled, 100), number.c_str(),
+       titleFont);
   if (selected) {
     draw.AddTriangleFilled({edge.x - unit(22.5f), p.y + unit(12)},
                            {edge.x - unit(12), p.y + unit(12)},
@@ -201,7 +202,7 @@ bool optionButton(const char *id, const char *title, Icon type,
   const bool clicked = ImGui::InvisibleButton(id, dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   const ImVec2 edge{p.x + dimensions.x, p.y + dimensions.y};
-  auto fill = IM_COL32(9, 17, 28, 165);
+  auto fill = surface::option;
   if (accent) {
     const auto tint = ImGui::ColorConvertU32ToFloat4(accent);
     fill = ImGui::ColorConvertFloat4ToU32(
@@ -209,17 +210,16 @@ bool optionButton(const char *id, const char *title, Icon type,
   }
   draw.AddRectFilled(p, edge, fill, unit(6));
   if (ImGui::IsItemHovered()) {
-    const auto hover = (accent ? accent : IM_COL32(208, 224, 235, 255)) &
-                       ~IM_COL32_A_MASK;
-    draw.AddRectFilled(p, edge, hover | IM_COL32(0, 0, 0, 32), unit(6));
+    const auto hover = accent ? withAlpha(accent, 32) : surface::optionHover;
+    draw.AddRectFilled(p, edge, hover, unit(6));
   }
-  const auto color = accent ? accent : IM_COL32(160, 175, 188, 255);
+  const auto color = accent ? accent : ink::muted;
   icon(draw, type, {p.x + unit(36), p.y + dimensions.y / 2}, unit(15), color);
-  const auto y =
-      textPairY(title, 24, label, 15, dimensions.y / (2 * unit(1)), 7.5f);
-  text(draw, {p.x + unit(66), p.y + unit(y[0])}, 24, color, title);
-  text(draw, {p.x + unit(66), p.y + unit(y[1])}, 15,
-       accent ? IM_COL32_WHITE : IM_COL32(145, 166, 180, 255), label);
+  const auto y = textPairY(title, type::caption, label, type::small,
+                           dimensions.y / (2 * unit(1)), 7.5f);
+  text(draw, {p.x + unit(66), p.y + unit(y[0])}, type::caption, color, title);
+  text(draw, {p.x + unit(66), p.y + unit(y[1])}, type::small,
+       accent ? ink::primary : ink::muted, label);
   return clicked;
 }
 bool playButton(ImVec2 dimensions, const char *label, bool available) {
@@ -228,15 +228,12 @@ bool playButton(ImVec2 dimensions, const char *label, bool available) {
   const bool clicked = ImGui::InvisibleButton("##play", dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   const ImVec2 edge{p.x + dimensions.x, p.y + dimensions.y};
-  draw.AddRectFilled(
-      p, edge,
-      available ? IM_COL32(109, 209, 216, ImGui::IsItemHovered() ? 245 : 220)
-                : IM_COL32(72, 90, 103, 190),
-      unit(6));
-  buttonContent(draw, p, dimensions, label, 36,
-                available ? IM_COL32(6, 42, 53, 255)
-                          : IM_COL32(174, 190, 197, 255),
-                Icon::Play);
+  const auto fill = !available               ? surface::playDisabled
+                    : ImGui::IsItemHovered() ? withAlpha(surface::play, 245)
+                                             : surface::play;
+  draw.AddRectFilled(p, edge, fill, unit(6));
+  buttonContent(draw, p, dimensions, label, type::heading,
+                available ? ink::onLight : ink::muted, Icon::Play);
   ImGui::EndDisabled();
   return clicked;
 }

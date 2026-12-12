@@ -5,7 +5,6 @@
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
-#include <cfloat>
 #include <cstdint>
 #include <format>
 
@@ -18,11 +17,6 @@ ImU32 packed(Color color, float opacity = 1.f) {
 ImTextureRef texture(const Texture &value) {
   return ImTextureRef{
       static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(value.tex))};
-}
-void label(ImDrawList &draw, float x, float y, float size, ImU32 color,
-           const std::string &value, ImFont *font = nullptr) {
-  draw.AddText(font ? font : ImGui::GetFont(), ui::unit(size),
-               ui::position(x, y), color, value.c_str());
 }
 void hudGradient(ImDrawList &draw, float left, float right, Color tint,
                  float featherWidth = 0) {
@@ -136,34 +130,32 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   const float footerTop = pianoLine.center.y;
   const float footerCenter = (footerTop + canvas::height) / 2;
   constexpr float footerMargin = 36, titleLimit = 1425, lineGap = 15;
-  constexpr float titleFontSize = 42, subtitleFontSize = 27;
   constexpr float rightEdge = canvas::width - footerMargin;
   const float statusWidth = ui::drawGameModeSummary(
       draw, st, rightEdge, footerCenter, ui::TextAlignment::Right);
 
   const auto tr = st.settings.texts();
   const char *title = st.chart.songName.c_str();
-  const float titleWidth =
-      ImGui::GetFont()
-          ->CalcTextSizeA(ui::unit(titleFontSize), FLT_MAX, 0, title)
-          .x;
   const float maxTitleWidth =
       std::min(titleLimit, rightEdge - statusWidth - 2 * footerMargin);
-  const float titleSize =
-      titleFontSize * std::min(1.f, ui::unit(maxTitleWidth) / titleWidth);
+  const auto titleStyle =
+      ui::TextStyle{ui::type::title, packed(colors_.title)}.fit(title,
+                                                                maxTitleWidth);
   const auto difficulty =
       st.tutorial
           ? st.tutorial->at(st.nowBars)
           : std::format("{} {}", difficultyDisplayName(st.chart.difficulty, tr),
                         st.chart.level);
+  const ui::TextStyle subtitle{ui::type::caption,
+                               st.tutorial
+                                   ? packed(colors_.subtitle)
+                                   : ui::difficultyColor(st.chart.difficulty),
+                               ui::TextStyle::Face::Title};
   const auto infoY =
-      ui::textPairY(title, titleSize, difficulty, subtitleFontSize,
-                    footerCenter, lineGap, nullptr, ui::titleFont);
-  label(draw, footerMargin, infoY[0], titleSize, packed(colors_.title), title);
-  label(draw, footerMargin, infoY[1], subtitleFontSize,
-        st.tutorial ? packed(colors_.subtitle)
-                    : ui::difficultyColor(st.chart.difficulty),
-        difficulty, ui::titleFont);
+      ui::textPairY(title, titleStyle.size, difficulty, subtitle.size,
+                    footerCenter, lineGap, titleStyle.font(), subtitle.font());
+  titleStyle.draw(draw, footerMargin, infoY[0], title);
+  subtitle.draw(draw, footerMargin, infoY[1], difficulty);
 
   const float pauseOpacity = smoothStep(pauseProgress_);
   if (interactive) {

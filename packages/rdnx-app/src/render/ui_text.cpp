@@ -49,6 +49,27 @@ std::array<float, 2> textPairY(std::string_view first, float firstSize,
   return {top - a.top, top + firstHeight + gap - b.top};
 }
 
+TextStyle TextStyle::fit(std::string_view value, float width) const {
+  if (value.empty())
+    return *this;
+  const float advance =
+      font()
+          ->CalcTextSizeA(unit(size), FLT_MAX, 0, value.data(),
+                          value.data() + value.size())
+          .x;
+  auto result = *this;
+  if (advance > 0)
+    result.size *= std::clamp(unit(width) / advance, 0.f, 1.f);
+  return result;
+}
+
+void TextStyle::draw(ImDrawList &list, float x, float y,
+                     std::string_view value) const {
+  if (!value.empty() && size > 0)
+    list.AddText(font(), unit(size), position(x, y), color, value.data(),
+                 value.data() + value.size());
+}
+
 SeparatedTextLine::SeparatedTextLine(std::span<TextLabel> labels, float size,
                                      ImFont *font)
     : labels_(labels), size_(size), font_(font ? font : ImGui::GetFont()) {

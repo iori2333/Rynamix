@@ -38,15 +38,15 @@ struct JudgmentStyle {
   ImU32 color;
 };
 inline constexpr std::array judgmentStyles{
-    JudgmentStyle{TextId::JudgmentPerfect, IM_COL32(255, 221, 153, 255)},
-    JudgmentStyle{TextId::JudgmentGood, IM_COL32(143, 237, 172, 255)},
-    JudgmentStyle{TextId::JudgmentMiss, IM_COL32(255, 133, 150, 255)},
+    JudgmentStyle{TextId::JudgmentPerfect, ink::gold},
+    JudgmentStyle{TextId::JudgmentGood, ink::success},
+    JudgmentStyle{TextId::JudgmentMiss, ink::warning},
 };
 void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    const char *label, float fontSize, ImU32 color,
                    std::optional<Icon> type = std::nullopt);
 bool actionButton(const char *id, const char *label, Icon icon,
-                  ImVec2 dimensions, bool primary = false, float fontSize = 36);
+                  ImVec2 dimensions, bool primary);
 ImU32 difficultyColor(std::string_view name);
 void selectionSurface(ImDrawList &draw, ImVec2 p, ImVec2 edge, ImU32 color,
                       bool selected, bool hovered);
@@ -59,8 +59,6 @@ bool difficulty(const char *id, std::string_view name, int level, bool selected,
                 ImVec2 dimensions, Texts tr);
 bool optionButton(const char *id, const char *title, Icon type,
                   ImVec2 dimensions, const char *label, ImU32 accent);
-inline constexpr ImU32 optionAccent = IM_COL32(158, 239, 233, 255);
-inline constexpr ImU32 optionWarningAccent = IM_COL32(255, 130, 139, 255);
 ImU32 judgeModeAccent(JudgeMode mode);
 
 enum class TextAlignment { Left, Right };
@@ -70,10 +68,10 @@ float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
 template <typename T> struct CycleOption {
   T value;
   const char *label;
-  ImU32 accent = optionAccent;
+  ImU32 accent = ink::accent;
 };
 template <typename T>
-CycleOption(T, const char *, ImU32 = optionAccent) -> CycleOption<T>;
+CycleOption(T, const char *, ImU32 = ink::accent) -> CycleOption<T>;
 
 template <typename T, std::size_t N>
 bool cycleOption(const char *id, const char *title, Icon iconType,

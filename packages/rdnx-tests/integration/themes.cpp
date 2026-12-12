@@ -7,6 +7,7 @@
 #include "dnx/json.h"
 #include "dnx/note_renderer.h"
 #include "dnx/stage_gameplay.h"
+#include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include "fixtures.h"
 #include <algorithm>
@@ -192,6 +193,31 @@ void checkProgress(dnx::AppState &state) {
   expect(samplePixel(fallback, 840, 2) == samplePixel(original, 840, 2),
          "mismatched glow heights revert both progress layers");
   state.nowBars = saved;
+}
+
+void checkTextStyles(dnx::AppState &state) {
+  using namespace dnx::ui;
+  state.render.beginFrame(dnx::Color::rgb(0, 0, 0));
+  ImGui::NewFrame();
+  constexpr TextStyle title{type::display};
+  constexpr TextStyle score{type::score, ink::primary, TextStyle::Face::Title};
+  const auto name = std::string(60, 'W') + " 長い曲名";
+  const auto fitted = title.fit(name, 1290);
+  expect(fitted.size < title.size && title.fit("A", 1290).size == title.size &&
+             fitted.color == title.color && fitted.font() == title.font(),
+         "title fitting only shrinks oversized names");
+  expect(score.font() == titleFont && score.bounds("10000000").width() < 837,
+         "the score preset fits an eight-digit rank result");
+  auto &draw = *ImGui::GetForegroundDrawList();
+  fitted.draw(draw, 108, 174, name);
+  const float edge = position(108 + 1290, 174).x;
+  expect(!draw.VtxBuffer.empty() &&
+             std::ranges::all_of(draw.VtxBuffer,
+                                 [&](const ImDrawVert &v) {
+                                   return v.pos.x <= edge + unit(2);
+                                 }),
+         "a fitted mixed-script title stays within the result title column");
+  ImGui::EndFrame();
 }
 
 void checkHudColors(dnx::AppState &state) {
@@ -630,6 +656,7 @@ int testMain(int, char **) {
   state.chart.notes.push_back({NoteId{1}, NoteType::Tap, .1f, 2.f, 1.f});
   state.chartLoaded = true;
   checkProgress(state);
+  checkTextStyles(state);
   checkHudColors(state);
   {
     GameplayStage stage;

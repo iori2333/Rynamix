@@ -23,6 +23,23 @@ std::array<float, 2> textPairY(std::string_view first, float firstSize,
                                ImFont *firstFont = nullptr,
                                ImFont *secondFont = nullptr);
 
+// Resolve the face at draw time so a theme change cannot leave stale fonts.
+struct TextStyle {
+  enum class Face { Text, Title };
+  float size;
+  ImU32 color = ink::primary;
+  Face face = Face::Text;
+
+  ImFont *font() const {
+    return face == Face::Title ? titleFont : ImGui::GetIO().FontDefault;
+  }
+  TextBounds bounds(std::string_view text) const {
+    return textBounds(text, size, font());
+  }
+  TextStyle fit(std::string_view value, float width) const;
+  void draw(ImDrawList &list, float x, float y, std::string_view value) const;
+};
+
 struct TextLabel {
   std::string_view text;
   ImU32 color = 0;

@@ -62,15 +62,17 @@ void Interface::useFonts(const GameplayTheme &theme) {
   ImFontConfig config;
   config.FontDataOwnedByAtlas = false;
   io.FontDefault = io.Fonts->AddFontFromMemoryTTF(
-      fontData_[0].data(), static_cast<int>(fontData_[0].size()), 30, &config);
+      fontData_[0].data(), static_cast<int>(fontData_[0].size()),
+      ui::type::body, &config);
   ui::titleFont = io.Fonts->AddFontFromMemoryTTF(
-      fontData_[1].data(), static_cast<int>(fontData_[1].size()), 30, &config);
+      fontData_[1].data(), static_cast<int>(fontData_[1].size()),
+      ui::type::body, &config);
   ImFontConfig fallback;
   fallback.MergeMode = true;
   fallback.FontDataOwnedByAtlas = false;
   io.Fonts->AddFontFromMemoryTTF(fontData_[0].data(),
-                                 static_cast<int>(fontData_[0].size()), 30,
-                                 &fallback);
+                                 static_cast<int>(fontData_[0].size()),
+                                 ui::type::body, &fallback);
   fontPaths_ = paths;
   fontTheme_ = theme.id;
 }
@@ -102,8 +104,11 @@ void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
   style.Colors[ImGuiCol_ScrollbarGrabActive] = {.82f, .94f, .98f, .9f};
   style.Colors[ImGuiCol_WindowBg] = {0, 0, 0, 0};
   style.Colors[ImGuiCol_ChildBg] = {0, 0, 0, 0};
-  style.Colors[ImGuiCol_Text] = {.89f, .93f, .95f, 1};
-  style.Colors[ImGuiCol_TextDisabled] = {.44f, .54f, .61f, 1};
+  style.Colors[ImGuiCol_PopupBg] = {.025f, .055f, .085f, .98f};
+  style.Colors[ImGuiCol_Text] =
+      ImGui::ColorConvertU32ToFloat4(ui::ink::primary);
+  style.Colors[ImGuiCol_TextDisabled] =
+      ImGui::ColorConvertU32ToFloat4(ui::ink::disabled);
   style.Colors[ImGuiCol_FrameBg] = {.065f, .10f, .14f, 1};
   style.Colors[ImGuiCol_FrameBgHovered] = {.10f, .17f, .21f, 1};
   style.Colors[ImGuiCol_FrameBgActive] = {.12f, .23f, .27f, 1};
@@ -113,9 +118,9 @@ void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
   style.Colors[ImGuiCol_Header] = {.08f, .20f, .24f, 1};
   style.Colors[ImGuiCol_HeaderHovered] = {.08f, .16f, .20f, 1};
   style.Colors[ImGuiCol_HeaderActive] = {.09f, .24f, .28f, 1};
-  style.Colors[ImGuiCol_SliderGrab] = ui::accent;
+  style.Colors[ImGuiCol_SliderGrab] = ui::controlAccent;
   style.Colors[ImGuiCol_SliderGrabActive] = {.75f, 1, 1, 1};
-  style.Colors[ImGuiCol_CheckMark] = ui::accent;
+  style.Colors[ImGuiCol_CheckMark] = ui::controlAccent;
   style.Colors[ImGuiCol_Separator] = {.15f, .22f, .27f, 1};
   style.Colors[ImGuiCol_Border] = {.13f, .21f, .26f, 1};
   baseStyle_ = style;

@@ -97,7 +97,7 @@ void SettingsStage::draw(App &app) {
       ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - footerHeight;
   const float left = ImGui::GetCursorPosX();
   const float right = left + ImGui::GetContentRegionAvail().x;
-  ImGui::PushFont(nullptr, 48);
+  ImGui::PushFont(nullptr, ui::type::title);
   ImGui::TextUnformatted(tr(TextId::Settings));
   ImGui::PopFont();
   ImGui::Dummy(ui::size(0, 15));

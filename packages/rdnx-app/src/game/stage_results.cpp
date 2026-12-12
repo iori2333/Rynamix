@@ -4,35 +4,33 @@
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
-#include <cfloat>
 #include <format>
 
 namespace dnx {
 namespace {
-constexpr auto white = IM_COL32(237, 247, 251, 255);
-constexpr auto muted = IM_COL32(151, 178, 192, 255);
-constexpr auto cyan = IM_COL32(149, 237, 239, 255);
-void rightLabel(ImDrawList &draw, float edge, float y, float size, ImU32 color,
-                const std::string &value, ImFont *font = nullptr) {
-  const auto bounds = ui::textBounds(value, size, font);
-  draw.AddText(font ? font : ImGui::GetFont(), ui::unit(size),
-               ui::position(edge - bounds.right, y), color, value.c_str());
-}
-void label(ImDrawList &draw, float x, float y, float size, ImU32 color,
-           const std::string &value, ImFont *font = nullptr) {
-  draw.AddText(font ? font : ImGui::GetFont(), ui::unit(size),
-               ui::position(x, y), color, value.c_str());
-}
-float centeredTop(const std::string &value, float size, float center,
-                  ImFont *font = nullptr) {
-  return ui::textBounds(value, size, font).centeredY(center);
+using ui::TextStyle;
+using Face = TextStyle::Face;
+namespace type = ui::type;
+namespace ink = ui::ink;
+
+constexpr TextStyle header{type::heading};
+constexpr TextStyle songTitle{type::display};
+constexpr TextStyle songInfo{type::caption, ink::muted};
+constexpr TextStyle scoreLabel{type::caption, ink::primary, Face::Title};
+constexpr TextStyle scoreValue{type::score, ink::primary, Face::Title};
+constexpr TextStyle countValue{type::title, ink::primary, Face::Title};
+constexpr TextStyle comboLabel{type::caption, ink::muted, Face::Title};
+
+void rightLabel(ImDrawList &draw, float edge, float y, ImU32 color,
+                std::string_view value) {
+  const TextStyle style{type::body, color, Face::Title};
+  style.draw(draw, edge - style.bounds(value).right, y, value);
 }
 bool action(const char *id, const char *title, ui::Icon icon, float x,
             float width, bool primary) {
   const float height = ui::target(93);
   ImGui::SetCursorPos({ui::unit(x), ui::unit(1026) - height});
-  return ui::actionButton(id, title, icon, {ui::unit(width), height}, primary,
-                          33);
+  return ui::actionButton(id, title, icon, {ui::unit(width), height}, primary);
 }
 } // namespace
 void ResultsStage::enter(AppState &st, const Score &score, bool failed) {
@@ -124,17 +122,15 @@ void ResultsStage::drawRankStageSelector(AppState &st) {
   ImGui::SetNextWindowPos({edge.x, edge.y + ui::unit(9)}, ImGuiCond_Appearing,
                           {1, 0});
   ImGui::SetNextWindowSizeConstraints(ui::size(483, 0), ui::size(483, 472.5f));
-  ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(18, 15));
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 9));
   const bool opened = ImGui::BeginPopup("##rankResultStage");
   ImGui::PopStyleVar(2);
-  ImGui::PopStyleColor();
   if (!opened) {
     return;
   }
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 9));
-  ImGui::PushFont(nullptr, 24);
+  ImGui::PushFont(nullptr, type::caption);
   const auto select = [&](std::optional<std::size_t> stage) {
     if (selectedStage_ != stage) {
       selectedStage_ = stage;
@@ -167,7 +163,7 @@ ResultAction ResultsStage::draw(AppState &st) {
                    ImGuiWindowFlags_NoScrollWithMouse);
   auto &draw = *ImGui::GetWindowDrawList();
   draw.AddRectFilled(ui::position(930, 363), ui::position(1812, 858),
-                     IM_COL32(7, 16, 27, 145), ui::unit(9));
+                     ui::surface::resultPanel, ui::unit(9));
   if (rank_) {
     drawRankStageSelector(st);
   }
@@ -186,9 +182,9 @@ ResultAction ResultsStage::draw(AppState &st) {
   const auto tr = st.settings.texts();
   constexpr float headerCenter = 84;
   const auto title = tr(TextId::Results);
-  label(draw, 108, centeredTop(title, 36, headerCenter), 36, white, title);
+  header.draw(draw, 108, header.bounds(title).centeredY(headerCenter), title);
   draw.AddLine(ui::position(108, 132), ui::position(1812, 132),
-               IM_COL32(204, 235, 247, 45));
+               ui::surface::divider);
   const auto &name =
       rank_ ? rank_->name : st.library.songs[st.currentSong].name;
   auto subtitle = rank_ ? st.library.packages[rank_->packageIndex].name
@@ -198,49 +194,53 @@ ResultAction ResultsStage::draw(AppState &st) {
     subtitle +=
         " · " + (song ? song->name : rank_->stages[*selectedStage_].songId);
   }
-  const float titleWidth =
-      ImGui::GetFont()->CalcTextSizeA(ui::unit(54), FLT_MAX, 0, name.c_str()).x;
-  label(draw, 108, 174, 54 * std::min(1.f, ui::unit(1290) / titleWidth), white,
-        name, nullptr);
-  label(draw, 111, 246, 27, muted, subtitle, nullptr);
+  songTitle.fit(name, 1290).draw(draw, 108, 174, name);
+  songInfo.draw(draw, 111, 246, subtitle);
   if (rank_ && rank_->level >= 0) {
-    rightLabel(draw, 1812, 196.5f, 33, cyan,
-               std::format("Rank {}", rank_->level), ui::titleFont);
+    rightLabel(draw, 1812, 196.5f, ink::accent,
+               std::format("Rank {}", rank_->level));
   } else if (!rank_) {
-    rightLabel(draw, 1812, 196.5f, 33, ui::difficultyColor(st.chart.difficulty),
+    rightLabel(draw, 1812, 196.5f, ui::difficultyColor(st.chart.difficulty),
                std::format("{} {}",
                            difficultyDisplayName(st.chart.difficulty, tr),
-                           st.chart.level),
-               ui::titleFont);
+                           st.chart.level));
   }
 
   if (score) {
     const bool ap = score->total > 0 && score->perfect == score->total;
     const bool fc = score->total > 0 && score->miss == 0 &&
                     score->perfect + score->good == score->total;
-    const char *status = tr(failed ? TextId::ResultFailed
-                            : ap   ? TextId::ResultAllPerfect
-                            : fc   ? TextId::ResultFullCombo
-                                   : TextId::ResultCleared);
-    const auto statusColor = failed ? IM_COL32(255, 120, 141, 255)
-                             : ap   ? IM_COL32(255, 220, 145, 255)
-                             : fc   ? IM_COL32(153, 242, 203, 255)
-                                    : muted;
-    const float statusSize = (ap || failed) ? 54.f : 36.f;
-    const auto statusBounds = ui::textBounds(status, statusSize, ui::titleFont);
-    label(draw, 495 - (statusBounds.left + statusBounds.right) / 2, 762,
-          statusSize, statusColor, status, ui::titleFont);
+    struct Status {
+      TextId text;
+      TextStyle style;
+    };
+    constexpr Status failure{TextId::ResultFailed,
+                             {type::title, ink::warning, Face::Title}};
+    constexpr Status perfect{TextId::ResultAllPerfect,
+                             {type::title, ink::gold, Face::Title}};
+    constexpr Status fullCombo{TextId::ResultFullCombo,
+                               {type::heading, ink::success, Face::Title}};
+    constexpr Status cleared{TextId::ResultCleared,
+                             {type::heading, ink::muted, Face::Title}};
+    const auto &[id, style] = failed ? failure
+                              : ap   ? perfect
+                              : fc   ? fullCombo
+                                     : cleared;
+    const auto status = tr(id);
+    const auto bounds = style.bounds(status);
+    style.draw(draw, 495 - (bounds.left + bounds.right) / 2, 762, status);
   }
 
   const auto scoreText = !score    ? std::string("—")
                          : overall ? std::to_string(points_)
                                    : std::to_string(score->value());
-  label(draw, 978, 390, 22.5f, white, tr(TextId::ResultScore), ui::titleFont);
-  const auto scoreBounds = ui::textBounds(scoreText, 123, ui::titleFont);
+  scoreLabel.draw(draw, 978, 390, tr(TextId::ResultScore));
+  const auto scoreBounds = scoreValue.bounds(scoreText);
   const float scoreY = 480 - (scoreBounds.top + scoreBounds.bottom) / 2;
   draw.AddRectFilled(ui::position(930, 480 - scoreBounds.height() / 2),
-                     ui::position(936, 480 + scoreBounds.height() / 2), cyan);
-  label(draw, 975, scoreY, 123, white, scoreText, ui::titleFont);
+                     ui::position(936, 480 + scoreBounds.height() / 2),
+                     ink::accent);
+  scoreValue.draw(draw, 975, scoreY, scoreText);
   const std::array counts = score ? std::array{std::to_string(score->perfect),
                                                std::to_string(score->good),
                                                std::to_string(score->miss)}
@@ -248,20 +248,20 @@ ResultAction ResultsStage::draw(AppState &st) {
   for (std::size_t i = 0; i < counts.size(); ++i) {
     const float x = 978 + static_cast<float>(i) * 276;
     const auto &judgment = ui::judgmentStyles[i];
-    label(draw, x, 591, 22.5f, judgment.color, tr(judgment.label),
-          ui::titleFont);
-    label(draw, x, 615, 52.5f, white, counts[i], ui::titleFont);
+    const TextStyle label{type::caption, judgment.color, Face::Title};
+    label.draw(draw, x, 591, tr(judgment.label));
+    countValue.draw(draw, x, 615, counts[i]);
   }
   draw.AddLine(ui::position(978, 732), ui::position(1764, 732),
-               IM_COL32(204, 235, 247, 35));
-  label(draw, 978, 780, 24, muted, tr(TextId::ResultCombo), ui::titleFont);
+               ui::surface::subtleDivider);
+  comboLabel.draw(draw, 978, 780, tr(TextId::ResultCombo));
   const auto comboText =
       score ? std::to_string(score->comboPeak) : std::string("—");
-  label(draw, 1200, 760.5f, 48, white, comboText, ui::titleFont);
+  countValue.draw(draw, 1200, 760.5f, comboText);
   if (score) {
-    const auto comboBounds = ui::textBounds(comboText, 48, ui::titleFont);
-    label(draw, 1200 + comboBounds.right + 18, 783, 21, muted,
-          std::format("/ {}", score->total), ui::titleFont);
+    const auto comboBounds = countValue.bounds(comboText);
+    comboLabel.draw(draw, 1200 + comboBounds.right + 18, 783,
+                    std::format("/ {}", score->total));
   }
 
   ui::drawGameModeSummary(draw, st, 108, 975, ui::TextAlignment::Left);

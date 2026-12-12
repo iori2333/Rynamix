@@ -99,7 +99,6 @@ void App::drawRankSelect() {
     selectUi::endPage();
     return;
   }
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, {0, 0, 0, 0});
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(27, 27));
   ImGui::BeginChild("##collection", {0, ImGui::GetContentRegionAvail().y},
                     ImGuiChildFlags_AlwaysUseWindowPadding,
@@ -159,8 +158,8 @@ void App::drawRankSelect() {
     }
     auto &draw = *ImGui::GetWindowDrawList();
     const ImVec2 end{pos.x + width, pos.y + height};
-    ui::selectionSurface(draw, pos, end, IM_COL32(146, 236, 235, 255),
-                         selectedRank_ == i, ImGui::IsItemHovered());
+    ui::selectionSurface(draw, pos, end, ui::ink::accent, selectedRank_ == i,
+                         ImGui::IsItemHovered());
     draw.PushClipRect(pos, end, true);
     if (!rank.cover.empty() && resources().exists(rank.cover)) {
       const auto texture = state_.render.loadImage(rank.cover);
@@ -168,14 +167,14 @@ void App::drawRankSelect() {
                     {pos.x + ui::unit(12), pos.y + ui::unit(13.5f)},
                     {pos.x + ui::unit(144), pos.y + ui::unit(88.5f)});
     }
-    draw.AddText(ImGui::GetFont(), ui::unit(30),
+    draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
                  {pos.x + ui::unit(162), pos.y + ui::unit(15)},
-                 IM_COL32(238, 244, 249, 255), rank.name.c_str());
+                 ui::ink::primary, rank.name.c_str());
     if (rank.level >= 0) {
       const auto level = std::format("Lv. {}", rank.level);
-      draw.AddText(ImGui::GetFont(), ui::unit(22.5f),
+      draw.AddText(ImGui::GetFont(), ui::unit(ui::type::caption),
                    {pos.x + ui::unit(162), pos.y + ui::unit(55.5f)},
-                   IM_COL32(162, 180, 195, 255), level.c_str());
+                   ui::ink::muted, level.c_str());
     }
     draw.PopClipRect();
     ImGui::PopID();
@@ -183,7 +182,6 @@ void App::drawRankSelect() {
   ImGui::PopStyleVar();
   ImGui::EndChild();
   ImGui::EndChild();
-  ImGui::PopStyleColor();
 
   ImGui::TableNextColumn();
   const auto &rank = library.ranks[selectedRank_];
@@ -228,8 +226,9 @@ void App::drawRankSelect() {
     }
     auto &draw = *ImGui::GetWindowDrawList();
     const ImVec2 end{pos.x + size.x, pos.y + size.y - ui::unit(4.5f)};
-    ui::selectionSurface(draw, pos, end, IM_COL32(146, 236, 235, 255),
-                         selectedRankStage_ == i, stage && ImGui::IsItemHovered());
+    ui::selectionSurface(draw, pos, end, ui::ink::accent,
+                         selectedRankStage_ == i,
+                         stage && ImGui::IsItemHovered());
     draw.PushClipRect(pos, end, true);
     if (stage) {
       const auto &song = library.songs[stage->first];
@@ -238,20 +237,20 @@ void App::drawRankSelect() {
       const auto difficulty = std::format(
           "{} {}", difficultyDisplayName(chart.difficulty, tr), chart.level);
       const auto difficultyBounds =
-          ui::textBounds(difficulty, 30, ui::titleFont);
+          ui::textBounds(difficulty, ui::type::body, ui::titleFont);
       const float center = (end.y - pos.y) / (2 * ui::unit(1));
       const float difficultyX = end.x - ui::unit(18 + difficultyBounds.right);
       draw.PushClipRect(pos, {difficultyX - ui::unit(18), end.y}, true);
       const auto title = std::format("{:02}   {}", i + 1, song.name);
-      const auto titleBounds = ui::textBounds(title, 27);
-      draw.AddText(ImGui::GetFont(), ui::unit(27),
+      const auto titleBounds = ui::textBounds(title, ui::type::body);
+      draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
                    {pos.x + ui::unit(18 - titleBounds.left),
                     pos.y + ui::unit(titleBounds.centeredY(center))},
-                   IM_COL32(238, 244, 249, 255), title.c_str());
+                   ui::ink::primary, title.c_str());
       draw.PopClipRect();
       const auto color = ui::difficultyColor(chart.difficulty);
       draw.AddText(
-          ui::titleFont, ui::unit(30),
+          ui::titleFont, ui::unit(ui::type::body),
           {difficultyX, pos.y + ui::unit(difficultyBounds.centeredY(center))},
           color, difficulty.c_str());
     } else {
@@ -259,8 +258,8 @@ void App::drawRankSelect() {
       const auto missing =
           std::format("{:02}   {} · {}/{}/{}", i + 1, tr(TextId::RankMissing),
                       ref.packageId, ref.songId, ref.chartId);
-      ui::buttonContent(draw, pos, size, missing.c_str(), 22.5f,
-                        ui::optionWarningAccent);
+      ui::buttonContent(draw, pos, size, missing.c_str(), ui::type::caption,
+                        ui::ink::warning);
     }
     draw.PopClipRect();
     ImGui::PopID();

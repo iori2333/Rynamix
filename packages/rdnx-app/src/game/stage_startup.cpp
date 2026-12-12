@@ -45,8 +45,7 @@ void StartupStage::draw(Renderer &renderer, bool loaded, float opacity,
   const ImVec2 size = ImGui::CalcTextSize(label);
   const auto center = ui::position(canvas::centerX, 802.5f);
   draw->AddText({center.x - size.x / 2, center.y - size.y / 2},
-                ImGui::GetColorU32(ImVec4{.15f, .20f, .24f, opacity * pulse}),
-                label);
+                ImGui::GetColorU32(ui::ink::onLight, opacity * pulse), label);
 }
 
 } // namespace dnx
