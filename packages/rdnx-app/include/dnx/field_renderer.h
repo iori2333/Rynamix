@@ -19,7 +19,7 @@ public:
               std::array<bool, 2> automaticMixers = {true, true});
   void seek(const Chart &chart, double now, const ViewerSettings &settings = {},
             std::array<bool, 2> automaticMixers = {true, true});
-  void setSliderY(NoteSide side, float worldY);
+  void setSliderY(NoteSide side, float y);
   float sliderY(NoteSide side) const {
     return sliderY_[side == NoteSide::Left ? 0 : 1];
   }
@@ -29,7 +29,7 @@ public:
                    SliderLayer layer) const;
 
 private:
-  std::array<float, 2> sliderY_{};
+  std::array<float, 2> sliderY_{canvas::centerY, canvas::centerY};
   std::array<std::array<float, 3>, 3> colors_{};
   std::array<float, 3> opacity_{};
   float midpoint_ = 0;

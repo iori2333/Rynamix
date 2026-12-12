@@ -18,9 +18,10 @@ cmake --build build
 - `tools/assets/authored/themes/default/` 存放默认主题的 `theme.json` 和 `animations/` 下的手写动画定义。
 - `tools/assets/authored/data/hud/background.json` 定义全局背景动画。
 - `tools/assets/ranks/dynamix.wave-test/`：12 个段位定义及奖励声明。
-- `tools/assets/tutorial.json`：教程文案和已校准偏移。
 
 这些路径已加入 `.gitignore`，后续再完善分发方式。
+
+[教程定义](tutorial.json) 随代码维护，包含四语标题、提示文案、起始小节及校准偏移。已有 `work/asset-staging/tutorial.json` 和 `work/asset-staging/bgm/tutorial.ogg` 时，执行 `python tools/assets/prepare.py --tutorial-only` 即可单独更新[运行时教程](../../docs/resources.md#基础教程)。
 
 准备 FFmpeg（含 libx265）、vgmstream-cli 和 Il2CppDumper。APK 目录须包含 `base.apk`、
 `split_config.arm64_v8a.apk`、`split_UnityDataAssetPack.apk`。以下命令在仓库根目录执行；Windows 的渲染器加 `.exe`：

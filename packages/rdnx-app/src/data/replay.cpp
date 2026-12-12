@@ -1,4 +1,5 @@
 #include "dnx/replay.h"
+#include "dnx/canvas.h"
 #include "dnx/pathutil.h"
 #include <algorithm>
 #include <cmath>
@@ -106,7 +107,8 @@ json writePayload(const ReplayData &replay) {
     frames.push_back({frame.bars, frame.dt, frame.interactive, frame.playing,
                       std::move(events), std::move(active)});
   }
-  return frames;
+  return {{"canvas", {canvas::width, canvas::height}},
+          {"frames", std::move(frames)}};
 }
 
 PointerInput::Id readPointerId(const json &data) {
@@ -116,7 +118,11 @@ PointerInput::Id readPointerId(const json &data) {
           data.at(2).get<PointerInput::FingerId>()};
 }
 
-void readPayload(ReplayData &result, const json &frames) {
+void readPayload(ReplayData &result, const json &payload) {
+  if (!payload.is_object() || !payload.contains("canvas") ||
+      payload.at("canvas") != json::array({canvas::width, canvas::height}))
+    throw std::runtime_error("Invalid replay canvas");
+  const auto &frames = payload.at("frames");
   if (!frames.is_array() || frames.empty() || frames.size() > maxReplayFrames) {
     throw std::runtime_error("Invalid replay data");
   }

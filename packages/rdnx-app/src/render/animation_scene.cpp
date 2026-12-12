@@ -134,7 +134,7 @@ void AnimationScene::draw(Renderer &r, double elapsed) {
   const float shade =
       std::clamp(timeline.track("shade").sample(time), 0.f, 1.f);
   if (shade > 0)
-    r.fillRect(0, 0, r.logicalW(), r.logicalH(),
+    r.fillRect(0, 0, canvas::width, canvas::height,
                {0, 0, 0, static_cast<Uint8>(255 * shade * opacity)});
   for (const auto &node : layers_) {
     auto color = node.color;
@@ -147,9 +147,9 @@ void AnimationScene::draw(Renderer &r, double elapsed) {
     const Point scale{node.scaleX.sample(time), node.scaleY.sample(time)};
     const float rotation = node.rotation.sample(time);
     if (node.geometry.empty()) {
-      r.drawWorldTexture(texture, origin,
-                         {scale.x * node.size.x, scale.y * node.size.y},
-                         node.pivot, rotation, color);
+      r.drawSprite(texture, origin,
+                   {scale.x * node.size.x, scale.y * node.size.y}, node.pivot,
+                   rotation, color);
       continue;
     }
     const auto &mesh = meshes_.at(node.geometry);
@@ -171,7 +171,7 @@ void AnimationScene::draw(Renderer &r, double elapsed) {
       const float y = std::lerp(a.y, b.y, fraction) * scale.y;
       scratch_[i] = {origin.x + x * cs - y * sn, origin.y + x * sn + y * cs};
     }
-    r.drawWorldGeometry(texture, scratch_, mesh.uv, mesh.indices, color);
+    r.drawMesh(texture, scratch_, mesh.uv, mesh.indices, color);
   }
 }
 } // namespace dnx

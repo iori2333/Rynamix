@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/canvas.h"
 #include "dnx/model.h"
 #include <array>
 #include <span>
@@ -13,25 +14,34 @@ ChordHighlights chordHighlights(const Chart &chart);
 struct Point {
   float x, y;
 };
+struct ScrollTiming {
+  float rate; // Travel lengths per chart bar.
+  bool accel = false;
+  double travelBars() const { return 1.0 / rate; }
+  // Keep approach progress unbounded so long Hold tails can extend offscreen.
+  float approach(double barsUntil) const {
+    return static_cast<float>(1.0 - barsUntil * rate);
+  }
+  float departure(double barsSince) const;
+};
+ScrollTiming scrollTiming(float scrollSpeed, float barPerMin,
+                          bool accel = false);
 struct NoteMovement {
   Point start, end, exit;
-  float enterSpeed, exitSpeed;
-  bool accel = false;
+  ScrollTiming timing;
   Point at(double noteTime, double now, double perfectWindow) const;
 };
 std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
                                              NoteId id);
-float normalizedDropSpeed(float scrollSpeed, float barPerMin);
 float noteStart(const Note &note, NoteSide side, float pianoWidth);
 float noteWidth(const Note &note, NoteSide side, float pianoWidth);
-Point projectNote(Point local, NoteSide side, bool hold);
 float mixerNoteCenter(const Note &note);
 bool pianoHitRegion(float x, float y);
 bool sideHitRegion(RegionType region, NoteSide side, float x, float y);
-float pianoTouchRectX(float worldX, float regionX, float pianoWidth);
-float sideTouchRectX(float worldY, float regionY);
+float pianoTouchRectX(float x, float pianoWidth);
+float sideTouchRectX(float y);
 float mixerTouchRectX(float sliderY);
-float clampMixerSliderY(float worldY);
+float clampMixerSliderY(float y);
 inline std::span<const Note> notesFor(const Chart &chart, NoteSide side) {
   switch (side) {
   case NoteSide::Center:

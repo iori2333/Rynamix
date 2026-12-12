@@ -43,11 +43,8 @@ Texture &Texture::operator=(Texture &&o) noexcept {
   return *this;
 }
 
-bool Renderer::init(SDL_Window *win, int w, int h,
-                    const std::string &requestedDriver) {
+bool Renderer::init(SDL_Window *win, const std::string &requestedDriver) {
   win_ = win;
-  lw_ = w;
-  lh_ = h;
   if (requestedDriver != "auto") {
     ren_ = SDL_CreateRenderer(win, requestedDriver.c_str());
   } else if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
@@ -77,7 +74,7 @@ bool Renderer::init(SDL_Window *win, int w, int h,
   }
   software_ = driverName() == "software";
   SDL_GetRenderOutputSize(ren_, &pw_, &ph_);
-  SDL_SetRenderLogicalPresentation(ren_, lw_, lh_,
+  SDL_SetRenderLogicalPresentation(ren_, canvas::width, canvas::height,
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
   SDL_SetRenderDrawBlendMode(ren_, SDL_BLENDMODE_BLEND);
   return true;
@@ -147,23 +144,22 @@ void Renderer::drawTexture(const Texture &t, float x, float y, float w, float h,
   SDL_RenderTexture(ren_, t.tex, &src, &dst);
 }
 
-void Renderer::drawWorldTexture(const Texture &texture, Point origin,
-                                Point size, Point pivot, float rotation,
-                                SDL_FColor color, SDL_FRect uv) {
+void Renderer::drawSprite(const Texture &texture, Point origin, Point size,
+                          Point pivot, float rotation, SDL_FColor color,
+                          SDL_FRect uv) {
   const float angle = rotation * std::numbers::pi_v<float> / 180.f;
   const float cosine = std::cos(angle), sine = std::sin(angle);
-  const float scale = static_cast<float>(lh_) / 1080.f;
   auto screen = [&](float x, float y) {
     x = (x - pivot.x) * size.x;
     y = (y - pivot.y) * size.y;
-    return SDL_FPoint{(origin.x + x * cosine - y * sine + 960.f) * scale,
-                      (540.f - origin.y - x * sine - y * cosine) * scale};
+    return SDL_FPoint{origin.x + x * cosine - y * sine,
+                      origin.y + x * sine + y * cosine};
   };
   const std::array<SDL_Vertex, 4> vertices{
-      {{screen(0, 1), color, {uv.x, uv.y}},
-       {screen(1, 1), color, {uv.x + uv.w, uv.y}},
-       {screen(1, 0), color, {uv.x + uv.w, uv.y + uv.h}},
-       {screen(0, 0), color, {uv.x, uv.y + uv.h}}}};
+      {{screen(0, 0), color, {uv.x, uv.y}},
+       {screen(1, 0), color, {uv.x + uv.w, uv.y}},
+       {screen(1, 1), color, {uv.x + uv.w, uv.y + uv.h}},
+       {screen(0, 1), color, {uv.x, uv.y + uv.h}}}};
   constexpr std::array indices{0, 1, 2, 0, 2, 3};
   SDL_RenderGeometry(ren_, texture.tex, vertices.data(), vertices.size(),
                      indices.data(), indices.size());
@@ -172,13 +168,12 @@ void Renderer::drawWorldTexture(const Texture &texture, Point origin,
 void Renderer::drawStripPart(const Texture &texture, NoteSide side,
                              Point origin, Point topLeft, Point bottomRight,
                              SDL_FColor color, SDL_FRect uv) {
-  const float scale = lh_ / 1080.f;
   const auto screen = [&](float x, float y) {
-    Point p = side == NoteSide::Center ? Point{origin.x + x, origin.y + y}
-                                       : Point{origin.x - y, origin.y + x};
-    if (side == NoteSide::Left)
-      p.x = -p.x;
-    return SDL_FPoint{(960.f + p.x) * scale, (540.f - p.y) * scale};
+    if (side == NoteSide::Center)
+      return SDL_FPoint{origin.x + x, origin.y + y};
+    // Side strips run from bottom to top. Mirror only the horizontal axis.
+    return SDL_FPoint{origin.x + (side == NoteSide::Left ? -y : y),
+                      origin.y - x};
   };
   const auto [x0, y0] = topLeft;
   const auto [x1, y1] = bottomRight;
@@ -203,19 +198,15 @@ void Renderer::drawStripPart(const Texture &texture, NoteSide side,
   }
 }
 
-void Renderer::drawWorldGeometry(const Texture &texture,
-                                 std::span<const Point> positions,
-                                 std::span<const Point> uv,
-                                 std::span<const int> indices,
-                                 SDL_FColor color) {
-  const float scale = static_cast<float>(lh_) / 1080.f;
+void Renderer::drawMesh(const Texture &texture,
+                        std::span<const Point> positions,
+                        std::span<const Point> uv, std::span<const int> indices,
+                        SDL_FColor color) {
   std::vector<SDL_Vertex> vertices;
   vertices.reserve(positions.size());
   for (std::size_t i = 0; i < positions.size(); ++i) {
     vertices.push_back(
-        {{(positions[i].x + 960) * scale, (540 - positions[i].y) * scale},
-         color,
-         {uv[i].x, uv[i].y}});
+        {{positions[i].x, positions[i].y}, color, {uv[i].x, uv[i].y}});
   }
   SDL_RenderGeometry(ren_, texture.tex, vertices.data(),
                      static_cast<int>(vertices.size()), indices.data(),

@@ -57,15 +57,14 @@ def line_glow(core_height, opacity, height):
 def write_progress(output):
     # Both heads pivot at the progress point. The solid lead-in preserves the
     # original asymmetric fade without an asset-specific offset in the HUD.
-    horizontal = ((-15, (1,)), (-8, (1,)), (-4, (235 / 255,)), (0, (158 / 255,)),
-                  (6, (65 / 255,)), (12, (14 / 255,)), (15, (0,)))
-    fade = [sample(horizontal, x + .5)[0] for x in range(-15, 15)]
+    horizontal = ((-22.5, (1,)), (-12, (1,)), (-6, (235 / 255,)), (0, (158 / 255,)),
+                  (9, (65 / 255,)), (18, (14 / 255,)), (22.5, (0,)))
+    fade = [sample(horizontal, x)[0] for x in range(-22, 23)]
     core = (229 / 255, 249 / 255, 1, 1)
-    vertical = ((3, core), (3.68, color(.43)), (10, color(.43 * .2)), (14, color(0)))
-    halo = [sample(vertical, y + .5) for y in range(3, 14)]
-    # Overlap one row while keeping the top of the fading head transparent.
-    glow = [(0, 0, 0, 0)] * 2 + [halo[0]] + halo
-    for layer, rows in (("core", [core] * 3), ("glow", glow)):
+    vertical = ((4.5, core), (5.52, color(.43)), (15, color(.43 * .2)), (21, color(0)))
+    halo = [sample(vertical, y + .5) for y in range(5, 21)]
+    glow = [(0, 0, 0, 0)] * 4 + [halo[0]] + halo
+    for layer, rows in (("core", [core] * 5), ("glow", glow)):
         directory = output / "layout/progress" / layer
         directory.mkdir(parents=True, exist_ok=True)
         for part, weights in (("body", [1]), ("head", fade)):

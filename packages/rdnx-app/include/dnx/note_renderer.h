@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/animation.h"
 #include "dnx/gameplay_theme.h"
 #include "dnx/judgment.h"
 #include "dnx/layout.h"
@@ -16,12 +17,12 @@ public:
   void prepareMeasureGuides(const Chart &chart);
   void drawMeasureGuides(Renderer &renderer, const Layout &layout,
                          LineEdges edges, const Chart &chart, double now,
-                         float dropSpeed, bool accel, double lastNote) const;
+                         ScrollTiming timing, double lastNote) const;
   void draw(Renderer &renderer, std::span<const Note> notes, NoteSide side,
             const Layout &layout, double now, float perfectWindow,
-            float dropSpeed, float barPerMin,
+            ScrollTiming timing, float barPerMin,
             std::span<const NoteJudgment> judgments, NoteLayer layer,
-            double playbackRate, bool accel, bool chainCenterPattern,
+            double playbackRate, bool chainCenterPattern,
             std::span<const std::uint8_t> highlights) const;
 
 private:
@@ -32,6 +33,8 @@ private:
   std::array<Texture, 2> holdRails_, holdChordRails_;
   Texture chainEmblem_, holdPattern_, holdChordFill_;
   NoteStyle style_;
+  AnimationClip piano_, sideTap_, sideChain_, sideHold_, exit_, holding_,
+      holdMiss_;
   std::vector<double> measureGuideTimes_;
 };
 } // namespace dnx

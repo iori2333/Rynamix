@@ -62,14 +62,14 @@ void Interface::useFonts(const GameplayTheme &theme) {
   ImFontConfig config;
   config.FontDataOwnedByAtlas = false;
   io.FontDefault = io.Fonts->AddFontFromMemoryTTF(
-      fontData_[0].data(), static_cast<int>(fontData_[0].size()), 20, &config);
+      fontData_[0].data(), static_cast<int>(fontData_[0].size()), 30, &config);
   ui::titleFont = io.Fonts->AddFontFromMemoryTTF(
-      fontData_[1].data(), static_cast<int>(fontData_[1].size()), 20, &config);
+      fontData_[1].data(), static_cast<int>(fontData_[1].size()), 30, &config);
   ImFontConfig fallback;
   fallback.MergeMode = true;
   fallback.FontDataOwnedByAtlas = false;
   io.Fonts->AddFontFromMemoryTTF(fontData_[0].data(),
-                                 static_cast<int>(fontData_[0].size()), 20,
+                                 static_cast<int>(fontData_[0].size()), 30,
                                  &fallback);
   fontPaths_ = paths;
   fontTheme_ = theme.id;
@@ -86,16 +86,16 @@ void Interface::init(Renderer &renderer, const GameplayTheme &theme) {
   auto &style = ImGui::GetStyle();
   style.WindowRounding = 0;
   style.ChildRounding = 0;
-  style.FrameRounding = 2;
+  style.FrameRounding = 3;
   style.GrabRounding = 0;
   style.WindowBorderSize = 0;
   style.ChildBorderSize = 0;
   style.WindowPadding = {0, 0};
-  style.FramePadding = {16, 12};
-  style.ItemSpacing = {16, 14};
-  style.TouchExtraPadding = {3, 3};
-  style.ScrollbarSize = 8;
-  style.GrabMinSize = 24;
+  style.FramePadding = {24, 18};
+  style.ItemSpacing = {24, 21};
+  style.TouchExtraPadding = {4.5f, 4.5f};
+  style.ScrollbarSize = 12;
+  style.GrabMinSize = 36;
   style.Colors[ImGuiCol_ScrollbarBg] = {0, 0, 0, 0};
   style.Colors[ImGuiCol_ScrollbarGrab] = {.68f, .79f, .85f, .45f};
   style.Colors[ImGuiCol_ScrollbarGrabHovered] = {.75f, .87f, .92f, .7f};
@@ -149,8 +149,9 @@ void Interface::beginFrame() {
   const float dpi = SDL_GetWindowDisplayScale(window_) / density;
   int width = 0, height = 0;
   SDL_GetWindowSize(window_, &width, &height);
-  const float scale = std::min(width / 1280.f, height / 720.f);
-  ui::canvasSize = {1280.f * scale, 720.f * scale};
+  const float scale =
+      std::min(float(width) / canvas::width, float(height) / canvas::height);
+  ui::canvasSize = {canvas::width * scale, canvas::height * scale};
   ui::canvasOrigin = {(width - ui::canvasSize.x) / 2,
                       (height - ui::canvasSize.y) / 2};
   const float layoutScale = scale / dpi;
@@ -178,12 +179,12 @@ void Interface::drawNavigation(App &app) {
   const bool decorations = stage == Stage::Decorations;
   const bool library = stage == Stage::SongSelect;
   const bool ranks = stage == Stage::RankSelect;
-  const float target = ui::target(72);
-  const float gap = library ? ui::unit(8) : 0;
+  const float target = ui::target(108);
+  const float gap = library ? ui::unit(12) : 0;
   const float width = library ? 3 * target + 2 * gap : target;
   const float scale = ui::unit(1);
-  navigationBounds_ = {1256 - width / scale, 8, width / scale, target / scale};
-  const auto edge = ui::position(1256, 8);
+  navigationBounds_ = {1884 - width / scale, 12, width / scale, target / scale};
+  const auto edge = ui::position(1884, 12);
   ImGui::SetNextWindowPos({edge.x - width, edge.y});
   ImGui::SetNextWindowScroll({0, 0});
   ImGui::SetNextWindowSize({width, target});
@@ -235,8 +236,8 @@ void Interface::endFrame(Renderer &renderer) {
                                    SDL_LOGICAL_PRESENTATION_DISABLED);
   ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),
                                         renderer.handle());
-  SDL_SetRenderLogicalPresentation(renderer.handle(), renderer.logicalW(),
-                                   renderer.logicalH(),
+  SDL_SetRenderLogicalPresentation(renderer.handle(), canvas::width,
+                                   canvas::height,
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 } // namespace dnx

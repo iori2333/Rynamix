@@ -17,8 +17,9 @@ namespace {
 int samplePixel(const dnx::ImageSurface &image, float x, float y) {
   Uint8 r, g, b, a;
   expect(image != nullptr, "read rendered frame");
-  expect(SDL_ReadSurfacePixel(image.get(), int((960 + x) * image->w / 1920),
-                              int((540 - y) * image->h / 1080), &r, &g, &b, &a),
+  expect(SDL_ReadSurfacePixel(
+             image.get(), int(x * image->w / dnx::canvas::width),
+             int(y * image->h / dnx::canvas::height), &r, &g, &b, &a),
          "sample gameplay pixel");
   return (r << 16) | (g << 8) | b;
 }
@@ -26,6 +27,15 @@ int samplePixel(const dnx::ImageSurface &image, float x, float y) {
 void checkField(dnx::AppState &state) {
   using namespace dnx;
   const auto &layout = state.layout;
+  const auto timing = scrollTiming(1, 30);
+  const auto bottom = layout.movement(NoteSide::Center, timing);
+  const auto left = layout.movement(NoteSide::Left, timing);
+  const auto right = layout.movement(NoteSide::Right, timing);
+  expect(bottom.start.y == -10 && bottom.end.y == 940 &&
+             bottom.exit.y == 1090 && left.start.x == 960 &&
+             left.end.x == 110 && left.exit.x == -20 && right.start.x == 960 &&
+             right.end.x == 1810 && right.exit.x == 1940,
+         "all three paths use absolute top-left canvas coordinates");
   const auto &theme = state.themes.selected("effects");
   const auto &builtin = state.themes.selected("default");
   const auto slider = [&](const GameplayTheme &source) {
@@ -40,7 +50,7 @@ void checkField(dnx::AppState &state) {
   const float x = layout.sideLine.center.x;
   const float floorY = layout.pianoLine.center.y;
   field.load(state.render, state.themes.selected("invalid"), layout);
-  expect(field.lineEdges().pianoTop == floorY + 3.5f &&
+  expect(field.lineEdges().pianoTop == floorY - 3.5f &&
              field.lineEdges().sideInnerX == x - 2.5f,
          "a malformed glow also restores the default core");
   Chart chart;
@@ -49,45 +59,45 @@ void checkField(dnx::AppState &state) {
   field.draw(state.render, layout, chart, 0, Judgment::Miss);
   ImageSurface image(SDL_RenderReadPixels(state.render.handle(), nullptr));
   for (int offset = -7; offset <= 7; ++offset) {
-    expect(samplePixel(image, 0, floorY + offset) &&
-               samplePixel(image, x + offset, 0) &&
-               samplePixel(image, -x + offset, 0),
+    expect(samplePixel(image, 960, floorY + offset) &&
+               samplePixel(image, x + offset, 540) &&
+               samplePixel(image, canvas::mirrorX(x) + offset, 540),
            "no exposed background between the default line cores and glows");
   }
 
   // Scan across both joins between the piano caps and its middle.
-  for (float xPos = -956; xPos <= 956; xPos += .5f)
+  for (float xPos = 4; xPos <= 1916; xPos += .5f)
     expect(samplePixel(image, xPos, floorY) != 0, "continuous piano strip");
 
   field.load(state.render, theme, layout);
   const auto edges = field.lineEdges();
-  expect(edges.sideInnerX == x - 8 && edges.pianoTop == floorY + 12,
+  expect(edges.sideInnerX == x - 8 && edges.pianoTop == floorY - 12,
          "only the core strip determines judgment line edges");
   state.render.beginFrame(Color::rgb(0, 0, 0));
   field.draw(state.render, layout, chart, 0, Judgment::Miss);
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  const int blended = samplePixel(image, 0, floorY);
+  const int blended = samplePixel(image, 960, floorY);
   expect(std::abs((blended >> 16) - 128) <= 2 &&
              std::abs(((blended >> 8) & 255) - 64) <= 2 && !(blended & 255),
          "50% red over 50% green keeps straight alpha after composition");
-  expect(samplePixel(image, -948, floorY) == 0xff00ff &&
-             samplePixel(image, -928, floorY) == blended &&
-             samplePixel(image, 928, floorY) == 0x00ffff &&
-             samplePixel(image, 900, floorY) == blended,
+  expect(samplePixel(image, 12, floorY) == 0xff00ff &&
+             samplePixel(image, 32, floorY) == blended &&
+             samplePixel(image, 1888, floorY) == 0x00ffff &&
+             samplePixel(image, 1860, floorY) == blended,
          "precomposed strip preserves asymmetric end caps");
 
   state.render.beginFrame(Color::rgb(0, 0, 0));
   field.drawSliders(state.render, layout, chart, SliderLayer::Frame);
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  expect(samplePixel(image, x - 22, 0) == 0xff0000 &&
-             samplePixel(image, -x + 22, 0) == 0xff0000 &&
-             samplePixel(image, x + 22, 0) == 0xff &&
-             samplePixel(image, -x - 22, 0) == 0xff,
+  expect(samplePixel(image, x - 22, 540) == 0xff0000 &&
+             samplePixel(image, canvas::mirrorX(x) + 22, 540) == 0xff0000 &&
+             samplePixel(image, x + 22, 540) == 0xff &&
+             samplePixel(image, canvas::mirrorX(x) - 22, 540) == 0xff,
          "slider frame uses its full canvas and mirrors on the left");
   field.drawSliders(state.render, layout, chart, SliderLayer::Body);
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  expect(samplePixel(image, x - 35, 0) == 0xff00 &&
-             samplePixel(image, -x, 0) == 0xff00,
+  expect(samplePixel(image, x - 35, 540) == 0xff00 &&
+             samplePixel(image, canvas::mirrorX(x), 540) == 0xff00,
          "slider body can cover the frame beyond the old crop");
 
   const auto drawField = [&] {
@@ -96,14 +106,14 @@ void checkField(dnx::AppState &state) {
     image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
   };
   drawField();
-  for (const float wall : {-x, x}) {
-    expect(samplePixel(image, wall, 0) == 0xff &&
-               samplePixel(image, wall + 16, 0) == 0xffff00,
+  for (const float wall : {canvas::mirrorX(x), x}) {
+    expect(samplePixel(image, wall, 540) == 0xff &&
+               samplePixel(image, wall + 16, 540) == 0xffff00,
            "the side core sits above its glow");
-    expect(samplePixel(image, wall, edges.pianoTop - 6) ==
-                   samplePixel(image, 0, edges.pianoTop - 6) &&
-               (samplePixel(image, wall, edges.pianoTop + 6) & 0xff00) != 0 &&
-               (samplePixel(image, wall, edges.pianoTop + 6) & 0xff) != 0,
+    expect(samplePixel(image, wall, edges.pianoTop + 6) ==
+                   samplePixel(image, 960, edges.pianoTop + 6) &&
+               (samplePixel(image, wall, edges.pianoTop - 6) & 0xff00) != 0 &&
+               (samplePixel(image, wall, edges.pianoTop - 6) & 0xff) != 0,
            "the piano glow covers the ends of both side lines");
   }
   chart.barPerMin = 30;
@@ -114,22 +124,23 @@ void checkField(dnx::AppState &state) {
   const auto blue = [&](float px, float py) {
     return samplePixel(image, px, py) & 255;
   };
-  expect(blue(x + 60, edges.pianoTop + 6) < blue(-x - 60, edges.pianoTop + 6) &&
-             blue(x + 60, edges.pianoTop - 6) ==
-                 blue(-x - 60, edges.pianoTop - 6),
+  expect(blue(x + 60, edges.pianoTop - 6) <
+                 blue(canvas::mirrorX(x) - 60, edges.pianoTop - 6) &&
+             blue(x + 60, edges.pianoTop + 6) ==
+                 blue(canvas::mirrorX(x) - 60, edges.pianoTop + 6),
          "the side shade extends into the glow but stops above the core");
 
   NoteRenderer notes;
   chart.notes.push_back({NoteId{1}, NoteType::Bar, .25f, 0, 0});
   notes.prepareMeasureGuides(chart);
   state.render.beginFrame(Color::rgb(0, 0, 0));
-  notes.drawMeasureGuides(state.render, layout, edges, chart, 0, 1, false, 1);
+  notes.drawMeasureGuides(state.render, layout, edges, chart, 0, {2}, 1);
   image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
-  const float y = layout.pianoMovement().at(.25, 0, 0).y;
+  const float y = layout.movement(NoteSide::Center, {2}).at(.25, 0, 0).y;
   expect(samplePixel(image, edges.sideInnerX - 8, y) &&
              !samplePixel(image, edges.sideInnerX + 8, y) &&
-             samplePixel(image, x / 2, edges.pianoTop + 8) &&
-             !samplePixel(image, x / 2, edges.pianoTop - 8),
+             samplePixel(image, (x + 960) / 2, edges.pianoTop - 8) &&
+             !samplePixel(image, (x + 960) / 2, edges.pianoTop + 8),
          "measure guides stop at both themed line edges");
 }
 
@@ -146,34 +157,39 @@ void checkProgress(dnx::AppState &state) {
     ImGui::NewFrame();
     hud.draw(state, Score{}, Health{}, 0, false);
     ImGui::Render();
+    SDL_SetRenderLogicalPresentation(state.render.handle(), 0, 0,
+                                     SDL_LOGICAL_PRESENTATION_DISABLED);
     ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(),
                                           state.render.handle());
+    SDL_SetRenderLogicalPresentation(state.render.handle(), canvas::width,
+                                     canvas::height,
+                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
     return ImageSurface(SDL_RenderReadPixels(state.render.handle(), nullptr));
   };
   hud.load(state.render, state.themes.selected("effects"));
   const auto middle = draw(.5);
-  for (int x = -80; x < -34; ++x)
-    expect(samplePixel(middle, x, 532) == 0xff0000,
+  for (int x = 880; x < 926; ++x)
+    expect(samplePixel(middle, x, 8) == 0xff0000,
            "core body continues inside the wider glow head");
-  expect(samplePixel(middle, -120, 532) == 0xff0000 &&
-             samplePixel(middle, -120, 508) == 0xff,
+  expect(samplePixel(middle, 840, 8) == 0xff0000 &&
+             samplePixel(middle, 840, 32) == 0xff,
          "progress core covers only the top of its glow");
-  expect(samplePixel(middle, -48, 532) == 0xff0000 &&
-             samplePixel(middle, -48, 508) == 0xffff00 &&
-             samplePixel(middle, 18, 532) == 0xff00 &&
-             samplePixel(middle, 48, 508) == 0xffff00,
+  expect(samplePixel(middle, 912, 8) == 0xff0000 &&
+             samplePixel(middle, 912, 32) == 0xffff00 &&
+             samplePixel(middle, 978, 8) == 0xff00 &&
+             samplePixel(middle, 1008, 32) == 0xffff00,
          "progress heads of different widths center on the same time");
-  expect(samplePixel(draw(0), -950, 532) == 0xff00 &&
-             samplePixel(draw(1), 950, 532) == 0xff00,
+  expect(samplePixel(draw(0), 10, 8) == 0xff00 &&
+             samplePixel(draw(1), 1910, 8) == 0xff00,
          "progress heads stay visible at both ends");
   hud.load(state.render, state.themes.selected("invalid"));
   const auto fallback = draw(.5);
   hud.load(state.render, state.themes.selected("default"));
   const auto original = draw(.5);
-  for (int y = 539; y >= 528; --y)
-    expect(samplePixel(original, -120, y) != 0,
+  for (int y = 1; y <= 12; ++y)
+    expect(samplePixel(original, 840, y) != 0,
            "the default progress glow meets the core");
-  expect(samplePixel(fallback, -120, 538) == samplePixel(original, -120, 538),
+  expect(samplePixel(fallback, 840, 2) == samplePixel(original, 840, 2),
          "mismatched glow heights revert both progress layers");
   state.nowBars = saved;
 }
@@ -192,7 +208,10 @@ void checkHudColors(dnx::AppState &state) {
   state.chart.songName = std::string(90, 'W') + " 長い曲名";
   GameplayHud hud;
   const auto draw = [&](const char *id, bool tutorial) {
-    state.tutorial = tutorial;
+    if (tutorial)
+      state.tutorial.emplace(nlohmann::json::parse(R"([{"bar":0,"text":{"en":"Demo"}}])"), Language::English);
+    else
+      state.tutorial.reset();
     hud.load(state.render, state.themes.selected(id));
     hud.reset();
     hud.update(true, .11);
@@ -254,21 +273,22 @@ void checkFlashes(dnx::AppState &state) {
     const int color = 0xff0000 >> (8 * i);
     const float offset = 40.f * (i + 1) + 10;
     const auto piano = draw(NoteSide::Center, result);
-    expect(samplePixel(piano, 34, y + offset) == color &&
-               samplePixel(piano, 46, y + offset) == 0,
+    expect(samplePixel(piano, 994, y - offset) == color &&
+               samplePixel(piano, 1006, y - offset) == 0,
            "flash uses judgment placement and note width");
-    expect(samplePixel(draw(NoteSide::Right, result), x - offset, 0) == color &&
-               samplePixel(draw(NoteSide::Left, result), -x + offset, 0) ==
-                   color,
+    expect(samplePixel(draw(NoteSide::Right, result), x - offset, 540) ==
+                   color &&
+               samplePixel(draw(NoteSide::Left, result),
+                           canvas::mirrorX(x) + offset, 540) == color,
            "pad flash uses mirrored offsets");
   }
   for (auto side : {NoteSide::Left, NoteSide::Right}) {
     const auto mixer = draw(side, Judgment::Perfect, RegionType::Mixer);
-    const float wall = side == NoteSide::Left ? -x : x;
-    expect(samplePixel(mixer, wall, 30) == 0xffffff &&
-               !samplePixel(mixer, wall, -30) &&
+    const float wall = side == NoteSide::Left ? canvas::mirrorX(x) : x;
+    expect(samplePixel(mixer, wall, 510) == 0xffffff &&
+               !samplePixel(mixer, wall, 570) &&
                !samplePixel(draw(side, Judgment::Miss, RegionType::Mixer), wall,
-                            30),
+                            510),
            "Mixer flash uses its own pivot and skips misses");
   }
 }
@@ -280,21 +300,21 @@ void checkGradeStyles(dnx::AppState &state) {
   const auto draw = [&](Grade grade, float size) {
     badge.load(renderer, state.themes.selected("effects"), grade);
     renderer.beginFrame(Color::rgb(0, 0, 0));
-    badge.draw(renderer, {renderer.logicalW() / 2.f, renderer.logicalH() / 2.f},
-               size, 0);
+    badge.draw(renderer, {canvas::width / 2.f, canvas::height / 2.f}, size, 0);
     return ImageSurface(SDL_RenderReadPixels(renderer.handle(), nullptr));
   };
   const auto a = draw(Grade::A, 120);
-  const int warm = samplePixel(a, 20, 60) & 255;
+  const int warm = samplePixel(a, 980, 480) & 255;
   expect(warm > 0 && badge.textColor().r == 15 &&
-             (samplePixel(a, 34, 60) & 255) == warm && !samplePixel(a, 44, 60),
+             (samplePixel(a, 994, 480) & 255) == warm &&
+             !samplePixel(a, 1004, 480),
          "badge glow has independent placement, scale and tint");
   const auto b = draw(Grade::B, 60);
-  const int cold = samplePixel(b, 10, 30) & 255;
+  const int cold = samplePixel(b, 970, 510) & 255;
   expect(cold > 0 && warm == cold * 4 && badge.textColor().r == 255 &&
-             !samplePixel(b, 20, 60),
+             !samplePixel(b, 980, 480),
          "grade overrides prewarm and text color, inherits scaled offset");
-  expect((samplePixel(draw(Grade::C, 120), 20, 60) & 255) == cold,
+  expect((samplePixel(draw(Grade::C, 120), 980, 480) & 255) == cold,
          "grade alpha blend replaces overlapping particles");
 }
 
@@ -329,36 +349,36 @@ void checkParticles(dnx::AppState &state) {
     return samplePixel(image, px, py) & 255;
   };
   draw(NoteSide::Right, .1, ParticleDetail::More, RegionType::Mixer);
-  const int one = brightness(x, 0);
+  const int one = brightness(x, 540);
   expect(one > 0 && one < 20, "a fixed Mixer burst ignores width");
   draw(NoteSide::Center, .1);
-  expect(brightness(40, y) == 6 * one && brightness(20, y) == 0,
+  expect(brightness(1000, y) == 6 * one && brightness(980, y) == 0,
          "burst position uses its own reference width, count uses chart width");
   draw(NoteSide::Left, .1);
-  expect(brightness(-x, -144) == 4 * one,
+  expect(brightness(canvas::mirrorX(x), 684) == 4 * one,
          "pad overrides burst and inherits width scaling");
   draw(NoteSide::Center, .1, ParticleDetail::Less);
-  expect(brightness(40, y) == 2 * one,
+  expect(brightness(1000, y) == 2 * one,
          "reduced detail samples every third particle");
   draw(NoteSide::Center, .1, ParticleDetail::Off);
-  expect(brightness(40, y) == 0, "particle detail off");
+  expect(brightness(1000, y) == 0, "particle detail off");
   judgments[0].result = Judgment::Good;
   notes[0].type = NoteType::Hold;
   draw(NoteSide::Center, .125);
-  expect(brightness(40, y) == 0 && brightness(90, y) == one,
+  expect(brightness(1000, y) == 0 && brightness(1050, y) == one,
          "zero Good burst and Hold position scaled before the fixed offset");
   draw(NoteSide::Right, .5);
-  expect(brightness(x + 40, 0) == one && brightness(x, 40) == 0,
+  expect(brightness(x + 40, 540) == one && brightness(x, 500) == 0,
          "pad emission and local velocity keep the supplied rotation");
   judgments[1] = {Judgment::Miss, .5};
   draw(NoteSide::Center, .7);
-  expect(brightness(136, y) > 0, "Hold continues after interruption");
+  expect(brightness(1096, y) > 0, "Hold continues after interruption");
   draw(NoteSide::Center, .8);
-  expect(brightness(144, y) == 0,
+  expect(brightness(1104, y) == 0,
          "Hold ends at its configured release duration");
   judgments[1] = {Judgment::Perfect, .5};
   draw(NoteSide::Center, .6);
-  expect(brightness(128, y) == 0,
+  expect(brightness(1088, y) == 0,
          "a successful tail stops Hold emission immediately");
 }
 
@@ -366,11 +386,10 @@ void checkNoteSizing(dnx::AppState &state) {
   using namespace dnx;
   const auto &theme = state.themes.selected("folder");
   const auto &invalid = state.themes.selected("invalid").notes;
-  expect(invalid.tailPivot == .7f && invalid.patternLength == 180 &&
-             invalid.holdingTint[1] == 1.6f,
+  expect(invalid.tailPivot == .3f && invalid.patternLength == 180,
          "invalid visual parameters fall back individually");
   expect(theme.notes.chordLength == 65 && theme.notes.patternLength == 120 &&
-             theme.notes.tailPivot == .25f,
+             theme.notes.tailPivot == .75f,
          "Hold style values are not paths");
 
   NoteRenderer renderer;
@@ -380,31 +399,34 @@ void checkNoteSizing(dnx::AppState &state) {
   NoteSide side = NoteSide::Center;
   const auto draw = [&](NoteType type, float width, bool highlight = false,
                         bool emblem = true, bool held = false,
-                        float end = .125f, double breakAge = 0) {
+                        float end = .125f, double breakAge = 0,
+                        double holdAge = 0, float time = 0) {
     const float start = 2.5f - width / 2;
-    const std::array notes{Note{NoteId{1}, type, 0, start, width, NoteId{2}},
+    const std::array notes{Note{NoteId{1}, type, time, start, width, NoteId{2}},
                            Note{NoteId{2}, NoteType::Sub, end, start, width}};
     std::array<NoteJudgment, 2> judgments{};
     if (held)
-      judgments[0].result = Judgment::Perfect;
+      judgments[0] = {Judgment::Perfect, -holdAge / 2};
     if (breakAge > 0)
       judgments[1] = {Judgment::Miss, -breakAge / 2};
     const std::array<std::uint8_t, 2> highlights{
         static_cast<std::uint8_t>(highlight), 0};
     state.render.beginFrame(Color::rgb(0, 0, 0));
-    renderer.draw(state.render, notes, side, state.layout, 0, .04f, 1, 30,
+    renderer.draw(state.render, notes, side, state.layout, 0, .04f, {2}, 30,
                   judgments,
                   type == NoteType::Hold ? NoteLayer::Hold : NoteLayer::Regular,
-                  1, false, emblem, highlights);
+                  1, emblem, highlights);
     image.reset(SDL_RenderReadPixels(state.render.handle(), nullptr));
     expect(image != nullptr, "read note render");
   };
   const auto sample = [&](float across, float along = 0) {
     const bool center = side == NoteSide::Center;
-    const float x = center ? across
-                           : (state.layout.sideLine.center.x - along) *
-                                 (side == NoteSide::Left ? -1 : 1);
-    const float y = center ? state.layout.pianoLine.center.y + along : across;
+    const float right = state.layout.sideLine.center.x - along;
+    const float x = center                   ? canvas::centerX + across
+                    : side == NoteSide::Left ? canvas::mirrorX(right)
+                                             : right;
+    const float y = center ? state.layout.pianoLine.center.y - along
+                           : canvas::centerY - across;
     return samplePixel(image, x, y);
   };
   constexpr int red = 0xff0000, green = 0x00ff00, blue = 0x0000ff;
@@ -430,12 +452,35 @@ void checkNoteSizing(dnx::AppState &state) {
   draw(NoteType::Hold, 1, false, true, true);
   expect((sample(0, 80) >> 8) > 70 && (sample(0, 80) >> 8) < 120,
          "holding tint applies on top of pattern opacity");
-  draw(NoteType::Hold, 1, false, true, true, .125f, .25);
-  expect((sample(0, 80) >> 8) > 30 && (sample(0, 80) >> 8) < 65,
-         "a broken Hold fades with the configured opacity");
+  draw(NoteType::Hold, 1, false, true, true, .125f, 0, 1.5);
+  near(sample(0, 80) >> 8, 143, 3, "held pattern loops in seconds");
+  expect(sample(-140, 80) == red && sample(0) == green,
+         "held tint is confined to the pattern");
+  draw(NoteType::Hold, 1, false, true, true, .125f, .25, 1.25);
+  near(sample(0, 80) >> 8, 48, 3,
+       "a broken Hold freezes its pattern before fading the whole strip");
   draw(NoteType::Hold, 1, true, true, false, .001f);
   expect(sample(0, 44) == green && sample(0, 59) == 0,
          "short Holds use the actual head and tail extents");
+  draw(NoteType::Hold, 1, false, true, true, .125f, .5, 1.5);
+  expect(sample(0, 80) == 0,
+         "looping Hold miss falls back to the default half second");
+  for (auto lane : {NoteSide::Left, NoteSide::Right}) {
+    side = lane;
+    const auto path = state.layout.movement(side, {2});
+    const auto greenAt = [&](NoteType type, float time) {
+      draw(type, 1, false, false, false, .5f, 0, 0, time);
+      const float offset = path.end.x - path.at(time, 0, .04).x;
+      // The leading half of a Hold head has no tiled pattern behind it.
+      return sample(0, (side == NoteSide::Left ? -offset : offset) - 8) >> 8;
+    };
+    near(greenAt(NoteType::Tap, .375f), 153, 3,
+         "reject scale, use default Tap curve");
+    near(greenAt(NoteType::Chain, .375f), 128, 3, "Chain inherits square root");
+    near(greenAt(NoteType::Hold, .375f), 153, 3,
+         "reject invalid gain, use default Hold curve");
+    near(greenAt(NoteType::Tap, -.125f), 191, 3, "exit cannot loop");
+  }
   // A fractional presentation scale exposes seams hidden at the logical size.
   auto *device = state.render.handle();
   Texture target;
@@ -444,15 +489,15 @@ void checkNoteSizing(dnx::AppState &state) {
   auto *previous = SDL_GetRenderTarget(device);
   expect(target.valid() && SDL_SetRenderTarget(device, target.tex) &&
              SDL_SetRenderLogicalPresentation(
-                 device, state.render.logicalW(), state.render.logicalH(),
+                 device, canvas::width, canvas::height,
                  SDL_LOGICAL_PRESENTATION_LETTERBOX),
          "prepare fractional-scale note target");
   for (auto lane : noteSides) {
     side = lane;
     const bool center = side == NoteSide::Center;
-    const float distance = (center ? state.layout.pianoMovement().start.y -
-                                         state.layout.pianoLine.center.y
-                                   : state.layout.sideLine.center.x) /
+    const auto path = state.layout.movement(side, {2});
+    const float distance = (center ? path.end.y - path.start.y
+                                   : std::abs(path.end.x - path.start.x)) /
                            2;
     for (const float width : {.38f, 1.033f}) {
       const float half = width * (center ? 150 : 72);
@@ -474,6 +519,25 @@ void checkNoteSizing(dnx::AppState &state) {
     }
   }
   expect(SDL_SetRenderTarget(device, previous), "restore gameplay target");
+
+  side = NoteSide::Center;
+  const auto loadMiss = [&](const char *file) {
+    auto custom = theme;
+    custom.overrides.at("animations.notes.holdMiss") =
+        ResourceId("themes/folder") / file;
+    renderer = {};
+    renderer.load(state.render, custom);
+  };
+  const auto missGreen = [&](double age) {
+    draw(NoteType::Hold, 1, false, true, true, .125f, age, age + .5);
+    return sample(0, -8) >> 8;
+  };
+  loadMiss("short.json");
+  expect(missGreen(.2) == 255 && missGreen(.25) == 0,
+         "a short Hold miss ends at the declared duration");
+  loadMiss("long.json");
+  near(missGreen(.75), 159, 3, "a long Hold miss keeps its original timeline");
+  expect(missGreen(1) == 0, "the system cuts off Hold miss at one second");
 
   // Make every fixed part larger than the available note width.
   renderer = {};
@@ -649,8 +713,14 @@ int testMain(int, char **) {
     GameplayEnding ending;
     ending.load(state.render, state.theme());
     ending.begin(EndingKind::Failed);
+    near(ending.failureDuration(), .5, 1e-6,
+         "song fade follows the themed failure clip");
     expect(!ending.update(.25, false) && ending.update(.25, false),
            "failure ends on its own animation boundary");
+    ending.begin(EndingKind::Failed);
+    expect(!ending.update(.125, false) && !ending.update(.125, true) &&
+               ending.update(.25, true),
+           "an early song ending does not cut the failure animation short");
     ending.begin(EndingKind::FullCombo);
     expect(!ending.update(.75) && !ending.update(.25, false) &&
                ending.update(0),
@@ -667,6 +737,12 @@ int testMain(int, char **) {
     const auto inheritedAP = renderEnding(EndingKind::AllPerfect, 1.2);
     const auto customEnding = renderEnding(EndingKind::FullCombo, .5);
     ending.load(state.render, builtin);
+    const auto defaultFade = ending.failureDuration();
+    near(defaultFade,
+         readAnimationJson(builtin.file("animations.ending.failed"))
+             .at("duration")
+             .get<double>(),
+         1e-6, "the built-in fade follows the failure timeline");
     const auto ap = renderEnding(EndingKind::AllPerfect, 1.2);
     expect(ap == inheritedAP, "FC and failure overrides leave AP unchanged");
     const auto fc = renderEnding(EndingKind::FullCombo, 1.2);
@@ -682,7 +758,8 @@ int testMain(int, char **) {
     ending.load(state.render, state.themes.selected("corrupt"));
     expect(renderEnding(EndingKind::FullCombo, 1.2) == fc,
            "truncated vertex data falls back to the built-in geometry");
-    expect(renderEnding(EndingKind::Failed, .9) == failed,
+    expect(ending.failureDuration() == defaultFade &&
+               renderEnding(EndingKind::Failed, .9) == failed,
            "a broken texture falls back with the whole animation including "
            "timing");
     expect(renderEnding(EndingKind::Cleared, 0) == clear &&

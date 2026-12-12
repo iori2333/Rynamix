@@ -39,8 +39,8 @@ notes = {"tap": {"normal": strip, "chord": {**strip, "right": "art/clear.png"}},
          "chain": {"normal": strip, "emblem": "art/emblem.png"},
          "hold": {"head": strip, "headChord": strip, "tail": strip, "rails": rails,
                   "railsChord": rails, "pattern": strip["body"], "chordFill": strip["body"],
-                  "tailPivot": .25, "patternLength": 120, "patternOpacity": .75,
-                  "chordLength": 65, "holdingTint": [1, .5, 1]}}
+                  "tailPivot": .75, "patternLength": 120, "patternOpacity": .75,
+                  "chordLength": 65}}
 
 
 def manifest(key, version=1, **sections):
@@ -58,7 +58,16 @@ def folder(key, files):
 folder("default", tap)  # Must never shadow the built-in theme.
 sprite = {"images": ["art/west.png", "art/east.png"], "duration": 1, "loop": True,
           "tracks": {"frame": {"interpolation": "step", "keys": [[0, 0], [0.25, 1]]}}}
-folder("folder", {**tap, "sprite.json": json.dumps({"actions": {"idle": sprite}}).encode()})
+folder("folder", {**tap, "sprite.json": json.dumps({"actions": {"idle": sprite}}).encode(),
+    "theme.json": manifest("folder", notes=notes, animations={"notes": {
+        "holding": "pulse.json", "approach": {"sideTap": "geometry.json", "sideHold": "range.json"},
+        "exit": "loop.json", "holdMiss": "loop.json"}}),
+    "pulse.json": b'{"duration":1,"loop":true,"tracks":{"color.g":{"keys":[[0,0.5],[1,1]]}}}',
+    "geometry.json": b'{"duration":1,"tracks":{"opacity":0,"scaleX":2}}',
+    "range.json": b'{"duration":1,"tracks":{"opacity":0,"color.g":17}}',
+    "loop.json": b'{"duration":1,"loop":true,"tracks":{"opacity":0}}',
+    "short.json": b'{"duration":0.25,"tracks":{"opacity":1}}',
+    "long.json": b'{"duration":2,"tracks":{"opacity":{"keys":[[0,1],[2,0]]}}}'})
 folder("oversized", art(10))
 
 # Stationary, additive particles make emission counts observable as brightness.
@@ -84,8 +93,8 @@ hits = {
              "pad": {**identity, "emission": 2, "scaleWithWidth": False}},
 }
 flash = {
-    "referenceWidth": 300, "pivot": [.5, 0], "padYOffset": 150,
-    "judgments": {key: {"size": [40, 20], "pianoYOffset": 40 * i, "padXOffset": -40 * i}
+    "referenceWidth": 300, "pivot": [.5, 1], "padYOffset": -150,
+    "judgments": {key: {"size": [40, 20], "pianoYOffset": -40 * i, "padXOffset": -40 * i}
                   for i, key in enumerate(("perfect", "good", "miss"), 1)}
 }
 motion = {"duration": 1, "tracks": {"scaleX": 1, "opacity": 1}}
@@ -96,7 +105,7 @@ flashes = {
 }
 grades = {
     "A": {"_base": "particle.json", "textures": {"badge": "art/clear.png"}, "emission": 4,
-          "referenceSize": 120, "glowOffset": [20, 60], "glowScale": 2, "textWhiteMix": 0,
+          "referenceSize": 120, "glowOffset": [20, -60], "glowScale": 2, "textWhiteMix": 0,
           "prewarm": True, "blend": "add"},
     "B": {"_base": "A.json", "textWhiteMix": 1, "prewarm": False},
     "C": {"_base": "A.json", "blend": "alpha"},
@@ -115,10 +124,10 @@ folder("effects", {**tap,
                     "grade": {name: name + ".json" for name in grades}}),
     **{"flash-" + key + ".json": json.dumps(value).encode() for key, value in flashes.items()},
     **{key + ".json": json.dumps(value).encode() for key, value in grades.items()},
-    "bar.png": solid(1, 12, (255, 0, 0)),
-    "tip.png": solid(40, 12, (0, 255, 0)),
-    "trail.png": solid(1, 32, (0, 0, 255)),
-    "flare.png": solid(100, 32, (255, 255, 0)),
+    "bar.png": solid(1, 18, (255, 0, 0)),
+    "tip.png": solid(60, 18, (0, 255, 0)),
+    "trail.png": solid(1, 48, (0, 0, 255)),
+    "flare.png": solid(150, 48, (255, 255, 0)),
     "start.png": solid(24, 24, (255, 0, 255)),
     "floor.png": solid(8, 24, (255, 0, 0, 128)),
     "end.png": solid(48, 24, (0, 255, 255)),
@@ -149,7 +158,7 @@ folder("invalid", {**tap, "theme.json": manifest("invalid",
             "piano": {"core": strip, "glow": {**strip, "body": "art/emblem.png"}}},
     fonts={"text": "bad.json"},
     notes={"tap": {"normal": {**strip, "body": "art/emblem.png"}, "chord": list(tap)},
-           "hold": {"tailPivot": 2, "patternLength": 0, "holdingTint": [1, -1, 1]}},
+           "hold": {"tailPivot": 2, "patternLength": 0}},
     animations={"sideCue": "bad.json", "hit": {"perfect": "bad.json"},
                 "flash": {"normal": "bad.json"}, "ending": {"ap": "cycle.json"},
                 "grade": {"A": "missing.json"}}),

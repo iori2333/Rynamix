@@ -8,9 +8,10 @@
 namespace dnx {
 class DecorationMotion {
 public:
-  static constexpr float worldScale = 720.f / 1080 * .8f;
+  static constexpr float displayScale = .8f;
   explicit DecorationMotion(Point origin, Point topLeft = {},
-                            Point bottomRight = {1280, 720});
+                            Point bottomRight = {canvas::width,
+                                                 canvas::height});
   bool process(const PointerInput::Event &event, bool canGrab);
   void update(double seconds);
   void stop();

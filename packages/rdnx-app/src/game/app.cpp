@@ -23,8 +23,6 @@
 namespace dnx {
 
 namespace {
-const auto tutorialAudio = gameAssets / "audio/tutorial.ogg";
-
 int normalizedChartIndex(const SongEntry &song, int index) {
   return index >= 0 && index < static_cast<int>(song.charts.size()) ? index : 0;
 }
@@ -44,8 +42,6 @@ void reportForegroundGameScene(Stage stage) {
 }
 #endif
 
-constexpr int kWinW = 1280;
-constexpr int kWinH = 720;
 bool isLibraryPage(Stage stage) {
   return stage == Stage::SongSelect || stage == Stage::Settings ||
          stage == Stage::Decorations;
@@ -96,13 +92,12 @@ bool App::init(const ResourceId &libraryIndex,
   }
 
   SDL_Window *win = platform::createWindow(
-      state_.settings.texts()(TextId::AppTitle), kWinW, kWinH);
+      state_.settings.texts()(TextId::AppTitle), canvas::width, canvas::height);
   if (!win) {
     dnx::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
     return false;
   }
-  if (!state_.render.init(win, kWinW, kWinH,
-                          state_.settings.rendererBackend)) {
+  if (!state_.render.init(win, state_.settings.rendererBackend)) {
     dnx::println(stderr, "renderer init failed");
     return false;
   }
@@ -377,25 +372,26 @@ void App::startTutorial() {
     requestStage(Stage::Gameplay, Entry::Tutorial);
   }
 }
-void App::loadTutorial() {
-  auto chart = loadChart(gameAssets / "data/tutorial.json");
-  state_.audio.loadSong(tutorialAudio);
+void App::commitTutorial() {
+  auto tutorial = std::move(pendingTutorial_.value());
+  pendingTutorial_.reset();
+  state_.audio.loadSong(tutorial.audio);
   tutorialReturnStage_ =
       stage_ == Stage::Settings ? Stage::Settings : Stage::SongSelect;
   tutorialPlaybackRate_ = state_.playbackRate;
   state_.playbackRate = 1;
   state_.audio.setRate(1);
-  state_.chart = std::move(chart);
+  state_.chart = std::move(tutorial.chart);
   state_.chartLoaded = true;
   chartBytes_.clear();
   chartAudio_.clear();
   state_.replayChart = {};
-  state_.tutorial = true;
+  state_.tutorial = std::move(tutorial.hints);
   state_.windows = JudgeWindows::forLevel(LevelName::Basic)
                        .scaledForTempo(state_.chart.barPerMin);
 }
 void App::leaveTutorial() {
-  state_.tutorial = false;
+  state_.tutorial.reset();
   state_.playing = false;
   state_.chartLoaded = false;
   state_.chart = {};
@@ -438,7 +434,9 @@ void App::requestStage(Stage target, Entry entry) {
     std::tie(pendingSong_, pendingChart_) = rankStages_.at(rankStage_);
   }
   if (entry == Entry::Tutorial) {
-    state_.audio.prepareSong(tutorialAudio);
+    pendingTutorial_ = loadTutorial(gameAssets / "tutorial/tutorial.json",
+                                    state_.settings.language);
+    state_.audio.prepareSong(pendingTutorial_->audio);
   } else if (entry == Entry::Retry) {
     if (!chartAudio_.empty()) {
       state_.audio.prepareSong(chartAudio_);
@@ -454,13 +452,16 @@ void App::requestStage(Stage target, Entry entry) {
       }
     }
   }
-  const bool menu = isLibraryPage(stage_) && isLibraryPage(target);
+  const auto profile = isLibraryPage(stage_) && isLibraryPage(target)
+                           ? SceneTransition::menu
+                           : SceneTransition::scene;
   transition_.begin(pageShade(stage_, state_.settings),
-                    pageShade(target, state_.settings),
-                    menu ? SceneTransition::Mode::Menu
-                         : SceneTransition::Mode::Scene);
-  if (!menu && state_.audio.isPlaying()) {
-    state_.audio.fadeOut(SceneTransition::outDuration);
+                    pageShade(target, state_.settings), profile);
+  // A finishing chart already owns its fade, even if the audio thread
+  // is still playing the last buffer when the scene transition starts.
+  if (!profile.keepBackground && state_.audio.isPlaying() &&
+      !(stage_ == Stage::Gameplay && gameplay_->finishing())) {
+    state_.audio.fadeOut(profile.fadeOut);
   }
 }
 void App::commitStage() {
@@ -502,7 +503,7 @@ void App::commitStage() {
       pendingStage_ = Stage::SongSelect;
     }
   } else if (pendingEntry_ == Entry::Tutorial) {
-    loadTutorial();
+    commitTutorial();
   }
   const bool leavingStartup = stage_ == Stage::Startup;
   if (leavingStartup) {
@@ -525,6 +526,7 @@ void App::commitStage() {
 }
 void App::setStage(Stage target) {
   transition_.reset();
+  pendingTutorial_.reset();
   presentation_.resetBackgroundTransition();
   applyStage(target);
 }
@@ -759,7 +761,7 @@ void App::drawFrame() {
   const float opacity = transition_.opacity();
   if (startupReveal_) {
     state_.render.fillRect(
-        0, 0, 1280, 720,
+        0, 0, canvas::width, canvas::height,
         {255, 255, 255, static_cast<Uint8>((1 - opacity) * 255)});
   }
   const bool layered = opacity < 1;
@@ -846,8 +848,7 @@ void App::processEvents() {
     }
   }
   if (stage_ == Stage::Startup && !transition_.active() &&
-      input_.pressedInside(0, 0, state_.render.logicalW(),
-                           state_.render.logicalH())) {
+      input_.pressedInside(0, 0, canvas::width, canvas::height)) {
     startup_->activate();
   }
   for (const auto event : lifecycle_->takeEvents()) {

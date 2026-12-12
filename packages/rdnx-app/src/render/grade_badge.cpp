@@ -47,9 +47,8 @@ void GradeBadge::draw(Renderer &renderer, Point center, float size,
   }
   if (glowScale_ > 0 && glow_.emission > 0) {
     const float scale = size / referenceSize_;
-    const float worldScale = 1080.f / renderer.logicalH();
-    const Point emitter{center.x * worldScale - 960 + glowOffset_.x * scale,
-                        540 - center.y * worldScale + glowOffset_.y * scale};
+    const Point emitter{center.x + glowOffset_.x * scale,
+                        center.y + glowOffset_.y * scale};
     const float glowScale = glowScale_ * scale;
     const double time = elapsed + (prewarm_ ? glow_.maxLife : 0);
     const auto last =

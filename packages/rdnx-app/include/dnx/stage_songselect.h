@@ -95,7 +95,7 @@ private:
   std::string selectedDifficulty_; // Retained while no songs match the filter.
   double elapsed_ = 0;
   DecorationView decoration_;
-  DecorationMotion decorationMotion_{{956, 120}};
+  DecorationMotion decorationMotion_{{1434, 180}};
   double decorationFrameTime_ = 0;
 
   SongOrder order_ = SongOrder::Dynamix;

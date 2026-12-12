@@ -82,7 +82,6 @@ NOTE_STYLE_RANGES = {
     "notes.hold.patternLength": (1, 65536),
     "notes.hold.patternOpacity": (0, 1),
     "notes.hold.chordLength": (0, 65536),
-    "notes.hold.holdingTint": (0, 16),
 }
 
 
@@ -96,10 +95,7 @@ def theme_files(manifest, root=None):
             name = f"{prefix}.{key}"
             if name in NOTE_STYLE_RANGES:
                 low, high = NOTE_STYLE_RANGES[name]
-                values = value if name == "notes.hold.holdingTint" else [value]
-                count = 3 if name == "notes.hold.holdingTint" else 1
-                if (not isinstance(values, list) or len(values) != count or
-                        any(type(v) not in (int, float) or not low <= v <= high for v in values)):
+                if type(value) not in (int, float) or not low <= value <= high:
                     raise ValueError(f"Invalid theme style: {name}")
             elif isinstance(value, dict):
                 yield from walk(value, name, depth + 1)
@@ -199,6 +195,9 @@ def dependency_closure(source, roots, package_directories, standalone_package=No
             data = read_json(file)
             if len(parts) == 3 and parts[0] == "themes" and parts[2] == "theme.json":
                 pending.extend(str(PurePosixPath(path).parent / item) for item in theme_files(data, file.parent))
+                continue
+            if path == "tutorial/tutorial.json":
+                pending.append(str(PurePosixPath(path).parent / check_relative_path(data["audio"])))
                 continue
             if path.startswith("data/hud/") and "_base" in data:
                 pending.extend(animation_files(source, path))

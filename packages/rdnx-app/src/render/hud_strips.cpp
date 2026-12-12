@@ -7,7 +7,7 @@
 
 namespace dnx {
 namespace {
-ImageSurface canvas(int width, int height) {
+ImageSurface stripSurface(int width, int height) {
   ImageSurface result(SDL_CreateSurface(width, height, SDL_PIXELFORMAT_RGBA32));
   if (!result)
     throw std::runtime_error(SDL_GetError());
@@ -75,7 +75,7 @@ JudgmentLine loadJudgmentLine(Renderer &renderer, const GameplayTheme &theme,
         const auto layer = [&](const ImageSurface &first,
                                const ImageSurface &middle,
                                const ImageSurface &last) {
-          auto surface = canvas(width, height);
+          auto surface = stripSurface(width, height);
           const int y = (height - middle->h) / 2;
           const int left = std::min(first->w, width / 2);
           const int right = std::min(last->w, width / 2);
@@ -101,13 +101,13 @@ ProgressStrip loadProgressStrip(Renderer &renderer,
         const int bodyWidth = std::max(body->w, glowBody->w);
         const int headWidth = std::max(head->w, glowHead->w);
         const auto stretch = [&](const ImageSurface &strip) {
-          auto surface = canvas(bodyWidth, height);
+          auto surface = stripSurface(bodyWidth, height);
           place(*surface, *strip, 0, 0, bodyWidth);
           return surface;
         };
         const auto tip = [&](const ImageSurface &strip,
                              const ImageSurface &cap) {
-          auto surface = canvas(headWidth, height);
+          auto surface = stripSurface(headWidth, height);
           // Keep the two heads centered. The shorter head starts later,
           // so carry its body's last column up to that join.
           const int left = (headWidth - cap->w) / 2;

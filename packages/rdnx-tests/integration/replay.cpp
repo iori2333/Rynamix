@@ -125,8 +125,8 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
 
   using Json = nlohmann::json;
   const auto empty = Json::array();
-  const auto invalidFrame = [&](const Json &frame) {
-    const auto bytes = Json::to_cbor(Json::array({frame}));
+  const auto invalidPayload = [&](const Json &payload) {
+    const auto bytes = Json::to_cbor(payload);
     sqlite3_stmt *stmt = nullptr;
     expect(sqlite3_prepare_v2(handle, "UPDATE replay_data SET input = ?1", -1,
                               &stmt, nullptr) == SQLITE_OK,
@@ -144,6 +144,14 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
     }
     return false;
   };
+  const auto invalidFrame = [&](const Json &frame) {
+    return invalidPayload(
+        {{"canvas", {1920, 1080}}, {"frames", Json::array({frame})}});
+  };
+  const auto frames = Json::array({{0, 0, false, false, empty, empty}});
+  expect(invalidPayload(frames) &&
+             invalidPayload({{"canvas", {1280, 720}}, {"frames", frames}}),
+         "playback rejects unmarked or mismatched coordinate systems");
   expect(invalidFrame({0, 0, false, false, empty, empty, 0}) &&
              invalidFrame({0, 0, false, false, nullptr, empty}) &&
              invalidFrame({0, 0, false, false, empty, Json::object()}) &&
@@ -268,17 +276,29 @@ int testMain(int, char **) {
              records.front().judgeMode == JudgeMode::Fixed &&
              records.front().playedAt > 0 &&
              recorded->frames.front().events.size() == 1 &&
-             recorded->frames.front().active.size() == 1,
+             recorded->frames.front().active.size() == 1 &&
+             std::abs(recorded->frames.front().events.front().x -
+                      .84f * canvas::width) < 1 &&
+             std::abs(recorded->frames.front().active.front().y -
+                      .53f * canvas::height) < 1,
          "manual results persist the score, play time and touch state");
 
   app.setStage(dnx::Stage::SongSelect);
   app.state().settings.gameOptions.judgeMode = JudgeMode::Strict;
   app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
+  // Replay on a different output size. Recorded positions must stay in canvas
+  // units.
+  expect(SDL_SetWindowSize(SDL_GetRenderWindow(app.state().render.handle()),
+                           640, 360),
+         "resize playback window");
   expect(app.startReplay(records.front().id),
          "saved recording starts playback");
-  test::waitFor(
-      app, [&] { return app.stage() == Stage::Results && app.state().replay; },
-      std::chrono::seconds(8), "recorded input plays through to results");
+  // Each runFor resets its frame clock. Pump longer slices so the software
+  // renderer can advance the ending even when one frame takes over 100 ms.
+  test::waitUntil(
+      [&] { return app.stage() == Stage::Results && app.state().replay; },
+      std::chrono::seconds(8), [&] { app.runFor(1); },
+      "recorded input plays through to results");
   expect(app.stage() == dnx::Stage::Results && app.state().replay &&
              app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
              std::abs(app.state().windows.perfectSec(60) - .040f) < 1e-5f &&

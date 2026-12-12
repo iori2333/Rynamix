@@ -3,7 +3,7 @@
 从仓库根目录运行文档中的命令。已具备完整的本地 `assets/v1/` 和所需 `bundles/` 时，可以直接构建游戏。只有新增或更新素材时才需要对应的提取工具。
 
 干净检出后先创建 Python 虚拟环境并执行 `python -m pip install -r tools/requirements.txt`。
-另行准备 `tools/assets/authored/`、`tools/assets/ranks/` 和 `tools/assets/tutorial.json` 素材输入；这些文件由 Git 忽略，不随 clone 提供。
+另行准备 `tools/assets/authored/` 和 `tools/assets/ranks/` 素材输入。这些目录由 Git 忽略。教程文案和提示时间在 [tutorial.json](assets/tutorial.json) 中维护。
 提供原版 base、ARM64、UnityDataAssetPack 三个 APK，以及 Il2CppDumper、vgmstream-cli 和 FFmpeg 后，
 用 `python tools/assets/bootstrap.py --help` 查看从零初始化入口。它依次解包 APK、生成类型树、下载与提取歌曲、
 重建公共资源和 12 个 Wave Test 段位、整理运行目录并打包外部曲包；指定渲染器和歌曲还可生成、安装 BGA。

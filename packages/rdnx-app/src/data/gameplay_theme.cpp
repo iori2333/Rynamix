@@ -37,14 +37,8 @@ bool readNoteStyle(NoteStyle &style, std::string_view key,
     style.patternOpacity = number(value, 0, 1);
   else if (key == "notes.hold.chordLength")
     style.chordLength = number(value, 0, 65536);
-  else if (key == "notes.hold.holdingTint") {
-    if (!value.is_array() || value.size() != 3)
-      throw std::invalid_argument("expected three RGB multipliers");
-    style.holdingTint = {number(value[0], 0, 16), number(value[1], 0, 16),
-                         number(value[2], 0, 16)};
-  } else {
+  else
     return false;
-  }
   return true;
 }
 

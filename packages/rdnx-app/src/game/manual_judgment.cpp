@@ -10,50 +10,34 @@
 namespace dnx {
 namespace {
 
-struct WorldPoint {
-  float x;
-  float y;
-};
-
-struct WorldTouch {
+struct TouchSample {
   PointerInput::Id id;
-  WorldPoint point;
+  Point point;
   bool began;
   Uint64 timestamp;
 };
 
-WorldPoint worldPoint(const Renderer &renderer, float x, float y) {
-  const float designX = x * 1920.f / static_cast<float>(renderer.logicalW());
-  const float designY = y * 1080.f / static_cast<float>(renderer.logicalH());
-  return {designX - 960.f, 540.f - designY};
-}
-
-std::vector<WorldTouch> frameTouches(const Renderer &renderer,
-                                     const PointerInput &input,
-                                     Uint64 frameTime) {
-  std::vector<WorldTouch> touches;
+std::vector<TouchSample> frameTouches(const PointerInput &input,
+                                      Uint64 frameTime) {
+  std::vector<TouchSample> touches;
   touches.reserve(input.active().size() + input.events().size());
-  const auto inside = [&](float x, float y) {
-    return x >= 0 && x < renderer.logicalW() && y >= 0 &&
-           y < renderer.logicalH();
-  };
   for (const auto &event : input.events()) {
     if ((event.phase == PointerInput::Phase::Down ||
          event.phase == PointerInput::Phase::Move) &&
-        inside(event.x, event.y)) {
+        canvas::contains(event.x, event.y)) {
       touches.push_back(
-          {event.id, worldPoint(renderer, event.x, event.y),
+          {event.id,
+           {event.x, event.y},
            event.phase == PointerInput::Phase::Down,
            event.timestamp ? std::min(event.timestamp, frameTime) : frameTime});
     }
   }
   for (const auto &pointer : input.active()) {
-    if (inside(pointer.x, pointer.y)) {
-      touches.push_back({pointer.id, worldPoint(renderer, pointer.x, pointer.y),
-                         false, frameTime});
+    if (canvas::contains(pointer.x, pointer.y)) {
+      touches.push_back({pointer.id, {pointer.x, pointer.y}, false, frameTime});
     }
   }
-  std::ranges::stable_sort(touches, {}, &WorldTouch::timestamp);
+  std::ranges::stable_sort(touches, {}, &TouchSample::timestamp);
   return touches;
 }
 
@@ -119,17 +103,17 @@ struct ManualJudgment::Frame {
   }
 
   static constexpr float touchWidth = .6f;
-  std::optional<float> touchRect(NoteSide side, const WorldTouch &touch) {
+  std::optional<float> touchRect(NoteSide side, const TouchSample &touch) {
     if (!judgments_.manual(side)) {
       return std::nullopt;
     }
     if (side == NoteSide::Center) {
       if (pianoHitRegion(touch.point.x, touch.point.y)) {
-        return pianoTouchRectX(touch.point.x, 0.f, st.layout.pianoWidth());
+        return pianoTouchRectX(touch.point.x, st.layout.pianoWidth());
       }
     } else if (touch.began && sideHitRegion(RegionType::Pad, side,
                                             touch.point.x, touch.point.y)) {
-      return sideTouchRectX(touch.point.y, 0.f);
+      return sideTouchRectX(touch.point.y);
     }
     return std::nullopt;
   }
@@ -317,7 +301,7 @@ struct ManualJudgment::Frame {
                     });
   }
 
-  void updateMixerSlider(NoteSide side, std::span<const WorldTouch> samples) {
+  void updateMixerSlider(NoteSide side, std::span<const TouchSample> samples) {
     const bool left = side == NoteSide::Left;
     const auto slot = left ? 0 : 1;
     auto &captured = mixerPointers_[slot];
@@ -331,7 +315,7 @@ struct ManualJudgment::Frame {
     }
   }
 
-  void processMixer(NoteSide side, std::span<const WorldTouch> samples) {
+  void processMixer(NoteSide side, std::span<const TouchSample> samples) {
     if (!judgments_.manual(side)) {
       return;
     }
@@ -365,15 +349,15 @@ struct ManualJudgment::Frame {
     }
   }
 
-  static NoteSide padSide(const WorldTouch &touch) {
-    return touch.point.x < 0 ? NoteSide::Left : NoteSide::Right;
+  static NoteSide padSide(const TouchSample &touch) {
+    return touch.point.x < canvas::centerX ? NoteSide::Left : NoteSide::Right;
   }
-  std::optional<float> padRect(NoteSide side, const WorldTouch &touch) {
+  std::optional<float> padRect(NoteSide side, const TouchSample &touch) {
     const auto region =
         side == NoteSide::Left ? st.chart.leftRegion : st.chart.rightRegion;
     return region == RegionType::Pad ? touchRect(side, touch) : std::nullopt;
   }
-  bool processPress(const WorldTouch &touch, bool deferContested) {
+  bool processPress(const TouchSample &touch, bool deferContested) {
     const auto side = padSide(touch);
     const auto centerRect = touchRect(NoteSide::Center, touch);
     const auto sideRect = padRect(side, touch);
@@ -401,10 +385,10 @@ struct ManualJudgment::Frame {
     return true;
   }
 
-  void processSample(std::span<const WorldTouch> samples) {
+  void processSample(std::span<const TouchSample> samples) {
     const bool multiplePresses =
-        std::ranges::count(samples, true, &WorldTouch::began) > 1;
-    std::vector<const WorldTouch *> contested;
+        std::ranges::count(samples, true, &TouchSample::began) > 1;
+    std::vector<const TouchSample *> contested;
     for (const auto &touch : samples) {
       if (touch.began && !processPress(touch, multiplePresses)) {
         contested.push_back(&touch);
@@ -435,7 +419,7 @@ struct ManualJudgment::Frame {
     }
   }
 
-  void judgeSamples(std::span<const WorldTouch> samples, Uint64 frameTime) {
+  void judgeSamples(std::span<const TouchSample> samples, Uint64 frameTime) {
     const double barsPerSecond = st.chart.barPerMin / 60.0 * st.gameRate();
     while (!samples.empty() && samples.front().timestamp < frameTime) {
       const auto time = samples.front().timestamp;
@@ -485,22 +469,19 @@ struct ManualJudgment::Frame {
       const auto &head = notes[hold->headIndex];
       const bool overlap =
           std::ranges::any_of(input.active(), [&](const auto &pointer) {
-            if (pointer.x < 0 || pointer.x >= st.render.logicalW() ||
-                pointer.y < 0 || pointer.y >= st.render.logicalH()) {
+            if (!canvas::contains(pointer.x, pointer.y)) {
               return false;
             }
-            const auto point = worldPoint(st.render, pointer.x, pointer.y);
+            const Point point{pointer.x, pointer.y};
             if (hold->side == NoteSide::Center) {
               return pianoHitRegion(point.x, point.y) &&
                      touchRectOverlapsNote(
-                         head,
-                         pianoTouchRectX(point.x, 0.f, st.layout.pianoWidth()),
+                         head, pianoTouchRectX(point.x, st.layout.pianoWidth()),
                          .6f);
             }
             return sideHitRegion(RegionType::Pad, hold->side, point.x,
                                  point.y) &&
-                   touchRectOverlapsNote(head, sideTouchRectX(point.y, 0.f),
-                                         .6f);
+                   touchRectOverlapsNote(head, sideTouchRectX(point.y), .6f);
           });
       if (overlap) {
         hold->unheldFrames = 0;
@@ -548,7 +529,7 @@ void ManualJudgment::process(AppState &st, JudgmentRun &judgments,
                              FieldRenderer &field, const PointerInput &input,
                              double dt, Uint64 frameTime) {
   Frame frame{st, judgments, field, holds_, mixerPointers_, st.nowBars};
-  const auto touches = frameTouches(st.render, input, frameTime);
+  const auto touches = frameTouches(input, frameTime);
   frame.judgeSamples(touches, frameTime);
   frame.releaseMixers(input);
   frame.sustainHolds(input, dt);

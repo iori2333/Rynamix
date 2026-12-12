@@ -12,6 +12,7 @@ int testMain(int, char **) {
       "opacity":{"interpolation":"easeInQuad","keys":[[0,1],[2,0]]},
       "mix":{"keys":[[0,4],[2,8]]},
       "speed":{"min":0,"max":{"keys":[[0,4],[2,8]]}},
+      "fade":{"interpolation":"sqrt","keys":[[0,0.2],[2,1]]},
       "smooth":{"interpolation":"smoothStep","keys":[[0,0],[2,1]]},
       "hermite":{"interpolation":"hermite","keys":[[0,0,0,2],[2,1,0,0]]}
     }})");
@@ -22,6 +23,7 @@ int testMain(int, char **) {
   near(clip.sample("mix", -1), 4, 1e-6, "clamp before start");
   near(clip.sample("mix", 3), 8, 1e-6, "hold final key");
   near(clip.track("speed").sample(1, .25f), 1.5, 1e-6, "seeded curve range");
+  near(clip.sample("fade", .5), .6, 1e-6, "square root approach");
   near(clip.sample("smooth", .5), .15625, 1e-6, "smooth step");
   near(clip.sample("hermite", 1), 1, 1e-6, "Hermite uses segment duration");
   AnimationPlayer player;
@@ -47,6 +49,16 @@ int testMain(int, char **) {
              loop.frame(0, true) == 2 && loop.frame(.25, true) == 1 &&
              loop.frame(.75, true) == 0,
          "variable duration sprites in both directions");
+  clip.track("fade").validateValues(0, 1);
+  for (auto name : {"mix", "speed"}) {
+    bool rejected = false;
+    try {
+      clip.track(name).validateValues(0, 6);
+    } catch (const std::invalid_argument &) {
+      rejected = true;
+    }
+    expect(rejected, "reject out-of-bounds keys and randomized gains");
+  }
   clip.track("line").validateFrames(2);
   for (auto name : {"line", "mix", "speed"}) {
     bool rejected = false;

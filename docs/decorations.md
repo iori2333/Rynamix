@@ -21,7 +21,7 @@
 
 ID 可使用小写英文字母、数字、下划线和连字符。游戏从清单旁的 `decorations/<类别>/<ID>/decoration.json` 读取定义。定义必填 `id`，应和声明及目录一致。可选 `name` 用于显示，缺省时使用 ID。图片路径相对于定义文件，使用 `/`，每级路径必须是普通文件名或目录名。
 
-静态装扮可以只写 `{"id": "example-background", "image": "example-background.png"}`。可选的 `preview` 用于选择列表缩略图，`images` 可列出装扮图片。人物可定义 `titlePosition` 和 `backgroundPosition` 锚点。前景使用背景锚点的平面位置，深度取相反数。`spriteTransforms` 可按图片路径指定 `[x, y, ux, uy, vx, vy]`，分别记录左上角和两条边向量，坐标 Y 向下。
+静态装扮可以只写 `{"id": "example-background", "image": "example-background.png"}`。可选的 `preview` 用于选择列表缩略图，`images` 可列出装扮图片。人物可定义 `titlePosition` 和 `backgroundPosition` 锚点。两者均相对人物原点，X 向右、Y 向下，第三项为深度。前景使用背景锚点的平面位置，深度取相反数。`spriteTransforms` 可按图片路径指定 `[x, y, ux, uy, vx, vy]`，分别记录左上角和两条边向量，坐标 Y 向下。
 
 ## 段位称号
 

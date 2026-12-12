@@ -11,7 +11,7 @@ struct DecorationSprite {
 };
 using DecorationQuad = std::array<float, 6>;
 struct DecorationAnchors {
-  std::array<float, 3> title{0, -190, -10};
+  std::array<float, 3> title{0, 190, -10};
   std::array<float, 3> background{0, 0, 10};
 };
 

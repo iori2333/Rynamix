@@ -50,7 +50,7 @@ void App::playRankPreview() {
   try {
     state_.audio.load(path);
     state_.audio.setRate(1);
-    state_.audio.play(true, SceneTransition::inDuration);
+    state_.audio.play(true, SceneTransition::scene.fadeIn);
   } catch (const std::exception &error) {
     dnx::println(stderr, "load rank preview {}: {}", path.uri(), error.what());
     state_.audio.unload();
@@ -100,7 +100,7 @@ void App::drawRankSelect() {
     return;
   }
   ImGui::PushStyleColor(ImGuiCol_ChildBg, {0, 0, 0, 0});
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(18, 18));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(27, 27));
   ImGui::BeginChild("##collection", {0, ImGui::GetContentRegionAvail().y},
                     ImGuiChildFlags_AlwaysUseWindowPadding,
                     ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
@@ -142,7 +142,7 @@ void App::drawRankSelect() {
     selectUi::endFilter();
   }
   ImGui::BeginChild("##rankRows", {0, 0});
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 8));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 12));
   for (std::size_t i = 0; i < library.ranks.size(); ++i) {
     const auto &rank = library.ranks[i];
     if (rankPackage_ && rank.packageIndex != *rankPackage_) {
@@ -150,7 +150,7 @@ void App::drawRankSelect() {
     }
     ImGui::PushID(static_cast<int>(i));
     const auto pos = ImGui::GetCursorScreenPos();
-    const float height = ui::target(74);
+    const float height = ui::target(111);
     const float width = ImGui::GetContentRegionAvail().x;
     if (ImGui::InvisibleButton("##rank", {width, height})) {
       selectedRank_ = i;
@@ -165,16 +165,16 @@ void App::drawRankSelect() {
     if (!rank.cover.empty() && resources().exists(rank.cover)) {
       const auto texture = state_.render.loadImage(rank.cover);
       draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(texture.tex)},
-                    {pos.x + ui::unit(8), pos.y + ui::unit(9)},
-                    {pos.x + ui::unit(96), pos.y + ui::unit(59)});
+                    {pos.x + ui::unit(12), pos.y + ui::unit(13.5f)},
+                    {pos.x + ui::unit(144), pos.y + ui::unit(88.5f)});
     }
-    draw.AddText(ImGui::GetFont(), ui::unit(20),
-                 {pos.x + ui::unit(108), pos.y + ui::unit(10)},
+    draw.AddText(ImGui::GetFont(), ui::unit(30),
+                 {pos.x + ui::unit(162), pos.y + ui::unit(15)},
                  IM_COL32(238, 244, 249, 255), rank.name.c_str());
     if (rank.level >= 0) {
       const auto level = std::format("Lv. {}", rank.level);
-      draw.AddText(ImGui::GetFont(), ui::unit(15),
-                   {pos.x + ui::unit(108), pos.y + ui::unit(37)},
+      draw.AddText(ImGui::GetFont(), ui::unit(22.5f),
+                   {pos.x + ui::unit(162), pos.y + ui::unit(55.5f)},
                    IM_COL32(162, 180, 195, 255), level.c_str());
     }
     draw.PopClipRect();
@@ -189,30 +189,30 @@ void App::drawRankSelect() {
   const auto &rank = library.ranks[selectedRank_];
   ImGui::BeginChild("##preview", {0, ImGui::GetContentRegionAvail().y});
   const float height = ImGui::GetContentRegionAvail().y;
-  const float playHeight = ui::target(60);
-  const float footerY = height - playHeight - ui::unit(22);
+  const float playHeight = ui::target(90);
+  const float footerY = height - playHeight - ui::unit(33);
   const float controlsHeight =
-      std::max(1.f, footerY - ImGui::GetCursorPosY() - ui::unit(8));
+      std::max(1.f, footerY - ImGui::GetCursorPosY() - ui::unit(12));
   const bool mobile = ui::touchScale > 0;
   if (mobile) {
     ImGui::BeginChild("##chartOptions", {0, controlsHeight});
   }
-  const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
+  const float width = ImGui::GetContentRegionAvail().x - ui::unit(96);
   const float stagesHeight =
-      std::min(ui::target(38) * rank.stages.size(), ui::unit(228));
+      std::min(ui::target(57) * rank.stages.size(), ui::unit(342));
   selectUi::drawInformation(
       rank.name, library.packages[rank.packageIndex].name,
       rank.level >= 0 ? std::format("Lv. {}", rank.level) : "", width,
-      controlsHeight, stagesHeight + ui::target(54) + ui::unit(42));
+      controlsHeight, stagesHeight + ui::target(81) + ui::unit(63));
   bool available = true;
   bool hasBga = false;
-  ImGui::SetCursorPosX(ui::unit(32));
+  ImGui::SetCursorPosX(ui::unit(48));
   ImGui::BeginChild("##rankStages", {width, stagesHeight});
   for (std::size_t i = 0; i < rank.stages.size(); ++i) {
     const auto &ref = rank.stages[i];
     const auto stage = resolveRankStage(ref);
     const auto pos = ImGui::GetCursorScreenPos();
-    const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::target(38)};
+    const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::target(57)};
     const ImVec2 target{size.x, size.y - ImGui::GetStyle().ItemSpacing.y};
     ImGui::PushID(static_cast<int>(i));
     if (stage) {
@@ -227,7 +227,7 @@ void App::drawRankSelect() {
       ImGui::Dummy(target);
     }
     auto &draw = *ImGui::GetWindowDrawList();
-    const ImVec2 end{pos.x + size.x, pos.y + size.y - ui::unit(3)};
+    const ImVec2 end{pos.x + size.x, pos.y + size.y - ui::unit(4.5f)};
     ui::selectionSurface(draw, pos, end, IM_COL32(146, 236, 235, 255),
                          selectedRankStage_ == i, stage && ImGui::IsItemHovered());
     draw.PushClipRect(pos, end, true);
@@ -237,35 +237,37 @@ void App::drawRankSelect() {
       hasBga |= !chart.media.bga.empty();
       const auto difficulty = std::format(
           "{} {}", difficultyDisplayName(chart.difficulty, tr), chart.level);
-      const auto difficultyBounds = ui::textBounds(difficulty, 20, ui::titleFont);
+      const auto difficultyBounds =
+          ui::textBounds(difficulty, 30, ui::titleFont);
       const float center = (end.y - pos.y) / (2 * ui::unit(1));
-      const float difficultyX = end.x - ui::unit(12 + difficultyBounds.right);
-      draw.PushClipRect(pos, {difficultyX - ui::unit(12), end.y}, true);
+      const float difficultyX = end.x - ui::unit(18 + difficultyBounds.right);
+      draw.PushClipRect(pos, {difficultyX - ui::unit(18), end.y}, true);
       const auto title = std::format("{:02}   {}", i + 1, song.name);
-      const auto titleBounds = ui::textBounds(title, 18);
-      draw.AddText(ImGui::GetFont(), ui::unit(18),
-                   {pos.x + ui::unit(12 - titleBounds.left),
+      const auto titleBounds = ui::textBounds(title, 27);
+      draw.AddText(ImGui::GetFont(), ui::unit(27),
+                   {pos.x + ui::unit(18 - titleBounds.left),
                     pos.y + ui::unit(titleBounds.centeredY(center))},
                    IM_COL32(238, 244, 249, 255), title.c_str());
       draw.PopClipRect();
       const auto color = ui::difficultyColor(chart.difficulty);
-      draw.AddText(ui::titleFont, ui::unit(20),
-                   {difficultyX, pos.y + ui::unit(difficultyBounds.centeredY(center))},
-                   color, difficulty.c_str());
+      draw.AddText(
+          ui::titleFont, ui::unit(30),
+          {difficultyX, pos.y + ui::unit(difficultyBounds.centeredY(center))},
+          color, difficulty.c_str());
     } else {
       available = false;
       const auto missing =
           std::format("{:02}   {} · {}/{}/{}", i + 1, tr(TextId::RankMissing),
                       ref.packageId, ref.songId, ref.chartId);
-      ui::buttonContent(draw, pos, size, missing.c_str(), 15,
+      ui::buttonContent(draw, pos, size, missing.c_str(), 22.5f,
                         ui::optionWarningAccent);
     }
     draw.PopClipRect();
     ImGui::PopID();
   }
   ImGui::EndChild();
-  ImGui::Dummy(ui::size(0, 10));
-  ImGui::SetCursorPosX(ui::unit(32));
+  ImGui::Dummy(ui::size(0, 15));
+  ImGui::SetCursorPosX(ui::unit(48));
   GameOptions options;
   options.bleed = true;
   options.characterHealth = false;
@@ -296,7 +298,7 @@ void App::drawRankSelect() {
     }
     if (score) {
       selectUi::drawScoreCard(
-          state_, footerY, playHeight, footer.replayX - ui::unit(44), *score,
+          state_, footerY, playHeight, footer.replayX - ui::unit(66), *score,
           tr, JudgeMode::Default, rankReplayGrade_, SDL_GetTicks() / 1000.0);
     }
   }

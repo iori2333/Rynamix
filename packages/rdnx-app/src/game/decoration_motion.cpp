@@ -6,10 +6,10 @@
 namespace dnx {
 namespace {
 // The level2 Avator collider at the shared display scale.
-constexpr float halfBody = 150 * DecorationMotion::worldScale;
-constexpr float bodyOffset = 7.7f * DecorationMotion::worldScale;
+constexpr float halfBody = 150 * DecorationMotion::displayScale;
+constexpr float bodyOffset = 7.7f * DecorationMotion::displayScale;
 constexpr float linearDrag = 4;
-constexpr float movingSpeed = 1000 * DecorationMotion::worldScale;
+constexpr float movingSpeed = 1000 * DecorationMotion::displayScale;
 
 bool moveAxis(float &position, float &velocity, float travel, float low,
               float high) {
@@ -86,7 +86,7 @@ void DecorationMotion::drag(const PointerInput::Event &event) {
     const float seconds = std::max(.001f, float(event.timestamp - sampleTime_) /
                                               SDL_NS_PER_SECOND);
     // Match the three most recent drag samples in CFP_Avator.
-    constexpr float speedLimit = 8000;
+    constexpr float speedLimit = 12000;
     samples_[nextSample_] = {
         {std::clamp(delta.x / seconds, -speedLimit, speedLimit),
          std::clamp(delta.y / seconds, -speedLimit, speedLimit)},
@@ -120,7 +120,7 @@ void DecorationMotion::update(double seconds) {
   if (speed < movingSpeed) {
     moving_ = false;
   }
-  if (speed < 1) {
+  if (speed < 1.5f) {
     velocity_ = {};
   }
 }

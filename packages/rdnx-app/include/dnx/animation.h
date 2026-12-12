@@ -8,7 +8,14 @@
 #include <vector>
 
 namespace dnx {
-enum class Interpolation { Step, Linear, EaseInQuad, SmoothStep, Hermite };
+enum class Interpolation {
+  Step,
+  Linear,
+  EaseInQuad,
+  Sqrt,
+  SmoothStep,
+  Hermite
+};
 float smoothStep(double progress);
 
 class AnimationTrack {
@@ -19,6 +26,7 @@ public:
   };
   static AnimationTrack read(const nlohmann::json &data, double duration);
   float sample(double time, float random = 0) const;
+  void validateValues(float min, float max) const;
   void validateFrames(std::size_t imageCount) const;
 
 private:
@@ -42,6 +50,7 @@ public:
   bool loops() const { return loop_; }
   void setLoop(bool loop) { loop_ = loop; }
   double localTime(double elapsed) const;
+  const auto &tracks() const { return tracks_; }
   const AnimationTrack &track(std::string_view name) const;
   float sample(std::string_view name, double elapsed) const;
 

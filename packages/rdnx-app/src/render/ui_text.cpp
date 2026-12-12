@@ -5,7 +5,7 @@
 
 namespace dnx::ui {
 namespace {
-constexpr float separatorGap = 6;
+constexpr float separatorGap = 9;
 constexpr std::string_view separator = "/";
 }
 

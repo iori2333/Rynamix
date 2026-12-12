@@ -149,13 +149,13 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
                   start + effect.padYOffset * rootScale};
       Point size = sprite.size;
       size.x *= rootScale * animation.sample("scaleX", age);
-      float rotation = center ? 0 : 90;
+      float rotation = center ? 0 : -90;
       if (side == NoteSide::Left) {
-        origin.x = -origin.x;
+        origin.x = canvas::mirrorX(origin.x);
         size.x = -size.x;
-        rotation = -90;
+        rotation = 90;
       }
-      renderer.drawWorldTexture(
+      renderer.drawSprite(
           *sprite.image, origin, size, effect.pivot, rotation,
           {1, 1, 1, std::clamp(animation.sample("opacity", age), 0.f, 1.f)});
       continue;
@@ -164,10 +164,10 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     const float rootScale = !mixer && profile.referenceWidth > 0
                                 ? width / profile.referenceWidth
                                 : 1.f;
-    const Point emitter = center
-                              ? Point{start + width / 2, pianoY}
-                              : Point{side == NoteSide::Left ? -sideX : sideX,
-                                      mixer ? mixerNoteCenter(note) : start};
+    const Point emitter =
+        center ? Point{start + width / 2, pianoY}
+               : Point{side == NoteSide::Left ? canvas::mirrorX(sideX) : sideX,
+                       mixer ? mixerNoteCenter(note) : start};
     const Point scale =
         center ? Point{rootScale, 1}
                : Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
@@ -215,9 +215,9 @@ void HitEffects::draw(Renderer &renderer, std::span<const Note> notes,
     if (emission <= 0)
       continue;
     const Point emitter =
-        center
-            ? Point{start + width / 2, pianoY}
-            : Point{side == NoteSide::Left ? -sideX : sideX, start + width / 2};
+        center ? Point{start + width / 2, pianoY}
+               : Point{side == NoteSide::Left ? canvas::mirrorX(sideX) : sideX,
+                       start - width / 2};
     const Point scale =
         center ? Point{note.width, 1}
                : Point{side == NoteSide::Left ? -1.f : 1.f, note.width * .5f};

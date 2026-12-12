@@ -7,7 +7,8 @@
 ```text
 assets/v1/
   audio/                  公共音乐和音效
-  data/                   教程数据
+  tutorial/               教程定义 tutorial.json 和音乐 tutorial.ogg
+  data/                   全局界面数据
     hud/                  全局 layout.json、background.json、side_cue.json
   images/
     icons/                SVG 图标
@@ -18,6 +19,7 @@ assets/v1/
     layout/               判定线、Mixer 和进度条
     animations/           打击闪光、粒子、评级光效与结束演出时间轴
       ending/             结算场景、顶点数据和贴图
+      notes/              音符接近、退场、按住和断连动画
       grade/              各评级动画、徽章和共用光效贴图
       flash/              闪光动画和贴图
       hit/                打击粒子动画和贴图
@@ -32,6 +34,14 @@ assets/v1/
 `assets/v1/` 保存游戏公共资源与内置曲包，`bundles/` 保存本机外部曲包。两个目录的内容由本地素材提供。 [素材工具](../tools/README.md) · [音乐包格式](music-packages.md)
 
 图标从 `images/icons/` 的 SVG 加载。替换图标时保留文件名，使用合适的 `viewBox` 和透明背景。界面从白色图形生成纹理并按控件状态着色。替换后重新启动游戏，使用归档的构建还需重新打包。
+
+### 基础教程
+
+`tutorial/tutorial.json` 保存教程谱面、标题、提示时间轴以及音乐的相对路径 `audio`。默认值为 `tutorial.ogg`，加载器和打包工具均从 JSON 所在目录解析。标题 `song` 和每条提示的 `text` 都用语言标签 `en`、`zh-Hans`、`zh-Hant`、`ja` 映射到文案。进入教程时按界面语言读取。普通歌曲谱面的 `song` 仍是字符串。
+
+`hints` 是非空数组，每条记录包含起始小节 `bar` 和 `text`。首项从 0 开始，之后严格递增，可用小数。到达起始小节时立即切换，最后一条保持到结束。负偏移期间显示首条提示，跳转和重试时按当前小节重新取值。
+
+编辑 [tools/assets/tutorial.json](../tools/assets/tutorial.json) 后，运行 `python tools/assets/prepare.py --tutorial-only` 将其与 `work/asset-staging/tutorial.json` 中的谱面合并。同一命令会把 `work/asset-staging/bgm/tutorial.ogg` 复制到定义指定的位置。
 
 ### HUD 贴图目录
 

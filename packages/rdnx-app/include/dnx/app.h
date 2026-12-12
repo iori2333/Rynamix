@@ -91,7 +91,7 @@ private:
   void startRank(bool replay = false);
   std::string rankKey() const;
   std::optional<std::pair<int, int>> resolveRankStage(const RankStageRef &ref) const;
-  void loadTutorial();
+  void commitTutorial();
   void leaveTutorial();
   void attachChartAudio();
   void requestStage(Stage target, Entry entry = Entry::Current);
@@ -125,6 +125,7 @@ private:
   int pendingSong_ = -1;
   int pendingChart_ = 0;
   std::optional<ReplayId> pendingReplay_;
+  std::optional<Tutorial> pendingTutorial_;
   std::size_t selectedRank_ = 0;
   std::optional<std::size_t> selectedRankStage_;
   std::optional<std::size_t> rankPackage_;

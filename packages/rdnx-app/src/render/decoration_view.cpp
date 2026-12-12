@@ -89,7 +89,7 @@ void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
       continue;
     }
     const ImVec2 anchor{origin.x + position[0] * scale,
-                        origin.y - position[1] * scale};
+                        origin.y + position[1] * scale};
     const auto drawFrame = [&](const ResourceId &resource, float opacity,
                                bool additive) {
       if (resource.empty() || opacity <= 0) {

@@ -74,7 +74,7 @@ void GameplayStage::enter(AppState &st) {
   }
   const auto tr = st.settings.texts();
   const auto title =
-      st.tutorial ? tr.format(TextId::TutorialWindowTitle, tr(TextId::Tutorial))
+      st.tutorial ? tr.format(TextId::TutorialWindowTitle, st.chart.songName)
                   : tr.format(TextId::GameplayWindowTitle, st.chart.songName,
                               difficultyDisplayName(st.chart.difficulty, tr),
                               st.chart.level);
@@ -125,7 +125,7 @@ void GameplayStage::beginEnding(AppState &st, EndingKind kind) {
   }
   if (kind == EndingKind::Failed) {
     if (st.audio.isPlaying() && !audioFadeStarted_) {
-      st.audio.fadeOut(1.8);
+      st.audio.fadeOut(ending_.failureDuration());
       audioFadeStarted_ = true;
     }
     st.audio.playFailureSound();
@@ -264,12 +264,12 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
   }
 
   const bool preparing = leadInRemaining > 0;
-  const float dropSpeed =
-      normalizedDropSpeed(st.settings.scrollSpeed, st.chart.barPerMin);
+  const auto timing = scrollTiming(st.settings.scrollSpeed, st.chart.barPerMin,
+                                   !st.tutorial && st.gameOptions().accel);
   double visualBars = st.nowBars;
   if (preparing) {
     const double rate = st.chart.barPerMin / 60.0 * st.gameRate();
-    const double travel = .5 / dropSpeed;
+    const double travel = timing.travelBars();
     const double extra = std::max(0.0, travel - rate * leadInDuration);
     const double fraction = leadInRemaining / leadInDuration;
     visualBars = st.chart.timeOffset - rate * leadInRemaining -
@@ -280,15 +280,14 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
               judgments_.score().worstJudgment(), st.settings.apFcIndicator);
 
   const auto barTime = st.chart.barDurationSeconds();
-  const bool accel = !st.tutorial && st.gameOptions().accel;
   if (!preparing && st.settings.showMeasureGuides) {
     notes_.drawMeasureGuides(r, st.layout, field_.lineEdges(), st.chart,
-                             st.nowBars, dropSpeed, accel, lastNoteBars_);
+                             st.nowBars, timing, lastNoteBars_);
   }
   const auto drawNotes = [&](NoteSide side, NoteLayer layer) {
     notes_.draw(r, notesFor(st.chart, side), side, st.layout, visualBars,
-                st.windows.perfect, dropSpeed, st.chart.barPerMin,
-                judgments_.track(side), layer, st.gameRate(), accel,
+                st.windows.perfect, timing, st.chart.barPerMin,
+                judgments_.track(side), layer, st.gameRate(),
                 st.settings.chainCenterPattern,
                 chordHighlights_[static_cast<std::size_t>(side)]);
   };

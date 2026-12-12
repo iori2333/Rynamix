@@ -91,10 +91,13 @@ std::span<const Note>::iterator findNoteById(std::span<const Note> notes,
   }
   return std::ranges::find(notes, id, &Note::id);
 }
+float ScrollTiming::departure(double barsSince) const {
+  return std::clamp(static_cast<float>(barsSince * rate), 0.f, 1.f);
+}
 Point NoteMovement::at(double noteTime, double now,
                        double perfectWindow) const {
-  const auto approach = [&](float t) {
-    if (accel) {
+  const auto positionAt = [&](float t) {
+    if (timing.accel) {
       const float progress = std::clamp(t, 0.f, 1.f);
       // Accelerate along the approach and continue outside it at the
       // endpoint speed, so offscreen hold tails keep moving smoothly.
@@ -104,80 +107,48 @@ Point NoteMovement::at(double noteTime, double now,
   };
   // CNoteMovement.noteSetTime @ 0x146DE74: the branch is AFTER the note.
   if (now - 0.5 * perfectWindow > noteTime) {
-    const auto from =
-        approach(static_cast<float>(1.0 + 0.5 * perfectWindow * enterSpeed));
-    const auto exitT =
-        std::clamp(static_cast<float>((now - noteTime) * exitSpeed), 0.f, 1.f);
+    const auto from = positionAt(timing.approach(-.5 * perfectWindow));
+    const auto exitT = timing.departure(now - noteTime);
     return {std::lerp(from.x, exit.x, exitT),
             std::lerp(from.y, exit.y, exitT)};
   }
-  return approach(static_cast<float>(1.0 - (noteTime - now) * enterSpeed));
+  return positionAt(timing.approach(noteTime - now));
 }
-float normalizedDropSpeed(float scrollSpeed, float barPerMin) {
-  // CMapPlayer.<load>.MoveNext @ 0x145A9E8..0x145AA38.
-  // Region.setNoteList then uses 2*DROP_SPEED per bar, giving 1.5*speed per
-  // second.
-  return scrollSpeed / barPerMin * 45.f;
+ScrollTiming scrollTiming(float scrollSpeed, float barPerMin, bool accel) {
+  // The original chart player travels 1.5 * scrollSpeed lengths per second.
+  return {scrollSpeed / barPerMin * 90.f, accel};
 }
 float noteStart(const Note &note, NoteSide side, float pianoWidth) {
-  return side == NoteSide::Center
-             ? note.position * pianoWidth / 5.f - pianoWidth / 2.f
-             : note.position * 144.f - 360.f;
+  // Side chart positions increase upwards from the lower edge of the lane.
+  return side == NoteSide::Center ? (canvas::width - pianoWidth) / 2 +
+                                        note.position * pianoWidth / 5.f
+                                  : 900.f - note.position * 144.f;
 }
 float noteWidth(const Note &note, NoteSide side, float pianoWidth) {
   return note.width * (side == NoteSide::Center ? pianoWidth / 5.f : 144.f);
 }
-Point projectNote(Point local, NoteSide side, bool hold) {
-  if (side == NoteSide::Center) {
-    return local;
-  }
-  if (hold) {
-    local = {-local.y, local.x}; // PadHoldNote root rotates 90 degrees.
-  }
-  if (side == NoteSide::Left) {
-    local.x = -local.x;
-  }
-  return local;
-}
 float mixerNoteCenter(const Note &note) {
-  return note.position * 144.f - 360.f + note.width * 72.f;
+  return 900.f - note.position * 144.f - note.width * 72.f;
 }
 bool pianoHitRegion(float x, float y) {
-  // CMP_RegionPiano._hitRegion1 / _hitRegion2 from the exported scene layout.
-  const bool region1 = x >= -750.f && x <= 750.f && y >= -940.f && y <= 260.f;
-  const bool region2 = x >= -960.f && x <= 960.f && y >= -940.f && y <= -240.f;
-  return region1 || region2;
+  return (x >= 210 && x <= 1710 && y >= 280 && y <= 1480) ||
+         (x >= 0 && x <= canvas::width && y >= 780 && y <= 1480);
 }
 bool sideHitRegion(RegionType region, NoteSide side, float x, float y) {
-  if (y < -540.f || y > 540.f) {
+  if (y < 0 || y > canvas::height)
     return false;
-  }
-  if (region == RegionType::Pad) {
-    return side == NoteSide::Right ? x >= 610.f && x <= 2360.f
-                                   : x >= -2360.f && x <= -610.f;
-  }
-  if (region == RegionType::Mixer) {
-    return side == NoteSide::Right ? x >= 680.f && x <= 2360.f
-                                   : x >= -2360.f && x <= -680.f;
-  }
-  return false;
+  const float rightX = side == NoteSide::Right ? x : canvas::mirrorX(x);
+  return rightX <= 3320 && ((region == RegionType::Pad && rightX >= 1570) ||
+                            (region == RegionType::Mixer && rightX >= 1640));
 }
-float pianoTouchRectX(float worldX, float regionX, float pianoWidth) {
-  // CMP_RegionPiano::checkHits @ 0x1465F80..0x1465FA0.
-  return (worldX - regionX + pianoWidth * .5f) / pianoWidth * 5.f - .3f;
+float pianoTouchRectX(float x, float pianoWidth) {
+  return (x - (canvas::width - pianoWidth) / 2) / pianoWidth * 5.f - .3f;
 }
-float sideTouchRectX(float worldY, float regionY) {
-  // CMP_RegionPad::checkHits @ 0x1462B14..0x1462B38.
-  return (worldY - regionY + 390.f) / 144.f - .3f;
-}
+float sideTouchRectX(float y) { return (930.f - y) / 144.f - .3f; }
 float mixerTouchRectX(float sliderY) {
-  // CMP_RegionMixer::checkHits @ 0x1460DEC..0x1460E20.
-  return (sliderY + 390.f) / 144.f - .7638889f;
+  return (930.f - sliderY) / 144.f - .7638889f;
 }
-float clampMixerSliderY(float worldY) {
-  // CMP_RegionMixer.m_sliderUpperBound / m_sliderLowerBound.
-  return std::clamp(worldY, -305.f, 305.f);
-}
+float clampMixerSliderY(float y) { return std::clamp(y, 235.f, 845.f); }
 bool touchRectOverlapsNote(const Note &note, float rectX, float rectWidth) {
   return note.position < rectX + rectWidth &&
          note.position + note.width > rectX;

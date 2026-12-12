@@ -55,7 +55,7 @@ int testMain(int, char **) {
          "mouse input enters the shared pointer layer");
   expect(app.input().events().size() == 1,
          "mouse input creates one pointer event");
-  expect(app.input().pressedInside(300, 340, 40, 40),
+  expect(app.input().pressedInside(450, 510, 60, 60),
          "mouse input is converted to logical game coordinates");
 
   auto mouseUp = mouseEvent(SDL_EVENT_MOUSE_BUTTON_UP, 160, 180);
@@ -63,7 +63,7 @@ int testMain(int, char **) {
   SDL_PushEvent(&mouseUp);
   app.runFor(0);
   expect(app.input().active().empty() &&
-             app.input().releasedInside(300, 340, 40, 40),
+             app.input().releasedInside(450, 510, 60, 60),
          "mouse release is reported once");
 
   auto touchDown = fingerEvent(SDL_EVENT_FINGER_DOWN, .25, .5);
@@ -75,7 +75,7 @@ int testMain(int, char **) {
   SDL_PushEvent(&syntheticTouchDown);
   app.runFor(0);
   expect(app.input().active().size() == 1 &&
-             app.input().activeInside(300, 340, 40, 40),
+             app.input().activeInside(450, 510, 60, 60),
          "touch input enters the same logical pointer layer");
   expect(app.input().events().size() == 1,
          "SDL synthetic touch mouse events do not duplicate a touch");
@@ -89,7 +89,7 @@ int testMain(int, char **) {
   SDL_PushEvent(&syntheticTouchMove);
   app.runFor(0);
   expect(app.input().active().size() == 1 &&
-             app.input().activeInside(620, 340, 40, 40),
+             app.input().activeInside(930, 510, 60, 60),
          "touch motion updates the logical pointer position");
 
   auto touchUp = fingerEvent(SDL_EVENT_FINGER_UP, .75, .5);
@@ -101,7 +101,7 @@ int testMain(int, char **) {
   SDL_PushEvent(&syntheticTouchUp);
   app.runFor(0);
   expect(app.input().active().empty() &&
-             app.input().releasedInside(940, 340, 40, 40),
+             app.input().releasedInside(1410, 510, 60, 60),
          "touch release is reported once");
 
   SDL_SetWindowAspectRatio(window, 0, 0);
@@ -111,7 +111,7 @@ int testMain(int, char **) {
   SDL_PushEvent(&touchDown);
   app.runFor(0);
   expect(app.input().active().size() == 1 &&
-             app.input().active().front().x > 1280,
+             app.input().active().front().x > dnx::canvas::width,
          "touches in a widescreen black bar stay outside the gameplay canvas");
   auto cancel = touchDown;
   cancel.type = SDL_EVENT_FINGER_CANCELED;
@@ -139,12 +139,11 @@ int testMain(int, char **) {
   app.state().playing = true;
   app.state().audio.play();
 
-  const float worldX = dnx::noteStart(note, dnx::NoteSide::Center,
-                                      app.state().layout.pianoWidth()) +
-                       dnx::noteWidth(note, dnx::NoteSide::Center,
-                                      app.state().layout.pianoWidth()) /
-                           2;
-  const float designX = worldX + 960.f;
+  const float designX = dnx::noteStart(note, dnx::NoteSide::Center,
+                                       app.state().layout.pianoWidth()) +
+                        dnx::noteWidth(note, dnx::NoteSide::Center,
+                                       app.state().layout.pianoWidth()) /
+                            2;
   const float designY = 940.f;
   auto manualTap =
       fingerEvent(SDL_EVENT_FINGER_DOWN, designX / 1920.f, designY / 1080.f);
@@ -291,14 +290,13 @@ int testMain(int, char **) {
   using dnx::Judgment;
   using dnx::NoteSide;
   using dnx::NoteType;
-  constexpr float overlapX = 650;
-  constexpr float overlapY = -300;
+  constexpr float overlapX = 1610;
+  constexpr float overlapY = 840;
   const float bottomPosition =
-      dnx::pianoTouchRectX(overlapX, 0, state.layout.pianoWidth());
-  const float padPosition = dnx::sideTouchRectX(overlapY, 0);
+      dnx::pianoTouchRectX(overlapX, state.layout.pianoWidth());
+  const float padPosition = dnx::sideTouchRectX(overlapY);
   auto press = [&](SDL_FingerID id, float y, Uint64 time) {
-    auto down = fingerEvent(SDL_EVENT_FINGER_DOWN, (overlapX + 960) / 1920,
-                            (540 - y) / 1080);
+    auto down = fingerEvent(SDL_EVENT_FINGER_DOWN, overlapX / 1920, y / 1080);
     down.tfinger.windowID = windowId(app);
     down.tfinger.fingerID = id;
     down.common.timestamp = time;
@@ -350,7 +348,7 @@ int testMain(int, char **) {
   startOverlap(1, 1.02f, .99);
   const auto chordTime = SDL_GetTicksNS();
   press(10, overlapY, chordTime);
-  press(11, -420, chordTime);
+  press(11, 960, chordTime);
   app.runFor(0);
   expect(bottomResult() == Judgment::Perfect &&
              padResult() == Judgment::Perfect,
@@ -359,7 +357,7 @@ int testMain(int, char **) {
 
   auto pressBothInFrame = [&] {
     const auto now = SDL_GetTicksNS();
-    press(11, -420, now - 12 * SDL_NS_PER_MS);
+    press(11, 960, now - 12 * SDL_NS_PER_MS);
     press(10, overlapY, now - 4 * SDL_NS_PER_MS);
     app.runFor(0);
   };
@@ -387,9 +385,9 @@ int testMain(int, char **) {
       {dnx::NoteId{26}, NoteType::Hold, nextChord, 4.4f, 1, dnx::NoteId{27}},
       {dnx::NoteId{27}, NoteType::Sub, 1.1875f, 4.4f, 1}};
   auto holdPress = [&](SDL_FingerID id, float position, Uint64 time) {
-    const auto x = (position / 5.f - .5f) * state.layout.pianoWidth();
-    auto down =
-        fingerEvent(SDL_EVENT_FINGER_DOWN, (x + 960) / 1920, 940.f / 1080);
+    const auto x = dnx::canvas::centerX +
+                   (position / 5.f - .5f) * state.layout.pianoWidth();
+    auto down = fingerEvent(SDL_EVENT_FINGER_DOWN, x / 1920, 940.f / 1080);
     down.tfinger.windowID = windowId(app);
     down.tfinger.fingerID = id;
     down.common.timestamp = time;

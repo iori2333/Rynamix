@@ -10,19 +10,19 @@ void runPause(dnx::App &app, const std::filesystem::path &) {
     app.runFor(.1);
   };
   start();
-  click(app, 640, 48);
+  click(app, 960, 72);
   expect(!app.state().playing && !app.state().audio.isPlaying(),
          "pause control stops gameplay and audio");
-  click(app, 640, 48, true);
+  click(app, 960, 72, true);
   expect(app.state().playing && app.state().audio.isPlaying(),
          "resume control restores gameplay and audio");
-  click(app, 640, 48);
-  click(app, 548, 48);
+  click(app, 960, 72);
+  click(app, 822, 72);
   expect(app.stage() == dnx::Stage::SongSelect && app.state().audio.isLooping(),
          "pause exit restores song selection and preview");
   start();
-  click(app, 640, 48);
-  click(app, 732, 48, true);
+  click(app, 960, 72);
+  click(app, 1098, 72, true);
   const auto &score = app.judgments().score();
   expect(app.stage() == dnx::Stage::Gameplay && !app.state().playing &&
              !app.state().audio.isPlaying() &&

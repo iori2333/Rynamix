@@ -33,11 +33,10 @@ private:
 };
 
 struct NoteStyle {
-  float tailPivot = .7f;
+  float tailPivot = .3f;
   float patternLength = 180;
   float patternOpacity = .5f;
   float chordLength = 180;
-  std::array<float, 3> holdingTint{1, 1.6f, 1};
 };
 
 struct HudColors {

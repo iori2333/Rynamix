@@ -14,6 +14,8 @@ Interpolation interpolation(std::string_view name) {
     return Interpolation::Linear;
   if (name == "easeInQuad")
     return Interpolation::EaseInQuad;
+  if (name == "sqrt")
+    return Interpolation::Sqrt;
   if (name == "smoothStep")
     return Interpolation::SmoothStep;
   if (name == "hermite")
@@ -85,6 +87,8 @@ float AnimationTrack::Curve::sample(double time) const {
   }
   if (mode == Interpolation::EaseInQuad)
     t *= t;
+  if (mode == Interpolation::Sqrt)
+    t = std::sqrt(t);
   if (mode == Interpolation::SmoothStep)
     t = smoothStep(t);
   return std::lerp(a.value, b.value, t);
@@ -102,6 +106,15 @@ AnimationTrack AnimationTrack::read(const nlohmann::json &data,
 float AnimationTrack::sample(double time, float random) const {
   const auto upper = upper_.sample(time);
   return range_ ? std::lerp(lower_.sample(time), upper, random) : upper;
+}
+
+void AnimationTrack::validateValues(float min, float max) const {
+  const auto valid = [&](float value) { return value >= min && value <= max; };
+  if (range_ || (upper_.keys.empty()
+                     ? !valid(upper_.constant)
+                     : !std::ranges::all_of(upper_.keys, valid, &Key::value)))
+    throw std::invalid_argument(
+        "expected a deterministic track with values in range");
 }
 
 void AnimationTrack::validateFrames(std::size_t imageCount) const {

@@ -39,7 +39,7 @@ void runLifecycle(dnx::App &app, const std::filesystem::path &settingsFile) {
   notify(false);
   expect(!app.state().playing && !app.state().audio.isPlaying(),
          "foregrounding leaves gameplay paused for the player");
-  click(app, 640, 48, true);
+  click(app, 960, 72, true);
   expect(app.state().playing && app.state().audio.isPlaying(),
          "HUD resumes gameplay after a platform pause");
   app.shutdown();

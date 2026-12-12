@@ -27,18 +27,17 @@ void Layout::load(const ResourceId &file) {
   sideExit_ = data.at("sideExit");
 }
 
-NoteMovement Layout::pianoMovement() const {
-  return {{0, pianoTravel_.x},
-          {0, pianoLine.center.y},
-          {0, pianoTravel_.y},
-          2.f,
-          1.5f};
-}
-
-NoteMovement Layout::sideMovement(bool hold) const {
-  const auto travel = [hold](float x) {
-    return hold ? Point{0, -x} : Point{x, 0};
+NoteMovement Layout::movement(NoteSide side, ScrollTiming timing) const {
+  if (side == NoteSide::Center)
+    return {{pianoLine.center.x, pianoTravel_.x},
+            pianoLine.center,
+            {pianoLine.center.x, pianoTravel_.y},
+            timing};
+  const auto sidePoint = [&](float x) {
+    return Point{side == NoteSide::Left ? canvas::mirrorX(x) : x,
+                 sideLine.center.y};
   };
-  return {{0, 0}, travel(sideLine.center.x), travel(sideExit_), 1.79f, 1.5f};
+  return {sidePoint(canvas::centerX), sidePoint(sideLine.center.x),
+          sidePoint(sideExit_), timing};
 }
 } // namespace dnx

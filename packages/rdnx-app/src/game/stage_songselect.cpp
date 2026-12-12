@@ -18,11 +18,11 @@
 namespace dnx {
 namespace {
 constexpr std::array difficultyNames{"BASIC", "NORMAL", "HARD", "MEGA", "GIGA"};
-constexpr float informationGap = 6;
-constexpr float difficultyHeight = 86;
-constexpr float difficultyGap = 18;
-constexpr float optionHeight = 54;
-constexpr float optionRowGap = 8;
+constexpr float informationGap = 9;
+constexpr float difficultyHeight = 129;
+constexpr float difficultyGap = 27;
+constexpr float optionHeight = 81;
+constexpr float optionRowGap = 12;
 constexpr int optionsPerRow = 4;
 
 int chartForDifficulty(const SongEntry &song, std::string_view difficulty) {
@@ -75,7 +75,7 @@ void SongSelectStage::enter(AppState &st) {
   }
   scrollToSelection_ = true;
   previewPath_.clear();
-  loadSelection(st, SceneTransition::inDuration);
+  loadSelection(st, SceneTransition::scene.fadeIn);
 }
 
 void SongSelectStage::rebuildFilter(AppState &st) {
@@ -161,10 +161,12 @@ void SongSelectStage::drawDecoration(AppState &st, float characterRate) {
   decoration_.select(st.library.decorations, st.settings.decorations);
   const auto origin = decorationMotion_.origin();
   auto &draw = *ImGui::GetForegroundDrawList();
-  draw.PushClipRect(ui::canvasOrigin, ui::position(1280, 720));
+  draw.PushClipRect(ui::canvasOrigin,
+                    ui::position(canvas::width, canvas::height));
   decoration_.draw(draw, st.render, ui::position(origin.x, origin.y),
-                   ui::unit(DecorationMotion::worldScale), decorationFrameTime_,
-                   characterRate, decorationMotion_.moving(),
+                   ui::unit(DecorationMotion::displayScale),
+                   decorationFrameTime_, characterRate,
+                   decorationMotion_.moving(),
                    decorationMotion_.takeCollision());
   draw.PopClipRect();
 }
@@ -181,8 +183,8 @@ void SongSelectStage::releaseDecoration() {
 
 bool selectUi::beginPage(const char *id, const char *columns, Texts tr) {
   const auto screen = ui::canvasSize;
-  ImGui::SetNextWindowPos(ui::position(32, 24));
-  ImGui::SetNextWindowSize({screen.x - ui::unit(64), screen.y - ui::unit(48)});
+  ImGui::SetNextWindowPos(ui::position(48, 36));
+  ImGui::SetNextWindowSize({screen.x - ui::unit(96), screen.y - ui::unit(72)});
   ImGui::Begin(id, nullptr,
                ui::pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus |
                    ImGuiWindowFlags_NoScrollbar |
@@ -224,7 +226,7 @@ bool SongSelectStage::draw(App &app) {
 
 void SongSelectStage::drawCollection(AppState &st) {
   ImGui::PushStyleColor(ImGuiCol_ChildBg, {0, 0, 0, 0});
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(18, 18));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(27, 27));
   ImGui::BeginChild("##collection", {0, ImGui::GetContentRegionAvail().y},
                     ImGuiChildFlags_AlwaysUseWindowPadding,
                     ImGuiWindowFlags_NoScrollbar |
@@ -244,9 +246,9 @@ void SongSelectStage::drawSearch(AppState &st) {
   ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, padding);
   const float searchHeight = ImGui::GetFrameHeight();
   ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - searchHeight -
-                          ui::unit(8));
-  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ui::unit(4));
-  ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, ui::unit(1));
+                          ui::unit(12));
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ui::unit(6));
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, ui::unit(1.5f));
   ImGui::PushStyleColor(ImGuiCol_FrameBg,
                         {7 / 255.f, 14 / 255.f, 24 / 255.f, 155 / 255.f});
   ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, {.08f, .18f, .21f, .75f});
@@ -262,7 +264,7 @@ void SongSelectStage::drawSearch(AppState &st) {
   }
   ImGui::PopStyleColor(4);
   ImGui::PopStyleVar(3);
-  ImGui::SameLine(0, ui::unit(8));
+  ImGui::SameLine(0, ui::unit(12));
   const auto sortPos = ImGui::GetCursorScreenPos();
   const bool sortPressed =
       ImGui::InvisibleButton("##sort", {searchHeight, searchHeight});
@@ -273,7 +275,7 @@ void SongSelectStage::drawSearch(AppState &st) {
       ImGui::IsItemHovered());
   ui::icon(sortDraw, ui::Icon::Sort,
            {sortPos.x + searchHeight / 2, sortPos.y + searchHeight / 2},
-           ui::unit(12), IM_COL32(219, 242, 245, 255));
+           ui::unit(18), IM_COL32(219, 242, 245, 255));
   if (sortPressed) {
     ImGui::OpenPopup("##songSort");
   }
@@ -284,20 +286,20 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
                                    float searchHeight) {
   const auto tr = st.settings.texts();
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(14, 10));
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(8, 8));
-  ImGui::SetNextWindowPos({sortPos.x, sortPos.y + searchHeight + ui::unit(6)},
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(21, 15));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(12, 12));
+  ImGui::SetNextWindowPos({sortPos.x, sortPos.y + searchHeight + ui::unit(9)},
                           ImGuiCond_Appearing);
   if (ImGui::BeginPopup("##songSort")) {
-    ImGui::PushFont(nullptr, 16);
+    ImGui::PushFont(nullptr, 24);
     for (auto order : {SongOrder::Dynamix, SongOrder::Title, SongOrder::Author,
                        SongOrder::Duration}) {
       ImGui::PushID(static_cast<int>(order));
       const auto row = ImGui::GetCursorScreenPos();
-      const float rowHeight = ui::target(38);
+      const float rowHeight = ui::target(57);
       const float centerY = row.y + rowHeight / 2;
       if (ImGui::Selectable("##entry", order_ == order, 0,
-                            {ui::unit(144), rowHeight})) {
+                            {ui::unit(216), rowHeight})) {
         if (order_ == order) {
           ascending_ = !ascending_;
         } else {
@@ -306,16 +308,16 @@ void SongSelectStage::drawSortMenu(AppState &st, ImVec2 sortPos,
         }
         reorder(st);
       }
-      const auto bounds = ui::textBounds(tr(songOrderText(order)), 16);
+      const auto bounds = ui::textBounds(tr(songOrderText(order)), 24);
       ImGui::GetWindowDrawList()->AddText(
-          ImGui::GetFont(), ui::unit(16),
+          ImGui::GetFont(), ui::unit(24),
           {row.x, centerY + ui::unit(bounds.centeredY(0))},
           IM_COL32(225, 241, 247, 255), tr(songOrderText(order)));
       if (order_ == order) {
-        const ImVec2 center{row.x + ui::unit(128), centerY};
+        const ImVec2 center{row.x + ui::unit(192), centerY};
         ui::icon(*ImGui::GetWindowDrawList(),
                  ascending_ ? ui::Icon::ChevronUp : ui::Icon::ChevronDown,
-                 center, ui::unit(6), IM_COL32(146, 236, 235, 255));
+                 center, ui::unit(9), IM_COL32(146, 236, 235, 255));
       }
       ImGui::PopID();
     }
@@ -330,10 +332,10 @@ void SongSelectStage::drawSongList(AppState &st) {
   drawPackageFilter(st);
   ImGui::PushStyleColor(ImGuiCol_ChildBg, {0, 0, 0, 0});
   ImGui::BeginChild("##songs", {0, 0});
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 8));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 12));
   ImGuiListClipper clipper;
   clipper.Begin(static_cast<int>(visible_.size()),
-                ui::target(74) + ui::unit(8));
+                ui::target(111) + ui::unit(12));
   if (scrollToSelection_ && !visible_.empty()) {
     clipper.IncludeItemByIndex(song_);
   }
@@ -396,14 +398,14 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
     entry(MusicFilter::External, {}, tr(TextId::ExternalSongs));
     entry(MusicFilter::Singles, {}, tr(TextId::StandaloneSongs));
     entry(MusicFilter::Bga, {}, tr(TextId::OptionBga));
-    ImGui::Dummy(ui::size(0, 8));
+    ImGui::Dummy(ui::size(0, 12));
     ImGui::SeparatorText(tr(TextId::BuiltInPackages));
     for (const auto &item : st.library.packages) {
       if (item.builtIn) {
         entry(MusicFilter::Package, item.id, item.name);
       }
     }
-    ImGui::Dummy(ui::size(0, 8));
+    ImGui::Dummy(ui::size(0, 12));
     ImGui::SeparatorText(tr(TextId::ExternalPackages));
     for (const auto &item : st.library.packages) {
       if (!item.builtIn) {
@@ -417,42 +419,42 @@ void SongSelectStage::drawPackageFilter(AppState &st) {
 bool selectUi::beginFilter(const char *popup, const char *label,
                            const std::string &count, bool active) {
   const auto p = ImGui::GetCursorScreenPos();
-  const ImVec2 dimensions{ImGui::GetContentRegionAvail().x, ui::target(34)};
+  const ImVec2 dimensions{ImGui::GetContentRegionAvail().x, ui::target(51)};
   const bool pressed = ImGui::InvisibleButton("##packageFilter", dimensions);
   auto &draw = *ImGui::GetWindowDrawList();
   ui::selectionSurface(draw, p, {p.x + dimensions.x, p.y + dimensions.y},
                        IM_COL32(146, 236, 235, 255), active,
                        ImGui::IsItemHovered());
-  const auto countBounds = ui::textBounds(count, 12);
+  const auto countBounds = ui::textBounds(count, 18);
   const float countX =
-      p.x + dimensions.x - ui::unit(32) - ui::unit(countBounds.width());
-  draw.PushClipRect(p, {countX - ui::unit(10), p.y + dimensions.y}, true);
-  ui::buttonContent(draw, p, {countX - p.x - ui::unit(10), dimensions.y}, label,
-                    16, IM_COL32(219, 242, 245, 255));
+      p.x + dimensions.x - ui::unit(48) - ui::unit(countBounds.width());
+  draw.PushClipRect(p, {countX - ui::unit(15), p.y + dimensions.y}, true);
+  ui::buttonContent(draw, p, {countX - p.x - ui::unit(15), dimensions.y}, label,
+                    24, IM_COL32(219, 242, 245, 255));
   draw.PopClipRect();
   ui::buttonContent(draw, {countX, p.y},
                     {ui::unit(countBounds.width()), dimensions.y},
-                    count.c_str(), 12, IM_COL32(164, 192, 204, 255));
+                    count.c_str(), 18, IM_COL32(164, 192, 204, 255));
   const auto center =
-      ImVec2{p.x + dimensions.x - ui::unit(16), p.y + dimensions.y / 2};
-  ui::icon(draw, ui::Icon::ChevronDown, center, ui::unit(6),
+      ImVec2{p.x + dimensions.x - ui::unit(24), p.y + dimensions.y / 2};
+  ui::icon(draw, ui::Icon::ChevronDown, center, ui::unit(9),
            IM_COL32(219, 242, 245, 255));
   if (pressed) {
     ImGui::OpenPopup(popup);
   }
-  ImGui::SetNextWindowPos({p.x, p.y + dimensions.y + ui::unit(6)},
+  ImGui::SetNextWindowPos({p.x, p.y + dimensions.y + ui::unit(9)},
                           ImGuiCond_Appearing);
   ImGui::SetNextWindowSizeConstraints({dimensions.x, 0},
-                                      {dimensions.x, ui::unit(400)});
+                                      {dimensions.x, ui::unit(600)});
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(12, 10));
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 6));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(18, 15));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 9));
   const bool opened = ImGui::BeginPopup(popup);
   ImGui::PopStyleVar(2);
   ImGui::PopStyleColor();
   if (opened) {
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 6));
-    ImGui::PushFont(nullptr, 16);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 9));
+    ImGui::PushFont(nullptr, 24);
   }
   return opened;
 }
@@ -465,9 +467,9 @@ void selectUi::endFilter() {
 
 bool selectUi::filterChoice(const char *label, bool selected) {
   const auto row = ImGui::GetCursorScreenPos();
-  const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::target(38)};
+  const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::target(57)};
   const bool pressed = ImGui::Selectable("##package", selected, 0, size);
-  ui::buttonContent(*ImGui::GetWindowDrawList(), row, size, label, 16,
+  ui::buttonContent(*ImGui::GetWindowDrawList(), row, size, label, 24,
                     selected ? IM_COL32(146, 236, 235, 255)
                              : IM_COL32(219, 242, 245, 255));
   if (selected) {
@@ -482,7 +484,7 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   ImGui::PushID(i);
   const auto pos = ImGui::GetCursorScreenPos();
   const float width = ImGui::GetContentRegionAvail().x;
-  const float height = ui::target(74);
+  const float height = ui::target(111);
   if (ImGui::InvisibleButton("##song", {width, height}) && song_ != i) {
     song_ = i;
     chart_ = chartForDifficulty(song, selectedDifficulty_);
@@ -494,27 +496,27 @@ void SongSelectStage::drawSongRow(AppState &st, int i) {
   }
   const bool hovered = ImGui::IsItemHovered();
   auto &draw = *ImGui::GetWindowDrawList();
-  draw.PushClipRect(pos, {pos.x + width - ui::unit(6), pos.y + height}, true);
-  const ImVec2 edge{pos.x + width - ui::unit(6), pos.y + height};
+  draw.PushClipRect(pos, {pos.x + width - ui::unit(9), pos.y + height}, true);
+  const ImVec2 edge{pos.x + width - ui::unit(9), pos.y + height};
   if (i == song_ || hovered) {
     ui::selectionSurface(draw, pos, edge, IM_COL32(146, 236, 235, 255),
                          i == song_, hovered);
   }
   if (i == song_) {
-    draw.AddTriangleFilled({edge.x - ui::unit(15), pos.y + ui::unit(8)},
-                           {edge.x - ui::unit(8), pos.y + ui::unit(8)},
-                           {edge.x - ui::unit(8), pos.y + ui::unit(15)},
+    draw.AddTriangleFilled({edge.x - ui::unit(22.5f), pos.y + ui::unit(12)},
+                           {edge.x - ui::unit(12), pos.y + ui::unit(12)},
+                           {edge.x - ui::unit(12), pos.y + ui::unit(22.5f)},
                            IM_COL32(146, 236, 235, 255));
   }
   const auto detail = tr.format(TextId::SongArtistAndBpm, song.author,
                                 song.charts[i == song_ ? chart_ : 0].media.bpm);
   const auto y =
-      ui::textPairY(song.name, 20, detail, 14, height / (2 * ui::unit(1)), 8);
-  draw.AddText(ImGui::GetFont(), ui::unit(20),
-               {pos.x + ui::unit(16), pos.y + ui::unit(y[0])},
+      ui::textPairY(song.name, 30, detail, 21, height / (2 * ui::unit(1)), 12);
+  draw.AddText(ImGui::GetFont(), ui::unit(30),
+               {pos.x + ui::unit(24), pos.y + ui::unit(y[0])},
                IM_COL32(238, 244, 249, 255), song.name.c_str());
-  draw.AddText(ImGui::GetFont(), ui::unit(14),
-               {pos.x + ui::unit(16), pos.y + ui::unit(y[1])},
+  draw.AddText(ImGui::GetFont(), ui::unit(21),
+               {pos.x + ui::unit(24), pos.y + ui::unit(y[1])},
                IM_COL32(162, 180, 195, 255), detail.c_str());
   draw.PopClipRect();
   ImGui::PopID();
@@ -557,28 +559,28 @@ void selectUi::drawInformation(const std::string &name,
     ImGui::PopFont();
     return measured;
   };
-  const auto titleSize = textSize(nullptr, 42, name, width);
-  const auto authorSize = textSize(nullptr, 20, subtitle, width);
-  const auto metadataSize = textSize(nullptr, 16, metadata, width);
+  const auto titleSize = textSize(nullptr, 63, name, width);
+  const auto authorSize = textSize(nullptr, 30, subtitle, width);
+  const auto metadataSize = textSize(nullptr, 24, metadata, width);
   const float infoHeight = titleSize.y + authorSize.y + metadataSize.y +
-                           ui::unit(14) + ImGui::GetStyle().ItemSpacing.y * 5 +
+                           ui::unit(21) + ImGui::GetStyle().ItemSpacing.y * 5 +
                            ui::unit(informationGap) + remainingHeight;
-  const float top = std::max(ui::unit(12), (height - infoHeight) / 2);
-  ImGui::SetCursorPos({ui::unit(32), ImGui::GetCursorPosY() + top});
-  ImGui::PushTextWrapPos(ui::unit(32) + width);
-  ImGui::PushFont(nullptr, 42);
+  const float top = std::max(ui::unit(18), (height - infoHeight) / 2);
+  ImGui::SetCursorPos({ui::unit(48), ImGui::GetCursorPosY() + top});
+  ImGui::PushTextWrapPos(ui::unit(48) + width);
+  ImGui::PushFont(nullptr, 63);
   ImGui::TextUnformatted(name.c_str());
   ImGui::PopFont();
-  ImGui::SetCursorPosX(ui::unit(32));
-  ImGui::PushFont(nullptr, 20);
+  ImGui::SetCursorPosX(ui::unit(48));
+  ImGui::PushFont(nullptr, 30);
   ImGui::PushStyleColor(ImGuiCol_Text, {.83f, .88f, .92f, 1});
   ImGui::TextUnformatted(subtitle.c_str());
   ImGui::PopStyleColor();
   ImGui::PopFont();
   ImGui::PopTextWrapPos();
-  ImGui::SetCursorPosX(ui::unit(32));
-  ImGui::PushFont(nullptr, 16);
-  ImGui::PushTextWrapPos(ui::unit(32) + width);
+  ImGui::SetCursorPosX(ui::unit(48));
+  ImGui::PushFont(nullptr, 24);
+  ImGui::PushTextWrapPos(ui::unit(48) + width);
   ImGui::TextColored({.82f, .89f, .93f, 1}, "%s", metadata.c_str());
   ImGui::PopTextWrapPos();
   ImGui::PopFont();
@@ -589,12 +591,12 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width,
                                        Texts tr) {
   bool changed = false;
   const float difficultyY = ImGui::GetCursorPosY();
-  const float cardWidth = (width - ui::unit(40)) / 5;
+  const float cardWidth = (width - ui::unit(60)) / 5;
   const float cardHeight = ui::target(difficultyHeight);
   for (std::size_t i = 0; i < difficultyNames.size(); ++i) {
     const auto name = difficultyNames[i];
     ImGui::SetCursorPos(
-        {ui::unit(32) + i * (cardWidth + ui::unit(10)), difficultyY});
+        {ui::unit(48) + i * (cardWidth + ui::unit(15)), difficultyY});
     const auto chart =
         std::ranges::find(song.charts, name, &ChartRef::difficulty);
     const int index = static_cast<int>(chart - song.charts.begin());
@@ -606,23 +608,23 @@ bool SongSelectStage::drawDifficulties(const SongEntry &song, float width,
     }
   }
   ImGui::SetCursorPos(
-      {ui::unit(32), difficultyY + cardHeight + ui::unit(difficultyGap)});
+      {ui::unit(48), difficultyY + cardHeight + ui::unit(difficultyGap)});
   return changed;
 }
 
 bool selectUi::drawGameOptions(GameOptions &options, float width, bool hasBga,
                                Texts tr, bool rank) {
-  ImGui::PushFont(nullptr, 14);
+  ImGui::PushFont(nullptr, 21);
   ImGui::TextColored({.75f, .83f, .88f, 1}, "%s", tr(TextId::GameOptions));
   ImGui::PopFont();
-  const float modeWidth = (width - ui::unit(30)) / optionsPerRow;
+  const float modeWidth = (width - ui::unit(45)) / optionsPerRow;
   const float modeHeight = ui::target(optionHeight);
   const float modeY = ImGui::GetCursorPosY();
   const auto option = [&](int index, const char *id, TextId title,
                           ui::Icon icon, auto &value, const auto &choices) {
     const int row = index / optionsPerRow;
     const int column = index % optionsPerRow;
-    ImGui::SetCursorPos({ui::unit(32) + column * (modeWidth + ui::unit(10)),
+    ImGui::SetCursorPos({ui::unit(48) + column * (modeWidth + ui::unit(15)),
                          modeY + row * (modeHeight + ui::unit(optionRowGap))});
     return ui::cycleOption(id, tr(title), icon, {modeWidth, modeHeight}, value,
                            choices);
@@ -710,15 +712,15 @@ bool SongSelectStage::drawPreview(App &app) {
   const auto &song = st.library.songs[visible_[song_]];
   ImGui::BeginChild("##preview", {0, ImGui::GetContentRegionAvail().y});
   const float height = ImGui::GetContentRegionAvail().y;
-  const float playHeight = ui::target(60);
+  const float playHeight = ui::target(90);
   const bool mobile = ui::touchScale > 0;
-  const float footerY = height - playHeight - ui::unit(22);
+  const float footerY = height - playHeight - ui::unit(33);
   const float controlsHeight =
-      std::max(1.f, footerY - ImGui::GetCursorPosY() - ui::unit(8));
+      std::max(1.f, footerY - ImGui::GetCursorPosY() - ui::unit(12));
   if (mobile) {
     ImGui::BeginChild("##chartOptions", {0, controlsHeight});
   }
-  const float width = ImGui::GetContentRegionAvail().x - ui::unit(64);
+  const float width = ImGui::GetContentRegionAvail().x - ui::unit(96);
   drawSongInformation(st, song, width, controlsHeight);
   if (drawDifficulties(song, width, tr)) {
     loadSelection(st);
@@ -746,11 +748,11 @@ bool SongSelectStage::drawPreview(App &app) {
     ImGui::EndChild();
   }
   const auto footer = selectUi::previewFooter(footerY, playHeight);
-  drawBestReplay(st, footerY, playHeight, footer.replayX - ui::unit(44), tr);
+  drawBestReplay(st, footerY, playHeight, footer.replayX - ui::unit(66), tr);
   play = selectUi::drawFooter(footer, tr(TextId::Start), true);
   drawReplayMenu(app, footer.popupAnchor);
   if (!ImGui::IsPopupOpen("##replayMenu") && st.replayError) {
-    ImGui::SetCursorPos({ui::unit(32), footerY - ui::unit(25)});
+    ImGui::SetCursorPos({ui::unit(48), footerY - ui::unit(37.5f)});
     ImGui::TextWrapped("%s", tr(*st.replayError));
   }
   ImGui::EndChild();
@@ -758,15 +760,15 @@ bool SongSelectStage::drawPreview(App &app) {
 }
 
 selectUi::PreviewFooter selectUi::previewFooter(float y, float height) {
-  const float width = ui::unit(240);
-  const float playX = ImGui::GetWindowWidth() - ui::unit(32) - width;
+  const float width = ui::unit(360);
+  const float playX = ImGui::GetWindowWidth() - ui::unit(48) - width;
   const auto window = ImGui::GetWindowPos();
   return {y,
           height,
           width,
           playX,
-          playX - height - ui::unit(12),
-          {window.x + playX + width, window.y + y - ui::unit(8)}};
+          playX - height - ui::unit(18),
+          {window.x + playX + width, window.y + y - ui::unit(12)}};
 }
 
 bool selectUi::drawFooter(const PreviewFooter &footer, const char *label,
@@ -800,14 +802,14 @@ void selectUi::drawScoreCard(AppState &st, float footerY, float playHeight,
     return;
   }
 
-  ImGui::SetCursorPos({ui::unit(32), footerY});
+  ImGui::SetCursorPos({ui::unit(48), footerY});
   const auto position = ImGui::GetCursorScreenPos();
-  const ImVec2 size{std::min(availableWidth, ui::unit(216)), playHeight};
+  const ImVec2 size{std::min(availableWidth, ui::unit(324)), playHeight};
   if (ImGui::InvisibleButton("##bestReplay", size)) {
     ImGui::OpenPopup("##replayScore");
   }
-  const float scale = std::min(1.f, size.x / ui::unit(192));
-  const float badgeSize = ui::unit(44 * scale);
+  const float scale = std::min(1.f, size.x / ui::unit(288));
+  const float badgeSize = ui::unit(66 * scale);
   const float centerY = position.y + size.y / 2;
   auto &renderer = st.render;
   badge.load(renderer, st.theme(), result.grade);
@@ -822,24 +824,24 @@ void selectUi::drawScoreCard(AppState &st, float footerY, float playHeight,
   }
   const auto color = badge.textColor();
   const auto score = std::format("{:07d}", result.score);
-  const float fontSize = 30 * scale;
+  const float fontSize = 45 * scale;
   const auto bounds = ui::textBounds(score, fontSize, ui::titleFont);
   ImGui::GetWindowDrawList()->AddText(
       ui::titleFont, ui::unit(fontSize),
-      {position.x + ui::unit(52 * scale - bounds.left),
+      {position.x + ui::unit(78 * scale - bounds.left),
        centerY - ui::unit((bounds.top + bounds.bottom) / 2)},
       IM_COL32(color.r, color.g, color.b, color.a), score.c_str());
 
-  ImGui::SetNextWindowPos({position.x, position.y - ui::unit(8)},
+  ImGui::SetNextWindowPos({position.x, position.y - ui::unit(12)},
                           ImGuiCond_Appearing, {0, 1});
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(16, 12));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(24, 18));
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
   if (ImGui::BeginPopup("##replayScore")) {
-    ImGui::PushFont(ui::titleFont, 22);
+    ImGui::PushFont(ui::titleFont, 33);
     const std::array values{std::to_string(result.perfect),
                             std::to_string(result.good),
                             std::to_string(result.miss)};
-    float valueWidth = ui::unit(36);
+    float valueWidth = ui::unit(54);
     for (const auto &value : values) {
       valueWidth = std::max(valueWidth, ImGui::CalcTextSize(value.c_str()).x);
     }
@@ -849,7 +851,7 @@ void selectUi::drawScoreCard(AppState &st, float footerY, float playHeight,
           std::max(labelWidth, ImGui::CalcTextSize(tr(judgment.label)).x);
     }
     const float right =
-        ImGui::GetCursorPosX() + labelWidth + ui::unit(32) + valueWidth;
+        ImGui::GetCursorPosX() + labelWidth + ui::unit(48) + valueWidth;
     for (std::size_t i = 0; i < values.size(); ++i) {
       const auto &judgment = ui::judgmentStyles[i];
       ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(judgment.color), "%s",
@@ -869,12 +871,12 @@ void selectUi::drawScoreCard(AppState &st, float footerY, float playHeight,
 }
 
 bool selectUi::beginReplayMenu(ImVec2 anchor) {
-  const float width = ui::unit(400);
+  const float width = ui::unit(600);
   ImGui::SetNextWindowPos(anchor, ImGuiCond_Appearing, {1, 1});
   ImGui::SetNextWindowSizeConstraints({width, 0},
                                       {width, anchor.y - ui::canvasOrigin.y});
   // ImGui truncates the constrained size before comparing it with the padding.
-  const auto padding = ui::size(14, 12);
+  const auto padding = ui::size(21, 18);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
                       {std::round(padding.x), std::round(padding.y)});
   ImGui::PushStyleColor(ImGuiCol_PopupBg, {.025f, .055f, .085f, .98f});
@@ -898,11 +900,11 @@ bool selectUi::replayEntry(const ReplaySummary &replay, Texts tr) {
                   replay.result.score, when);
   const auto position = ImGui::GetCursorScreenPos();
   const bool pressed =
-      ImGui::Selectable(label.c_str(), false, 0, {0, ui::target(58)});
+      ImGui::Selectable(label.c_str(), false, 0, {0, ui::target(87)});
   if (const auto accent = ui::judgeModeAccent(replay.judgeMode)) {
     const auto *name = tr(judgeModeText(replay.judgeMode));
     const float x =
-        ImGui::GetItemRectMax().x - ui::unit(12) - ImGui::CalcTextSize(name).x;
+        ImGui::GetItemRectMax().x - ui::unit(18) - ImGui::CalcTextSize(name).x;
     ImGui::GetWindowDrawList()->AddText(
         {x, position.y + ImGui::GetTextLineHeight()}, accent, name);
   }

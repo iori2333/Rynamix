@@ -32,10 +32,10 @@ StartupContent StartupStage::takeContent() { return loading_.get(); }
 
 void StartupStage::draw(Renderer &renderer, bool loaded, float opacity,
                         Texts tr) const {
-  constexpr float width = 560;
+  constexpr float width = 840;
   const float height = width * logo_.h / logo_.w;
   renderer.drawTexture(
-      logo_, (1280 - width) / 2, 320 - height / 2, width, height,
+      logo_, (canvas::width - width) / 2, 480 - height / 2, width, height,
       Color::white().withAlpha(static_cast<Uint8>(opacity * 255)));
   auto *draw = ImGui::GetForegroundDrawList();
   const char *label = !loaded      ? tr(TextId::Loading)
@@ -43,7 +43,7 @@ void StartupStage::draw(Renderer &renderer, bool loaded, float opacity,
                                    : tr(TextId::TapToStart);
   const float pulse = loaded ? .7f + .2f * std::sin(elapsed_ * 2.5) : .65f;
   const ImVec2 size = ImGui::CalcTextSize(label);
-  const auto center = ui::position(640, 535);
+  const auto center = ui::position(canvas::centerX, 802.5f);
   draw->AddText({center.x - size.x / 2, center.y - size.y / 2},
                 ImGui::GetColorU32(ImVec4{.15f, .20f, .24f, opacity * pulse}),
                 label);

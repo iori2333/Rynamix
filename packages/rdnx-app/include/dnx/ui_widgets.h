@@ -46,7 +46,7 @@ void buttonContent(ImDrawList &draw, ImVec2 p, ImVec2 dimensions,
                    const char *label, float fontSize, ImU32 color,
                    std::optional<Icon> type = std::nullopt);
 bool actionButton(const char *id, const char *label, Icon icon,
-                  ImVec2 dimensions, bool primary = false, float fontSize = 24);
+                  ImVec2 dimensions, bool primary = false, float fontSize = 36);
 ImU32 difficultyColor(std::string_view name);
 void selectionSurface(ImDrawList &draw, ImVec2 p, ImVec2 edge, ImU32 color,
                       bool selected, bool hovered);

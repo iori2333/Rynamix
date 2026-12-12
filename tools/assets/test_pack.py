@@ -40,11 +40,11 @@ class PackTests(unittest.TestCase):
 
     def test_theme_note_style(self):
         hold = {"pattern": "fill.png", "tailPivot": .6, "chordLength": 0,
-                "patternOpacity": 0, "patternLength": 128, "holdingTint": [1, 2, .5]}
+                "patternOpacity": 0, "patternLength": 128}
         theme = {"formatVersion": 1, "notes": {"hold": hold}}
         self.assertEqual(list(theme_files(theme)), ["fill.png"])
         for key, value in (("tailPivot", -1), ("patternLength", 0), ("chordLength", True),
-                           ("holdingTint", [1, 1]), ("patternOpacity", "fake.png")):
+                           ("patternOpacity", [1, 1]), ("patternOpacity", "fake.png")):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 list(theme_files({"formatVersion": 1, "notes": {"hold": {key: value}}}))
 
@@ -85,18 +85,18 @@ class PackTests(unittest.TestCase):
                                 self.assertTrue(all(alpha.getpixel((0, y)) == peak
                                                     for y in range(edge, height - edge)))
             layout["progress"] = {}
-            for layer, height in (("core", 3), ("glow", 14)):
+            for layer, height in (("core", 5), ("glow", 21)):
                 paths = {part: f"layout/progress/{layer}/{part}.png" for part in ("body", "head")}
                 layout["progress"][layer] = paths
                 with Image.open(root / paths["body"]) as body, Image.open(root / paths["head"]) as head:
                     self.assertEqual(body.size, (1, height))
-                    self.assertEqual(head.size, (30, height))
+                    self.assertEqual(head.size, (45, height))
                     if layer == "glow":
-                        self.assertGreater(body.getpixel((0, 2))[3], 0)
-                        self.assertEqual(body.getpixel((0, 2)), body.getpixel((0, 3)))
+                        self.assertGreater(body.getpixel((0, 4))[3], 0)
+                        self.assertEqual(body.getpixel((0, 4)), body.getpixel((0, 5)))
                     self.assertEqual(head.crop((0, 0, 1, height)).tobytes(), body.tobytes())
                     self.assertGreater(head.getchannel("A").getextrema()[1], 0)
-                    self.assertLess(head.crop((29, 0, 30, height)).getchannel("A").getextrema()[1], 10)
+                    self.assertLess(head.crop((44, 0, 45, height)).getchannel("A").getextrema()[1], 10)
             files = theme_files({"formatVersion": 1, "layout": layout})
             self.assertEqual(set(files), {path.relative_to(root).as_posix()
                                           for path in root.glob("layout/*/*/*.png")})
@@ -117,6 +117,33 @@ class PackTests(unittest.TestCase):
                     self.assertEqual(layer.convert("RGB").tobytes(), source.convert("RGB").tobytes())
                 self.assertEqual(Image.alpha_composite(frame, body).tobytes(), source.tobytes())
 
+    def test_particle_canvas_axes(self):
+        from animations import negate, transform
+        source = {"position": {"x": 10, "y": 50, "z": -3},
+                  "rotation": {"x": .5, "y": .5, "z": .5, "w": .5}}
+        self.assertEqual(transform(source), {"position": [10, -50, -3], "rotation": [-.5, .5, -.5, .5]})
+        curve = {"interpolation": "hermite", "keys": [[.25, 42, 3, -6]]}
+        self.assertEqual(negate({"min": 2, "max": curve}), {
+            "min": {"interpolation": "hermite", "keys": [[.25, -42, -3, 6]]}, "max": -2})
+
+    def test_note_state_animations(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            theme = Path("themes/default")
+            approach = {key: f"entry/{key}.json" for key in ("piano", "sideTap", "sideChain", "sideHold")}
+            notes = {"approach": approach, "exit": "out.json", "holding": "held.json", "holdMiss": "lost.json"}
+            manifest = {"formatVersion": 1, "layout": {"slider": {}}, "animations": {
+                "notes": notes, "flash": {}, "hit": {}, "grade": {}, "ending": {}}}
+            write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
+            write_json(root / "authored" / theme / "theme.json", manifest)
+            with patch("prepare.AUTHORED", root / "authored"):
+                prepare_resources(root / "staging", root / "assets", root / "roots.json", "themes/default/")
+            output = root / "assets" / theme
+            self.assertEqual(set(theme_files(manifest, output)), {
+                *approach.values(), "entry/_common.json", "out.json", "held.json", "lost.json"})
+            self.assertEqual(json.loads((output / "lost.json").read_bytes())["duration"], .5)
+            self.assertEqual(json.loads((output / "held.json").read_bytes())["tracks"], {"color.g": 1.6})
+
     def test_flash_geometry_moves_from_layout_to_theme(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -125,23 +152,26 @@ class PackTests(unittest.TestCase):
             paths = {"normal": "fx/normal.json", "mixer": "fx/slider.json"}
             write_json(root / "roots.json", {"resources": ["res://data/hud/layout.json",
                                                            "res://themes/default/theme.json"]})
-            write_json(staging / "hud/layout.json", {"sideExit": 123, "hitFlash": {
+            rects = ("pianoLine", "sideLine", "beatGlow", "bottomShade", "sideShade")
+            write_json(staging / "hud/layout.json", {**dict.fromkeys(rects, [0, -400, 200, 10]),
+                "pianoTravel": [550, -550], "sideExit": 980, "hitFlash": {
                 "sizes": [[1, 2], [3, 4], [5, 6]], "pianoYOffsets": [10, 20, 30],
                 "padXOffsets": [7, 8, 9], "padYOffset": 11,
                 "mixerSize": [12, 13], "mixerPivot": [.2, .3]}})
             write_json(authored / theme / "theme.json", {"formatVersion": 1, "layout": {"slider": {}},
-                "animations": {"flash": paths, "hit": {}, "grade": {}, "ending": {}}})
+                "animations": {"notes": {"approach": {}}, "flash": paths, "hit": {}, "grade": {}, "ending": {}}})
             for name in paths:
                 write_json(authored / theme / f"animations/flash/{name}.json", {"duration": 1, "textures": {}})
             with patch("prepare.AUTHORED", authored):
                 prepare_resources(staging, assets, root / "roots.json")
-            self.assertEqual(json.loads((assets / "data/hud/layout.json").read_bytes()), {"sideExit": 123})
+            self.assertEqual(json.loads((assets / "data/hud/layout.json").read_bytes()), {
+                **dict.fromkeys(rects, [960, 940, 200, 10]), "sideExit": 1940, "pianoTravel": [-10, 1090]})
             normal = json.loads((assets / theme / paths["normal"]).read_bytes())
-            self.assertEqual(normal["judgments"]["good"], {"size": [3, 4], "pianoYOffset": 20, "padXOffset": 8})
-            self.assertEqual(normal["padYOffset"], 11)
+            self.assertEqual(normal["judgments"]["good"], {"size": [3, 4], "pianoYOffset": -20, "padXOffset": 8})
+            self.assertEqual(normal["padYOffset"], -11)
             self.assertEqual(normal["referenceWidth"], 310)
             mixer = json.loads((assets / theme / paths["mixer"]).read_bytes())
-            self.assertEqual(mixer, {"duration": 1, "textures": {}, "size": [12, 13], "pivot": [.2, .3]})
+            self.assertEqual(mixer, {"duration": 1, "textures": {}, "size": [12, 13], "pivot": [.2, .7]})
 
     def test_default_theme_survives_preparation_and_packaging(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -159,7 +189,7 @@ class PackTests(unittest.TestCase):
                 prepare_resources(staging, assets, manifest)
             write_json(assets / theme / "theme.json", {"id": "default", "formatVersion": 1,
                 "animations": {"flash": {"normal": "fx/normal.json"}},
-                "notes": {"hold": {"holdingTint": [1, 2, .5]},
+                "notes": {"hold": {"patternOpacity": .75},
                           "tap": {"normal": {"left": tap, "body": tap, "right": tap}}}})
             write_json(assets / theme / "fx/normal.json", {"_base": "_common.json"})
             write_json(assets / theme / "fx/_common.json", {"textures": {"perfect": "art.png"}})
@@ -171,7 +201,7 @@ class PackTests(unittest.TestCase):
             with zipfile.ZipFile(output) as archive:
                 packed = json.loads(archive.read(theme + "theme.json"))
                 self.assertEqual(packed["id"], "default")
-                self.assertEqual(packed["notes"]["hold"]["holdingTint"], [1, 2, .5])
+                self.assertEqual(packed["notes"]["hold"]["patternOpacity"], .75)
                 self.assertEqual(archive.read(theme + "fx/art.png"), b"flash")
                 self.assertEqual(archive.read(theme + "notes/tap/note-tap-body.png"), b"tap")
                 self.assertFalse(any(name.startswith("images/hud/notes/") for name in archive.namelist()))
@@ -475,6 +505,30 @@ class PackTests(unittest.TestCase):
                              {"new": 9, "middle": 4, "old": 0})
             self.assertEqual(prepare_library(source), library)
 
+    def test_tutorial_audio_dependency(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, output = root / "source", root / "output"
+            write_json(source / "tutorial.json", {"mapId": "test"})
+            (source / "bgm").mkdir()
+            (source / "bgm/tutorial.ogg").write_bytes(b"music")
+            manifest = root / "roots.json"
+            write_json(manifest, {"resources": ["res://tutorial/tutorial.json"]})
+            definition = root / "definition.json"
+            write_json(definition, {"audio": "demo.ogg"})
+            with patch("prepare.TUTORIAL", definition):
+                prepare_resources(source, output, manifest, "tutorial/")
+            write_json(output / "packages/index.json", {"version": 3, "packages": []})
+            archive = root / "tutorial.rpak"
+            build(output, manifest, archive, [])
+            with zipfile.ZipFile(archive) as packed:
+                data = json.loads(packed.read("tutorial/tutorial.json"))
+                self.assertEqual(data["audio"], "demo.ogg")
+                self.assertEqual(packed.read("tutorial/demo.ogg"), b"music")
+            write_json(definition, {"audio": "../outside.ogg"})
+            with patch("prepare.TUTORIAL", definition), self.assertRaises(ValueError):
+                prepare_resources(source, output, manifest, "tutorial/")
+
     def test_prepare_copies_and_uses_id_directories(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "assets"
@@ -491,16 +545,22 @@ class PackTests(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(data)
             manifest = Path(temporary) / "roots.json"
-            write_json(manifest, {"resources": ["res://images/illustrations/title.png", "res://videos/background.mp4", "res://audio/result.ogg", "res://audio/hit.ogg", "res://data/tutorial.json", "res://audio/tutorial.ogg"]})
+            write_json(manifest, {"resources": ["res://images/illustrations/title.png", "res://videos/background.mp4", "res://audio/result.ogg", "res://audio/hit.ogg", "res://tutorial/tutorial.json"]})
             output = source / "v1"
             bundles = Path(temporary) / "bundles"
             prepare(source, output, manifest, bundles)
             self.assertEqual({name: (source / name).read_bytes() for name in payloads}, payloads)
             self.assertEqual((output / "images/illustrations/title.png").read_bytes(), b"image")
             self.assertEqual((output / "videos/background.mp4").read_bytes(), b"video")
-            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg", "tutorial.ogg"})
-            self.assertEqual((output / "audio/tutorial.ogg").read_bytes(), b"tutorial music")
-            self.assertEqual(json.loads((output / "data/tutorial.json").read_bytes()), {"mapId": "_map_tutorial"})
+            self.assertEqual({p.name for p in (output / "audio").iterdir()}, {"result.ogg", "hit.ogg"})
+            self.assertEqual((output / "tutorial/tutorial.ogg").read_bytes(), b"tutorial music")
+            tutorial = json.loads((output / "tutorial/tutorial.json").read_bytes())
+            self.assertEqual(tutorial["mapId"], "_map_tutorial")
+            authored = json.loads(Path(__file__).with_name("tutorial.json").read_bytes())
+            self.assertEqual(tutorial, {"mapId": "_map_tutorial", **authored})
+            self.assertEqual(tutorial["hints"][0]["bar"], 0)
+            for item in [tutorial["song"], *(hint["text"] for hint in tutorial["hints"])]:
+                self.assertEqual(set(item), {"en", "zh-Hans", "zh-Hant", "ja"})
             descriptor = json.loads((bundles / "unclassified/package.json").read_bytes())
             self.assertEqual(set(descriptor), {"id", "name", "author", "version", "songs"})
             self.assertEqual(descriptor["songs"], ["test"])

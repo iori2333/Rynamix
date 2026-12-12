@@ -19,14 +19,10 @@ template <std::size_t Count>
 void drawStrip(Renderer &renderer, const FieldRect &rect, Axis axis,
                const std::array<ColorStop, Count> &stops, bool mirror = false,
                float brightness = 1, float bottomInset = 0) {
-  const float direction = mirror ? -1.f : 1.f;
-  const float scale = renderer.logicalH() / 1080.f;
   auto position = [&](float x, float y) {
-    const float worldX = rect.center.x + (x - .5f) * rect.size.x;
-    const float worldY = rect.center.y + (y - .5f) * rect.size.y +
-                         (1 - y) * bottomInset;
-    return SDL_FPoint{(960.f + direction * worldX) * scale,
-                      (540.f - worldY) * scale};
+    const float px = rect.center.x + (x - .5f) * rect.size.x;
+    const float py = rect.center.y + (y - .5f) * rect.size.y - y * bottomInset;
+    return SDL_FPoint{mirror ? canvas::mirrorX(px) : px, py};
   };
   std::array<SDL_Vertex, 2 * Count> vertices;
   std::array<int, 6 * (Count - 1)> indices;
@@ -49,9 +45,9 @@ void drawStrip(Renderer &renderer, const FieldRect &rect, Axis axis,
                      vertices.size(), indices.data(), indices.size());
 }
 
-float bottomInsetTo(const FieldRect &rect, float worldY) {
-  const float bottom = rect.center.y - rect.size.y / 2;
-  return std::clamp(worldY - bottom, 0.f, rect.size.y);
+float bottomInsetTo(const FieldRect &rect, float y) {
+  const float bottom = rect.center.y + rect.size.y / 2;
+  return std::clamp(bottom - y, 0.f, rect.size.y);
 }
 
 void drawLine(Renderer &renderer, const Texture &image, const FieldRect &rect,
@@ -59,8 +55,10 @@ void drawLine(Renderer &renderer, const Texture &image, const FieldRect &rect,
   const float half =
       (side == NoteSide::Center ? rect.size.x : rect.size.y) * .5f;
   const float radius = image.h * .5f;
-  renderer.drawStripPart(image, side, rect.center, {-half, radius},
-                         {half, -radius},
+  Point origin = rect.center;
+  if (side == NoteSide::Left)
+    origin.x = canvas::mirrorX(origin.x);
+  renderer.drawStripPart(image, side, origin, {-half, -radius}, {half, radius},
                          {brightness, brightness, brightness, 1});
 }
 } // namespace
@@ -83,10 +81,10 @@ void FieldRenderer::load(Renderer &renderer, const GameplayTheme &theme,
                          const Layout &layout) {
   auto piano =
       loadJudgmentLine(renderer, theme, false, layout.pianoLine.size.x);
-  edges_.pianoTop = layout.pianoLine.center.y + piano.halfThickness;
+  edges_.pianoTop = layout.pianoLine.center.y - piano.halfThickness;
   sideRect_ = layout.sideLine;
   const float inset = bottomInsetTo(sideRect_, edges_.pianoTop);
-  sideRect_.center.y += inset / 2;
+  sideRect_.center.y -= inset / 2;
   sideRect_.size.y -= inset;
   auto side = loadJudgmentLine(renderer, theme, true, sideRect_.size.y);
   edges_.sideInnerX = sideRect_.center.x - side.halfThickness;
@@ -101,7 +99,7 @@ void FieldRenderer::update(const Chart &chart, double now, double dt,
                            const ViewerSettings &settings,
                            std::array<bool, 2> automaticMixers) {
   const double lead =
-      .5 / normalizedDropSpeed(settings.scrollSpeed, chart.barPerMin);
+      scrollTiming(settings.scrollSpeed, chart.barPerMin).travelBars();
   if (chart.leftRegion != RegionType::None) {
     cues_[0].update(chart.notesLeft, now, dt, lead);
   }
@@ -121,11 +119,11 @@ void FieldRenderer::seek(const Chart &chart, double now,
                          const ViewerSettings &settings,
                          std::array<bool, 2> automaticMixers) {
   const double lead =
-      .5 / normalizedDropSpeed(settings.scrollSpeed, chart.barPerMin);
+      scrollTiming(settings.scrollSpeed, chart.barPerMin).travelBars();
   const double start = std::min(now, static_cast<double>(chart.timeOffset));
   cues_[0].reset(chart.notesLeft, start, lead);
   cues_[1].reset(chart.notesRight, start, lead);
-  sliderY_ = {};
+  sliderY_.fill(canvas::centerY);
   const double seconds = audioSeconds(now, chart);
   constexpr double tick = 1.0 / 60;
   for (double elapsed = 0; elapsed < seconds; elapsed += tick) {
@@ -133,8 +131,8 @@ void FieldRenderer::seek(const Chart &chart, double now,
            settings, automaticMixers);
   }
 }
-void FieldRenderer::setSliderY(NoteSide side, float worldY) {
-  sliderY_[side == NoteSide::Left ? 0 : 1] = clampMixerSliderY(worldY);
+void FieldRenderer::setSliderY(NoteSide side, float y) {
+  sliderY_[side == NoteSide::Left ? 0 : 1] = clampMixerSliderY(y);
 }
 void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
                          const Chart &chart, double now, Judgment judgment,
@@ -176,13 +174,12 @@ void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::Mixer) {
       const float x = layout.sideLine.center.x;
-      const Point origin{left ? -x : x,
-                         sliderY_[left ? 0 : 1]};
+      const Point origin{left ? canvas::mirrorX(x) : x, sliderY_[left ? 0 : 1]};
       const Point size{layout.mixerSliderSize.x * (left ? -1 : 1),
                        layout.mixerSliderSize.y};
       const auto &image =
           layer == SliderLayer::Body ? sliderBody_ : sliderFrame_;
-      renderer.drawWorldTexture(image, origin, size);
+      renderer.drawSprite(image, origin, size);
     }
   }
 }

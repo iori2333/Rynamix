@@ -67,6 +67,8 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 | `layout.slider` | Mixer 滑块的 `body` 和 `frame` |
 | [`hud.colors`](#hud-配色) | 游玩界面专属的八项颜色，按字段覆盖 |
 | `fonts` | `text`、`title` 分别为正文和标题字体 |
+| [`animations.notes.approach`](animations.md#音符状态) | `piano`、`sideTap`、`sideChain`、`sideHold` |
+| [`animations.notes`](animations.md#音符状态) | `exit`、`holding`、`holdMiss` |
 | `animations.flash` | `normal`、`mixer` |
 | [`animations.hit`](animations.md#打击粒子) | `perfect`、`good`、`hold`、`mixer` |
 | `animations.ending` | `ap`、`fc`、`failed` 三种[实时结算演出](animations.md#实时结算演出) |
@@ -114,7 +116,7 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 
 ## 顶部进度条
 
-`layout.progress` 的本体和光晕均贴齐画面顶端，先画光晕再画本体。进度条使用 HUD 的 1280 × 720 坐标，每个 PNG 像素对应一个 HUD 单位。默认本体高 3，光晕画布高 14。每层的 `body` 和 `head` 必须等高，四张贴图整组回退。
+`layout.progress` 的本体和光晕均贴齐画面顶端，先画光晕再画本体。进度条与判定线共用 1920 × 1080 画布，每个 PNG 像素对应一个设计单位。默认本体高 5，光晕画布高 21，头部宽 45。每层的 `body` 和 `head` 必须等高，四张贴图整组回退。
 
 两层的 `head` 可用不同宽度，均以水平中心对准实际进度。`body` 从左边缘拉伸到同层头部左缘。超出画面的部分在两端裁切。加载主题时分别合成中段与头部两张纹理。两个头部宽度不同时，较窄一层的中段末列延伸至其头部左缘。默认头部通过贴图内的透明度渐变保留不对称的淡出效果。
 
@@ -126,11 +128,12 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 
 | 字段 | 默认值 | 含义与范围 |
 | --- | --- | --- |
-| `notes.hold.tailPivot` | `0.7` | 尾部锚点从底边向上计算的比例，0 至 1 |
+| `notes.hold.tailPivot` | `0.3` | 尾部锚点从贴图顶边向下计算的比例，0 至 1 |
 | `notes.hold.patternLength` | `180` | 内部纹理沿长条方向重复一次的长度，1 至 65536 |
 | `notes.hold.patternOpacity` | `0.5` | 内部纹理透明度，0 至 1 |
 | `notes.hold.chordLength` | `180` | 从头部中心算起的多押高亮长度，0 至 65536 |
-| `notes.hold.holdingTint` | `[1, 1.6, 1]` | 按住时内部纹理的 RGB 乘数，各分量 0 至 16 |
+
+按住时内部纹理的颜色和透明度由 [`animations.notes.holding`](animations.md#音符状态) 控制。`patternOpacity` 始终作为基础透明度参与相乘。
 
 加载外部主题时，无效数值按字段回退。三段贴图高度不一致时整组回退。打包和导出工具会检查这些字段的格式与范围。
 

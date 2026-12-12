@@ -49,29 +49,26 @@ class Renderer {
 public:
   static std::vector<std::string> availableDrivers();
 
-  bool init(SDL_Window *win, int w, int h,
-            const std::string &requestedDriver = "auto");
+  bool init(SDL_Window *win, const std::string &requestedDriver = "auto");
   void shutdown();
 
   void beginFrame(Color clear);
   void endFrame();
 
-  // Draw a whole texture in device pixels.
+  // Draw a whole texture in canvas units.
   void drawTexture(const Texture &t, float x, float y, float w, float h,
                    Color tint = Color::white());
 
-  void drawWorldTexture(const Texture &texture, Point origin, Point size,
-                        Point pivot = {.5f, .5f}, float rotation = 0,
-                        SDL_FColor color = {1, 1, 1, 1},
-                        SDL_FRect uv = {0, 0, 1, 1});
-  // Strip-local X runs along the track, Y points into the playfield.
+  void drawSprite(const Texture &texture, Point origin, Point size,
+                  Point pivot = {.5f, .5f}, float rotation = 0,
+                  SDL_FColor color = {1, 1, 1, 1}, SDL_FRect uv = {0, 0, 1, 1});
+  // Local X follows the strip. Positive Y points out of the playfield.
   void drawStripPart(const Texture &texture, NoteSide side, Point origin,
                      Point topLeft, Point bottomRight, SDL_FColor color,
                      SDL_FRect uv = {0, 0, 1, 1});
-  void drawWorldGeometry(const Texture &texture,
-                         std::span<const Point> positions,
-                         std::span<const Point> uv,
-                         std::span<const int> indices, SDL_FColor color);
+  void drawMesh(const Texture &texture, std::span<const Point> positions,
+                std::span<const Point> uv, std::span<const int> indices,
+                SDL_FColor color);
 
   // Axis-aligned solid rect.
   void fillRect(float x, float y, float w, float h, Color c);
@@ -82,10 +79,6 @@ public:
   Texture loadImage(const ResourceId &file);
   Texture createImage(const ResourceId &file);
   Texture createTexture(SDL_Surface &surface);
-
-  // Logical size used for layout (set by the app; the renderer handles scaling)
-  int logicalW() const { return lw_; }
-  int logicalH() const { return lh_; }
 
   SDL_Renderer *handle() const { return ren_; }
   std::string driverName() const;
@@ -99,7 +92,6 @@ private:
   SDL_Renderer *ren_ = nullptr;
   bool software_ = false;
   SDL_Window *win_ = nullptr;
-  int lw_ = 0, lh_ = 0;
   int pw_ = 0, ph_ = 0;
   std::unordered_map<std::string, CachedTex> cache_;
 };

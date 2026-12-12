@@ -4,6 +4,7 @@
 #include "dnx/resources.h"
 #include <cstdint>
 #include <limits>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <span>
 #include <string>
@@ -93,6 +94,26 @@ struct Library {
 Library
 loadLibrary(const ResourceId &indexFile = ResourceId("packages/index.json"));
 
+class TutorialHints {
+public:
+  TutorialHints(const nlohmann::json &hints, Language language);
+  const std::string &at(double bars) const;
+
+private:
+  struct Hint {
+    double bar;
+    std::string text;
+  };
+  std::vector<Hint> hints_;
+};
+
+struct Tutorial {
+  Chart chart;
+  TutorialHints hints;
+  ResourceId audio;
+};
+
+Tutorial loadTutorial(const ResourceId &file, Language language);
 Chart loadChart(const ResourceId &jsonPath);
 Chart parseChart(std::span<const std::uint8_t> bytes);
 

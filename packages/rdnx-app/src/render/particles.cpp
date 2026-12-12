@@ -211,8 +211,8 @@ void ParticleProfile::draw(Renderer &renderer, float age, unsigned seed,
   const float rotationDegrees =
       (rotation.sample(0, r) + spin.sample(progress, r) * age) * 180 /
       std::numbers::pi_v<float>;
-  renderer.drawWorldTexture(*texture, {p[0], p[1]},
-                            {diameter * sizeScale, diameter * sizeScale},
-                            {.5f, .5f}, rotationDegrees, color);
+  renderer.drawSprite(*texture, {p[0], p[1]},
+                      {diameter * sizeScale, diameter * sizeScale}, {.5f, .5f},
+                      rotationDegrees, color);
 }
 } // namespace dnx

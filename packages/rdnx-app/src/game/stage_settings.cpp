@@ -62,7 +62,7 @@ bool slider(dnx::App &app, const char *id, float &value, float min, float max,
 void toggle(dnx::App &app, const char *id, bool &value) {
   using namespace dnx;
   const auto tr = app.state().settings.texts();
-  const float width = (ImGui::GetContentRegionAvail().x - ui::unit(16)) / 2;
+  const float width = (ImGui::GetContentRegionAvail().x - ui::unit(24)) / 2;
   ImGui::PushID(id);
   for (bool enabled : {true, false}) {
     if (!enabled) {
@@ -70,7 +70,7 @@ void toggle(dnx::App &app, const char *id, bool &value) {
     }
     if (ui::choice(enabled ? "##on" : "##off",
                    tr(enabled ? TextId::Enabled : TextId::Disabled),
-                   value == enabled, {width, ui::target(48)})) {
+                   value == enabled, {width, ui::target(72)})) {
       value = enabled;
       app.saveSettings();
     }
@@ -85,35 +85,35 @@ void SettingsStage::draw(App &app) {
   auto &st = app.state();
   const auto tr = st.settings.texts();
   const auto screen = ui::canvasSize;
-  ImGui::SetNextWindowPos(ui::position(32, 24));
-  ImGui::SetNextWindowSize({screen.x - ui::unit(78), screen.y - ui::unit(48)});
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(18, 18));
+  ImGui::SetNextWindowPos(ui::position(48, 36));
+  ImGui::SetNextWindowSize({screen.x - ui::unit(117), screen.y - ui::unit(72)});
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ui::size(27, 27));
   ImGui::Begin("##settings", nullptr,
                ui::pageFlags | ImGuiWindowFlags_NoBringToFrontOnFocus |
                    ImGuiWindowFlags_NoScrollbar |
                    ImGuiWindowFlags_NoScrollWithMouse);
-  const float footerHeight = ui::target(48);
+  const float footerHeight = ui::target(72);
   const float footerY =
       ImGui::GetCursorPosY() + ImGui::GetContentRegionAvail().y - footerHeight;
   const float left = ImGui::GetCursorPosX();
   const float right = left + ImGui::GetContentRegionAvail().x;
-  ImGui::PushFont(nullptr, 32);
+  ImGui::PushFont(nullptr, 48);
   ImGui::TextUnformatted(tr(TextId::Settings));
   ImGui::PopFont();
-  ImGui::Dummy(ui::size(0, 10));
+  ImGui::Dummy(ui::size(0, 15));
   ImGui::BeginChild("##settingsOptions",
-                    {0, footerY - ImGui::GetCursorPosY() - ui::unit(24)});
+                    {0, footerY - ImGui::GetCursorPosY() - ui::unit(36)});
   drawDisplaySettings(app);
   drawAudioAndChartSettings(app);
   ImGui::EndChild();
   ImGui::SetCursorPos({left, footerY});
   if (ui::choice("##tutorial", tr(TextId::Tutorial), false,
-                 {ui::unit(180), footerHeight})) {
+                 {ui::unit(270), footerHeight})) {
     app.startTutorial();
   }
-  ImGui::SetCursorPos({right - ui::unit(160), footerY});
+  ImGui::SetCursorPos({right - ui::unit(240), footerY});
   if (ui::choice("##reset", tr(TextId::ResetSettings), false,
-                 {ui::unit(160), footerHeight})) {
+                 {ui::unit(240), footerHeight})) {
     const auto selection = st.settings.librarySelection;
     auto decorations = std::move(st.settings.decorations);
     auto unlocked = std::move(st.settings.unlockedDecorations);
@@ -132,8 +132,8 @@ void SettingsStage::drawDisplaySettings(App &app) {
   auto &st = app.state();
   const auto tr = st.settings.texts();
   ImGui::TextDisabled("%s", tr(TextId::Display));
-  const float tileWidth = (ImGui::GetContentRegionAvail().x - ui::unit(48)) / 4;
-  const ImVec2 tileSize{tileWidth, ui::target(52)};
+  const float tileWidth = (ImGui::GetContentRegionAvail().x - ui::unit(72)) / 4;
+  const ImVec2 tileSize{tileWidth, ui::target(78)};
   ImGui::TextUnformatted(tr(TextId::LanguageLabel));
   ImGui::PushID("language");
   for (std::size_t i = 0; i < languages.size(); ++i) {
@@ -179,7 +179,7 @@ void SettingsStage::drawDisplaySettings(App &app) {
   toggle(app, "apFcIndicator", st.settings.apFcIndicator);
   ImGui::TextUnformatted(tr(TextId::ColorfulEffects));
   const float effectWidth =
-      (ImGui::GetContentRegionAvail().x - ui::unit(32)) / 3;
+      (ImGui::GetContentRegionAvail().x - ui::unit(48)) / 3;
   const std::array details{ParticleDetail::More, ParticleDetail::Less,
                            ParticleDetail::Off};
   constexpr std::array effectLabels{TextId::EffectsMore, TextId::EffectsLess,
@@ -191,7 +191,7 @@ void SettingsStage::drawDisplaySettings(App &app) {
     ImGui::PushID(static_cast<int>(i));
     if (ui::choice("##particleDetail", tr(effectLabels[i]),
                    st.settings.particleDetail == details[i],
-                   {effectWidth, ui::target(48)})) {
+                   {effectWidth, ui::target(72)})) {
       st.settings.particleDetail = details[i];
       app.saveSettings();
     }

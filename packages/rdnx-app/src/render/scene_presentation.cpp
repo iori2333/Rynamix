@@ -9,17 +9,17 @@ void drawBackground(Renderer &renderer, const Texture &texture, float opacity) {
   if (!texture.valid() || opacity <= 0) {
     return;
   }
-  const float width = static_cast<float>(renderer.logicalW());
-  const float height = static_cast<float>(renderer.logicalH());
+  const float width = static_cast<float>(canvas::width);
+  const float height = static_cast<float>(canvas::height);
   const float scale = std::max(width / texture.w, height / texture.h);
   const float sourceWidth = width / scale, sourceHeight = height / scale;
   const SDL_FRect source{(texture.w - sourceWidth) / 2,
                          (texture.h - sourceHeight) / 2, sourceWidth,
                          sourceHeight};
-  const SDL_FRect canvas{0, 0, width, height};
+  const SDL_FRect target{0, 0, width, height};
   SDL_SetTextureColorMod(texture.tex, 255, 255, 255);
   SDL_SetTextureAlphaMod(texture.tex, static_cast<Uint8>(255 * opacity));
-  SDL_RenderTexture(renderer.handle(), texture.tex, &source, &canvas);
+  SDL_RenderTexture(renderer.handle(), texture.tex, &source, &target);
 }
 } // namespace
 
@@ -56,7 +56,7 @@ bool ScenePresentation::background(Renderer &renderer, const ResourceId &cover,
   }
   drawBackground(renderer, previousBackground_, target.valid() ? 1 : 1 - blend);
   drawBackground(renderer, target, blend);
-  renderer.fillRect(0, 0, renderer.logicalW(), renderer.logicalH(),
+  renderer.fillRect(0, 0, canvas::width, canvas::height,
                     {0, 0, 0, static_cast<Uint8>(shade)});
   return !video_.awaitingFirstFrame();
 }
@@ -77,7 +77,7 @@ void ScenePresentation::beginForeground(Renderer &r) {
     SDL_SetTextureBlendMode(foreground_.tex, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
   }
   SDL_SetRenderTarget(r.handle(), foreground_.tex);
-  SDL_SetRenderLogicalPresentation(r.handle(), r.logicalW(), r.logicalH(),
+  SDL_SetRenderLogicalPresentation(r.handle(), canvas::width, canvas::height,
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
   SDL_SetRenderDrawColor(r.handle(), 0, 0, 0, 0);
   SDL_RenderClear(r.handle());
@@ -90,7 +90,7 @@ void ScenePresentation::composeForeground(Renderer &r, float opacity) {
   SDL_SetTextureColorModFloat(foreground_.tex, opacity, opacity, opacity);
   SDL_SetTextureAlphaModFloat(foreground_.tex, opacity);
   SDL_RenderTexture(r.handle(), foreground_.tex, nullptr, nullptr);
-  SDL_SetRenderLogicalPresentation(r.handle(), r.logicalW(), r.logicalH(),
+  SDL_SetRenderLogicalPresentation(r.handle(), canvas::width, canvas::height,
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 void ScenePresentation::clear() {

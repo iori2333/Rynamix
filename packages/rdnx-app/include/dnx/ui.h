@@ -24,10 +24,10 @@ inline constexpr auto pageFlags =
     ImGuiWindowFlags_NoSavedSettings;
 inline void heading(const char *eyebrow, const char *title) {
   ImGui::TextColored(accent, "%s", eyebrow);
-  ImGui::PushFont(nullptr, 32);
+  ImGui::PushFont(nullptr, 48);
   ImGui::TextUnformatted(title);
   ImGui::PopFont();
-  ImGui::Dummy(size(0, 8));
+  ImGui::Dummy(size(0, 12));
 }
 bool choice(const char *id, const char *label, bool selected,
             ImVec2 dimensions);

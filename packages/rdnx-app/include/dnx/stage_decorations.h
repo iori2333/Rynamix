@@ -39,8 +39,8 @@ private:
                 const char *emptyLabel);
   void updateThumbnails(Renderer &renderer);
 
-  static constexpr Point previewTop{36, 104};
-  static constexpr Point previewBottom{620, 570};
+  static constexpr Point previewTop{54, 156};
+  static constexpr Point previewBottom{930, 855};
   static constexpr Point previewCenter{(previewTop.x + previewBottom.x) / 2,
                                        (previewTop.y + previewBottom.y) / 2};
   std::array<bool, decorationSlots.size()> expanded_{};
