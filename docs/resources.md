@@ -41,25 +41,25 @@ assets/v1/
 | --- | --- |
 | `notes/tap/`、`notes/chain/`、`notes/hold/` | 各类音符部件及同类多押变体 |
 | `animations/*/textures/` | 由各动画定义引用的闪光、粒子、评级和结算贴图 |
-| `layout/piano/`、`layout/side/` | 底轨和侧轨的判定线部件 |
-| `layout/` | Mixer 滑块 |
-| `layout/progress/` | 进度条中段和头部 |
+| `layout/piano/`、`layout/side/` | 底轨和侧轨的判定线本体与光晕 |
+| `layout/slider/` | Mixer 滑块本体和外框 |
+| `layout/progress/` | 进度条本体与光晕 |
 
 ### 判定线与进度条贴图
 
 | 子目录 | 文件名 | 绘制规则 |
 | --- | --- | --- |
-| `layout/piano/` | `judgment-piano-{start,body,end}.png` | 分别用于底部判定线的左端、中段和右端。端部按线条厚度等比缩放，中段沿水平方向拉伸。 |
-| `layout/side/` | `judgment-side-{start,body,end}.png` | 以水平 PNG 制作，运行时旋转为侧轨。`start` 位于靠近底轨的一端，PNG 上侧朝向游玩区域。两侧共用贴图并镜像。 |
-| `layout/progress/` | `progress-body.png`、`progress-head.png` | 中段沿已完成长度拉伸。头部随进度移动，头部左缘与中段衔接。 |
+| `layout/piano/{core,glow}/` | `left.png`、`body.png`、`right.png` | 端部使用 PNG 原始尺寸，中段沿水平方向拉伸。 |
+| `layout/side/{core,glow}/` | `bottom.png`、`body.png`、`top.png` | 以水平 PNG 制作，运行时旋转为侧轨。`bottom` 位于靠近底轨的一端，PNG 上侧朝向游玩区域。两侧共用贴图并镜像。 |
+| `layout/progress/{core,glow}/` | `body.png`、`head.png` | [进度条](themes.md#顶部进度条)的中段拉伸到头部左缘，头部中心随进度移动。本体和光晕均顶端对齐。 |
 
-判定线和进度条的 `body` 可用窄截面贴图。侧轨在底部判定线核心的上缘截止，替换底部贴图时按默认素材的相对位置对齐该上缘。
+判定线和进度条的 `body` 可用窄截面贴图。[判定线本体](themes.md#判定线和-mixer-滑块)的 PNG 高度决定遮罩和小节辅助线的边界。光晕单独提供，与本体在加载主题时合成。判定线和进度条的合成结果仅保存在内存中，切换主题时重建。
 
 ### 音符与 Mixer 滑块贴图
 
-`note-tap-*`、`note-chain-*` 和 `note-hold-*` 分别位于 `notes/tap/`、`notes/chain/` 和 `notes/hold/`。`mixer-slider.png` 位于 `layout/`。
+`note-tap-*`、`note-chain-*` 和 `note-hold-*` 分别位于 `notes/tap/`、`notes/chain/` 和 `notes/hold/`。Mixer 的两张贴图位于 `layout/slider/`。
 
-音符 PNG 按底轨朝向制作，左右为音符宽度方向，Hold 的尾部在头部上方。侧轨使用同一套贴图并由游戏旋转或镜像。用默认素材作为对齐参考，保留接缝和透明留边。
+音符 PNG 按底轨朝向制作，左右为音符宽度方向，Hold 的尾部在头部上方。侧轨使用同一套贴图并由游戏旋转或镜像。三段拼接要求高度相同。端部使用 PNG 原始尺寸，详见[音符尺寸和 Hold 样式](themes.md#音符尺寸和-hold-样式)。
 
 | 文件名 | 拼接规则 |
 | --- | --- |
@@ -67,12 +67,12 @@ assets/v1/
 | `note-chain-{left,body,right}.png` | 中段沿音符宽度拉伸，与左右端拼接。 |
 | `note-chain-emblem.png` | 居中覆盖 Chain。开启中间图案时中段在图案两侧分别拉伸，关闭时中段贯穿两端。 |
 | `note-hold-head-{left,body,right}.png` | 头部以判定端为中心，中段沿宽度拉伸。 |
-| `note-hold-tail-{left,body,right}.png` | 中段沿宽度拉伸。尾端锚点沿用默认贴图中的相对位置。 |
-| `note-hold-rail-{left,right}.png` | 沿长条长度拉伸，连接头尾两端。 |
-| `note-hold-pattern.png` | 横向铺满内部填充区，纵向重复平铺，上下边缘需无缝衔接。 |
+| `note-hold-tail-{left,body,right}.png` | 中段沿宽度拉伸。尾端锚点由 `notes.hold.tailPivot` 控制。 |
+| `note-hold-rail-{left,right}.png` | 从头部高度的一半处开始拉伸，连接到尾部底边。 |
+| `note-hold-pattern.png` | 左右各缩进对应边轨宽度的一半，纵向重复平铺，上下边缘需无缝衔接。 |
 | `note-tap-{left,body,right}-chord.png`、`note-hold-head-{left,body,right}-chord.png` | 异侧多押时替换 Tap 或 Hold 头部，接缝和锚点与对应的普通部件对齐。 |
 | `note-hold-rail-{left,right}-chord.png`、`note-hold-fill-chord.png` | 在靠近头部的区域替换侧边和填充，高亮沿长条方向淡出，与普通侧边及填充衔接。 |
-| `mixer-slider.png` | 游戏按默认贴图中的相对边界切分本体与外围光晕，两层分别绘制。替换时对照默认贴图对齐本体边界，左侧滑块由游戏镜像。 |
+| `frame.png`、`body.png` | 外框和本体共用画布尺寸与中心。左侧滑块由游戏镜像，两层之间绘制打击粒子。 |
 
 ## 生成 resources.rpak
 

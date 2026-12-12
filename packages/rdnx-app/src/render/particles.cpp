@@ -1,4 +1,5 @@
 #include "dnx/particles.h"
+#include "animation_values.h"
 #include "dnx/gameplay_theme.h"
 #include <algorithm>
 #include <cmath>
@@ -21,7 +22,8 @@ std::array<float, 3> rotate(std::array<float, 3> p,
   return p;
 }
 } // namespace
-ParticleProfile ParticleProfile::read(const AnimationAssets &assets) {
+ParticleProfile ParticleProfile::read(const AnimationAssets &assets,
+                                      ParticleMode mode) {
   const auto &data = assets.definition;
   ParticleProfile p;
   p.texture = assets.textures.at("particle");
@@ -56,15 +58,44 @@ ParticleProfile ParticleProfile::read(const AnimationAssets &assets) {
   p.dampen = data.at("dampen");
   data.at("shape").get_to(p.shape);
   p.readTransform(data.at("transform"));
-  p.emission = data.at("emission");
-  if (!(p.maxLife > 0 && p.maxLife <= 30) ||
-      !(p.emission >= 0 && p.emission <= 4096))
+  if (!data.contains(mode == ParticleMode::Burst ? "burst" : "emission"))
+    throw std::invalid_argument("missing particle emission");
+  p.readEmission(data, mode);
+  if (!(p.maxLife > 0 && p.maxLife <= 30))
     throw std::invalid_argument("invalid particle profile");
   return p;
+}
+void ParticleProfile::readEmission(const nlohmann::json &data,
+                                   ParticleMode mode) {
+  scaleWithWidth = data.value("scaleWithWidth", scaleWithWidth);
+  if (mode == ParticleMode::Burst) {
+    burst = data.value("burst", burst);
+    if (data.contains("referenceWidth"))
+      referenceWidth = animation::number(data.at("referenceWidth"), 1);
+  } else {
+    emission = data.value("emission", emission);
+    releaseDuration = data.value("releaseDuration", releaseDuration);
+  }
+  if (!(burst >= 0 && burst <= maxParticles && emission >= 0 &&
+        emission <= maxParticles && releaseDuration >= 0 &&
+        releaseDuration <= 30))
+    throw std::invalid_argument("invalid particle emission");
+}
+float ParticleProfile::scaledAmount(float amount, float width) const {
+  return std::clamp(scaleWithWidth ? amount * width : amount, 0.f,
+                    static_cast<float>(maxParticles));
+}
+int ParticleProfile::burstCount(float width) const {
+  return static_cast<int>(scaledAmount(burst, width));
+}
+float ParticleProfile::emissionRate(float width) const {
+  return scaledAmount(emission, width);
 }
 void ParticleProfile::readTransform(const nlohmann::json &data) {
   data.at("position").get_to(position);
   data.at("rotation").get_to(quaternion);
+  offset =
+      data.contains("offset") ? animation::point(data.at("offset")) : Point{};
 }
 const std::array<float, 9> &ParticleProfile::randomValues(unsigned seed) const {
   // Direct mapping bounds memory even on a long chart or arbitrary seeking.
@@ -112,6 +143,9 @@ void ParticleProfile::draw(Renderer &renderer, float age, unsigned seed,
                   quaternion);
   // Shape scaling mode (2) scales emission positions; velocity and billboard
   // size remain unscaled.
+  // Offset is in playfield units, outside the width-scaled emitter.
+  root.x += rootScale.x < 0 ? -offset.x : offset.x;
+  root.y += offset.y;
   p[0] = root.x + (p[0] + position[0]) * rootScale.x;
   p[1] = root.y + (p[1] + position[1]) * rootScale.y;
   float elapsed = 0;

@@ -16,5 +16,9 @@ private:
   std::shared_ptr<Texture> image_;
   ParticleProfile glow_;
   Color textColor_;
+  float referenceSize_ = 1, glowScale_ = 1;
+  Point glowOffset_{};
+  bool prewarm_ = false;
+  SDL_BlendMode blend_ = SDL_BLENDMODE_BLEND;
 };
 } // namespace dnx

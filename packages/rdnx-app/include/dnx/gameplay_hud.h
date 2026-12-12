@@ -1,10 +1,11 @@
 #pragma once
+#include "dnx/gameplay_theme.h"
+#include "dnx/hud_strips.h"
 #include "dnx/model.h"
 #include "dnx/render.h"
 #include <string_view>
 struct ImDrawList;
 namespace dnx {
-struct GameplayTheme;
 struct AppState;
 class Layout;
 enum class GameplayAction { None, TogglePlayback, Library, Restart };
@@ -19,9 +20,10 @@ public:
 
 private:
   enum class Alignment { Left, Right };
-  void number(ImDrawList &draw, const Layout &layout,
-              std::string_view value, float edgeX, Alignment alignment) const;
-  Texture progressBody_, progressHead_;
+  void number(ImDrawList &draw, const Layout &layout, std::string_view value,
+              float edgeX, Alignment alignment, Color color) const;
+  HudColors colors_;
+  ProgressStrip progress_;
   float pauseProgress_ = 0;
 };
 } // namespace dnx

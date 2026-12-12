@@ -1,9 +1,10 @@
 #include "dnx/field_renderer.h"
 #include "dnx/gameplay_theme.h"
+#include "dnx/hud_strips.h"
 #include "dnx/json.h"
 #include <algorithm>
 #include <cmath>
-#include <string>
+#include <utility>
 
 namespace dnx {
 namespace {
@@ -53,34 +54,15 @@ float bottomInsetTo(const FieldRect &rect, float worldY) {
   return std::clamp(worldY - bottom, 0.f, rect.size.y);
 }
 
-void drawLine(Renderer &renderer, const std::array<Texture, 3> &parts,
-              const FieldRect &rect, bool vertical, bool left = false,
-              float brightness = 1) {
-  const auto &[start, body, end] = parts;
-  const float length = vertical ? rect.size.y : rect.size.x;
-  const float thickness = vertical ? rect.size.x : rect.size.y;
-  const auto capWidth = [&](const Texture &cap) {
-    return std::min(length / 2, thickness * cap.w / cap.h);
-  };
-  const float first = capWidth(start), last = capWidth(end);
-  const auto drawPart = [&](const Texture &texture, float center, float width) {
-    if (width <= 0) {
-      return;
-    }
-    const Point origin = vertical
-                             ? Point{left ? -rect.center.x : rect.center.x,
-                                     rect.center.y + center}
-                             : Point{rect.center.x + center, rect.center.y};
-    renderer.drawWorldTexture(texture, origin,
-                              {left ? -width : width, thickness}, {.5f, .5f},
-                              vertical ? (left ? -90.f : 90.f) : 0.f,
-                              {brightness, brightness, brightness, 1});
-  };
-  drawPart(start, (first - length) / 2, first);
-  drawPart(body, (first - last) / 2, length - first - last);
-  drawPart(end, (length - last) / 2, last);
+void drawLine(Renderer &renderer, const Texture &image, const FieldRect &rect,
+              NoteSide side, float brightness = 1) {
+  const float half =
+      (side == NoteSide::Center ? rect.size.x : rect.size.y) * .5f;
+  const float radius = image.h * .5f;
+  renderer.drawStripPart(image, side, rect.center, {-half, radius},
+                         {half, -radius},
+                         {brightness, brightness, brightness, 1});
 }
-
 } // namespace
 
 void FieldRenderer::loadAnimations() {
@@ -97,10 +79,23 @@ void FieldRenderer::loadAnimations() {
   if (!(midpoint_ > 0 && midpoint_ < 1))
     throw std::invalid_argument("invalid background animation");
 }
-void FieldRenderer::load(Renderer &renderer, const GameplayTheme &theme) {
-  pianoLine_ = theme.group<3>(renderer, "layout.piano", {"left", "body", "right"});
-  sideLine_ = theme.group<3>(renderer, "layout.side", {"bottom", "body", "top"});
-  mixerSlider_ = theme.image(renderer, "layout.slider");
+void FieldRenderer::load(Renderer &renderer, const GameplayTheme &theme,
+                         const Layout &layout) {
+  auto piano =
+      loadJudgmentLine(renderer, theme, false, layout.pianoLine.size.x);
+  edges_.pianoTop = layout.pianoLine.center.y + piano.halfThickness;
+  sideRect_ = layout.sideLine;
+  const float inset = bottomInsetTo(sideRect_, edges_.pianoTop);
+  sideRect_.center.y += inset / 2;
+  sideRect_.size.y -= inset;
+  auto side = loadJudgmentLine(renderer, theme, true, sideRect_.size.y);
+  edges_.sideInnerX = sideRect_.center.x - side.halfThickness;
+  pianoLine_ = std::move(piano.image);
+  sideLine_ = std::move(side.image);
+  auto [body, frame] =
+      theme.group<2>(renderer, "layout.slider", {"body", "frame"});
+  sliderBody_ = std::move(body);
+  sliderFrame_ = std::move(frame);
 }
 void FieldRenderer::update(const Chart &chart, double now, double dt,
                            const ViewerSettings &settings,
@@ -159,8 +154,7 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
   const SDL_FColor shade{0, 0, 0, layout.shadeOpacity};
   const std::array solidShade{ColorStop{0, shade}, ColorStop{1, shade}};
   drawStrip(renderer, layout.bottomShade, Axis::Y, solidShade);
-  const float pianoCoreTop = layout.pianoLineCoreTop();
-  drawLine(renderer, pianoLine_, layout.pianoLine, false);
+  const float pianoCoreTop = edges_.pianoTop;
   for (bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::None) {
@@ -171,12 +165,10 @@ void FieldRenderer::draw(Renderer &renderer, const Layout &layout,
       drawStrip(renderer, layout.sideShade, Axis::X, solidShade, left, 1,
                 bottomInsetTo(layout.sideShade, pianoCoreTop));
     }
-    auto side = layout.sideLine;
-    const float inset = bottomInsetTo(side, pianoCoreTop);
-    side.center.y += inset / 2;
-    side.size.y -= inset;
-    drawLine(renderer, sideLine_, side, true, left, cue.line);
+    drawLine(renderer, sideLine_, sideRect_,
+             left ? NoteSide::Left : NoteSide::Right, cue.line);
   }
+  drawLine(renderer, pianoLine_, layout.pianoLine, NoteSide::Center);
 }
 void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
                                 const Chart &chart, SliderLayer layer) const {
@@ -188,26 +180,9 @@ void FieldRenderer::drawSliders(Renderer &renderer, const Layout &layout,
                          sliderY_[left ? 0 : 1]};
       const Point size{layout.mixerSliderSize.x * (left ? -1 : 1),
                        layout.mixerSliderSize.y};
-      // The opaque frame occupies [17,17)..[70,225) in the 87x242 source
-      // sprite.
-      constexpr float u0 = 17.f / 87, u1 = 70.f / 87, v0 = 17.f / 242,
-                      v1 = 225.f / 242;
-      auto section = [&](SDL_FRect uv) {
-        const Point center{
-            origin.x + (uv.x + uv.w / 2 - .5f) * size.x,
-            origin.y + (.5f - uv.y - uv.h / 2) * size.y};
-        renderer.drawWorldTexture(mixerSlider_, center,
-                                  {size.x * uv.w, size.y * uv.h}, {.5f, .5f}, 0,
-                                  {1, 1, 1, 1}, uv);
-      };
-      if (layer == SliderLayer::Body) {
-        section({u0, v0, u1 - u0, v1 - v0});
-      } else {
-        section({0, 0, 1, v0});
-        section({0, v1, 1, 1 - v1});
-        section({0, v0, u0, v1 - v0});
-        section({u1, v0, 1 - u1, v1 - v0});
-      }
+      const auto &image =
+          layer == SliderLayer::Body ? sliderBody_ : sliderFrame_;
+      renderer.drawWorldTexture(image, origin, size);
     }
   }
 }

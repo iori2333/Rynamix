@@ -64,6 +64,10 @@ public:
                         Point pivot = {.5f, .5f}, float rotation = 0,
                         SDL_FColor color = {1, 1, 1, 1},
                         SDL_FRect uv = {0, 0, 1, 1});
+  // Strip-local X runs along the track, Y points into the playfield.
+  void drawStripPart(const Texture &texture, NoteSide side, Point origin,
+                     Point topLeft, Point bottomRight, SDL_FColor color,
+                     SDL_FRect uv = {0, 0, 1, 1});
   void drawWorldGeometry(const Texture &texture,
                          std::span<const Point> positions,
                          std::span<const Point> uv,
@@ -93,6 +97,7 @@ private:
   };
 
   SDL_Renderer *ren_ = nullptr;
+  bool software_ = false;
   SDL_Window *win_ = nullptr;
   int lw_ = 0, lh_ = 0;
   int pw_ = 0, ph_ = 0;

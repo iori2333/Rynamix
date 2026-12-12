@@ -21,9 +21,16 @@ public:
             ParticleDetail detail = ParticleDetail::More) const;
 
 private:
+  struct FlashSprite {
+    std::shared_ptr<Texture> image;
+    Point size{};
+    float pianoYOffset = 0, padXOffset = 0;
+  };
   struct Flash {
     AnimationClip clip;
-    std::array<std::shared_ptr<Texture>, 3> images;
+    Point pivot{};
+    float referenceWidth = 1, padYOffset = 0;
+    std::array<FlashSprite, 3> sprites;
   };
   Flash flash_, mixerFlash_;
   std::array<ParticleProfile, 2> perfect_, good_, hold_;

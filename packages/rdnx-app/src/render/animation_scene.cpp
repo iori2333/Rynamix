@@ -1,4 +1,5 @@
 #include "dnx/animation_scene.h"
+#include "animation_values.h"
 #include "dnx/gameplay_theme.h"
 #include <algorithm>
 #include <bit>
@@ -92,10 +93,7 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
     node.order = layer.value("order", 0);
     const auto texture = layer.at("texture").get<std::string>();
     node.texture = assets.textures.at(texture);
-    const auto blend = layer.value("blend", "alpha");
-    require(blend == "alpha" || blend == "add");
-    if (blend == "add")
-      node.blend = SDL_BLENDMODE_ADD;
+    node.blend = animation::blend(layer);
     if (const auto color = layer.find("color"); color != layer.end()) {
       const auto rgb = color->get<std::array<float, 3>>();
       node.color = {rgb[0], rgb[1], rgb[2], 1};

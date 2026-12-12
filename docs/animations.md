@@ -9,6 +9,14 @@
     "good": "textures/good.png",
     "miss": "textures/miss.png"
   },
+  "referenceWidth": 310,
+  "pivot": [0.5, 0],
+  "padYOffset": 148.1469,
+  "judgments": {
+    "perfect": {"size": [538, 881], "pianoYOffset": -101.0942, "padXOffset": 99.8942},
+    "good": {"size": [542, 810], "pianoYOffset": -101.3239, "padXOffset": 101.8822},
+    "miss": {"size": [470, 326], "pianoYOffset": -103.1969, "padXOffset": 100.6553}
+  },
   "duration": 0.4,
   "tracks": {
     "scaleX": 1,
@@ -17,7 +25,11 @@
 }
 ```
 
-普通闪光保持原宽度，在 0.2 秒时仍有 75% 的不透明度，0.4 秒时结束。Mixer 闪光由 `animations.flash.mixer` 单独控制。两者的时长都不影响粒子寿命。
+示例的宽度在动画期间保持不变，0.2 秒时仍有 75% 的不透明度，0.4 秒时结束。闪光时长不影响粒子寿命。
+
+- 普通闪光按判定选择贴图和 `judgments` 中的同名参数。宽度为 `size[0] × 音符实际宽度 / referenceWidth × scaleX`，高度为 `size[1]`。锚点 `pivot` 从贴图左下角算起，两项范围都是 0 到 1。
+- 底轨锚点对准音符中心，纵向相对判定线偏移 `pianoYOffset`。右轨相对判定线横向偏移 `padXOffset`，纵向从音符起点偏移 `padYOffset × 音符实际宽度 / referenceWidth`。左轨镜像。偏移使用游玩坐标，向右、向上为正。
+- `animations.flash.mixer` 使用自己的 `textures.mixer`、`size` 和 `pivot`，以及同样的两条轨道。默认尺寸为 `[385, 448]`，锚点为 `[0.5, 0.2]`。它对准 Mixer 音符中心，宽度只随 `scaleX` 变化，Miss 时不显示。
 
 ## 继承与覆盖
 
@@ -51,6 +63,35 @@
 
 导出工具按合并后的引用收集贴图和网格。动画缺少所需素材或数据无效时，整个入口回退到默认主题，包括贴图、轨道和时长。
 
+## 评级徽章
+
+结算页和成绩摘要共用同一份评级动画。界面决定徽章的位置和显示尺寸。以下字段在默认主题的 `animations/grade/_common.json` 中声明，各等级可以单独覆盖。
+
+| 字段 | 默认主题 | 作用 |
+| --- | --- | --- |
+| `referenceSize` | `360` | 用徽章显示尺寸除以参考尺寸，得到光效的缩放比例 |
+| `glowOffset` | `[0, 33]` | 光效相对徽章中心的偏移，使用游玩坐标，随徽章等比缩放 |
+| `glowScale` | `0.8` | 在上述比例基础上缩放发射区域和粒子大小，设为 0 可隐藏光效 |
+| `textWhiteMix` | `0.55` | 成绩摘要文字从粒子起始色范围的中点向白色混合，0 保留原色，1 为白色 |
+| `prewarm` | `true` | 显示前预先模拟一个最长粒子寿命，让首帧就有完整光效 |
+| `blend` | `"add"` | 光效使用加法混合，可改为 `"alpha"`。省略时使用 `"alpha"` |
+
+## 打击粒子
+
+在 `animations.hit` 引用的各份 JSON 中设置发射参数。Perfect、Good、Mixer 用 `burst` 指定单次粒子数，Hold 用 `emission` 指定每秒粒子数。两者均可填 0 至 4096。可选的 `scaleWithWidth` 默认为 `false`，开启后将数量乘以谱面的 `note.width`。单次数量向下取整。数量和速率在缩放后仍以 4096 为上限，每条 Hold 最多绘制最近的 4096 个粒子。玩家的粒子精度设置仍然生效。
+
+| 默认动画 | 底轨 | 侧轨 | 随宽度变化 |
+| --- | --- | --- | --- |
+| Perfect、Good | 每次 20 | 每次 10 | 是 |
+| Mixer | — | 每次 20 | 否 |
+| Hold | 每秒 30 | 每秒 15 | 是 |
+
+Perfect、Good 的可选字段 `referenceWidth` 独立于闪光。填入后，发射位置沿音符宽度方向按 `音符实际宽度 / referenceWidth` 缩放，省略时保持原分布。默认主题两者均为 310。`scaleWithWidth` 只控制数量。
+
+底轨和 Mixer 在 `transform` 中填写 `position`、四元数 `rotation` 和可选的 `offset`。侧轨在 `pad` 中直接填写这组变换，还可以分别覆盖顶层发射参数。`position` 参与发射器的局部缩放，`offset` 使用游玩坐标单位，默认 `[0, 0]`，左轨会镜像横向偏移。例如默认 Hold 在底轨使用 `offset: [-37, 0]`，不同宽度的音符都会向左偏移 37 个单位。
+
+Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范围为 0 至 30，省略时为 0。默认主题设为 0.5。成功完成 Hold 时立即停止。
+
 ## 采样规则
 
 - 数字表示常量。曲线的 `keys` 至少有一项，时间须在 `[0, duration]` 内严格递增。第一帧之前和最后一帧之后保持端点值。
@@ -72,7 +113,7 @@
 
 粒子在出生时采样 `life`（秒）、`speed`、`size`、`rotation`。随生命进度采样 `sizeScale`、`spin`、`color.r/g/b/a`、`velocity.x/y/z`、`limit.x/y/z` 和 `magnitude`。分量各占一个键，例如 `color.r` 和 `color.g`。形状、发射速率、变换和速度限制开关保留在轨道外。修改粒子时可以复制默认主题中对应的完整文件。
 
-全局布局、光晕和侧轨提示无法通过主题覆盖。主题动画的路径由 [theme.json](themes.md) 显式指定。
+判定线的世界坐标、背景光晕和侧轨提示由系统控制。主题动画的路径由 [theme.json](themes.md) 显式指定。
 
 ## 实时结算演出
 

@@ -5,6 +5,7 @@ from contextlib import ExitStack
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
+import re
 import zipfile
 
 
@@ -74,22 +75,47 @@ def animation_files(root, path):
             break
 
 
+HUD_COLORS = {"score", "combo", "title", "subtitle", "icon", "topGradient", "healthGradient", "pauseOverlay"}
+
+NOTE_STYLE_RANGES = {
+    "notes.hold.tailPivot": (0, 1),
+    "notes.hold.patternLength": (1, 65536),
+    "notes.hold.patternOpacity": (0, 1),
+    "notes.hold.chordLength": (0, 65536),
+    "notes.hold.holdingTint": (0, 16),
+}
+
+
 def theme_files(manifest, root=None):
-    def walk(section, depth=1):
+    def walk(section, prefix, depth=1):
         if not isinstance(section, dict) or depth > 4:
             raise ValueError("Invalid theme section")
         for key, value in section.items():
             if not key or "." in key:
                 raise ValueError(f"Invalid theme member: {key}")
-            if isinstance(value, dict):
-                yield from walk(value, depth + 1)
+            name = f"{prefix}.{key}"
+            if name in NOTE_STYLE_RANGES:
+                low, high = NOTE_STYLE_RANGES[name]
+                values = value if name == "notes.hold.holdingTint" else [value]
+                count = 3 if name == "notes.hold.holdingTint" else 1
+                if (not isinstance(values, list) or len(values) != count or
+                        any(type(v) not in (int, float) or not low <= v <= high for v in values)):
+                    raise ValueError(f"Invalid theme style: {name}")
+            elif isinstance(value, dict):
+                yield from walk(value, name, depth + 1)
             else:
                 yield check_relative_path(value)
 
     if manifest.get("formatVersion") != 1:
         raise ValueError("Unsupported theme format")
+    hud = manifest.get("hud", {})
+    if not isinstance(hud, dict) or not isinstance(hud.get("colors", {}), dict):
+        raise ValueError("Invalid HUD settings")
+    for key, color in hud.get("colors", {}).items():
+        if key not in HUD_COLORS or not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{8}", color):
+            raise ValueError(f"Invalid HUD color: {key}")
     for section in ("notes", "layout", "fonts", "animations"):
-        for path in walk(manifest.get(section, {})):
+        for path in walk(manifest.get(section, {}), section):
             if root is not None and section == "animations":
                 yield from animation_files(root, path)
             else:

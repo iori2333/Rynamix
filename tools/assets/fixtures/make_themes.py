@@ -2,7 +2,9 @@
 import base64
 import json
 from pathlib import Path
+import struct
 import sys
+import zlib
 import zipfile
 
 root = Path(sys.argv[1])
@@ -10,11 +12,35 @@ root.mkdir(exist_ok=True, parents=True)
 pixel = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 )
-tap = {f"art/{name}.png": pixel for name in ("west", "middle", "east")}
 
 
+def solid(width, height, rgb, right=None):
+    def chunk(name, data):
+        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 6 if len(rgb) == 4 else 2, 0, 0, 0)
+    split = width // 2 if right else width
+    rows = (b"\0" + bytes(rgb) * split + bytes(right or rgb) * (width - split)) * height
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+
+
+def art(density):
+    return {f"art/{name}.png": solid(w * density, h * density, rgb) for name, w, h, rgb in (
+        ("west", 18, 36, (255, 0, 0)), ("middle", 1, 36, (0, 255, 0)),
+        ("east", 30, 36, (0, 0, 255)), ("clear", 30, 36, (0, 0, 0, 0)),
+        ("emblem", 60, 54, (255, 255, 255)))}
+
+
+tap = art(1)
 # Deliberately reverse the fields to catch positional decoding.
-notes = {"tap": {"normal": {"right": "art/east.png", "body": "art/middle.png", "left": "art/west.png"}}}
+strip = {"right": "art/east.png", "body": "art/middle.png", "left": "art/west.png"}
+rails = {"left": strip["left"], "right": strip["right"]}
+notes = {"tap": {"normal": strip, "chord": {**strip, "right": "art/clear.png"}},
+         "chain": {"normal": strip, "emblem": "art/emblem.png"},
+         "hold": {"head": strip, "headChord": strip, "tail": strip, "rails": rails,
+                  "railsChord": rails, "pattern": strip["body"], "chordFill": strip["body"],
+                  "tailPivot": .25, "patternLength": 120, "patternOpacity": .75,
+                  "chordLength": 65, "holdingTint": [1, .5, 1]}}
 
 
 def manifest(key, version=1, **sections):
@@ -33,9 +59,81 @@ folder("default", tap)  # Must never shadow the built-in theme.
 sprite = {"images": ["art/west.png", "art/east.png"], "duration": 1, "loop": True,
           "tracks": {"frame": {"interpolation": "step", "keys": [[0, 0], [0.25, 1]]}}}
 folder("folder", {**tap, "sprite.json": json.dumps({"actions": {"idle": sprite}}).encode()})
-folder("partial", {"art/middle.png": pixel})
+folder("oversized", art(10))
+
+# Stationary, additive particles make emission counts observable as brightness.
+identity = {"position": [0, 0, 0], "rotation": [0, 0, 0, 1]}
+particle = {
+    "duration": 1, "textures": {"particle": "art/emblem.png"},
+    "tracks": {"life": 1, "speed": 0, "size": 18, "rotation": 0, "spin": 0,
+               "sizeScale": 1, "magnitude": 0, **{"color." + c: 1 for c in "rgba"},
+               **{key + axis: 0 for key in ("velocity.", "limit.") for axis in "xyz"}},
+    "startColor": [.06, .06, .06, 1], "shape": [0, 0, 0], "transform": identity,
+    "velocityEnabled": False, "worldVelocity": False, "limitEnabled": False,
+    "separateLimit": False, "dampen": 0,
+}
+hits = {
+    "perfect": {"_base": "particle.json", "burst": 3, "scaleWithWidth": True,
+                "referenceWidth": 150, "transform": {"position": [10, 0, 0]},
+                "pad": {**identity, "burst": 2}},
+    "good": {"_base": "perfect.json", "burst": 0, "pad": {"burst": 0}},
+    "mixer": {"_base": "particle.json", "burst": 1},
+    "hold": {"_base": "particle.json", "emission": 4, "releaseDuration": .25,
+             "scaleWithWidth": True, "transform": {"position": [30, 0, 0], "offset": [20, 0]},
+             "velocityEnabled": True, "tracks": {"velocity.x": 80},
+             "pad": {**identity, "emission": 2, "scaleWithWidth": False}},
+}
+flash = {
+    "referenceWidth": 300, "pivot": [.5, 0], "padYOffset": 150,
+    "judgments": {key: {"size": [40, 20], "pianoYOffset": 40 * i, "padXOffset": -40 * i}
+                  for i, key in enumerate(("perfect", "good", "miss"), 1)}
+}
+motion = {"duration": 1, "tracks": {"scaleX": 1, "opacity": 1}}
+flashes = {
+    "normal": {**motion, **flash, "textures": {"perfect": strip["left"], "good": strip["body"],
+                                               "miss": strip["right"]}},
+    "mixer": {**motion, "size": [60, 40], "pivot": [.25, .5], "textures": {"mixer": "art/emblem.png"}},
+}
+grades = {
+    "A": {"_base": "particle.json", "textures": {"badge": "art/clear.png"}, "emission": 4,
+          "referenceSize": 120, "glowOffset": [20, 60], "glowScale": 2, "textWhiteMix": 0,
+          "prewarm": True, "blend": "add"},
+    "B": {"_base": "A.json", "textWhiteMix": 1, "prewarm": False},
+    "C": {"_base": "A.json", "blend": "alpha"},
+}
+folder("effects", {**tap,
+    "theme.json": manifest("effects", layout={
+        "progress": {"core": {"body": "bar.png", "head": "tip.png"},
+                     "glow": {"body": "trail.png", "head": "flare.png"}},
+        "piano": {"core": {"left": "start.png", "body": "floor.png", "right": "end.png"},
+                  "glow": dict.fromkeys(strip, "halo.png")},
+        "side": {"core": dict.fromkeys(("bottom", "body", "top"), "wall.png"),
+                 "glow": dict.fromkeys(("bottom", "body", "top"), "light.png")},
+        "slider": {"body": "core.png", "frame": "rim.png"}},
+        animations={"hit": {name: name + ".json" for name in hits},
+                    "flash": {name: "flash-" + name + ".json" for name in flashes},
+                    "grade": {name: name + ".json" for name in grades}}),
+    **{"flash-" + key + ".json": json.dumps(value).encode() for key, value in flashes.items()},
+    **{key + ".json": json.dumps(value).encode() for key, value in grades.items()},
+    "bar.png": solid(1, 12, (255, 0, 0)),
+    "tip.png": solid(40, 12, (0, 255, 0)),
+    "trail.png": solid(1, 32, (0, 0, 255)),
+    "flare.png": solid(100, 32, (255, 255, 0)),
+    "start.png": solid(24, 24, (255, 0, 255)),
+    "floor.png": solid(8, 24, (255, 0, 0, 128)),
+    "end.png": solid(48, 24, (0, 255, 255)),
+    "halo.png": solid(8, 60, (0, 255, 0, 128)),
+    "wall.png": solid(8, 16, (0, 0, 255)),
+    "light.png": solid(8, 48, (255, 255, 0)),
+    "rim.png": solid(20, 20, (255, 0, 0), (0, 0, 255)),
+    "core.png": solid(20, 20, (0, 255, 0)),
+    "particle.json": json.dumps(particle).encode(),
+    **{name + ".json": json.dumps(clip).encode() for name, clip in hits.items()}})
+
+folder("partial", {"theme.json": manifest("partial", notes={"tap": notes["tap"]}), "art/middle.png": pixel})
 folder("corrupt", {**tap, "art/east.png": b"invalid", "broken.bin": b"123",
-                   "theme.json": manifest("corrupt", notes=notes, animations={
+                   "theme.json": manifest("corrupt", notes=notes,
+                       layout={"slider": {"body": strip["left"], "frame": strip["body"]}}, animations={
                        "ending": {"fc": "fc.json", "failed": "failed.json"}}),
                    "fc.json": b'{"vertices":"broken.bin","textures":{"a":"art/west.png"},"meshes":{"m":{}}}',
                    "failed.json": json.dumps({"duration": .1, "textures": {"title": "art/east.png"},
@@ -43,9 +141,15 @@ folder("corrupt", {**tap, "art/east.png": b"invalid", "broken.bin": b"123",
                            "type": "sprite", "texture": "title", "size": [32, 32], "tracks": {}}}}).encode()})
 folder("unlisted", {"theme.json": manifest("unlisted", background={"video": "unlisted.mp4"}),
                     **{f"notes/tap/note-tap-{part}.png": pixel for part in ("left", "body", "right")}})
-folder("invalid", {"theme.json": manifest("invalid",
-    layout={"slider": "../folder/art/west.png"}, fonts={"text": "bad.json"},
-    notes={"tap": {"normal": list(tap)}},
+folder("invalid", {**tap, "theme.json": manifest("invalid",
+    hud={"colors": {"title": "#1234567z", "icon": 15, "score": "#abcdef00"}},
+    layout={"slider": {"body": "../folder/art/west.png", "frame": "art/west.png"},
+            "progress": {"core": {"body": "art/west.png", "head": "art/east.png"},
+                         "glow": {"body": "art/middle.png", "head": "art/emblem.png"}},
+            "piano": {"core": strip, "glow": {**strip, "body": "art/emblem.png"}}},
+    fonts={"text": "bad.json"},
+    notes={"tap": {"normal": {**strip, "body": "art/emblem.png"}, "chord": list(tap)},
+           "hold": {"tailPivot": 2, "patternLength": 0, "holdingTint": [1, -1, 1]}},
     animations={"sideCue": "bad.json", "hit": {"perfect": "bad.json"},
                 "flash": {"normal": "bad.json"}, "ending": {"ap": "cycle.json"},
                 "grade": {"A": "missing.json"}}),
@@ -67,7 +171,7 @@ folder("visual", {"theme.json": manifest("visual",
     "motion/outside.json": b'{"_base":"../theme.json"}',
     "motion/pulse.json": json.dumps({"colors": [[1, 0, 0]] * 3, "opacity": [1, .5, 0],
                                     "duration": 1, "tracks": {"pulse": 0}, "midpoint": .45}).encode(),
-    "motion/light.json": json.dumps({"duration": .05, "tracks": {"opacity": .5, "scaleX": .75},
+    "motion/light.json": json.dumps({**flash, "duration": .05, "tracks": {"opacity": .5, "scaleX": .75},
                                     "textures": {key: "light.png" for key in ("perfect", "good", "miss")}}).encode(),
     "motion/light.png": pixel,
     "custom/badge.png": pixel, "custom/splash.png": pixel})
@@ -76,10 +180,14 @@ folder("future", {"theme.json": manifest("future", 2)})
 folder("malformed", {"theme.json": b"{"})
 for key in ("folder", "archive"):
     with zipfile.ZipFile(root / (key + ".zip"), "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("theme.json", manifest(key, notes=notes, animations={"flash": {"normal": "fx/flash.json"}}))
+        archive.writestr("theme.json", manifest(key, notes=notes, animations={"flash": {"normal": "fx/flash.json"}},
+            hud={"colors": {"score": "#111213FF", "combo": "#212223FF", "title": "#313233FF",
+                            "subtitle": "#414243FF", "icon": "#51525380", "topGradient": "#616263A0",
+                            "healthGradient": "#717273CC", "pauseOverlay": "#81828380",
+                            "difficulty": "#FFFFFFFF"}, "digits": {"centerY": 500}, "pauseFade": 99}))
         if key == "archive":
             archive.writestr("fx/flash.json", b'{"_base":"_common.json","tracks":{"scaleX":0.75}}')
-            archive.writestr("fx/_common.json", json.dumps({"duration": .2, "tracks": {"scaleX": 1, "opacity": .5},
+            archive.writestr("fx/_common.json", json.dumps({**flash, "duration": .2, "tracks": {"scaleX": 1, "opacity": .5},
                 "textures": {key: "light.png" for key in ("perfect", "good", "miss")}}))
             archive.writestr("fx/light.png", pixel)
             for path, data in tap.items():

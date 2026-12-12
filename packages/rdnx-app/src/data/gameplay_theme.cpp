@@ -5,6 +5,9 @@
 #include "dnx/print.h"
 #include <SDL3_image/SDL_image.h>
 #include <algorithm>
+#include <charconv>
+#include <cmath>
+#include <cstdint>
 #include <stdexcept>
 
 namespace dnx {
@@ -16,9 +19,78 @@ const GameplayTheme &ThemeCatalog::selected(std::string_view id) const {
 namespace {
 ResourceId themeRoot(std::string_view id) { return ResourceId("themes") / id; }
 
-GameplayTheme
-readTheme(const std::string &id,
-          std::shared_ptr<const GameplayTheme::Slots> defaults = {}) {
+bool readNoteStyle(NoteStyle &style, std::string_view key,
+                   const nlohmann::json &value) {
+  const auto number = [](const nlohmann::json &item, float min, float max) {
+    if (!item.is_number())
+      throw std::invalid_argument("expected a number");
+    const float v = item.get<float>();
+    if (!std::isfinite(v) || v < min || v > max)
+      throw std::invalid_argument("theme style value out of range");
+    return v;
+  };
+  if (key == "notes.hold.tailPivot")
+    style.tailPivot = number(value, 0, 1);
+  else if (key == "notes.hold.patternLength")
+    style.patternLength = number(value, 1, 65536);
+  else if (key == "notes.hold.patternOpacity")
+    style.patternOpacity = number(value, 0, 1);
+  else if (key == "notes.hold.chordLength")
+    style.chordLength = number(value, 0, 65536);
+  else if (key == "notes.hold.holdingTint") {
+    if (!value.is_array() || value.size() != 3)
+      throw std::invalid_argument("expected three RGB multipliers");
+    style.holdingTint = {number(value[0], 0, 16), number(value[1], 0, 16),
+                         number(value[2], 0, 16)};
+  } else {
+    return false;
+  }
+  return true;
+}
+
+Color hudColor(const nlohmann::json &value) {
+  const auto &text = value.get_ref<const std::string &>();
+  if (text.size() != 9 || text.front() != '#')
+    throw std::invalid_argument("expected #RRGGBBAA");
+  std::uint32_t rgba{};
+  const auto end = text.data() + text.size();
+  const auto result = std::from_chars(text.data() + 1, end, rgba, 16);
+  if (result.ec != std::errc{} || result.ptr != end)
+    throw std::invalid_argument("invalid HUD color");
+  return {static_cast<Uint8>(rgba >> 24), static_cast<Uint8>(rgba >> 16),
+          static_cast<Uint8>(rgba >> 8), static_cast<Uint8>(rgba)};
+}
+
+void readHudColors(GameplayTheme &theme, const nlohmann::json &hud,
+                   bool builtin) {
+  const auto colors = hud.find("colors");
+  if (colors == hud.end())
+    return;
+  const auto read = [&](const char *key, Color &target) {
+    if (auto it = colors->find(key); it != colors->end()) {
+      try {
+        target = hudColor(*it);
+      } catch (const std::exception &error) {
+        if (builtin)
+          throw;
+        dnx::println(stderr, "theme {} / hud.colors.{}: {}", theme.id, key,
+                     error.what());
+      }
+    }
+  };
+  auto &c = theme.hudColors;
+  read("score", c.score);
+  read("combo", c.combo);
+  read("title", c.title);
+  read("subtitle", c.subtitle);
+  read("icon", c.icon);
+  read("topGradient", c.topGradient);
+  read("healthGradient", c.healthGradient);
+  read("pauseOverlay", c.pauseOverlay);
+}
+
+GameplayTheme readTheme(const std::string &id,
+                        const GameplayTheme *base = nullptr) {
   const auto root = themeRoot(id);
   const auto file = root / "theme.json";
   auto stream = resources().open(file);
@@ -42,7 +114,16 @@ readTheme(const std::string &id,
       throw std::invalid_argument("invalid theme metadata");
     }
   }
-  GameplayTheme theme{id, data.at("name").get<std::string>(), defaults, {}};
+  GameplayTheme theme;
+  theme.id = id;
+  theme.name = data.at("name").get<std::string>();
+  if (base) {
+    theme.defaults = base->defaults;
+    theme.notes = base->notes;
+    theme.hudColors = base->hudColors;
+  }
+  if (data.contains("hud"))
+    readHudColors(theme, data.at("hud"), !base);
   GameplayTheme::Slots slots;
   const auto readSection = [&](auto &&self, const nlohmann::json &section,
                                const std::string &prefix, int depth) -> void {
@@ -53,15 +134,17 @@ readTheme(const std::string &id,
       try {
         if (part.empty() || part.contains('.'))
           throw std::invalid_argument("invalid theme member");
+        if (readNoteStyle(theme.notes, key, value))
+          continue;
         if (value.is_object()) {
           self(self, value, key, depth + 1);
           continue;
         }
-        if (defaults && !defaults->contains(key))
+        if (base && !base->defaults->contains(key))
           throw std::invalid_argument("unknown theme resource");
         slots.emplace(key, relativeFile(root, value.get<std::string>()));
       } catch (const std::exception &error) {
-        if (!defaults)
+        if (!base)
           throw;
         dnx::println(stderr, "theme {} / {}: {}", id, key, error.what());
       }
@@ -71,7 +154,7 @@ readTheme(const std::string &id,
     if (data.contains(section))
       readSection(readSection, data.at(section), section, 1);
   }
-  if (defaults) {
+  if (base) {
     theme.overrides = std::move(slots);
   } else {
     theme.defaults =
@@ -99,8 +182,7 @@ ThemeCatalog loadThemes(const std::filesystem::path &directory) {
         throw std::invalid_argument("invalid theme ID");
       }
       resources().mount(source, themeRoot(id));
-      catalog.entries.push_back(
-          readTheme(id, catalog.entries.front().defaults));
+      catalog.entries.push_back(readTheme(id, &catalog.entries.front()));
     } catch (const std::exception &error) {
       dnx::println(stderr, "skip theme {}: {}", pathToUtf8(source.filename()),
                    error.what());
@@ -111,7 +193,7 @@ ThemeCatalog loadThemes(const std::filesystem::path &directory) {
 
 namespace {
 // Reject oversized textures before asking SDL_image to allocate a surface.
-Texture loadPng(Renderer &renderer, const ResourceId &file) {
+ImageSurface readPng(const ResourceId &file) {
   auto stream = resources().open(file);
   Uint32 magic, marker, length, chunk, width, height;
   if (!SDL_ReadU32BE(stream.get(), &magic) || magic != 0x89504e47 ||
@@ -129,7 +211,7 @@ Texture loadPng(Renderer &renderer, const ResourceId &file) {
   if (!surface) {
     throw std::runtime_error(file.uri() + ": " + SDL_GetError());
   }
-  return renderer.createTexture(*surface);
+  return surface;
 }
 } // namespace
 
@@ -143,7 +225,8 @@ AnimationAssets AnimationLoader::load(const ResourceId &file) {
     const auto path = relativeFile(file.parent(), value.get<std::string>());
     auto &texture = textures_[path];
     if (!texture)
-      texture = std::make_shared<Texture>(loadPng(renderer_, path));
+      texture =
+          std::make_shared<Texture>(renderer_.createTexture(*readPng(path)));
     assets.textures.emplace(key, texture);
   }
   if (const auto vertices = assets.definition.find("vertices");
@@ -163,29 +246,40 @@ const ResourceId &GameplayTheme::file(std::string_view key) const {
 }
 
 Texture GameplayTheme::image(Renderer &renderer, std::string_view key) const {
-  return load(key,
-              [&](const ResourceId &file) { return loadPng(renderer, file); });
+  return load(key, [&](const ResourceId &file) {
+    return renderer.createTexture(*readPng(file));
+  });
 }
 
-void GameplayTheme::loadGroup(Renderer &renderer, std::string_view key,
+bool GameplayTheme::readGroup(const Slots &slots, std::string_view key,
                               std::span<const std::string_view> parts,
-                              std::span<Texture> result) const {
+                              std::span<ImageSurface> result) {
   const auto prefix = std::string(key) + ".";
-  const auto read = [&](const Slots &slots) {
-    for (std::size_t i = 0; i < parts.size(); ++i)
-      result[i] = loadPng(renderer, slots.at(prefix + std::string(parts[i])));
+  if (!std::ranges::all_of(parts, [&](auto part) {
+        return slots.contains(prefix + std::string(part));
+      }))
+    return false;
+  for (std::size_t i = 0; i < parts.size(); ++i)
+    result[i] = readPng(slots.at(prefix + std::string(parts[i])));
+  const auto checkStrip = [](std::span<const ImageSurface> strip) {
+    if (!std::ranges::all_of(strip, [&](const ImageSurface &part) {
+          return part->h == strip.front()->h;
+        }))
+      throw std::invalid_argument("strip images must have equal heights");
   };
-  // A strip must come from one package, including its end caps.
-  if (std::ranges::all_of(parts, [&](auto part) {
-        return overrides.contains(prefix + std::string(part));
-      })) {
-    try {
-      read(overrides);
-      return;
-    } catch (const std::exception &error) {
-      report(key, error);
-    }
+  if (key.starts_with("notes.") && parts.size() == 3)
+    checkStrip(result);
+  if ((key == "layout.piano" || key == "layout.side") && parts.size() == 6) {
+    checkStrip(result.first<3>());
+    checkStrip(result.last<3>());
   }
-  read(*defaults);
+  if (key == "layout.progress" && parts.size() == 4) {
+    checkStrip(result.first<2>());
+    checkStrip(result.last<2>());
+  }
+  if (key == "layout.slider" && parts.size() == 2 &&
+      (result[0]->w != result[1]->w || result[0]->h != result[1]->h))
+    throw std::invalid_argument("slider layers must have equal dimensions");
+  return true;
 }
 } // namespace dnx

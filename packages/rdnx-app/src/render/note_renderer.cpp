@@ -1,5 +1,4 @@
 #include "dnx/note_renderer.h"
-#include "dnx/gameplay_theme.h"
 #include "dnx/resources.h"
 #include <algorithm>
 #include <cmath>
@@ -11,49 +10,39 @@ namespace {
 NoteMovement noteMovement(const Layout &layout, NoteSide side, bool hold,
                           float dropSpeed, bool accel) {
   auto movement = side == NoteSide::Center ? layout.pianoMovement()
-                                          : layout.sideMovement(hold);
+                                           : layout.sideMovement(hold);
   // CMP_RegionPad.setNoteList replaces the serialized speeds at runtime.
   movement.enterSpeed = movement.exitSpeed = 2.f * dropSpeed;
   movement.accel = accel;
   return movement;
 }
 
-// Coordinates here are note-local: X spans the note, Y follows its travel axis.
-SDL_FPoint screenNotePoint(Point origin, NoteSide side, float scale, float x,
-                           float y) {
-  Point p = side == NoteSide::Center ? Point{origin.x + x, origin.y + y}
-                                     : Point{origin.x - y, origin.y + x};
-  if (side == NoteSide::Left) {
-    p.x = -p.x;
+struct NoteCanvas {
+  Renderer &renderer;
+  Point origin;
+  NoteSide side;
+  float span;
+
+  void draw(const Texture &texture, float left, float right, float bottom,
+            float top, SDL_FColor tint, float repeats = 1) const {
+    // Keep the signed endpoints, including a reversed middle on narrow notes.
+    const float start = std::clamp(left, 0.f, span);
+    const float end = std::clamp(right, 0.f, span);
+    if (start == end || top <= bottom)
+      return;
+    const float u0 = (start - left) / (right - left);
+    const float u1 = (end - left) / (right - left);
+    renderer.drawStripPart(texture, side, origin, {start, top}, {end, bottom},
+                           tint, {u0, 0, u1 - u0, repeats});
   }
-  return {(p.x + 960.f) * scale, (540.f - p.y) * scale};
-}
-
-void sprite(Renderer &renderer, const Texture &texture, Point origin,
-            NoteSide side, float x, float y, float width, float height,
-            float pivotY = .5f, SDL_FRect uv = {0, 0, 1, 1},
-            SDL_FColor tint = {1, 1, 1, 1}) {
-  const float scale = static_cast<float>(renderer.logicalH()) / 1080.f;
-  auto screen = [&](float dx, float dy) {
-    return screenNotePoint(origin, side, scale, dx, dy);
-  };
-  const float top = y + height * (1.f - pivotY);
-  const float bottom = y - height * pivotY;
-
-  const std::array<SDL_Vertex, 4> vertices{
-      {{screen(x, top), tint, {uv.x, uv.y}},
-       {screen(x + width, top), tint, {uv.x + uv.w, uv.y}},
-       {screen(x + width, bottom), tint, {uv.x + uv.w, uv.y + uv.h}},
-       {screen(x, bottom), tint, {uv.x, uv.y + uv.h}}}};
-  constexpr std::array indices{0, 1, 2, 0, 2, 3};
-  SDL_RenderGeometry(renderer.handle(), texture.tex, vertices.data(),
-                     vertices.size(), indices.data(), indices.size());
-}
+};
 } // namespace
 void NoteRenderer::load(Renderer &renderer, const GameplayTheme &theme,
                         bool chordCue) {
+  style_ = theme.notes;
   const auto strip = [&](std::string_view key) {
-    auto [left, body, right] = theme.group<3>(renderer, key, {"left", "body", "right"});
+    auto [left, body, right] =
+        theme.group<3>(renderer, key, {"left", "body", "right"});
     return NoteStrip{std::move(left), std::move(body), std::move(right)};
   };
   if (!holdPattern_.valid()) {
@@ -63,18 +52,21 @@ void NoteRenderer::load(Renderer &renderer, const GameplayTheme &theme,
     chainEmblem_ = theme.image(renderer, "notes.chain.emblem");
     holdHead_ = strip("notes.hold.head");
     holdTail_ = strip("notes.hold.tail");
-    holdRails_ = theme.group<2>(renderer, "notes.hold.rails", {"left", "right"});
+    holdRails_ =
+        theme.group<2>(renderer, "notes.hold.rails", {"left", "right"});
   }
   if (chordCue && !holdChordFill_.valid()) {
     tapChord_ = strip("notes.tap.chord");
     holdChordHead_ = strip("notes.hold.headChord");
-    holdChordRails_ = theme.group<2>(renderer, "notes.hold.railsChord", {"left", "right"});
+    holdChordRails_ =
+        theme.group<2>(renderer, "notes.hold.railsChord", {"left", "right"});
     holdChordFill_ = theme.image(renderer, "notes.hold.chordFill");
   }
 }
 void NoteRenderer::prepareMeasureGuides(const Chart &chart) {
   measureGuideTimes_.clear();
-  for (const auto *notes : {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
+  for (const auto *notes :
+       {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
     for (const auto &note : *notes) {
       if (note.type == NoteType::Bar && std::isfinite(note.time)) {
         measureGuideTimes_.push_back(note.time);
@@ -87,8 +79,8 @@ void NoteRenderer::prepareMeasureGuides(const Chart &chart) {
 }
 
 void NoteRenderer::drawMeasureGuides(Renderer &renderer, const Layout &layout,
-                                     const Chart &chart, double now,
-                                     float dropSpeed, bool accel,
+                                     LineEdges edges, const Chart &chart,
+                                     double now, float dropSpeed, bool accel,
                                      double lastNote) const {
   if (!(dropSpeed > 0) || !std::isfinite(dropSpeed) || !std::isfinite(now)) {
     return;
@@ -103,24 +95,23 @@ void NoteRenderer::drawMeasureGuides(Renderer &renderer, const Layout &layout,
   const float centerX = width / 2;
   const bool showLeft = chart.leftRegion != RegionType::None;
   const bool showRight = chart.rightRegion != RegionType::None;
-  const float sideInnerX = layout.sideLineCoreInnerX() * scale;
+  const float sideInnerX = edges.sideInnerX * scale;
   const float pianoLeft =
       showLeft ? std::max(0.f, std::ceil(centerX - sideInnerX)) : 0.f;
   const float pianoRight =
-      showRight ? std::min(width, std::floor(centerX + sideInnerX))
-                : width;
+      showRight ? std::min(width, std::floor(centerX + sideInnerX)) : width;
   const auto screenY = [scale](float y) { return (540.f - y) * scale; };
   const float sideTop =
       screenY(layout.sideLine.center.y + layout.sideLine.size.y / 2);
-  const float sideHeight = screenY(layout.pianoLineCoreTop()) - sideTop;
-  constexpr float thickness = 3.f;
+  const float sideHeight = screenY(edges.pianoTop) - sideTop;
+  constexpr float thickness = 3.f, maxAlpha = 128.f;
   const auto draw = [&](double time) {
     const float y = piano.at(time, now, 0).y;
     const float approach = (piano.start.y - y) / (piano.start.y - piano.end.y);
     const auto opacity =
         std::clamp(std::min(approach * 6.f, (1.f - approach) * 12.f), 0.f, 1.f);
     const auto color =
-        Color::white().withAlpha(static_cast<Uint8>(opacity * 128.f));
+        Color::white().withAlpha(static_cast<Uint8>(opacity * maxAlpha));
     renderer.fillRect(pianoLeft, screenY(y) - thickness / 2,
                       pianoRight - pianoLeft, thickness, color);
     const float sideOffset = side.at(time, now, 0).x * scale;
@@ -175,6 +166,8 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
     }
     const auto start = noteStart(note, side, layout.pianoWidth());
     const auto width = noteWidth(note, side, layout.pianoWidth());
+    if (!(width > 0))
+      continue;
     const auto tail = hold ? findNoteById(notes, note.subId) : notes.end();
     const double endTime = hold ? tail->time : note.time;
     if (endTime < now - .5 * perfectWindow - 1.0 / movement.exitSpeed) {
@@ -230,76 +223,75 @@ void NoteRenderer::draw(Renderer &renderer, std::span<const Note> notes,
                       : .8f * std::sqrt(std::max(0.f, enterT)) + .2f;
       }
     }
-    auto draw = [&](const Texture &tex, float x, float y, float w, float h,
-                    float pivot = .5f) {
-      sprite(renderer, tex, origin, side, x, y, w, h, pivot, {0, 0, 1, 1},
-             {1, 1, 1, opacity});
+    const NoteCanvas canvas{renderer, origin, side, width};
+    const SDL_FColor color{1, 1, 1, opacity};
+    const bool highlighted =
+        !highlights.empty() && highlights[index] && !result;
+    const auto drawStrip = [&](const NoteStrip &strip, float bottom,
+                               const Texture *emblem = nullptr) {
+      const float left = strip.left.w;
+      const float right = width - strip.right.w;
+      const float top = bottom + strip.body.h;
+      canvas.draw(strip.left, 0, left, bottom, top, color);
+      const float gap = emblem ? (width - emblem->w) / 2 : 0;
+      if (emblem) {
+        canvas.draw(strip.body, left, gap, bottom, top, color);
+        canvas.draw(strip.body, gap + emblem->w, right, bottom, top, color);
+      } else {
+        canvas.draw(strip.body, left, right, bottom, top, color);
+      }
+      canvas.draw(strip.right, right, width, bottom, top, color);
+      if (emblem)
+        canvas.draw(*emblem, gap, gap + emblem->w, -emblem->h * .5f,
+                    emblem->h * .5f, color);
     };
-    const bool highlighted = !highlights.empty() && highlights[index] && !result;
-    if (hold) {
-      const auto back = movement.at(tail->time, now, perfectWindow);
-      const bool holding = hit;
-      const float distance = holding ? std::max(0.f, back.y - front.y)
-                                     : std::max(68.f, back.y - front.y);
-      const float frameHeight = std::max(0.f, distance - 67.9f);
-      SDL_SetRenderTextureAddressMode(renderer.handle(),
-                                      SDL_TEXTURE_ADDRESS_WRAP,
-                                      SDL_TEXTURE_ADDRESS_WRAP);
-      sprite(renderer, holdPattern_, origin, side, 18.5f, distance / 2.f,
-             width - 37.f, distance, .5f, {0, 0, 1, distance / 180.f},
-             {1, holding ? 1.6f : 1.f, 1, opacity * .5f});
-      SDL_SetRenderTextureAddressMode(renderer.handle(),
-                                      SDL_TEXTURE_ADDRESS_CLAMP,
-                                      SDL_TEXTURE_ADDRESS_CLAMP);
-      constexpr float railStart = 28.f;
-      constexpr float chordLength = 180.f;
-      if (highlighted && width > 37.f) {
-        const float fillHeight = std::min(distance, chordLength);
-        draw(holdChordFill_, 18.5f, fillHeight * .5f, width - 37.f,
-             fillHeight);
-      }
-      const float accentHeight =
-          highlighted ? std::min(frameHeight, chordLength - railStart) : 0.f;
-      const float remaining = frameHeight - accentHeight;
-      const auto drawRail = [&](const Texture &base, const Texture &accent,
-                                float x) {
-        if (accentHeight > 0) {
-          draw(accent, x, railStart + accentHeight * .5f, 37, accentHeight);
-        }
-        if (remaining > 0) {
-          draw(base, x, railStart + accentHeight + remaining * .5f, 37,
-               remaining);
-        }
-      };
-      drawRail(holdRails_[0], holdChordRails_[0], 0);
-      drawRail(holdRails_[1], holdChordRails_[1], width - 37.f);
-      draw(holdTail_.left, 0, distance, 37, 57, .7f);
-      draw(holdTail_.body, 37, distance, width - 74.f, 57, .7f);
-      draw(holdTail_.right, width - 37.f, distance, 37, 57, .7f);
-      const auto &head = highlighted ? holdChordHead_ : holdHead_;
-      draw(head.left, 0, 0, 37, 56);
-      draw(head.body, 37, 0, width - 74.f, 56);
-      draw(head.right, width - 37.f, 0, 37, 56);
-    } else if (note.type == NoteType::Chain) {
-      const float cap = chainCenterPattern ? 20.f : std::min(20.f, width * .5f);
-      draw(chain_.left, 0, 0, cap, 33);
-      if (chainCenterPattern) {
-        const float half = width * .5f;
-        draw(chain_.body, cap, 0, half - 60.f, 33);
-        draw(chain_.body, half + 40.f, 0, half - 60.f, 33);
-      } else if (width > 2 * cap) {
-        draw(chain_.body, cap, 0, width - 2 * cap, 33);
-      }
-      draw(chain_.right, width - cap, 0, cap, 33);
-      if (chainCenterPattern) {
-        draw(chainEmblem_, width * .5f - 40.f, 0, 80, 78);
-      }
-    } else {
-      const auto &tap = highlighted ? tapChord_ : tap_;
-      draw(tap.left, 0, 0, 40, 48);
-      draw(tap.body, 40, 0, width - 80.f, 48);
-      draw(tap.right, width - 40.f, 0, 40, 48);
+    if (!hold) {
+      const bool chain = note.type == NoteType::Chain;
+      const auto &strip = chain ? chain_ : highlighted ? tapChord_ : tap_;
+      drawStrip(strip, -strip.body.h * .5f,
+                chain && chainCenterPattern ? &chainEmblem_ : nullptr);
+      continue;
     }
+
+    const auto &head = highlighted ? holdChordHead_ : holdHead_;
+    const float railStart = head.body.h / 2.f;
+    const float tailInset = holdTail_.body.h * style_.tailPivot;
+    const auto back = movement.at(tail->time, now, perfectWindow);
+    const bool holding = hit;
+    const float distance = std::max(
+        holding ? 0.f : std::ceil(railStart + tailInset), back.y - front.y);
+    const float tailBottom = distance - tailInset;
+    const float leftInset = holdRails_[0].w / 2.f;
+    const float rightInset = holdRails_[1].w / 2.f;
+    const auto tint = holding ? style_.holdingTint : std::array{1.f, 1.f, 1.f};
+    SDL_SetRenderTextureAddressMode(renderer.handle(), SDL_TEXTURE_ADDRESS_WRAP,
+                                    SDL_TEXTURE_ADDRESS_WRAP);
+    canvas.draw(holdPattern_, leftInset, width - rightInset, 0, distance,
+                {tint[0], tint[1], tint[2], opacity * style_.patternOpacity},
+                distance / style_.patternLength);
+    SDL_SetRenderTextureAddressMode(renderer.handle(),
+                                    SDL_TEXTURE_ADDRESS_CLAMP,
+                                    SDL_TEXTURE_ADDRESS_CLAMP);
+    const float fillHeight =
+        highlighted ? std::min(distance, style_.chordLength) : 0;
+    if (fillHeight > 0) {
+      const float left = holdChordRails_[0].w / 2.f;
+      const float right = holdChordRails_[1].w / 2.f;
+      canvas.draw(holdChordFill_, left, width - right, 0, fillHeight, color);
+    }
+    const float railEnd = std::max(railStart, tailBottom);
+    const float accentEnd = std::clamp(fillHeight, railStart, railEnd);
+    for (std::size_t i = 0; i < holdRails_.size(); ++i) {
+      const auto drawRail = [&](const Texture &rail, float from, float to) {
+        canvas.draw(rail, i == 0 ? 0 : width - rail.w, i == 0 ? rail.w : width,
+                    from, to, color);
+      };
+      if (accentEnd > railStart)
+        drawRail(holdChordRails_[i], railStart, accentEnd);
+      drawRail(holdRails_[i], accentEnd, railEnd);
+    }
+    drawStrip(holdTail_, tailBottom);
+    drawStrip(head, -railStart);
   }
 }
 } // namespace dnx

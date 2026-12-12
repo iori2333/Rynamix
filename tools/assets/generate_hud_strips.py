@@ -9,8 +9,7 @@ from PIL import Image
 def hud_image_path(name):
     for prefix, directory in (
         ("note-tap-", "notes/tap"), ("note-chain-", "notes/chain"),
-        ("note-hold-", "notes/hold"), ("judgment-piano-", "layout/piano"),
-        ("judgment-side-", "layout/side"), ("progress-", "layout/progress"),
+        ("note-hold-", "notes/hold"),
         ("mixer-slider.", "layout"), ("_mp_noteEffect_", "notes"),
         ("_mp_note_effect_particle.", "notes"), ("grade_", "grade"),
     ):
@@ -39,49 +38,58 @@ def color(glow_alpha):
     return .12, .92, 1, glow_alpha
 
 
-def line_pixels(half_width, opacity, height):
-    white = (1, 1, 1, 1)
+def line_glow(core_height, opacity, height):
+    edge = .5 - core_height / (2 * height)
     stops = ((0, color(0)), (.16, color(opacity * .2)),
-             (.5 - half_width - .025, color(opacity)), (.5 - half_width, white),
-             (.5 + half_width, white), (.5 + half_width + .025, color(opacity)),
-             (.84, color(opacity * .2)), (1, color(0)))
-    body = Image.new("RGBA", (1, height))
-    body.putdata([tuple(round(channel * 255) for channel in sample(stops, y / (height - 1)))
-                  for y in range(height)])
-    return body
+             (edge - .025, color(opacity)), (edge, (1, 1, 1, 1)))
+    # The two layers can land on different pixel boundaries after scaling.
+    # Extend the innermost glow color behind the opaque core.
+    glow = Image.new("RGBA", (1, height))
+    for y in range((height + 1) // 2):
+        at = min((y + .5) / height, edge - .5 / height)
+        rgba = sample(stops, at)
+        pixel = tuple(round(channel * 255) for channel in rgba)
+        glow.putpixel((0, y), pixel)
+        glow.putpixel((0, height - 1 - y), pixel)
+    return glow
 
 
-def progress_pixels():
-    piano_height = 41 * 2 / 3
-    core = (229 / 255, 249 / 255, 1, 1)
-    height = 3 + .415 * piano_height
-    vertical = ((0, core), (3, core), (3 + .025 * piano_height, color(.43)),
-                (3 + .255 * piano_height, color(.43 * .2)), (height, color(0)))
-    horizontal = ((-8, (1,)), (-4, (235 / 255,)), (0, (158 / 255,)),
+def write_progress(output):
+    # Both heads pivot at the progress point. The solid lead-in preserves the
+    # original asymmetric fade without an asset-specific offset in the HUD.
+    horizontal = ((-15, (1,)), (-8, (1,)), (-4, (235 / 255,)), (0, (158 / 255,)),
                   (6, (65 / 255,)), (12, (14 / 255,)), (15, (0,)))
-    rows = round(height * 4)
-    columns = 23 * 4
-    row_colors = [sample(vertical, height * y / (rows - 1)) for y in range(rows)]
-    head_fade = [sample(horizontal, -8 + 23 * x / (columns - 1))[0] for x in range(columns)]
-
-    body = Image.new("RGBA", (1, rows))
-    body.putdata([tuple(round(channel * 255) for channel in rgba) for rgba in row_colors])
-    head = Image.new("RGBA", (columns, rows))
-    head.putdata([(round(r * 255), round(g * 255), round(b * 255), round(a * fade * 255))
-                  for r, g, b, a in row_colors for fade in head_fade])
-    return body, head
+    fade = [sample(horizontal, x + .5)[0] for x in range(-15, 15)]
+    core = (229 / 255, 249 / 255, 1, 1)
+    vertical = ((3, core), (3.68, color(.43)), (10, color(.43 * .2)), (14, color(0)))
+    halo = [sample(vertical, y + .5) for y in range(3, 14)]
+    # Overlap one row while keeping the top of the fading head transparent.
+    glow = [(0, 0, 0, 0)] * 2 + [halo[0]] + halo
+    for layer, rows in (("core", [core] * 3), ("glow", glow)):
+        directory = output / "layout/progress" / layer
+        directory.mkdir(parents=True, exist_ok=True)
+        for part, weights in (("body", [1]), ("head", fade)):
+            image = Image.new("RGBA", (len(weights), len(rows)))
+            image.putdata([(round(r * 255), round(g * 255), round(b * 255), round(a * weight * 255))
+                           for r, g, b, a in rows for weight in weights])
+            image.save(directory / f"{part}.png")
 
 
 def write_hud_strips(output):
-    for name, width, opacity, height in (("piano", .085, .43, 41), ("side", .064, .33, 39)):
-        body = line_pixels(width, opacity, height * 4)
-        cap = body.resize((16 * 4, body.height), Image.Resampling.NEAREST)
-        save_hud_image(output, f"judgment-{name}-body.png", body)
-        save_hud_image(output, f"judgment-{name}-start.png", cap)
-        save_hud_image(output, f"judgment-{name}-end.png", cap)
-    body, head = progress_pixels()
-    save_hud_image(output, "progress-body.png", body)
-    save_hud_image(output, "progress-head.png", head)
+    for name, ends, thickness, opacity, height in (
+        ("piano", ("left", "right"), 7, .43, 41),
+        ("side", ("bottom", "top"), 5, .33, 39),
+    ):
+        core = Image.new("RGBA", (1, thickness), "white")
+        glow = line_glow(thickness, opacity, height)
+        for layer, body in (("core", core), ("glow", glow)):
+            directory = output / "layout" / name / layer
+            directory.mkdir(parents=True, exist_ok=True)
+            body.save(directory / "body.png")
+            cap = body.resize((16, body.height), Image.Resampling.NEAREST)
+            for part in ends:
+                cap.save(directory / f"{part}.png")
+    write_progress(output)
 
 
 if __name__ == "__main__":

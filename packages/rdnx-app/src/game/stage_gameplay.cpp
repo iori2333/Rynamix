@@ -40,7 +40,7 @@ void GameplayStage::loadHud(AppState &st, const GameplayTheme &theme) {
   }
   ending_.load(st.render, theme);
   notes_ = {};
-  field_.load(st.render, theme);
+  field_.load(st.render, theme, st.layout);
   effects_.load(st.render, theme);
   hud_.load(st.render, theme);
   loadedTheme_ = theme.id;
@@ -282,8 +282,8 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
   const auto barTime = st.chart.barDurationSeconds();
   const bool accel = !st.tutorial && st.gameOptions().accel;
   if (!preparing && st.settings.showMeasureGuides) {
-    notes_.drawMeasureGuides(r, st.layout, st.chart, st.nowBars, dropSpeed,
-                             accel, lastNoteBars_);
+    notes_.drawMeasureGuides(r, st.layout, field_.lineEdges(), st.chart,
+                             st.nowBars, dropSpeed, accel, lastNoteBars_);
   }
   const auto drawNotes = [&](NoteSide side, NoteLayer layer) {
     notes_.draw(r, notesFor(st.chart, side), side, st.layout, visualBars,
@@ -303,7 +303,7 @@ GameplayAction GameplayStage::draw(AppState &st, double leadInRemaining) {
   }
   for (const auto layer : {HitEffectLayer::Flash, HitEffectLayer::Particles}) {
     if (layer == HitEffectLayer::Particles) {
-      field_.drawSliders(r, st.layout, st.chart, SliderLayer::Glow);
+      field_.drawSliders(r, st.layout, st.chart, SliderLayer::Frame);
     }
     if (preparing) {
       continue;

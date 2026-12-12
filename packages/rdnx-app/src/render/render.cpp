@@ -75,6 +75,7 @@ bool Renderer::init(SDL_Window *win, int w, int h,
     dnx::println(stderr, "SDL_CreateRenderer: {}", SDL_GetError());
     return false;
   }
+  software_ = driverName() == "software";
   SDL_GetRenderOutputSize(ren_, &pw_, &ph_);
   SDL_SetRenderLogicalPresentation(ren_, lw_, lh_,
                                    SDL_LOGICAL_PRESENTATION_LETTERBOX);
@@ -166,6 +167,40 @@ void Renderer::drawWorldTexture(const Texture &texture, Point origin,
   constexpr std::array indices{0, 1, 2, 0, 2, 3};
   SDL_RenderGeometry(ren_, texture.tex, vertices.data(), vertices.size(),
                      indices.data(), indices.size());
+}
+
+void Renderer::drawStripPart(const Texture &texture, NoteSide side,
+                             Point origin, Point topLeft, Point bottomRight,
+                             SDL_FColor color, SDL_FRect uv) {
+  const float scale = lh_ / 1080.f;
+  const auto screen = [&](float x, float y) {
+    Point p = side == NoteSide::Center ? Point{origin.x + x, origin.y + y}
+                                       : Point{origin.x - y, origin.y + x};
+    if (side == NoteSide::Left)
+      p.x = -p.x;
+    return SDL_FPoint{(960.f + p.x) * scale, (540.f - p.y) * scale};
+  };
+  const auto [x0, y0] = topLeft;
+  const auto [x1, y1] = bottomRight;
+  const std::array<SDL_Vertex, 4> vertices{{
+      {screen(x0, y0), color, {uv.x, uv.y}},
+      {screen(x1, y0), color, {uv.x + uv.w, uv.y}},
+      {screen(x1, y1), color, {uv.x + uv.w, uv.y + uv.h}},
+      {screen(x0, y1), color, {uv.x, uv.y + uv.h}},
+  }};
+  constexpr std::array indices{0, 1, 2, 0, 2, 3};
+  // SDL software combines two triangles into a blit, rounding the origin
+  // and size separately. Keep triangles separate so the scaled endpoints
+  // match at shared edges, including on fractional letterbox scales.
+  if (software_) {
+    SDL_RenderGeometry(ren_, texture.tex, vertices.data(), vertices.size(),
+                       indices.data(), 3);
+    SDL_RenderGeometry(ren_, texture.tex, vertices.data(), vertices.size(),
+                       indices.data() + 3, 3);
+  } else {
+    SDL_RenderGeometry(ren_, texture.tex, vertices.data(), vertices.size(),
+                       indices.data(), indices.size());
+  }
 }
 
 void Renderer::drawWorldGeometry(const Texture &texture,

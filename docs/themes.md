@@ -1,6 +1,6 @@
 # 游玩主题包
 
-主题格式 v1 在 `theme.json` 顶层按目录分为 `notes`、`layout`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
+主题格式 v1 在 `theme.json` 顶层分为 `notes`、`layout`、`hud`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
 
 **全局配置**位于 `assets/v1/data/hud/`。所有主题共用 `layout.json` 的场地几何和视觉锚点、`background.json` 的节拍光晕、`side_cue.json` 的侧轨提示。歌曲 BGA 由曲目提供，主题不参与视频选项和播放。普通闪光和 Mixer 闪光仍由主题提供。
 
@@ -50,7 +50,7 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 }
 ```
 
-`motion/light.json` 只替换普通闪光，用 `scaleX` 和 `opacity` 控制宽度和透明度。可从 `assets/v1/themes/default/animations/flash/normal.json` 开始修改，多份动画可通过 [`_base` 继承公共字段](animations.md#继承与覆盖)。
+`motion/light.json` 只替换普通闪光，可按判定指定尺寸和偏移，再用 `scaleX` 和 `opacity` 控制宽度和透明度。可从 `assets/v1/themes/default/animations/flash/normal.json` 开始修改，多份动画可通过 [`_base` 继承公共字段](animations.md#继承与覆盖)。
 
 ## 分组与部件
 
@@ -61,18 +61,79 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 | `notes.tap` | `normal`、`chord` 各含 `left`、`body`、`right` |
 | `notes.chain` | `normal` 含 `left`、`body`、`right`，`emblem` 指向单张贴图 |
 | `notes.hold` | `head`、`headChord`、`tail` 各含 `left`、`body`、`right`。两组边轨 `rails`、`railsChord` 各含 `left`、`right`。`pattern`、`chordFill` 分别指向单张贴图 |
-| `layout.piano` | 底轨判定线的 `left`、`body`、`right` |
-| `layout.side` | 侧轨判定线的 `bottom`、`body`、`top`，其中 `bottom` 靠近底轨 |
-| `layout.progress` | 进度条的 `body`、`head` |
-| `layout.slider` | Mixer 滑块贴图 |
+| `layout.piano` | 底轨判定线的 `core` 和 `glow` 各含 `left`、`body`、`right` |
+| `layout.side` | 侧轨判定线的 `core` 和 `glow` 各含 `bottom`、`body`、`top`，其中 `bottom` 靠近底轨 |
+| `layout.progress` | 进度条的 `core` 和 `glow` 各含 `body`、`head` |
+| `layout.slider` | Mixer 滑块的 `body` 和 `frame` |
+| [`hud.colors`](#hud-配色) | 游玩界面专属的八项颜色，按字段覆盖 |
 | `fonts` | `text`、`title` 分别为正文和标题字体 |
 | `animations.flash` | `normal`、`mixer` |
-| `animations.hit` | `perfect`、`good`、`hold`、`mixer` |
+| [`animations.hit`](animations.md#打击粒子) | `perfect`、`good`、`hold`、`mixer` |
 | `animations.ending` | `ap`、`fc`、`failed` 三种[实时结算演出](animations.md#实时结算演出) |
 | `animations.grade` | `O`、`Y`、`X`、`S`、`A`、`B`、`C`、`D`、`E`、`F` 各自的徽章及粒子动画 |
 
 动画按入口整体替换。贴图和顶点文件由[动画定义](animations.md#动画资源)引用，不能在清单中单独覆盖。任一必需素材缺失时，整项动画回退到默认主题。拼接贴图缺少任一部件或图片损坏时，整组回退。每张 PNG 的宽、高各不超过 4096 像素。参见[拼接和锚点约定](resources.md#hud-贴图目录)。
 
+## HUD 配色
+
+在 `theme.json` 的 `hud.colors` 中填入 `#RRGGBBAA`，最后两位表示不透明度，`00` 全透明，`FF` 完全不透明。下面是默认主题的配色。外部主题只需写想改的字段，游戏对缺失或无效的颜色逐项沿用默认值。
+
+```json
+{
+  "hud": {
+    "colors": {
+      "score": "#FFFFFFFF",
+      "combo": "#FFFFFFFF",
+      "title": "#EFF7FBFF",
+      "subtitle": "#A3BCC9FF",
+      "icon": "#EFF7FBFF",
+      "topGradient": "#00000090",
+      "healthGradient": "#D2182660",
+      "pauseOverlay": "#00000091"
+    }
+  }
+}
+```
+
+- `score` 和 `combo` 分别控制分数和连击数字。
+- `title` 用于曲名或教学标题。`subtitle` 只用于教学提示，普通谱面的难度仍采用系统难度色。
+- `icon` 用于暂停、继续、返回和重试图标。`pauseOverlay` 控制暂停遮罩。遮罩、返回和重试图标的不透明度会乘以当前暂停淡入进度。
+- `topGradient` 和 `healthGradient` 分别指定顶部底色和血量渐变的起始颜色，向下渐隐。
+
+底部模式摘要使用系统颜色。文字排版、渐变尺寸、小节辅助线、暂停时序和按钮触控范围均由系统控制。
+
+## 判定线和 Mixer 滑块
+
+每条判定线由本体 `core` 和光晕 `glow` 组成。两层共用判定中心，每层各用三张等高的水平 PNG。每个像素对应一个游玩设计单位。默认底轨本体高 7，光晕高 41。侧轨本体高 5，光晕高 39。两侧共用贴图，运行时旋转和镜像。
+
+本体的高度包含透明留边，制作时应裁到希望遮罩截止的位置。侧轨判定线、侧边遮罩和纵向小节辅助线止于底轨本体上缘，横向辅助线止于侧轨本体内缘。光晕尺寸不影响这些交界。建议让光晕的内侧颜色延伸到本体下方，避免缩放时露出背景。加载主题时先将光晕与本体拼接合成为完整判定线，左右侧轨共用一张纹理。绘制时先画两侧再画底轨。
+
+替换一条判定线时需同时声明两层。任一部件缺失、损坏或同层图片高度不一致，整条线回退到默认主题。无需光晕时，`glow` 的三个字段可以指向同一张全透明 PNG。
+
+`layout.slider.frame` 和 `layout.slider.body` 指向两张等大的透明 PNG。两层都按完整画布绘制在同一个滑块范围内，可自由安排图案。绘制顺序为打击闪光、外框、打击粒子、本体。左侧自动镜像。切分两层时可保留透明像素的原始 RGB，减轻线性过滤造成的暗边。缺图、损坏或画布尺寸不一致时两层一起回退。以上设置不改变判定位置、触摸范围或滑块行程。
+
+## 顶部进度条
+
+`layout.progress` 的本体和光晕均贴齐画面顶端，先画光晕再画本体。进度条使用 HUD 的 1280 × 720 坐标，每个 PNG 像素对应一个 HUD 单位。默认本体高 3，光晕画布高 14。每层的 `body` 和 `head` 必须等高，四张贴图整组回退。
+
+两层的 `head` 可用不同宽度，均以水平中心对准实际进度。`body` 从左边缘拉伸到同层头部左缘。超出画面的部分在两端裁切。加载主题时分别合成中段与头部两张纹理。两个头部宽度不同时，较窄一层的中段末列延伸至其头部左缘。默认头部通过贴图内的透明度渐变保留不对称的淡出效果。
+
+## 音符尺寸和 Hold 样式
+
+音符的逻辑宽度由谱面和轨道决定。左右端、边轨和 Chain 中心图案的尺寸来自 PNG，包含透明留边。三段拼接使用相同的图片高度，左右端宽度可不同。中段拉伸到两个接缝之间。窄音符的端部可以重叠，中段宽度为负时反向绘制。超过谱面宽度的部分在音符局部坐标内裁切，左右侧轨同样适用。
+
+音符贴图的 1 像素对应 1920 × 1080 游玩坐标系中的 1 个设计单位。例如 40 × 48 的 Tap 端部直接按 40 × 48 绘制。中段的宽度和边轨的长度由拼接位置决定。以下 Hold 样式字段均可省略，可与原有贴图路径一起填写。
+
+| 字段 | 默认值 | 含义与范围 |
+| --- | --- | --- |
+| `notes.hold.tailPivot` | `0.7` | 尾部锚点从底边向上计算的比例，0 至 1 |
+| `notes.hold.patternLength` | `180` | 内部纹理沿长条方向重复一次的长度，1 至 65536 |
+| `notes.hold.patternOpacity` | `0.5` | 内部纹理透明度，0 至 1 |
+| `notes.hold.chordLength` | `180` | 从头部中心算起的多押高亮长度，0 至 65536 |
+| `notes.hold.holdingTint` | `[1, 1.6, 1]` | 按住时内部纹理的 RGB 乘数，各分量 0 至 16 |
+
+加载外部主题时，无效数值按字段回退。三段贴图高度不一致时整组回退。打包和导出工具会检查这些字段的格式与范围。
+
 ## 更新本地资源
 
-从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`，该命令同时写入全局光晕和侧轨提示。使用 `resources.rpak` 的构建需要重新打包。
+修改判定线或进度条生成代码后，先运行 `python -m tools.assets.generate_hud_strips`。然后从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`，该命令同时写入全局光晕和侧轨提示。使用 `resources.rpak` 的构建需要重新打包。

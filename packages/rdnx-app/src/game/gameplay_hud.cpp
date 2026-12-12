@@ -1,7 +1,6 @@
 #include "dnx/gameplay_hud.h"
 #include "dnx/animation.h"
 #include "dnx/app_state.h"
-#include "dnx/gameplay_theme.h"
 #include "dnx/resources.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
@@ -9,10 +8,13 @@
 #include <cfloat>
 #include <cstdint>
 #include <format>
-#include <utility>
 
 namespace dnx {
 namespace {
+ImU32 packed(Color color, float opacity = 1.f) {
+  return IM_COL32(color.r, color.g, color.b,
+                  static_cast<int>(color.a * opacity));
+}
 ImTextureRef texture(const Texture &value) {
   return ImTextureRef{
       static_cast<ImTextureID>(reinterpret_cast<std::uintptr_t>(value.tex))};
@@ -45,12 +47,13 @@ Canvas gameplayCanvas(const Renderer &renderer) {
       {(bottomRight.x - topLeft.x) / 1280, (bottomRight.y - topLeft.y) / 720}};
 }
 void hudGradient(ImDrawList &draw, const Canvas &canvas, float left,
-                 float right, ImVec4 tint, float featherWidth = 0) {
+                 float right, Color tint, float featherWidth = 0) {
   constexpr float height = 96;
   const float feather = std::min(featherWidth, (right - left) / 2);
   auto color = [&](float opacity) {
-    return ImGui::ColorConvertFloat4ToU32(
-        {tint.x, tint.y, tint.z, tint.w * opacity});
+    return ImGui::ColorConvertFloat4ToU32({tint.r / 255.f, tint.g / 255.f,
+                                           tint.b / 255.f,
+                                           tint.a / 255.f * opacity});
   };
   const auto clear = color(0);
   constexpr int bands = 16;
@@ -73,19 +76,19 @@ void hudGradient(ImDrawList &draw, const Canvas &canvas, float left,
     }
   }
 }
-void drawSongProgress(ImDrawList &draw, const Canvas &canvas, const Texture &body,
-                      const Texture &head, float progress, float pianoLineHeight) {
+void drawSongProgress(ImDrawList &draw, const Canvas &canvas,
+                      const Texture &body, const Texture &head,
+                      float progress) {
   constexpr float width = 1280;
-  constexpr float headBefore = 8, headAfter = 15;
-  const float height = 3 + .415f * pianoLineHeight;
+  const float height = static_cast<float>(body.h);
   const float tip = width * progress;
-  const float bodyEnd = tip - headBefore;
+  const float halfHead = head.w * .5f;
+  const float bodyEnd = tip - halfHead;
   draw.PushClipRect(canvas.origin, canvas.position(width, height), true);
-  if (bodyEnd > 0) {
+  if (bodyEnd > 0)
     draw.AddImage(texture(body), canvas.origin, canvas.position(bodyEnd, height));
-  }
   draw.AddImage(texture(head), canvas.position(bodyEnd, 0),
-                canvas.position(tip + headAfter, height));
+                canvas.position(tip + halfHead, height));
   draw.PopClipRect();
 }
 TextId tutorialHint(double bars) {
@@ -115,22 +118,24 @@ TextId tutorialHint(double bars) {
 
 } // namespace
 void GameplayHud::load(Renderer &renderer, const GameplayTheme &theme) {
-  auto [body, head] = theme.group<2>(renderer, "layout.progress", {"body", "head"});
-  progressBody_ = std::move(body);
-  progressHead_ = std::move(head);
+  progress_ = loadProgressStrip(renderer, theme);
+  colors_ = theme.hudColors;
 }
 void GameplayHud::number(ImDrawList &draw, const Layout &layout,
                          std::string_view value, float edgeX,
-                         Alignment alignment) const {
+                         Alignment alignment, Color color) const {
   constexpr float worldToCanvas = 720.f / 1080;
   const float width = layout.digitSize.x * worldToCanvas;
   const float height = layout.digitSize.y * worldToCanvas;
   const float spacing = layout.digitSpacing * worldToCanvas;
   // Size the glyph inside the existing cell and keep its original right inset.
-  const float fontSize = height * .98f;
+  constexpr float fontScale = .98f, rightAnchor = .73f;
+  constexpr float centerY = 48, baselineShift = .03f;
+  const float fontSize = height * fontScale;
   const auto zero = ui::textBounds("0", fontSize, ui::titleFont);
-  const float y = 48 - height * .03f - (zero.top + zero.bottom) / 2;
-  const float digitRight = width * .73f;
+  const float y =
+      centerY - height * baselineShift - (zero.top + zero.bottom) / 2;
+  const float digitRight = width * rightAnchor;
   float x = edgeX + (alignment == Alignment::Right
                          ? -width
                          : spacing * (static_cast<float>(value.size()) - 1));
@@ -138,38 +143,39 @@ void GameplayHud::number(ImDrawList &draw, const Layout &layout,
     const std::string_view digit(&*i, 1);
     const auto bounds = ui::textBounds(digit, fontSize, ui::titleFont);
     draw.AddText(ui::titleFont, ui::unit(fontSize),
-                 ui::position(x + digitRight - bounds.right, y), IM_COL32_WHITE,
+                 ui::position(x + digitRight - bounds.right, y), packed(color),
                  digit.data(), digit.data() + digit.size());
     x -= spacing;
   }
 }
 void GameplayHud::update(bool paused, double dt) {
-  pauseProgress_ = std::clamp(pauseProgress_ + static_cast<float>(dt / .22) *
-                                                   (paused ? 1 : -1),
-                              0.f, 1.f);
+  constexpr double fadeSeconds = .22;
+  pauseProgress_ = std::clamp(
+      pauseProgress_ + static_cast<float>(dt / fadeSeconds) * (paused ? 1 : -1),
+      0.f, 1.f);
 }
 GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                                  const Health &health, int combo,
                                  bool interactive) const {
   auto &draw = *ImGui::GetForegroundDrawList();
-  constexpr auto white = IM_COL32(239, 247, 251, 255);
-  constexpr auto muted = IM_COL32(163, 188, 201, 255);
+  constexpr float healthFeather = 64;
+  const auto iconColor = packed(colors_.icon);
   const auto canvas = gameplayCanvas(st.render);
-  hudGradient(draw, canvas, 0, 1280, {0, 0, 0, 144 / 255.f});
+  hudGradient(draw, canvas, 0, 1280, colors_.topGradient);
   if (!st.tutorial && st.gameOptions().bleed) {
     const float halfWidth = 640 * health.fraction();
     hudGradient(draw, canvas, 640 - halfWidth, 640 + halfWidth,
-                {210 / 255.f, 24 / 255.f, 38 / 255.f, 96 / 255.f},
-                std::min(64.f, 640 - halfWidth));
+                colors_.healthGradient,
+                std::min(healthFeather, 640 - halfWidth));
   }
   const float sideLine = st.layout.sideLine.center.x;
   constexpr float sideGap = 32;
-  number(draw, st.layout,
-         std::to_string(score.value()), (960 - sideLine) * 720 / 1080 + sideGap,
-         Alignment::Left);
-  number(draw, st.layout,
-         std::to_string(combo), (960 + sideLine) * 720 / 1080 - sideGap,
-         Alignment::Right);
+  number(draw, st.layout, std::to_string(score.value()),
+         (960 - sideLine) * 720 / 1080 + sideGap, Alignment::Left,
+         colors_.score);
+  number(draw, st.layout, std::to_string(combo),
+         (960 + sideLine) * 720 / 1080 - sideGap, Alignment::Right,
+         colors_.combo);
   const double duration = st.audio.isLoaded()
                               ? st.audio.duration()
                               : audioSeconds(st.chart.lastNoteTime(), st.chart);
@@ -181,7 +187,8 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   const auto &pianoLine = st.layout.pianoLine;
   const float footerTop = (540 - pianoLine.center.y) * 720 / 1080;
   const float footerCenter = (footerTop + 720) / 2;
-  constexpr float footerMargin = 24;
+  constexpr float footerMargin = 24, titleLimit = 950, lineGap = 10;
+  constexpr float titleFontSize = 28, subtitleFontSize = 18;
   constexpr float rightEdge = 1280 - footerMargin;
   const float statusWidth = ui::drawGameModeSummary(
       draw, st, rightEdge, footerCenter, ui::TextAlignment::Right);
@@ -190,38 +197,39 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   const char *title =
       st.tutorial ? tr(TextId::Tutorial) : st.chart.songName.c_str();
   const float titleWidth =
-      ImGui::GetFont()->CalcTextSizeA(ui::unit(28), FLT_MAX, 0, title).x;
+      ImGui::GetFont()
+          ->CalcTextSizeA(ui::unit(titleFontSize), FLT_MAX, 0, title)
+          .x;
   const float maxTitleWidth =
-      std::min(950.f, rightEdge - statusWidth - 2 * footerMargin);
+      std::min(titleLimit, rightEdge - statusWidth - 2 * footerMargin);
   const float titleSize =
-      28 * std::min(1.f, ui::unit(maxTitleWidth) / titleWidth);
+      titleFontSize * std::min(1.f, ui::unit(maxTitleWidth) / titleWidth);
   const auto difficulty =
       st.tutorial
           ? std::string(tr(tutorialHint(st.nowBars)))
           : std::format("{} {}", difficultyDisplayName(st.chart.difficulty, tr),
                         st.chart.level);
-  const auto infoY = ui::textPairY(title, titleSize, difficulty, 18,
-                                   footerCenter, 10, nullptr, ui::titleFont);
-  label(draw, footerMargin, infoY[0], titleSize, white, title);
-  label(draw, footerMargin, infoY[1], 18,
-        st.tutorial ? muted : ui::difficultyColor(st.chart.difficulty),
+  const auto infoY =
+      ui::textPairY(title, titleSize, difficulty, subtitleFontSize,
+                    footerCenter, lineGap, nullptr, ui::titleFont);
+  label(draw, footerMargin, infoY[0], titleSize, packed(colors_.title), title);
+  label(draw, footerMargin, infoY[1], subtitleFontSize,
+        st.tutorial ? packed(colors_.subtitle)
+                    : ui::difficultyColor(st.chart.difficulty),
         difficulty, ui::titleFont);
 
   const float pauseOpacity = smoothStep(pauseProgress_);
   if (interactive) {
     draw.AddRectFilled(canvas.origin, canvas.position(1280, 720),
-                       IM_COL32(0, 0, 0, static_cast<int>(145 * pauseOpacity)));
+                       packed(colors_.pauseOverlay, pauseOpacity));
   }
-  const float pianoLineHeight =
-      pianoLine.size.y * 720 / 1080;
-  drawSongProgress(draw, canvas, progressBody_, progressHead_, progress,
-                   pianoLineHeight);
+  drawSongProgress(draw, canvas, progress_.body, progress_.head, progress);
   const float height = ui::target(80);
   const float centerY = 8 + height / (2 * ui::unit(1));
   const float iconRadius = ui::unit(23);
   if (!interactive) {
     ui::icon(draw, ui::Icon::Pause, ui::position(640, centerY), iconRadius,
-             white);
+             iconColor);
     return GameplayAction::None;
   }
   GameplayAction action = GameplayAction::None;
@@ -239,8 +247,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
                        (st.playing ? ImGuiWindowFlags_NoInputs : 0);
     ImGui::Begin(id, nullptr, flags);
     const bool pressed = ImGui::InvisibleButton("##action", {width, height});
-    const auto color =
-        IM_COL32(239, 247, 251, static_cast<int>(255 * pauseOpacity));
+    const auto color = packed(colors_.icon, pauseOpacity);
     ui::icon(draw, icon, ui::position(x, centerY), ui::unit(20), color);
     ImGui::End();
     return pressed;
@@ -261,7 +268,7 @@ GameplayAction GameplayHud::draw(const AppState &st, const Score &score,
   const auto max = ImGui::GetItemRectMax();
   const ImVec2 center{(min.x + max.x) / 2, (min.y + max.y) / 2};
   ui::icon(draw, st.playing ? ui::Icon::Pause : ui::Icon::Play, center,
-           iconRadius, white);
+           iconRadius, iconColor);
   ImGui::End();
   return clicked ? GameplayAction::TogglePlayback : action;
 }

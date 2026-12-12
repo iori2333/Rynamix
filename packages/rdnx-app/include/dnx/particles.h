@@ -7,7 +7,9 @@
 
 namespace dnx {
 struct AnimationAssets;
+enum class ParticleMode { Continuous, Burst };
 struct ParticleProfile {
+  static constexpr int maxParticles = 4096;
   std::shared_ptr<Texture> texture;
   AnimationTrack life, speed, size, rotation, spin, magnitude;
   std::array<AnimationTrack, 3> velocity, limit;
@@ -19,13 +21,22 @@ struct ParticleProfile {
   bool hasVelocity = false, worldVelocity = false, hasLimit = false,
        separateLimit = false;
   AnimationTrack sizeCurve;
-  float dampen = 0, emission = 0, maxLife = 0;
-  static ParticleProfile read(const AnimationAssets &assets);
+  Point offset{};
+  float dampen = 0, maxLife = 0;
+  float burst = 0, emission = 0, releaseDuration = 0;
+  float referenceWidth = 0;
+  bool scaleWithWidth = false;
+  static ParticleProfile read(const AnimationAssets &assets,
+                              ParticleMode mode = ParticleMode::Continuous);
+  void readEmission(const nlohmann::json &data, ParticleMode mode);
+  int burstCount(float width) const;
+  float emissionRate(float width) const;
   void readTransform(const nlohmann::json &data);
   void draw(Renderer &renderer, float age, unsigned seed, Point root,
             Point rootScale, float sizeScale = 1) const;
 
 private:
+  float scaledAmount(float amount, float width) const;
   struct RandomSample {
     unsigned seed = 0;
     bool valid = false;

@@ -7,11 +7,13 @@
 
 namespace dnx {
 struct GameplayTheme;
-enum class SliderLayer { Glow, Body };
+enum class SliderLayer { Frame, Body };
 class FieldRenderer {
 public:
   void loadAnimations();
-  void load(Renderer &renderer, const GameplayTheme &theme);
+  void load(Renderer &renderer, const GameplayTheme &theme,
+            const Layout &layout);
+  LineEdges lineEdges() const { return edges_; }
   void update(const Chart &chart, double now, double dt,
               const ViewerSettings &settings = {},
               std::array<bool, 2> automaticMixers = {true, true});
@@ -33,7 +35,9 @@ private:
   float midpoint_ = 0;
   AnimationClip cueAnimation_, beatAnimation_;
   std::array<SideCue, 2> cues_;
-  std::array<Texture, 3> pianoLine_, sideLine_;
-  Texture mixerSlider_;
+  Texture pianoLine_, sideLine_;
+  FieldRect sideRect_{};
+  Texture sliderBody_, sliderFrame_;
+  LineEdges edges_{};
 };
 } // namespace dnx

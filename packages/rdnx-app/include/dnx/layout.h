@@ -8,21 +8,13 @@ struct FieldRect {
   Point center;
   Point size;
 };
-struct HitFlashLayout {
-  std::array<Point, 3> sizes;
-  std::array<float, 3> pianoYOffsets;
-  std::array<float, 3> padXOffsets;
-  float padYOffset;
-  Point mixerSize;
-  Point mixerPivot;
+struct LineEdges {
+  float pianoTop, sideInnerX;
 };
-
 class Layout {
 public:
   void load(const ResourceId &file);
   float pianoWidth() const { return pianoWidth_; }
-  float pianoLineCoreTop() const;
-  float sideLineCoreInnerX() const;
   NoteMovement pianoMovement() const;
   NoteMovement sideMovement(bool hold) const;
 
@@ -31,7 +23,6 @@ public:
   Point mixerSliderSize;
   Point digitSize;
   float digitSpacing;
-  HitFlashLayout hitFlash;
 
 private:
   float pianoWidth_ = 0;

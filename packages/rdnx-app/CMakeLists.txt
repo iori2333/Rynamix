@@ -42,6 +42,7 @@ add_library(rdnx-app STATIC
   src/render/frame_pacer.cpp
   src/render/grade_badge.cpp
   src/render/hit_effects.cpp
+  src/render/hud_strips.cpp
   src/render/note_renderer.cpp
   src/render/particles.cpp
   src/render/render.cpp

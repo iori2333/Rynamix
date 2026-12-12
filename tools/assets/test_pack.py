@@ -10,7 +10,7 @@ from contextlib import ExitStack
 from install_bga import rewrite_archives, write_bga_directory
 from install_song_decorations import install as install_song_decorations
 from pack import build, build_music_package, decoration_images, read_library, theme_files, write_archive
-from prepare import prepare, prepare_library, prepare_resources
+from prepare import prepare, prepare_library, prepare_resources, prepare_slider
 from song_pack import build_song
 from song_metadata import bga_assets, published_video_valid
 
@@ -38,6 +38,111 @@ class PackTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     list(theme_files(manifest, root))
 
+    def test_theme_note_style(self):
+        hold = {"pattern": "fill.png", "tailPivot": .6, "chordLength": 0,
+                "patternOpacity": 0, "patternLength": 128, "holdingTint": [1, 2, .5]}
+        theme = {"formatVersion": 1, "notes": {"hold": hold}}
+        self.assertEqual(list(theme_files(theme)), ["fill.png"])
+        for key, value in (("tailPivot", -1), ("patternLength", 0), ("chordLength", True),
+                           ("holdingTint", [1, 1]), ("patternOpacity", "fake.png")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                list(theme_files({"formatVersion": 1, "notes": {"hold": {key: value}}}))
+
+    def test_hud_colors_are_not_resources(self):
+        theme = {"formatVersion": 1, "hud": {"colors": {"combo": "#aabbCC00", "icon": "#12345678"}}}
+        self.assertEqual(list(theme_files(theme)), [])
+        for colors in ({"score": "#ff00ab"}, {"icon": "#1234567g"}, {"title": 42},
+                       {"difficulty": "#FFFFFFFF"}, ["#FFFFFFFF"]):
+            with self.subTest(colors=colors), self.assertRaises(ValueError):
+                list(theme_files({"formatVersion": 1, "hud": {"colors": colors}}))
+
+    def test_hud_strip_layers(self):
+        from PIL import Image
+        from generate_hud_strips import write_hud_strips
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write_hud_strips(root)
+            layout = {}
+            for name, parts, core, glow in (
+                ("piano", ("left", "body", "right"), 7, 41),
+                ("side", ("bottom", "body", "top"), 5, 39),
+            ):
+                layout[name] = {}
+                for layer, height in (("core", core), ("glow", glow)):
+                    paths = {part: f"layout/{name}/{layer}/{part}.png" for part in parts}
+                    layout[name][layer] = paths
+                    for part, path in paths.items():
+                        with Image.open(root / path) as image:
+                            self.assertEqual(image.size, (1 if part == "body" else 16, height))
+                            alpha = image.getchannel("A")
+                            if layer == "core":
+                                self.assertEqual(alpha.getextrema(), (255, 255))
+                            else:
+                                # No transparent cutout that could peek past the scaled core.
+                                edge = (height - core) // 2
+                                peak = alpha.getpixel((0, edge - 1))
+                                self.assertGreater(peak, 0)
+                                self.assertTrue(all(alpha.getpixel((0, y)) == peak
+                                                    for y in range(edge, height - edge)))
+            layout["progress"] = {}
+            for layer, height in (("core", 3), ("glow", 14)):
+                paths = {part: f"layout/progress/{layer}/{part}.png" for part in ("body", "head")}
+                layout["progress"][layer] = paths
+                with Image.open(root / paths["body"]) as body, Image.open(root / paths["head"]) as head:
+                    self.assertEqual(body.size, (1, height))
+                    self.assertEqual(head.size, (30, height))
+                    if layer == "glow":
+                        self.assertGreater(body.getpixel((0, 2))[3], 0)
+                        self.assertEqual(body.getpixel((0, 2)), body.getpixel((0, 3)))
+                    self.assertEqual(head.crop((0, 0, 1, height)).tobytes(), body.tobytes())
+                    self.assertGreater(head.getchannel("A").getextrema()[1], 0)
+                    self.assertLess(head.crop((29, 0, 30, height)).getchannel("A").getextrema()[1], 10)
+            files = theme_files({"formatVersion": 1, "layout": layout})
+            self.assertEqual(set(files), {path.relative_to(root).as_posix()
+                                          for path in root.glob("layout/*/*/*.png")})
+
+    def test_mixer_layers(self):
+        from PIL import Image
+        slider = {"body": "core.png", "frame": "rim.png"}
+        theme = {"formatVersion": 1, "layout": {"slider": slider}}
+        self.assertEqual(list(theme_files(theme)), ["core.png", "rim.png"])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = Image.new("RGBA", (87, 242), (255, 64, 32, 128))
+            source.save(root / "slider.png")
+            prepare_slider(root / "slider.png", root / "core.png", root / "rim.png")
+            with Image.open(root / "core.png") as body, Image.open(root / "rim.png") as frame:
+                self.assertEqual(body.getchannel("A").getbbox(), (17, 17, 70, 225))
+                for layer in (body, frame):
+                    self.assertEqual(layer.convert("RGB").tobytes(), source.convert("RGB").tobytes())
+                self.assertEqual(Image.alpha_composite(frame, body).tobytes(), source.tobytes())
+
+    def test_flash_geometry_moves_from_layout_to_theme(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            staging, assets, authored = root / "staging", root / "assets", root / "authored"
+            theme = Path("themes/default")
+            paths = {"normal": "fx/normal.json", "mixer": "fx/slider.json"}
+            write_json(root / "roots.json", {"resources": ["res://data/hud/layout.json",
+                                                           "res://themes/default/theme.json"]})
+            write_json(staging / "hud/layout.json", {"sideExit": 123, "hitFlash": {
+                "sizes": [[1, 2], [3, 4], [5, 6]], "pianoYOffsets": [10, 20, 30],
+                "padXOffsets": [7, 8, 9], "padYOffset": 11,
+                "mixerSize": [12, 13], "mixerPivot": [.2, .3]}})
+            write_json(authored / theme / "theme.json", {"formatVersion": 1, "layout": {"slider": {}},
+                "animations": {"flash": paths, "hit": {}, "grade": {}, "ending": {}}})
+            for name in paths:
+                write_json(authored / theme / f"animations/flash/{name}.json", {"duration": 1, "textures": {}})
+            with patch("prepare.AUTHORED", authored):
+                prepare_resources(staging, assets, root / "roots.json")
+            self.assertEqual(json.loads((assets / "data/hud/layout.json").read_bytes()), {"sideExit": 123})
+            normal = json.loads((assets / theme / paths["normal"]).read_bytes())
+            self.assertEqual(normal["judgments"]["good"], {"size": [3, 4], "pianoYOffset": 20, "padXOffset": 8})
+            self.assertEqual(normal["padYOffset"], 11)
+            self.assertEqual(normal["referenceWidth"], 310)
+            mixer = json.loads((assets / theme / paths["mixer"]).read_bytes())
+            self.assertEqual(mixer, {"duration": 1, "textures": {}, "size": [12, 13], "pivot": [.2, .3]})
+
     def test_default_theme_survives_preparation_and_packaging(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -54,7 +159,8 @@ class PackTests(unittest.TestCase):
                 prepare_resources(staging, assets, manifest)
             write_json(assets / theme / "theme.json", {"id": "default", "formatVersion": 1,
                 "animations": {"flash": {"normal": "fx/normal.json"}},
-                "notes": {"tap": {"normal": {"left": tap, "body": tap, "right": tap}}}})
+                "notes": {"hold": {"holdingTint": [1, 2, .5]},
+                          "tap": {"normal": {"left": tap, "body": tap, "right": tap}}}})
             write_json(assets / theme / "fx/normal.json", {"_base": "_common.json"})
             write_json(assets / theme / "fx/_common.json", {"textures": {"perfect": "art.png"}})
             (assets / theme / "fx/art.png").write_bytes(b"flash")
@@ -63,7 +169,9 @@ class PackTests(unittest.TestCase):
             output = root / "core.rpak"
             build(assets, manifest, output, [])
             with zipfile.ZipFile(output) as archive:
-                self.assertEqual(json.loads(archive.read(theme + "theme.json"))["id"], "default")
+                packed = json.loads(archive.read(theme + "theme.json"))
+                self.assertEqual(packed["id"], "default")
+                self.assertEqual(packed["notes"]["hold"]["holdingTint"], [1, 2, .5])
                 self.assertEqual(archive.read(theme + "fx/art.png"), b"flash")
                 self.assertEqual(archive.read(theme + "notes/tap/note-tap-body.png"), b"tap")
                 self.assertFalse(any(name.startswith("images/hud/notes/") for name in archive.namelist()))

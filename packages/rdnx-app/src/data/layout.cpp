@@ -25,26 +25,6 @@ void Layout::load(const ResourceId &file) {
   digitSpacing = digits.at("spacing");
   pianoTravel_ = point(data.at("pianoTravel"));
   sideExit_ = data.at("sideExit");
-
-  const auto &flash = data.at("hitFlash");
-  for (std::size_t i = 0; i < hitFlash.sizes.size(); ++i) {
-    hitFlash.sizes[i] = point(flash.at("sizes").at(i));
-  }
-  flash.at("pianoYOffsets").get_to(hitFlash.pianoYOffsets);
-  flash.at("padXOffsets").get_to(hitFlash.padXOffsets);
-  hitFlash.padYOffset = flash.at("padYOffset");
-  hitFlash.mixerSize = point(flash.at("mixerSize"));
-  hitFlash.mixerPivot = point(flash.at("mixerPivot"));
-}
-
-float Layout::pianoLineCoreTop() const {
-  constexpr float coreHalfWidth = .085f;
-  return pianoLine.center.y + coreHalfWidth * pianoLine.size.y;
-}
-
-float Layout::sideLineCoreInnerX() const {
-  constexpr float coreHalfWidth = 10.f / 156.f;
-  return sideLine.center.x - coreHalfWidth * sideLine.size.x;
 }
 
 NoteMovement Layout::pianoMovement() const {
