@@ -43,7 +43,7 @@ python -m tools.bga.test_video
 短片清单会标记 `previewSeconds`，随后正常出片时自动重渲染，不会把验证短片作为完整视频复用。下载失败会中止流程。
 Il2CppDumper 在临时副本中关闭按键等待，不修改原工具配置。
 
-要让 CTest 也验证归档挂载，在构建时将 `RDNX_RESOURCE_SOURCE` 设置为最终 `build/bin/resources.rpak` 的绝对路径。
+CTest 使用生成的测试归档验证挂载，无需真实素材。只验证构建时可使用[无素材构建](../../docs/development.md#无素材构建)。
 原始素材版本的完整 BGA profile 回归仍需下载对应曲目的源缓存，见 [BGA 工具](../bga/README.md)。
 
 ## 初始化运行目录

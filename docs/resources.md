@@ -105,6 +105,7 @@ build/bin/rdnx --assets resources.rpak
 
 | 配置 | 行为 |
 | --- | --- |
+| `RDNX_WITH_ASSETS` | 默认开启。关闭后禁用游戏资源打包，桌面默认路径相对于可执行文件，见[无素材构建](development.md#无素材构建) |
 | `RDNX_ASSET_DIR` | CMake 资源打包输入，默认 `assets/v1/` |
 | `RDNX_RESOURCE_SOURCE` | 编译时默认资源源，桌面默认开发目录，移动端默认 `resources.rpak` |
 | `--assets SOURCE` | 覆盖本次运行的资源源，接受目录或归档 |

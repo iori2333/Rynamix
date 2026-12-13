@@ -16,6 +16,8 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
+没有游戏素材时，可用 `-DRDNX_WITH_ASSETS=OFF` 编译并用合成数据验证。Android 和 HarmonyOS 也可生成不带游戏资源的安装包，见[无素材构建](docs/development.md#无素材构建)。
+
 | 平台 | 构建与运行 |
 | --- | --- |
 | Windows / Linux | 运行 `build/bin/rdnx.exe` 或 `build/bin/rdnx` |

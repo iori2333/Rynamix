@@ -1,6 +1,27 @@
 # 构建与安装
 
-构建命令默认在仓库根目录执行。Git 检出后先初始化子模块，再准备本地的 `assets/v1/`。移动端打包会读取这个目录，桌面开发构建也默认从这里加载。 [依赖初始化](../README.md#构建) · [素材准备](../tools/README.md)
+构建命令默认在仓库根目录执行。Git 检出后先初始化子模块。运行游戏或生成带素材的移动端安装包时，还需准备本地的 `assets/v1/`。 [依赖初始化](../README.md#构建) · [素材准备](../tools/README.md)
+
+## 无素材构建
+
+`RDNX_WITH_ASSETS` 默认为 `ON`。关闭后可以在没有 `assets/`、`bundles/`、`themes/` 的源码目录中编译。测试使用构建目录里生成的临时资源，仍可独立启用。下面的命令仅运行资源挂载和主题加载两项测试。
+
+```sh
+cmake -S . -B build/check -G Ninja -DRDNX_WITH_ASSETS=OFF
+cmake --build build/check --target rdnx rdnx-test-resources rdnx-test-themes
+ctest --test-dir build/check -R '^rdnx_(resources|gameplay_themes)$' --output-on-failure
+```
+
+此模式不生成 `pack-assets` 目标。桌面程序按可执行文件所在目录查找 `resources.rpak`、`bundles/` 和 `themes/`，也可用命令行指定路径。仅编译时可再加 `-DBUILD_TESTING=OFF`，无需为打包和测试安装 Python。
+
+移动端可用下面的命令验证原生编译和安装包生成。两者都跳过游戏资源打包，并排除之前生成的 `resources.rpak`。这些安装包缺少进入游戏所需的素材。Android 在 Windows 上使用 `gradlew.bat`，HarmonyOS 使用 Git Bash。
+
+```sh
+(cd android && ./gradlew -PRDNX_WITH_ASSETS=OFF :app:assembleDebug)
+RDNX_WITH_ASSETS=OFF bash harmonyos/build.sh debug
+```
+
+HarmonyOS 使用独立的 `noAssets` 产品和目标，生成未签名 HAP。常规构建仍使用 `default`。仅生成资源的 `--assets-only` 与无素材构建互斥。
 
 ## 源码与格式检查
 
@@ -27,7 +48,7 @@ ctest --test-dir build -L smoke --output-on-failure
 
 运行 `build/bin/rdnx`，Windows 为 `build/bin/rdnx.exe`。可用 `--help` 查看启动参数，`--size 960x540` 临时指定窗口大小，`--fps 120` 临时指定帧率，`--stage 0` 直接进入选曲页。可用 `--assets SOURCE` 指定资源源，`--packages DIR` 指定曲包目录，`--themes DIR` 指定[游戏主题目录](themes.md)。
 
-配置时可用 `-DBUILD_TESTING=OFF` 停用测试，或用 `-DRDNX_ASSET_TOOLS=OFF` 停用桌面资源打包目标。两者均关闭时，CMake 不需要为这两项查找 Python。启用测试的本地构建需有测试用的代表谱面和资源。
+配置时可用 `-DBUILD_TESTING=OFF` 停用测试。只想关闭桌面资源打包目标并保留本地素材路径时，使用 `-DRDNX_ASSET_TOOLS=OFF`。
 
 ## Android
 

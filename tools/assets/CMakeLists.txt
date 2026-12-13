@@ -1,4 +1,5 @@
-option(RDNX_ASSET_TOOLS "Enable resource packaging tools" ON)
+include(CMakeDependentOption)
+cmake_dependent_option(RDNX_ASSET_TOOLS "Enable resource packaging tools" ON "RDNX_WITH_ASSETS" OFF)
 if(RDNX_ASSET_TOOLS OR BUILD_TESTING)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
 endif()
