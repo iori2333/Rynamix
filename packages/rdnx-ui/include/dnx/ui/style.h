@@ -26,10 +26,16 @@ struct ButtonVisual {
 struct Style {
   ButtonVisual buttonVisual(ButtonState state) const;
   void drawUnderline(render::Canvas &canvas, render::Rect bounds) const;
+  void drawCard(render::Canvas &canvas, render::Rect bounds, render::Color fill,
+                render::Color border = {}, float thickness = 0) const;
   // The application supplies a face at each design size and owns the fonts.
   static constexpr std::array<float, static_cast<std::size_t>(TextSize::Count)>
       sizes{18, 24, 30, 36, 48, 60, 120};
-  std::array<render::FontView, sizes.size()> fonts;
+  std::array<render::FontView, sizes.size()> fonts, titleFonts;
+  const render::FontView &titleFont(TextSize role) const {
+    const auto &face = titleFonts[static_cast<std::size_t>(role)];
+    return face.valid() ? face : font(role);
+  }
   static constexpr float size(TextSize role) {
     return sizes[static_cast<std::size_t>(role)];
   }
@@ -60,6 +66,7 @@ struct Style {
   render::Color warning{1, 133.f / 255, 150.f / 255, 1};
   render::Color onLight{6.f / 255, 42.f / 255, 53.f / 255, 1};
   render::Color divider{204.f / 255, 235.f / 255, 247.f / 255, 45.f / 255};
+  render::Color card{7.f / 255, 14.f / 255, 24.f / 255, 155.f / 255};
   render::Color button{9.f / 255, 17.f / 255, 28.f / 255, 165.f / 255};
   render::Color pressed{105.f / 255, 222.f / 255, 230.f / 255, 80.f / 255};
 };

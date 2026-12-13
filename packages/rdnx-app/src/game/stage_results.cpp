@@ -1,6 +1,5 @@
 #include "dnx/stage_results.h"
 #include "dnx/app_state.h"
-#include "dnx/stage_songselect.h"
 #include "dnx/ui_text.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
@@ -23,6 +22,25 @@ constexpr TextStyle scoreLabel{type::caption, ink::primary, Face::Title};
 constexpr TextStyle scoreValue{type::score, ink::primary, Face::Title};
 constexpr TextStyle countValue{type::title, ink::primary, Face::Title};
 constexpr TextStyle comboLabel{type::caption, ink::muted, Face::Title};
+
+void endFilter() {
+  ImGui::PopFont();
+  ImGui::PopStyleVar();
+  ImGui::EndPopup();
+}
+
+bool filterChoice(const char *label, bool selected) {
+  const auto row = ImGui::GetCursorScreenPos();
+  const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::target(57)};
+  const bool pressed = ImGui::Selectable("##package", selected, 0, size);
+  ui::buttonContent(*ImGui::GetWindowDrawList(), row, size, label,
+                    ui::type::caption,
+                    selected ? ui::ink::accent : ui::ink::primary);
+  if (selected) {
+    ImGui::SetItemDefaultFocus();
+  }
+  return pressed;
+}
 
 void rightLabel(ImDrawList &draw, float edge, float y, ImU32 color,
                 std::string_view value) {
@@ -62,6 +80,8 @@ void ResultsStage::enterRank(AppState &st, const RankEntry &rank,
 }
 
 void ResultsStage::prepare(AppState &st, Grade grade) {
+  detail_.reset();
+  shownStage_ = detail_.update(selectedStage_, 0);
   elapsed_ = 0;
   grade_.load(st.render, st.theme(), grade);
   st.session.setPlaying(false);
@@ -78,7 +98,19 @@ void ResultsStage::prepare(AppState &st, Grade grade) {
   st.audio.setRate(1);
   st.audio.play(true, .65);
 }
-void ResultsStage::update(double dt) { elapsed_ += dt; }
+void ResultsStage::update(double dt) {
+  // Even a slow cover or badge upload must leave an intermediate frame on
+  // each side of the switch. Only the detail fade uses this time limit.
+  constexpr float maxStep = ui::Fade::selection / 4;
+  const auto stage = detail_.update(selectedStage_,
+                                    std::min(static_cast<float>(dt), maxStep));
+  if (shownStage_ != stage) {
+    shownStage_ = stage;
+    elapsed_ = 0;
+  } else {
+    elapsed_ += dt;
+  }
+}
 
 const SongEntry *ResultsStage::rankStageSong(const AppState &st,
                                              std::size_t index) const {
@@ -129,27 +161,21 @@ void ResultsStage::drawRankStageSelector(AppState &st, float panelTop) {
   }
   ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 9));
   ImGui::PushFont(nullptr, type::caption);
-  const auto select = [&](std::optional<std::size_t> stage) {
-    if (selectedStage_ != stage) {
-      selectedStage_ = stage;
-      elapsed_ = 0;
-    }
-  };
   ImGui::PushID(-1);
-  if (selectUi::filterChoice(tr(TextId::RankSummary), !selectedStage_)) {
-    select(std::nullopt);
+  if (filterChoice(tr(TextId::RankSummary), !selectedStage_)) {
+    selectedStage_.reset();
   }
   ImGui::PopID();
   for (std::size_t i = 0; i < rank_->stages.size(); ++i) {
     ImGui::PushID(static_cast<int>(i));
     const auto *song = rankStageSong(st, i);
     const auto &name = song ? song->name : rank_->stages[i].songId;
-    if (selectUi::filterChoice(name.c_str(), selectedStage_ == i)) {
-      select(i);
+    if (filterChoice(name.c_str(), selectedStage_ == i)) {
+      selectedStage_ = i;
     }
     ImGui::PopID();
   }
-  selectUi::endFilter();
+  endFilter();
 }
 
 ResultAction ResultsStage::draw(AppState &st) {
@@ -169,26 +195,28 @@ ResultAction ResultsStage::draw(AppState &st) {
   if (rank_) {
     drawRankStageSelector(st, panelTop);
   }
-  const bool overall = !selectedStage_;
+  const float opacity = detail_.opacity();
+  ImGui::PushStyleVar(ImGuiStyleVar_Alpha, opacity);
+  const bool overall = !shownStage_;
   const auto *score = overall ? &score_
-                      : *selectedStage_ < stageScores_.size()
-                          ? &stageScores_[*selectedStage_]
+                      : *shownStage_ < stageScores_.size()
+                          ? &stageScores_[*shownStage_]
                           : nullptr;
   const bool failed =
-      failed_ && (overall || *selectedStage_ + 1 == stageScores_.size());
+      failed_ && (overall || *shownStage_ + 1 == stageScores_.size());
   if (score) {
     grade_.load(st.render, st.theme(),
                 rank_ && overall ? overallGrade_ : score->grade());
-    grade_.draw(st.render, {gradeX, panelTop + 195}, 540, elapsed_);
+    grade_.draw(st.render, {gradeX, panelTop + 195}, 540, elapsed_, opacity);
   }
   const auto &name =
       rank_ ? rank_->name : st.library.songs[st.currentSong].name;
   auto subtitle = rank_ ? st.library.packages[rank_->packageIndex].name
                         : st.library.songs[st.currentSong].author;
-  if (selectedStage_) {
-    const auto *song = rankStageSong(st, *selectedStage_);
+  if (shownStage_) {
+    const auto *song = rankStageSong(st, *shownStage_);
     subtitle +=
-        " · " + (song ? song->name : rank_->stages[*selectedStage_].songId);
+        " · " + (song ? song->name : rank_->stages[*shownStage_].songId);
   }
   songTitle.fit(name, 1290).draw(draw, page::left, page::bodyY, name);
   songInfo.draw(draw, page::left + 3, subtitleY, subtitle);
@@ -240,7 +268,7 @@ ResultAction ResultsStage::draw(AppState &st) {
   draw.AddRectFilled(
       ui::position(panelLeft, scoreCenter - scoreBounds.height() / 2),
       ui::position(panelLeft + 6, scoreCenter + scoreBounds.height() / 2),
-      ink::accent);
+      ImGui::GetColorU32(ink::accent));
   scoreValue.draw(draw, panelLeft + 45, scoreY, scoreText);
   const std::array counts = score ? std::array{std::to_string(score->perfect),
                                                std::to_string(score->good),
@@ -268,6 +296,7 @@ ResultAction ResultsStage::draw(AppState &st) {
                     std::format("/ {}", score->total));
   }
 
+  ImGui::PopStyleVar();
   ui::drawGameModeSummary(draw, st, page::left, footerTop + footerHeight / 2,
                           ui::TextAlignment::Left);
   constexpr float retryWidth = 282, continueWidth = 294, gap = 24;

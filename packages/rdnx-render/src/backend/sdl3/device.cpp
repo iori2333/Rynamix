@@ -211,22 +211,26 @@ Texture Device::createTarget(Size size) {
   return Backend::adopt(*this, texture);
 }
 Device::Target::Target(Device &device, const Texture &target)
-    : device_(device), target_(target) {
+    : Target(device, target, device.backend_->logical) {}
+Device::Target::Target(Device &device, const Texture &target, Size logical)
+    : device_(device), target_(target), previous_(device.backend_->logical) {
   auto &state = *device_.backend_;
   auto *texture = Backend::native(target.view(), &state);
-  if (!texture)
+  if (!texture || logical.width <= 0 || logical.height <= 0)
     throw std::invalid_argument("Invalid target");
   state.targets.push_back(SDL_GetRenderTarget(state.renderer));
   if (!SDL_SetRenderTarget(state.renderer, texture) ||
-      !SDL_SetRenderLogicalPresentation(state.renderer, state.logical.width,
-                                        state.logical.height,
+      !SDL_SetRenderLogicalPresentation(state.renderer, logical.width,
+                                        logical.height,
                                         SDL_LOGICAL_PRESENTATION_LETTERBOX)) {
     SDL_SetRenderTarget(state.renderer, state.targets.back());
     state.targets.pop_back();
     throw std::runtime_error(SDL_GetError());
   }
+  state.logical = logical;
 }
 Device::Target::~Target() {
+  device_.backend_->logical = previous_;
   auto &state = *device_.backend_;
   SDL_SetRenderTarget(state.renderer, state.targets.back());
   state.targets.pop_back();

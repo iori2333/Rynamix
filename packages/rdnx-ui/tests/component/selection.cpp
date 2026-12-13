@@ -1,0 +1,355 @@
+#include "dnx/ui/screens/selection.h"
+#include "dnx/tests/test.h"
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+
+namespace {
+using namespace dnx::ui;
+using namespace dnx::render;
+
+SelectionList library() {
+  SelectionList list;
+  list.rows.resize(10000, {"Song", "Author"});
+  list.filter = "All";
+  list.count = "10000";
+  list.filters = {{"All"}, {"Pack"}};
+  list.sorting = {{"Default"}, {"Name"}};
+  return list;
+}
+
+void click(Context &context, Point point) {
+  context.press(point);
+  context.release(point);
+}
+
+void scrollAndSelect() {
+  SelectionPage page(SelectionMode::Songs);
+  Context context;
+  context.mount(page);
+  const Viewport screen{{1920, 1080}, {0, 0, 1920, 1080}};
+  const auto measure = [](const TextRun &run, float size) {
+    return TextMetrics{size * run.text.size() / 2, size, size * .8f};
+  };
+  const auto layout = [&] { context.layout(screen, measure); };
+  page.setList(library());
+  layout();
+  const auto [begin, end] = page.visibleRows();
+  expect(begin == 0 && end <= 8, "only visible songs are mounted");
+
+  context.press({300, 780}, 1);
+  context.move({300, 702}, 1.02);
+  context.move({300, 618}, 1.04);
+  context.release({300, 618}, 1.05);
+  const auto release = page.scrollOffset();
+  context.advance(.06f);
+  layout();
+  expect(page.scrollOffset() > release, "song list keeps moving after a fling");
+  click(context, {300, 618});
+  const auto stopped = page.scrollOffset();
+  context.advance(.06f);
+  layout();
+  expect(page.scrollOffset() == stopped && page.takeEvents().empty(),
+         "stopping inertia does not select a song");
+
+  page.select(8000, true);
+  layout();
+  const auto [first, last] = page.visibleRows();
+  expect(first <= 8000 && last > 8000 && last - first <= 8,
+         "jumping to a distant selection keeps a bounded list");
+  click(context, {300, 617});
+  const auto events = page.takeEvents();
+  expect(events.size() == 1 && events[0].action == SelectionAction::Select &&
+             events[0].index == 8000,
+         "a recycled row delivers its current index");
+
+  click(context, {650, 95});
+  layout();
+  expect(context.popupOpen(), "sort button opens a popup");
+  click(context, {900, 180});
+  expect(!context.popupOpen() && page.takeEvents().empty(),
+         "dismissal cannot activate a row");
+  click(context, {300, 170});
+  layout();
+  expect(context.popupOpen(), "filter uses the same popup host");
+  click(context, {320, 310});
+  const auto filter = page.takeEvents();
+  expect(filter.size() == 1 && filter[0].action == SelectionAction::Filter &&
+             filter[0].index == 1 && !context.popupOpen(),
+         "choosing a package closes the popup");
+
+  click(context, {300, 92});
+  auto &search = page.search();
+  search.insert("a曲");
+  search.compose("目");
+  search.eraseBackward();
+  expect(search.text() == "a曲", "IME composition owns backspace");
+  search.compose({});
+  search.eraseBackward();
+  expect(search.text() == "a", "erase an entire UTF-8 character");
+  page.takeEvents();
+  page.setList({});
+  layout();
+  click(context, {300, 320});
+  click(context, {1640, 970});
+  expect(page.takeEvents().empty() && page.visibleRows().second == 0,
+         "empty search leaves no hidden row or play action");
+}
+
+// Record a narrow vertical strip. The same leading glyph must stay at the
+// same pixels while every other character and the optional fields change.
+std::vector<float> strip(Device &device, int x, int y, int width, int height) {
+  std::vector<float> pixels;
+  for (int row = y; row < y + height; ++row) {
+    for (int col = x; col < x + width; ++col)
+      pixels.push_back(device.readPixel(col, row).g);
+  }
+  return pixels;
+}
+
+void checkInformation(Device &device, SelectionPage &page, Context &context,
+                      SelectionDetail detail) {
+  auto &canvas = device.canvas();
+  const auto draw = [&] {
+    page.setDetail(detail);
+    page.prepare(device, .25f);
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+  };
+  detail.title = "H";
+  detail.author = "H";
+  detail.metadata = "H";
+  draw();
+  const auto anchor = strip(device, 732, 190, 12, 595);
+  ++detail.key;
+  detail.title = "H " + std::string(100, 'g');
+  detail.author = "H yyyy";
+  detail.metadata = "H " + std::string(200, 'p');
+  detail.error = "Replay unavailable";
+  draw();
+  expect(anchor == strip(device, 732, 190, 12, 595),
+         "title, author, metadata and cards stay aligned across songs");
+  const auto cards = strip(device, 732, 405, 12, 380);
+  detail.author.clear();
+  detail.metadata.clear();
+  detail.error.clear();
+  draw();
+  expect(cards == strip(device, 732, 405, 12, 380),
+         "missing fields preserve the card and option positions");
+
+  // Compare the entire metadata run to the same font drawn without a clip.
+  // Find the first occupied row instead of assuming a specific font ascent.
+  detail.title.clear();
+  detail.metadata = "gy";
+  draw();
+  const auto actual = strip(device, 732, 300, 56, 100);
+  canvas.clear({0, 0, 0, 1});
+  const auto &style = context.style();
+  canvas.text({732, 330}, {"gy", style.font(TextSize::Caption), style.primary});
+  const auto reference = strip(device, 732, 300, 56, 100);
+  const auto glyph = [](const std::vector<float> &pixels) {
+    const auto start =
+        std::ranges::find_if(pixels, [](float value) { return value > 0; });
+    const auto end = std::find_if(pixels.rbegin(), pixels.rend(),
+                                  [](float value) { return value > 0; });
+    expect(start != pixels.end(), "visible metadata");
+    return std::vector<float>(start, end.base());
+  };
+  expect(glyph(actual) == glyph(reference),
+         "metadata keeps every pixel below the baseline");
+}
+
+void checkImmediateDetails(Device &device, const Style &style,
+                           SelectionMode mode) {
+  SelectionPage page(mode);
+  Context context;
+  context.mount(page);
+  context.setStyle(style);
+  SelectionList list;
+  list.rows = {{"First"}, {"Second"}};
+  page.setList(std::move(list));
+
+  const auto frame = [&](float seconds) {
+    page.prepare(device, seconds);
+    auto &canvas = device.canvas();
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+    return strip(device, 732, 190, 32, 400);
+  };
+
+  SelectionDetail detail;
+  detail.title = "A";
+  detail.author = "Author";
+  detail.metadata = "120 BPM";
+  page.setDetail(detail);
+  const auto before = frame(0);
+
+  page.select(1);
+  detail.key = 1;
+  detail.title = "B";
+  detail.author = "Composer";
+  detail.metadata = "160 BPM";
+  page.setDetail(detail);
+  const auto first = frame(0);
+  expect(first != before, "the next selection appears on its first frame");
+  expect(first == frame(.045f) && first == frame(.25f),
+         "selection details stay fully visible during the background blend");
+}
+
+void checkRankRows(Device &device, Style style) {
+  SelectionPage page(SelectionMode::Ranks);
+  Context context;
+  context.mount(page);
+  SelectionList list;
+  list.rows = {{"First", "Lv. 1"}, {"Second", "Lv. 2"}};
+  page.setList(std::move(list));
+  SelectionDetail detail;
+  detail.charts = {{"01   Song", {}, "Hard 8"}};
+  page.setDetail(std::move(detail));
+
+  auto draw = [&] {
+    context.setStyle(style);
+    page.prepare(device, 0);
+    auto &canvas = device.canvas();
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+  };
+  draw();
+  expect(
+      device.readPixel(660, 151).g > .6f && device.readPixel(98, 315).g < .01f,
+      "rank list shares the song selection marker and transparent idle rows");
+  const auto before = strip(device, 1690, 420, 115, 240);
+  // Use a differently sized fixture face to make the font choice observable.
+  style.titleFonts[static_cast<std::size_t>(TextSize::Body)] =
+      style.font(TextSize::Heading);
+  draw();
+  expect(before != strip(device, 1690, 420, 115, 240),
+         "stage difficulty uses the title face");
+}
+
+void renderSelection() {
+  auto device = Device::offscreen({1920, 1080}, {1920, 1080});
+  expect(device != nullptr, "standalone selection canvas");
+  std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
+  auto bytes = std::make_shared<std::vector<std::uint8_t>>(
+      std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  Style style;
+  std::array<Font, Style::sizes.size()> fonts;
+  for (std::size_t i = 0; i < fonts.size(); ++i) {
+    fonts[i] = Font::load(bytes, Style::sizes[i]);
+    style.fonts[i] = fonts[i].view();
+  }
+
+  SelectionPage page(SelectionMode::Songs);
+  Context context;
+  context.mount(page);
+  context.setStyle(style);
+  page.setList(library());
+  SelectionDetail detail;
+  detail.title = "Song";
+  detail.author = "Young";
+  detail.metadata = "120 BPM";
+  detail.chart = 0;
+  detail.charts = {{"Casual", "02", {}, true, Color{0, 1, 0, 1}},
+                   {"Normal", "05"},
+                   {"Hard", "-", {}, false}};
+  detail.optionsTitle = "Options";
+  detail.options.resize(8, {"Mirror", "Off"});
+  const auto draw = [&] {
+    page.setDetail(detail);
+    page.prepare(*device, .25f);
+    auto &canvas = device->canvas();
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+  };
+  draw();
+  const auto heading = page.headingTexture();
+  const auto optionValue = [&] {
+    return std::ranges::max(strip(*device, 795, 666, 60, 24));
+  };
+  const auto off = device->readPixel(750, 660);
+  expect(optionValue() <= style.muted.g + .01f,
+         "inactive option values use the muted text color");
+  auto &option = detail.options.front();
+  option.subtitle = "On";
+  option.color = style.accent;
+  draw();
+  const auto active = device->readPixel(750, 660);
+  expect(active.g > off.g + .1f && active.g > active.r,
+         "active option background uses its accent");
+  expect(optionValue() > style.muted.g + .1f,
+         "active option values use the primary text color");
+  option.color = style.warning;
+  draw();
+  const auto warning = device->readPixel(750, 660);
+  const auto warningValue = optionValue();
+  expect(warning.r > warning.g, "warning options have a distinct tint");
+  const auto optionPixel = [&] {
+    auto &canvas = device->canvas();
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+    return device->readPixel(750, 660);
+  };
+  context.hover({750, 660});
+  const auto hover = optionPixel();
+  expect(hover.r > warning.r && hover.r - hover.b > warning.r - warning.b,
+         "hover strengthens the warning tint without mixing in cyan");
+  context.press({750, 660});
+  const auto pressed = optionPixel();
+  expect(pressed.r > hover.r && pressed.r - pressed.b > hover.r - hover.b,
+         "press keeps the warning hue and increases its intensity");
+  context.cancel();
+  near(optionPixel().r, warning.r, .01, "cancel restores the warning surface");
+
+  option.enabled = false;
+  draw();
+  context.hover({750, 660});
+  expect(optionPixel() == warning,
+         "forced Bleed keeps the idle warning tint while hovered");
+  near(optionValue(), warningValue, .01,
+       "forced Bleed keeps the active value color");
+  click(context, {750, 660});
+  expect(page.takeEvents().empty(), "forced Bleed cannot be toggled");
+
+  option.enabled = true;
+  option.color.reset();
+  option.subtitle = "Off";
+  draw();
+  near(device->readPixel(750, 660).g, off.g, .01,
+       "turning an option off restores the original surface");
+  expect(heading.valid(), "song heading cached at device resolution");
+  expect(device->readPixel(96, 275).g > .6f &&
+             device->readPixel(98, 400).g < .01f,
+         "only the selected song has a framed surface");
+  expect(device->readPixel(732, 500).g > .6f,
+         "selected difficulty uses its own colored left border");
+  click(context, {1260, 500});
+  expect(page.takeEvents().empty(), "unavailable difficulty ignores presses");
+  click(context, {1040, 500});
+  const auto events = page.takeEvents();
+  expect(events.size() == 1 &&
+             events[0].action == SelectionAction::Difficulty &&
+             events[0].index == 1,
+         "difficulty card selects the chart");
+  detail.chart = 1;
+  detail.metadata = "180 BPM";
+  draw();
+  expect(heading.valid(), "chart changes reuse the title and author");
+  expect(device->readPixel(732, 500).g < .6f, "old chart border cleared");
+  ++detail.key;
+  detail.title = "Another song";
+  draw();
+  expect(!heading.valid() && page.headingTexture().valid(),
+         "changing songs replaces the cached heading");
+  checkInformation(*device, page, context, detail);
+  checkImmediateDetails(*device, style, SelectionMode::Songs);
+  checkImmediateDetails(*device, style, SelectionMode::Ranks);
+  checkRankRows(*device, style);
+}
+} // namespace
+
+int testMain() {
+  scrollAndSelect();
+  renderSelection();
+  return 0;
+}

@@ -14,6 +14,7 @@
 #include <string_view>
 #include <tuple>
 
+#include "dnx/selection_screen.h"
 #include "dnx/stage_decorations.h"
 #include "dnx/stage_gameplay.h"
 #include "dnx/stage_results.h"
@@ -43,10 +44,15 @@ void reportForegroundGameScene(Stage stage) {
 }
 #endif
 
-bool isLibraryPage(Stage stage) {
-  return stage == Stage::SongSelect || stage == Stage::Settings ||
-         stage == Stage::Decorations;
+bool usesLegacyUI(Stage stage) {
+  return stage == Stage::Startup || stage == Stage::Decorations ||
+         stage == Stage::Results;
 }
+
+bool isLibraryMenu(Stage stage) {
+  return stage == Stage::Settings || stage == Stage::Decorations;
+}
+
 float pageShade(Stage stage, const ViewerSettings &settings) {
   return stage == Stage::Gameplay
              ? settings.gameplayBackgroundTransparency * 255
@@ -152,6 +158,7 @@ bool App::init(const ResourceId &libraryIndex,
     }
     acceptContent(loadStartupContent(libraryIndex, directory));
     select_->restoreSelection(state_);
+    enterSelection();
   }
   return true;
 }
@@ -289,25 +296,25 @@ void App::setFrameMode(FrameMode mode, bool persist) {
   applySettings(persist);
 }
 void App::openSettings() {
-  if (stage_ == Stage::SongSelect) {
+  if (selection_)
     requestStage(Stage::Settings);
-  }
 }
+
 void App::closeSettings() {
-  if (stage_ == Stage::Settings && !screens_.active()) {
-    requestStage(Stage::SongSelect);
-  }
+  if (stage_ == Stage::Settings)
+    requestStage(libraryStage_);
 }
+
 void App::openDecorations() {
-  if (stage_ == Stage::SongSelect) {
+  if (selection_)
     requestStage(Stage::Decorations);
-  }
 }
+
 void App::closeDecorations() {
-  if (stage_ == Stage::Decorations) {
-    requestStage(Stage::SongSelect);
-  }
+  if (stage_ == Stage::Decorations)
+    requestStage(libraryStage_);
 }
+
 void App::setPlayback(bool playing) {
   if (state_.session.preparing() || state_.session.ending().active())
     return;
@@ -394,7 +401,13 @@ void App::leaveTutorial() {
   state_.session = {};
   state_.playbackRate = tutorialPlaybackRate_;
   state_.audio.stop();
-  select_->restoreSelection(state_);
+  if (libraryStage_ == Stage::RankSelect &&
+      tutorialReturnStage_ == Stage::Settings) {
+    rankPreview_ = {};
+    playRankPreview();
+  } else {
+    select_->restoreSelection(state_);
+  }
   SDL_SetWindowTitle(state_.render.window(),
                      state_.settings.texts()(TextId::AppTitle));
 }
@@ -416,9 +429,9 @@ void App::requestStage(Stage target, Entry entry) {
     return;
   }
   touchUi().cancel();
-  if (stage_ == Stage::SongSelect) {
-    select_->stopDecoration();
-  } else if (stage_ == Stage::Decorations) {
+  if (selection_)
+    cancelMenuInput();
+  if (stage_ == Stage::Decorations) {
     decorations_->stopMotion();
   }
   if (stage_ == Stage::Gameplay) {
@@ -454,7 +467,10 @@ void App::requestStage(Stage target, Entry entry) {
       }
     }
   }
-  keepPreview_ = isLibraryPage(stage_) && isLibraryPage(target);
+  // Menu visits retain the source selection. Switching between songs and
+  // ranks still changes the preview and uses the scene transition.
+  keepPreview_ = (selection_ && isLibraryMenu(target)) ||
+                 (isLibraryMenu(stage_) && target == libraryStage_);
   const auto timing =
       keepPreview_ ? ui::Transition::menu : ui::Transition::scene;
   screens_.begin(timing);
@@ -512,6 +528,7 @@ void App::commitStage() {
     stage_ = Stage::SongSelect;
     state_.audio.stop();
     select_->restoreSelection(state_);
+    enterSelection();
   } else {
     applyStage(pendingStage_);
   }
@@ -535,11 +552,8 @@ void App::applyStage(Stage target) {
   const Stage previous = stage_;
   if (previous == Stage::Gameplay)
     gameplay_->cancelInput();
-  if (previous == Stage::Settings)
-    settings_->cancel(*this);
-  if (stage_ == Stage::SongSelect && target != Stage::SongSelect) {
-    select_->releaseDecoration();
-  }
+  cancelMenuInput();
+  selection_.reset();
   if (stage_ == Stage::Decorations && target != Stage::Decorations) {
     decorations_->leave();
   }
@@ -564,9 +578,7 @@ void App::applyStage(Stage target) {
   if (stage_ == Stage::SongSelect) {
     state_.replay.reset();
     state_.session.setPlaying(false);
-    const bool returningFromMenu =
-        previous == Stage::Settings || previous == Stage::Decorations;
-    if (!leavingTutorial && !returningFromMenu) {
+    if (!leavingTutorial && !isLibraryMenu(previous)) {
       state_.audio.pause();
       if (previous == Stage::RankSelect) {
         select_->restoreSelection(state_);
@@ -574,6 +586,7 @@ void App::applyStage(Stage target) {
         select_->enter(state_);
       }
     }
+    enterSelection();
   } else if (stage_ == Stage::RankSelect) {
     state_.rankOptions.reset();
     state_.rankHealth.reset();
@@ -581,8 +594,12 @@ void App::applyStage(Stage target) {
     rankRecording_.clear();
     replayingRank_ = false;
     state_.session.setPlaying(false);
-    rankPreview_ = {};
-    playRankPreview();
+    if (!isLibraryMenu(previous) || libraryStage_ != Stage::RankSelect) {
+      rankPreview_ = {};
+      rankCharts_.clear();
+      playRankPreview();
+    }
+    enterSelection();
   } else if (stage_ == Stage::Results) {
     if (state_.rankOptions) {
       results_->enterRank(state_, state_.library.ranks.at(selectedRank_),
@@ -639,9 +656,7 @@ void App::step(double dt) {
   if (!screens_.active()) {
     startupReveal_ = false;
   }
-  if (stage_ == Stage::SongSelect) {
-    select_->update(state_, dt);
-  } else if (stage_ == Stage::Gameplay) {
+  if (stage_ == Stage::Gameplay) {
     if (state_.session.preparing()) {
       if (!wasTransitioning && state_.session.advanceLeadIn(dt)) {
         input_.reset();
@@ -690,10 +705,55 @@ void App::step(double dt) {
         requestStage(state_.tutorial ? tutorialReturnStage_ : Stage::Results);
       }
     }
-  } else if (stage_ == Stage::Results) {
+  } else if (stage_ == Stage::Results && screens_.transition().opacity() > 0) {
     results_->update(dt);
   } else if (stage_ == Stage::Decorations) {
     decorations_->update(dt);
+  }
+}
+
+void App::enterSelection() {
+  const auto mode = stage_ == Stage::SongSelect ? ui::SelectionMode::Songs
+                                                : ui::SelectionMode::Ranks;
+  libraryStage_ = stage_;
+  selection_ = std::make_unique<SelectionScreen>(mode, selectionMotion_);
+  screens_.context().mount(selection_->page);
+  selection_->configure(state_, interface_, screens_.context());
+  refreshSelection();
+}
+
+void App::refreshSelection() {
+  if (stage_ == Stage::SongSelect)
+    select_->refresh(*this, *selection_);
+  else
+    refreshRanks();
+}
+
+void App::applySelection() {
+  using Action = ui::SelectionAction;
+  for (const auto &event : selection_->page.takeEvents()) {
+    switch (event.action) {
+    case Action::Songs:
+      requestStage(Stage::SongSelect);
+      break;
+    case Action::Ranks:
+      requestStage(Stage::RankSelect);
+      break;
+    case Action::Settings:
+      openSettings();
+      break;
+    case Action::Decorations:
+      openDecorations();
+      break;
+    default:
+      if (stage_ == Stage::SongSelect)
+        select_->handle(*this, *selection_, event);
+      else
+        handleRank(event);
+      break;
+    }
+    if (screens_.active())
+      break;
   }
 }
 
@@ -709,47 +769,48 @@ void App::syncTheme() {
 void App::drawFrame(float seconds) {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
                                                     : Color::rgb(0, 0, 0));
-  if (stage_ != Stage::Settings && stage_ != Stage::Gameplay)
+  if (usesLegacyUI(stage_))
     interface_.beginFrame();
   if (stage_ == Stage::Startup) {
     screens_.drawImmediate(state_.render.device(), true, [&] {
       startup_->draw(state_.render, state_.libraryLoaded,
                      state_.settings.texts());
-      interface_.endFrame(state_.render);
+      interface_.endFrame(state_.render, screens_.popupLayer(), seconds);
     });
     return;
   }
-  const bool libraryPage = isLibraryPage(stage_);
+  const auto source = isLibraryMenu(stage_) ? libraryStage_ : stage_;
+  const bool songSelection = source == Stage::SongSelect;
   const int songIndex =
-      libraryPage ? select_->selectedLibraryIndex() : state_.currentSong;
+      songSelection ? select_->selectedLibraryIndex() : state_.currentSong;
   SceneBackground background;
   float decorationRate = 1;
   const bool preparingGameplay = state_.session.preparing();
-  if ((stage_ == Stage::RankSelect ||
+  if ((source == Stage::RankSelect ||
        (stage_ == Stage::Results && state_.rankOptions)) &&
       selectedRank_ < state_.library.ranks.size()) {
     const auto &rank = state_.library.ranks[selectedRank_];
     background.cover =
         stage_ == Stage::Results ? results_->rankCover(state_) : rank.cover;
-    if (stage_ == Stage::RankSelect && selectedRankStage_ &&
+    if (source == Stage::RankSelect && selectedRankStage_ &&
         *selectedRankStage_ < rank.stages.size()) {
-      if (const auto stage =
-              resolveRankStage(rank.stages[*selectedRankStage_])) {
+      if (const auto stage = rankCharts_.at(*selectedRankStage_)) {
         const auto &song = state_.library.songs[stage->first];
         const auto &media = song.charts[stage->second].media;
+        if (media.bpm > 0)
+          decorationRate = media.bpm / 180;
         if (!media.cover.empty()) {
           background.cover = state_.library.resolve(song, media.cover);
         }
       }
     }
-  } else if (songIndex >= 0 &&
+  } else if (source != Stage::RankSelect && songIndex >= 0 &&
              !(stage_ == Stage::Gameplay && state_.tutorial)) {
     const auto &song = state_.library.songs[songIndex];
     const int chartIndex =
-        libraryPage ? select_->selectedChartIndex() : state_.currentChart;
+        songSelection ? select_->selectedChartIndex() : state_.currentChart;
     const auto &media = song.charts[chartIndex].media;
-    if ((stage_ == Stage::SongSelect || stage_ == Stage::Decorations) &&
-        media.bpm > 0) {
+    if (songSelection && media.bpm > 0) {
       // CAvatorBehavior::Update scales the character Animator by BPM / 180.
       decorationRate = media.bpm / 180;
     }
@@ -770,7 +831,8 @@ void App::drawFrame(float seconds) {
       state_.render, background, backgroundTime, blend,
       transition.fadingOut()
           ? std::lerp(pageShade(pendingStage_, state_.settings), shade, opacity)
-          : shade);
+          : shade,
+      seconds);
   if (startupReveal_) {
     state_.render.fillRect(
         0, 0, canvas::width, canvas::height,
@@ -781,7 +843,20 @@ void App::drawFrame(float seconds) {
     screens_.draw(state_.render.device(), backgroundReady);
     return;
   }
-  bool playSelected = false;
+  if (selection_) {
+    auto &screen = *selection_;
+    if (screen.configure(state_, interface_, screens_.context()))
+      refreshSelection();
+    screen.page.prepare(state_.render.device(), seconds);
+    if (stage_ == Stage::RankSelect)
+      prepareRankCovers();
+    screens_.draw(state_.render.device(), backgroundReady, [&](float alpha) {
+      screen.drawDecoration(state_, seconds, decorationRate, alpha);
+      if (!songSelection || songIndex >= 0)
+        screen.drawBadge(state_.render, alpha, seconds);
+    });
+    return;
+  }
   ResultAction result = ResultAction::None;
   ui::HudAction gameAction = ui::HudAction::None;
   screens_.drawImmediate(state_.render.device(), backgroundReady, [&] {
@@ -791,20 +866,14 @@ void App::drawFrame(float seconds) {
     }
     ImGui::PushStyleVar(ImGuiStyleVar_DisabledAlpha, 1.f);
     ImGui::BeginDisabled(screens_.active());
-    if (stage_ == Stage::SongSelect) {
-      select_->drawDecoration(state_, decorationRate);
-      playSelected = select_->draw(*this);
-    } else if (stage_ == Stage::RankSelect) {
-      drawRankSelect();
-    } else if (stage_ == Stage::Results) {
+    if (stage_ == Stage::Results) {
       result = results_->draw(state_);
     } else if (stage_ == Stage::Decorations) {
       decorations_->draw(*this, decorationRate);
     }
-    interface_.drawNavigation(*this);
     ImGui::EndDisabled();
     ImGui::PopStyleVar();
-    interface_.endFrame(state_.render);
+    interface_.endFrame(state_.render, screens_.popupLayer(), seconds);
   });
   if (gameAction == ui::HudAction::Pause ||
       gameAction == ui::HudAction::Resume) {
@@ -815,9 +884,6 @@ void App::drawFrame(float seconds) {
                                     : Stage::SongSelect);
   } else if (gameAction == ui::HudAction::Retry) {
     retryResult();
-  }
-  if (playSelected) {
-    startSelected();
   }
   if (result == ResultAction::Retry) {
     retryResult();
@@ -830,7 +896,7 @@ void App::render(float seconds) {
   state_.render.endFrame();
 }
 void App::processEvents() {
-  const bool legacy = stage_ != Stage::Settings && stage_ != Stage::Gameplay;
+  const bool legacy = usesLegacyUI(stage_);
   if (legacy)
     interface_.ensureLegacy();
   input_.beginFrame();
@@ -844,34 +910,32 @@ void App::processEvents() {
     bool decorationHandled = false;
     if (pointer && !screens_.active()) {
       const auto &point = input_.events().back();
-      if (stage_ == Stage::SongSelect) {
-        const bool canGrab =
-            !interface_.navigationContains(point.x, point.y) &&
-            !ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup);
-        decorationHandled = select_->processDecorationInput(point, canGrab);
+      if (selection_) {
+        decorationHandled = selection_->processDecorationInput(
+            point, screens_.context().popupOpen());
       } else if (stage_ == Stage::Decorations) {
         decorationHandled = decorations_->processInput(point);
       }
     }
-    if (stage_ == Stage::Settings) {
-      if (!screens_.active() && !suspended_)
-        settings_->processEvent(*this, event,
-                                pointer ? &input_.events().back() : nullptr);
+    if (selection_ || stage_ == Stage::Settings) {
+      if (!screens_.active() && !suspended_ && !decorationHandled)
+        processMenuInput(event, pointer ? &input_.events().back() : nullptr);
     } else if (legacy && !decorationHandled) {
       interface_.processEvent(event);
     }
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
-      if (stage_ == Stage::Settings)
-        settings_->cancel(*this);
+      cancelMenuInput();
       if (stage_ == Stage::Gameplay)
         gameplay_->cancelInput();
       input_.reset();
-      select_->stopDecoration();
       decorations_->stopMotion();
     }
     if (event.type == SDL_EVENT_RENDER_TARGETS_RESET ||
-        event.type == SDL_EVENT_RENDER_DEVICE_RESET)
+        event.type == SDL_EVENT_RENDER_DEVICE_RESET) {
       screens_.invalidate();
+      if (selection_)
+        selection_->page.invalidateHeading();
+    }
     if (event.type == SDL_EVENT_QUIT) {
       quit_ = true;
     }
@@ -886,13 +950,11 @@ void App::processEvents() {
 }
 void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
-    if (stage_ == Stage::Settings)
-      settings_->cancel(*this);
+    cancelMenuInput();
     if (stage_ == Stage::Gameplay)
       gameplay_->cancelInput();
     input_.reset();
     touchUi().cancel();
-    select_->stopDecoration();
     decorations_->stopMotion();
     resumeAudio_ =
         (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
@@ -931,6 +993,8 @@ void App::runLoop(std::optional<double> seconds) {
     processEvents();
     if (stage_ == Stage::Settings)
       settings_->apply(*this);
+    else if (selection_ && !screens_.active() && !suspended_)
+      applySelection();
     syncTheme();
     const auto now = platform::ticks();
     const double dt =
@@ -971,12 +1035,14 @@ void App::shutdown() {
   }
   startup_.reset();
   lifecycle_.reset();
+  if (selection_)
+    cancelMenuInput();
+  screens_.reset();
   interface_.shutdown();
   activeTheme_.clear();
-  rankReplayGrade_ = {};
+  selection_.reset();
   results_.reset();
   decorations_.reset();
-  screens_.reset();
   settings_.reset();
   gameplay_.reset();
   select_.reset();

@@ -26,6 +26,7 @@ enum class Icon {
   ChevronUp,
   ChevronDown,
   Rank,
+  Songs,
   Count
 };
 

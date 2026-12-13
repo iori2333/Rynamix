@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "dnx/app_state.h"
+#include "dnx/decoration_motion.h"
 #include "dnx/game/judgment.h"
 #include "dnx/grade_badge.h"
 #include "dnx/input.h"
@@ -18,6 +19,10 @@
 namespace dnx {
 
 class SongSelectStage;
+class SelectionScreen;
+namespace ui {
+struct SelectionEvent;
+}
 class GameplayStage;
 class SettingsStage;
 class DecorationStage;
@@ -81,7 +86,6 @@ public:
   void togglePlayback();
   void restartPlayback();
   void startSelected();
-  void toggleRankSelect();
   bool startReplay(ReplayId id);
   // A lookup without candidate records can omit the content hash.
   ReplayChart replayChartFor(const SongEntry &song, const ChartRef &ref) const;
@@ -94,7 +98,16 @@ public:
 
 private:
   enum class Entry { Current, Selection, Retry, Tutorial, Replay, Rank };
-  void drawRankSelect();
+  void enterSelection();
+  void refreshSelection();
+  void applySelection();
+  void cancelMenuInput();
+  void processMenuInput(const SDL_Event &, const PointerFrame::Event *);
+  void syncSearchInput();
+  void refreshRanks();
+  void updateRankDetail();
+  void handleRank(ui::SelectionEvent);
+  void prepareRankCovers();
   void playRankPreview();
   void startRank(bool replay = false);
   std::string rankKey() const;
@@ -121,6 +134,10 @@ private:
   ui::ScreenHost screens_;
   std::string activeTheme_;
   std::unique_ptr<SongSelectStage> select_;
+  Stage libraryStage_ = Stage::SongSelect;
+  DecorationMotion selectionMotion_{{1434, 180}};
+  std::unique_ptr<SelectionScreen> selection_;
+  std::optional<PointerFrame::Id> menuPointer_;
   std::unique_ptr<GameplayStage> gameplay_;
   std::unique_ptr<SettingsStage> settings_;
   std::unique_ptr<DecorationStage> decorations_;
@@ -138,6 +155,10 @@ private:
   std::optional<ReplayId> pendingReplay_;
   std::optional<Tutorial> pendingTutorial_;
   std::size_t selectedRank_ = 0;
+  std::vector<std::size_t> rankRows_;
+  std::vector<std::size_t> rankPackages_;
+  std::vector<bool> rankCoversLoaded_;
+  std::vector<std::optional<std::pair<int, int>>> rankCharts_;
   std::optional<std::size_t> selectedRankStage_;
   std::optional<std::size_t> rankPackage_;
   ResourceId rankPreview_;
@@ -148,7 +169,6 @@ private:
   bool replayingRank_ = false;
   std::string rankScoreKey_;
   std::optional<RankReplayScore> rankBest_;
-  GradeBadge rankReplayGrade_;
   std::size_t rankStage_ = 0;
   bool rankFailed_ = false;
   Interface interface_;

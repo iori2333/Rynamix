@@ -17,9 +17,28 @@ int testMain() {
     rank.stages.push_back({library.packages.at(rank.packageIndex).id,
                            song.id, song.charts.at(0).mapId});
   }
+  const auto &song = library.songs.front();
+  rank.preview = library.resolve(song, song.charts.front().media.preview);
   state.library.ranks.push_back(std::move(rank));
-  app.setStage(Stage::RankSelect);
   app.runFor(0);
+  click(app, 1560, 89);
+  expect(app.stage() == Stage::RankSelect, "trophy opens rank selection");
+  click(app, 1560, 89);
+  expect(app.stage() == Stage::SongSelect, "playlist opens song selection");
+  click(app, 1560, 89);
+  expect(app.stage() == Stage::RankSelect, "the same control switches back to ranks");
+  click(app, 900, 500);
+  const auto visit = [&](float x, Stage destination) {
+    state.audio.seek(2);
+    click(app, x, 89);
+    expect(app.stage() == destination, "rank navigation opens the requested menu");
+    click(app, 1800, 89);
+    expect(app.stage() == Stage::RankSelect, "closing the menu returns to rank selection");
+    expect(state.audio.isPlaying() && state.audio.position() >= 2,
+           "the rank preview continues across a menu visit");
+  };
+  visit(1680, Stage::Decorations);
+  visit(1800, Stage::Settings);
   click(app, 1640, 970);
   test::waitFor(app, [&] {
     return app.stage() == Stage::Gameplay && state.session.playing();

@@ -4,6 +4,14 @@
 
 namespace {
 using namespace dnx::ui;
+struct Menu final : Component {
+  mutable int paints = 0;
+  SizeHint onMeasure(const Layout &, Extent) override { return {{24, 20}, {}}; }
+  void onDraw(dnx::render::Canvas &canvas, const Style &) const override {
+    ++paints;
+    canvas.fillRect(bounds(), {0, 1, 0, 1});
+  }
+};
 struct Screen final : Component {
   mutable int paints = 0;
   Button control;
@@ -13,7 +21,7 @@ struct Screen final : Component {
     return {size, {}};
   }
   void onArrange(const Layout &layout, Rect box) override {
-    control.arrange(layout, {0, 0, box.w / 2, box.h});
+    control.arrange(layout, {0, 0, box.w / 2, 28});
   }
   void onDraw(dnx::render::Canvas &canvas, const Style &) const override {
     ++paints;
@@ -23,6 +31,25 @@ struct Screen final : Component {
 } // namespace
 
 int testMain() {
+  ContentSwitch<int> details;
+  constexpr float quarter = Fade::selection / 4;
+  expect(details.update(1, 0) == 1 && details.opacity() == 1,
+         "first selection is immediate");
+  expect(details.update(2, quarter) == 1, "keep old details until invisible");
+  near(details.opacity(), .5, .001, "detail fade-out");
+  expect(details.update(3, quarter) == 3 && details.opacity() == 0,
+         "skip superseded selections");
+  details.update(3, quarter);
+  near(details.opacity(), .5, .001, "detail fade-in");
+  details.update(4, quarter / 2);
+  details.update(3, quarter / 2);
+  near(details.opacity(), .5, .001, "reversal preserves the progress");
+  expect(details.update(5, 1) == 5 && details.opacity() == 1,
+         "carry time past swap");
+  ContentSwitch<std::optional<int>> rank;
+  expect(!rank.update({}, 0) && !rank.update(1, quarter),
+         "rank summary is a valid outgoing selection");
+  expect(rank.update(1, quarter) == 1, "show selected stage");
   auto device = dnx::render::Device::offscreen({128, 72}, {128, 72});
   Screen outgoing, incoming;
   ScreenHost host;
@@ -34,11 +61,38 @@ int testMain() {
     return device->readPixel(98, 12);
   };
   frame();
+  int sampleY;
+  {
+    Menu menu;
+    context.openPopup(outgoing.control, menu);
+    host.advance(Fade::overlay / 2);
+    frame();
+    const auto b = menu.bounds();
+    sampleY = int(b.y + 8);
+    auto sample = [&] {
+      return device->readPixel(int(b.x + 8), int(b.y + 8)).g;
+    };
+    near(sample(), .5, .02, "popup fades over the screen");
+    host.advance(Fade::overlay / 2);
+    frame();
+    expect(menu.paints == 1 && sample() > .99f,
+           "fade-in reuses the popup layer");
+    expect(context.press({98, 12}) && !context.popupOpen() &&
+               !context.captured(),
+           "dismissal detaches immediately without clicking through");
+  }
+  host.advance(Fade::overlay / 2);
+  frame();
+  near(device->readPixel(8, sampleY).g, .5, .02,
+       "fade-out outlives the menu component");
+  host.advance(Fade::overlay / 2);
+  frame();
   expect(context.press({20, 20}), "old screen accepts input");
   expect(host.begin(Transition::scene) && !host.begin(Transition::menu) &&
              !context.captured() && !context.press({20, 20}),
          "transition cancels capture and refuses repeated requests");
-  frame();
+  expect(!host.advance(10) && frame().r > .99f,
+         "time before the transition request cannot skip fade-out");
   const int paints = outgoing.paints;
   host.advance(Transition::scene.fadeOut / 2);
   const auto halfway = frame();
@@ -56,6 +110,8 @@ int testMain() {
              !context.press({20, 20}),
          "missing first frame holds input and fade-in");
   frame();
+  expect(!host.advance(10) && frame().b > .99f && host.active(),
+         "loading and painting the first ready frame cannot skip fade-in");
   host.advance(Transition::scene.fadeIn / 2);
   near(frame().r, .5, .01, "fade begins only after the new frame is ready");
   host.advance(Transition::scene.fadeIn / 2);
@@ -68,6 +124,7 @@ int testMain() {
   expect(incoming.paints == 2, "target loss repaints the current screen");
 
   host.begin(Transition::menu);
+  frame();
   expect(host.advance(Transition::menu.fadeOut),
          "menu timing uses the same swap point");
   auto immediate = [&] {
@@ -78,6 +135,8 @@ int testMain() {
     return device->readPixel(98, 12).g;
   };
   near(immediate(), 0, .01, "dynamic foreground starts hidden");
+  host.advance(10);
+  near(immediate(), 0, .01, "first immediate paint is outside fade-in");
   host.advance(Transition::menu.fadeIn / 2);
   near(immediate(), .5, .01, "dynamic foreground uses the same opacity");
   host.reset();

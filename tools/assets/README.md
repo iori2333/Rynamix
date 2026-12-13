@@ -14,7 +14,7 @@ cmake --build build
 
 以下独立素材输入不随仓库分发，运行前需要另行提供到指定位置：
 
-- `tools/assets/authored/images/` 存放 `icons/` 下的 19 张 SVG 图标（含 `rank.svg`）和多押贴图。
+- `tools/assets/authored/images/` 存放 `icons/` 下的 20 张 SVG 图标（含段位 `rank.svg` 和选曲 `songs.svg`）和多押贴图。
 - `tools/assets/authored/themes/default/` 存放默认主题的 `theme.json` 和 `animations/` 下的手写动画定义。
 - `tools/assets/ranks/dynamix.wave-test/`：12 个段位定义及奖励声明。
 

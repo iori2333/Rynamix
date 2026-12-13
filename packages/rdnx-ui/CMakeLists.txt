@@ -5,11 +5,15 @@ add_library(rdnx-ui STATIC
   src/components/marquee.cpp
   src/components/pause_overlay.cpp
   src/components/slider.cpp
+  src/components/text_field.cpp
   src/interaction/interaction.cpp
+  src/layout/collection.cpp
   src/layout/layout.cpp
   src/layout/scroll.cpp
   src/screens/gameplay.cpp
   src/screens/settings.cpp
+  src/screens/selection.cpp
+  src/screens/selection_parts.cpp
   src/screens/screen_host.cpp
   src/style/style.cpp
 )

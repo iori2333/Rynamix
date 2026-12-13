@@ -105,6 +105,17 @@ void Component::setEnabled(bool enabled) {
   }
   invalidatePaint();
 }
+void Component::recycle() {
+  if (context_) {
+    if (hovered())
+      context_->setHover(nullptr);
+    if (pressed())
+      context_->cancel();
+  }
+  hide();
+  for (auto child : children_)
+    child.node->recycle();
+}
 void Component::animate(bool active) {
   if (!context_ || animating_ == active)
     return;
@@ -189,7 +200,12 @@ void Component::paint(render::Canvas &canvas, const Style &style) const {
     return;
   // Each child's clip already includes all ancestors.
   if (hasContent()) {
-    auto clip = canvas.clip(clip_);
+    auto region = clip_;
+    if (parent_ && !clipToOwnHeight()) {
+      region.y = parent_->clip_.y;
+      region.h = parent_->clip_.h;
+    }
+    auto clip = canvas.clip(region);
     onDraw(canvas, style);
   }
   for (auto child : visibleChildren())
@@ -265,16 +281,21 @@ void Context::layout(render::Canvas &canvas) {
   });
 }
 void Context::draw(render::Canvas &canvas) {
+  drawPage(canvas);
+  if (popup_)
+    drawPopup(canvas);
+}
+void Context::drawPage(render::Canvas &canvas) {
   if (root_) {
     if (needsLayout() || !same(viewport_, canvas.viewport()))
       throw std::logic_error("Layout required before drawing");
     root_->paint(canvas, style_);
-    if (popup_) {
-      canvas.fillRect(popup_->bounds(), style_.panel);
-      popup_->paint(canvas, style_);
-    }
   }
   redraw_ = false;
+}
+void Context::drawPopup(render::Canvas &canvas) const {
+  canvas.fillRect(popup_->bounds(), style_.panel);
+  popup_->paint(canvas, style_);
 }
 void Context::layoutPopup(const Layout &pass) {
   const auto anchor = anchor_->visibleBounds();
@@ -286,14 +307,18 @@ void Context::layoutPopup(const Layout &pass) {
   const float above = std::max(0.f, anchor.y - gap);
   const float below =
       std::max(0.f, pass.viewport.logical.height - anchor.y - anchor.h - gap);
-  const auto hint = popup_->measure(
-      pass, {anchor.w, std::min(600.f, std::max(above, below))});
+  const float width = std::min(float(pass.viewport.logical.width),
+                               std::max(popupWidth_, anchor.w));
+  const float x = std::clamp(anchor.x + anchor.w - width, 0.f,
+                             pass.viewport.logical.width - width);
+  const auto hint =
+      popup_->measure(pass, {width, std::min(600.f, std::max(above, below))});
   const float height = std::min(hint.preferred.height, std::max(above, below));
   const float y = height <= below ? anchor.y + anchor.h + gap : above - height;
-  popup_->arrange(pass, {anchor.x, y, anchor.w, height});
+  popup_->arrange(pass, {x, y, width, height});
 }
 void Context::openPopup(Component &anchor, Component &content,
-                        Component *selected) {
+                        Component *selected, float width) {
   if (selected) {
     auto *node = selected;
     while (node && node != &content)
@@ -305,6 +330,7 @@ void Context::openPopup(Component &anchor, Component &content,
     throw std::logic_error("Invalid popup");
   cancel();
   setHover(nullptr);
+  popupWidth_ = width;
   anchor_ = &anchor;
   popup_ = &content;
   popup_->bind(this);

@@ -60,7 +60,7 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 | --- | --- |
 | `audio.effects` | `hit` 普通打击、`chain` 连锁打击、`failed` 游玩失败 |
 | `audio.music` | `startup` 启动、`empty` 空选曲列表、`result` 普通结算、`rankPass` 和 `rankFail` 段位结算 |
-| `icons` | `settings`、`close`、`back`、`forward`、`retry`、`replay`、`play`、`pause`、`sort`、`narrow`、`mirror`、`character`、`bleed`、`accel`、`auto`、`background`、`chevronUp`、`chevronDown`、`rank` |
+| `icons` | `settings`、`close`、`back`、`forward`、`retry`、`replay`、`play`、`pause`、`sort`、`narrow`、`mirror`、`character`、`bleed`、`accel`、`auto`、`background`、`chevronUp`、`chevronDown`、`rank`、`songs` |
 | `startup` | `logo` 启动页 PNG |
 | `notes.tap` | `normal`、`chord` 各含 `left`、`body`、`right` |
 | `notes.chain` | `normal` 含 `left`、`body`、`right`，`emblem` 指向单张贴图 |

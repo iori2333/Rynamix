@@ -65,7 +65,9 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 
 ## 界面组件与布局
 
-`rdnx-ui` 只依赖 `rdnx-render` 的公开接口。设置页、游玩 HUD 和暂停面板已迁入 `rdnx-ui`。应用首次进入其余页面才创建 ImGui 上下文。应用持有 `ui::Context` 和页面实例，负责提供翻译后的文案、字体、输入与画布，并在处理页面动作时更新业务状态。UI 包不读取主题、设置、谱面或存档。
+`rdnx-ui` 只依赖 `rdnx-render` 的公开接口。选曲、段位、设置、游玩 HUD 和暂停面板已迁入 `rdnx-ui`。应用首次进入其余页面才创建 ImGui 上下文。应用持有 `ui::Context` 和页面实例，负责提供翻译后的文案、字体、输入与画布，并在处理页面动作时更新业务状态。UI 包不读取主题、设置、谱面或存档。
+
+选曲和段位共用 `SelectionPage`。应用提供列表与详情，处理排序、搜索、试听和回放。虚拟列表只绑定可见行，滚动不重建曲库。曲名、作者、曲目信息按字体行高保留三行，纵向裁剪由外层容器控制。难度变化可单独更新曲目信息，静止的曲名和作者复用同一张缓存。
 
 实现按职责放在 `src/components/`、`src/interaction/`、`src/layout/`、`src/style/` 和 `src/screens/`。设置页接收鼠标和触摸输入，松开后清除按压高亮，选中标记独立保留。按钮和滑块通过 `Style::drawUnderline` 绘制高亮下划线，厚度统一为 3 个逻辑像素，按输出倍率取整一次。
 
@@ -136,6 +138,10 @@ private:
 `ui::ScreenHost` 管理整页的组件上下文、前景纹理和转场时钟。应用调用 `begin(timing)` 后，宿主取消指针捕获并关闭弹层。每帧调用 `advance(dt, readyToSwitch)`，淡出结束且允许切换时卸载旧组件，仅返回一次 `true`。此时应用切换场景，组件页通过 `host.context().mount(page)` 挂载。新画面就绪后开始淡入，淡入结束时恢复输入。
 
 组件页调用 `host.draw(device, frameReady)`。宿主检查 `context.needsRedraw()` 和输出尺寸，内容未变时只合成前景与背景。设备重置时调用 `host.invalidate()`。启动页、ImGui 和动态游玩使用 `host.drawImmediate(device, frameReady, paint)`，前景完全可见时直接绘制。应用仍负责音频准备、背景选择、BGA 首帧等待和整帧提交。独立使用 `Context` 在动态背景上绘制时，仍需每帧调用 `context.draw(canvas)`。
+
+页内变化使用 `dnx/ui/fade.h`。可逆的显隐或展开进度由 `ui::Fade` 提供。`ui::ContentSwitch<Key>` 只保留正在展示的键，调用方每帧传入最新的选择和经过时间，按返回的键绘制详情并应用 `opacity()`。键在整个淡出期间必须有效。业务操作、音频和查询均使用当前选择，避免交互跟着显示延迟。
+
+`ScreenHost` 将弹层与页面分开合成。仅在弹层可见时持有额外纹理，关闭时立即解绑组件，淡出后释放纹理。旧 ImGui 页在 `Interface::endFrame` 分离弹层绘制指令，使用同一个 `PopupLayer`。应用迁移对应页面后可移除这段适配。
 
 单独构建和验证组件可运行以下命令。
 

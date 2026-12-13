@@ -73,7 +73,7 @@ def default_theme(archive, themes, font):
                     "failed": asset("over.wav", tone(3, rate=16000))},
     }
     names = ("settings close back forward retry replay play pause sort narrow mirror "
-             "character bleed accel auto background chevronUp chevronDown rank")
+             "character bleed accel auto background chevronUp chevronDown rank songs")
     icon = asset("glyph.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
                  b'<rect width="16" height="16" fill="white"/></svg>')
     theme["icons"] = dict.fromkeys(names.split(), icon)
@@ -132,5 +132,7 @@ if __name__ == "__main__":
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         test_audio(archive)
+        for index in range(7):
+            write(archive, f"test/decoration-{index}.json", {})
         library(archive)
         default_theme(archive, themes, font)

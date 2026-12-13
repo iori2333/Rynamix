@@ -18,6 +18,7 @@ public:
   float maximum() const { return maximum_; }
   float extent() const { return extent_; }
   bool scrollTo(float next);
+  void setRange(float extent, float content);
 
 private:
   friend class ScrollBar;

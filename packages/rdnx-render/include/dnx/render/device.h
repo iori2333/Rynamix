@@ -37,10 +37,12 @@ public:
     Target(const Target &) = delete;
     ~Target();
     Target(Device &device, const Texture &target);
+    Target(Device &device, const Texture &target, Size logical);
 
   private:
     Device &device_;
     Texture target_;
+    Size previous_;
   };
   void composite(const TextureView &target, float opacity);
 

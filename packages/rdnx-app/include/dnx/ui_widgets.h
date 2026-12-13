@@ -8,7 +8,6 @@
 #include <string_view>
 namespace dnx {
 struct AppState;
-enum class JudgeMode;
 } // namespace dnx
 namespace dnx::ui {
 struct JudgmentStyle {
@@ -33,41 +32,8 @@ void selectionSurface(ImDrawList &draw, ImVec2 p, ImVec2 edge, ImU32 color,
 void icon(ImDrawList &draw, Icon type, ImVec2 center, float radius,
           ImU32 color);
 bool iconButton(const char *id, Icon type, ImVec2 dimensions);
-bool difficulty(const char *id, std::string_view name, int level, bool selected,
-                ImVec2 dimensions, Texts tr);
-bool optionButton(const char *id, const char *title, Icon type,
-                  ImVec2 dimensions, const char *label, ImU32 accent);
-ImU32 judgeModeAccent(JudgeMode mode);
-
 enum class TextAlignment { Left, Right };
 float drawGameModeSummary(ImDrawList &draw, const AppState &state, float edgeX,
                           float centerY, TextAlignment alignment);
 
-template <typename T> struct CycleOption {
-  T value;
-  const char *label;
-  ImU32 accent = ink::accent;
-};
-template <typename T>
-CycleOption(T, const char *, ImU32 = ink::accent) -> CycleOption<T>;
-
-template <typename T, std::size_t N>
-bool cycleOption(const char *id, const char *title, Icon iconType,
-                 ImVec2 dimensions, T &value,
-                 const std::array<CycleOption<T>, N> &choices) {
-  static_assert(N > 0);
-  auto choice = std::ranges::find(choices, value, &CycleOption<T>::value);
-  if (choice == choices.end()) {
-    choice = choices.begin();
-  }
-  if (!optionButton(id, title, iconType, dimensions, choice->label,
-                    choice == choices.begin() ? 0 : choice->accent)) {
-    return false;
-  }
-  ++choice;
-  value = (choice == choices.end() ? choices.front() : *choice).value;
-  return true;
-}
-
-bool playButton(ImVec2 dimensions, const char *label, bool available = true);
 } // namespace dnx::ui

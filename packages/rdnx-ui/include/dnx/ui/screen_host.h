@@ -2,6 +2,7 @@
 #include "dnx/render/animation.h"
 #include "dnx/render/device.h"
 #include "dnx/ui/component.h"
+#include "dnx/ui/fade.h"
 
 namespace dnx::ui {
 class Transition {
@@ -13,58 +14,116 @@ public:
   void begin(Timing timing);
   // True exactly once when the caller may replace the outgoing content.
   bool advance(double dt, bool ready);
-  void framePrepared();
+  void frameDrawn(bool ready);
   bool active() const { return phase_ != Phase::Idle; }
-  bool fadingOut() const { return phase_ == Phase::Out; }
+  bool fadingOut() const {
+    return phase_ == Phase::Requested || phase_ == Phase::Out;
+  }
   float opacity() const;
 
 private:
-  enum class Phase { Idle, Out, Preparing, In };
+  enum class Phase { Idle, Requested, Out, Preparing, Ready, In };
   render::AnimationPlayer player_;
   Timing timing_ = scene;
   Phase phase_ = Phase::Idle;
+};
+
+// A retained layer is refreshed only for content changes or a resized output.
+class Layer {
+public:
+  bool fits(render::Device &device) const {
+    const auto size = device.outputSize();
+    return target_.valid() && target_.w == size.width &&
+           target_.h == size.height;
+  }
+  template <class Paint>
+  void paint(render::Device &device, bool redraw, Paint &&paint) {
+    if (!fits(device))
+      target_ = device.createTarget(device.outputSize());
+    else if (!redraw)
+      return;
+    render::Device::Target target(device, target_);
+    device.canvas().clear({0, 0, 0, 0});
+    paint();
+  }
+  void draw(render::Device &device, float opacity) const {
+    device.composite(target_.view(), opacity);
+  }
+
+private:
+  render::Texture target_;
+};
+
+// Closing detaches the interactive tree immediately. Only the last rendered
+// frame survives until fade-out ends, never an input target or a borrowed row.
+class PopupLayer {
+public:
+  template <class Paint>
+  void draw(render::Device &device, float seconds, std::uint64_t id,
+            bool redraw, Paint &&paint) {
+    if (id) {
+      if (id_ != id)
+        fade_.reset();
+      layer_.paint(device, redraw || id_ != id, paint);
+      id_ = id;
+    } else if (!id_) {
+      return;
+    } else if (!layer_.fits(device)) {
+      reset();
+      return;
+    }
+    const float opacity = fade_.advance(id != 0, seconds, Fade::overlay);
+    if (!id && fade_.hidden())
+      reset();
+    else if (opacity > 0)
+      layer_.draw(device, opacity);
+  }
+  void reset() {
+    layer_ = {};
+    fade_.reset();
+    id_ = 0;
+  }
+
+private:
+  Layer layer_;
+  Fade fade_;
+  std::uint64_t id_ = 0;
 };
 
 // The app chooses the destination at the swap point. A mounted component
 // tree and an immediate screen use the same foreground and transition clock.
 class ScreenHost {
 public:
+  PopupLayer &popupLayer() { return popup_; }
   Context &context() { return context_; }
   const Transition &transition() const { return transition_; }
   bool active() const { return transition_.active(); }
   bool begin(Transition::Timing timing);
   bool advance(double dt, bool ready = true);
   void reset();
-  void invalidate() { foreground_ = {}; }
-  void draw(render::Device &device, bool ready = true);
+  void invalidate() {
+    foreground_ = {};
+    popup_ = {};
+  }
+  void draw(render::Device &device, bool ready = true,
+            const std::function<void(float)> &overlay = {});
   template <class Paint>
   void drawImmediate(render::Device &device, bool ready, Paint paint) {
     const float opacity = transition_.opacity();
     if (opacity < 1) {
-      renderLayer(device, true, paint);
-      device.composite(foreground_.view(), opacity);
+      foreground_.paint(device, true, paint);
+      foreground_.draw(device, opacity);
     } else {
       paint();
     }
-    if (ready)
-      transition_.framePrepared();
+    transition_.frameDrawn(ready);
   }
 
 private:
-  template <class Paint>
-  void renderLayer(render::Device &device, bool redraw, Paint &&paint) {
-    const auto size = device.outputSize();
-    if (!foreground_.valid() || foreground_.w != size.width ||
-        foreground_.h != size.height)
-      foreground_ = device.createTarget(size);
-    else if (!redraw)
-      return;
-    render::Device::Target target(device, foreground_);
-    device.canvas().clear({0, 0, 0, 0});
-    paint();
-  }
   Context context_;
   Transition transition_;
-  render::Texture foreground_;
+  Layer foreground_;
+  PopupLayer popup_;
+  float seconds_ = 0;
 };
 } // namespace dnx::ui

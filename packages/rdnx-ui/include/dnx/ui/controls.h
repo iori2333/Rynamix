@@ -7,7 +7,14 @@
 namespace dnx::ui {
 enum class Align { Start, Center, End, Stretch };
 
-class Label final : public Component {
+// Line height controls placement. Glyphs can extend above or below that
+// line, so only the parent (button, list row, viewport) clips vertically.
+class TextComponent : public Component {
+private:
+  bool clipToOwnHeight() const final { return false; }
+};
+
+class Label final : public TextComponent {
 public:
   explicit Label(TextSize role = TextSize::Body, Align align = Align::Start)
       : role_(role), align_(align) {}
@@ -36,13 +43,18 @@ private:
   std::vector<Line> lines_;
 };
 
-class MarqueeLabel final : public Component {
+class MarqueeLabel final : public TextComponent {
 public:
   explicit MarqueeLabel(TextSize role = TextSize::Body,
                         Align align = Align::Start)
       : role_(role), align_(align) {}
   void setText(std::string_view);
   void setActive(bool);
+  std::string_view text() const { return text_; }
+  void setColor(render::Color color) {
+    color_ = color;
+    invalidatePaint();
+  }
   void reset();
   float offset() const { return offset_; }
   std::string_view preview() const { return overflow_ ? preview_ : text_; }
@@ -57,6 +69,7 @@ private:
   TextSize role_;
   Align align_;
   std::string text_, preview_;
+  std::optional<render::Color> color_;
   bool active_ = false, overflow_ = false;
   float width_ = 0, height_ = 0, limit_ = -1, offset_ = 0, elapsed_ = 0;
 };
@@ -95,6 +108,28 @@ public:
 private:
   void interactionChanged() override { label_.setActive(hovered()); }
   MarqueeLabel label_;
+};
+
+class TextField final : public Component {
+public:
+  void setHint(std::string_view hint);
+  void setText(std::string_view text);
+  std::string_view text() const { return value_; }
+  bool focused() const { return focused_; }
+  void blur();
+  void insert(std::string_view text);
+  void compose(std::string_view text);
+  void eraseBackward();
+  void clear();
+  std::function<void()> onChange;
+
+private:
+  SizeHint onMeasure(const Layout &, Extent) override;
+  void onDraw(render::Canvas &, const Style &) const override;
+  bool interactive() const override { return true; }
+  void activate() override;
+  std::string hint_, value_, composition_;
+  bool focused_ = false;
 };
 
 enum class EditPhase { Preview, Commit, Cancel };

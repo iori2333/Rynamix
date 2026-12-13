@@ -408,6 +408,9 @@ int testMain() {
   expect(state.themes.selected("invalid").file("layout.slider.body") ==
              builtin.file("layout.slider.body"),
          "external resource paths stay inside the theme");
+  // The legacy text checks below still use the decoration page's font atlas.
+  app.setStage(Stage::Decorations);
+  app.runFor(0);
   checkThemeMedia(app);
   checkNoteAssets(state);
   checkField(state);

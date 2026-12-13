@@ -11,7 +11,7 @@ const render::Texture &IconCache::get(Icon icon, int pixels) {
       "icons.narrow",     "icons.mirror",    "icons.character",
       "icons.bleed",      "icons.accel",     "icons.auto",
       "icons.background", "icons.chevronUp", "icons.chevronDown",
-      "icons.rank"};
+      "icons.rank",       "icons.songs"};
   static_assert(keys.size() == static_cast<std::size_t>(Icon::Count));
   const auto index = static_cast<std::size_t>(icon);
   const int size =

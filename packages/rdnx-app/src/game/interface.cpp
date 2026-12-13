@@ -1,22 +1,25 @@
 #include "dnx/interface.h"
-#include "dnx/app.h"
 #include "dnx/platform.h"
 #include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
+#include "dnx/ui/screen_host.h"
 #include "dnx/ui_widgets.h"
 #include <algorithm>
 #include <format>
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
+#include <imgui_internal.h>
 
 namespace dnx {
 void Interface::useTheme(Renderer &renderer, const Theme &theme) {
   // Keep borrowed font buffers alive until the atlas drops its references.
   const auto text = assets_.text(), title = assets_.title();
   const bool changed = assets_.load(renderer, theme);
-  if (changed)
+  if (changed) {
+    titleFonts_ = {};
     menuFonts_ = {};
+  }
   if (!context_)
     return;
   ImGui::GetIO().UserData = &assets_.icons();
@@ -109,6 +112,7 @@ void Interface::shutdown() {
     ui::titleFont = nullptr;
     context_ = nullptr;
   }
+  titleFonts_ = {};
   menuFonts_ = {};
   assets_.clear();
   renderer_ = nullptr;
@@ -146,6 +150,22 @@ void Interface::beginFrame() {
   touch_.beginFrame(ImGui::GetIO().DeltaTime);
   ImGui::NewFrame();
 }
+ui::Style Interface::selectionStyle() {
+  auto style = menuStyle();
+  for (const auto role :
+       {ui::TextSize::Small, ui::TextSize::Body, ui::TextSize::Title}) {
+    const auto i = static_cast<std::size_t>(role);
+    if (!titleFonts_[i].view().valid()) {
+      // Match the title face's cap height to the menu's text presets.
+      const auto size = style.size(role) * 5 / 6;
+      titleFonts_[i] =
+          render::Font::load(assets_.title(), size, style.font(role));
+    }
+    style.titleFonts[i] = titleFonts_[i].view();
+  }
+  return style;
+}
+
 ui::Style Interface::menuStyle() {
   ui::Style style;
   for (std::size_t i = 0; i < menuFonts_.size(); ++i) {
@@ -159,76 +179,50 @@ ui::Style Interface::menuStyle() {
 render::TextureView Interface::menuIcon(ui::Icon icon, int pixels) {
   return assets_.icons().get(icon, pixels).view();
 }
-void Interface::drawNavigation(App &app) {
-  const Stage stage = app.stage();
-  if (stage == Stage::Gameplay || stage == Stage::Results) {
-    navigationBounds_ = {};
-    return;
-  }
-  const bool decorations = stage == Stage::Decorations;
-  const bool library = stage == Stage::SongSelect;
-  const bool ranks = stage == Stage::RankSelect;
-  const float target = ui::target(108);
-  const float gap = library ? ui::unit(12) : 0;
-  const float width = library ? 3 * target + 2 * gap : target;
-  const float scale = ui::unit(1);
-  // Center the larger touch target on the title-aligned icon.
-  constexpr float halfTitle = ui::type::title / 2;
-  const float right = ui::page::right - halfTitle + target / (2 * scale);
-  const float top = ui::page::top + halfTitle - target / (2 * scale);
-  navigationBounds_ = {right - width / scale, top, width / scale,
-                       target / scale};
-  const auto edge = ui::position(right, top);
-  ImGui::SetNextWindowPos({edge.x - width, edge.y});
-  ImGui::SetNextWindowScroll({0, 0});
-  ImGui::SetNextWindowSize({width, target});
-  ImGui::Begin("##navigation", nullptr,
-               ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
-  ImGui::SetCursorPos({0, 0});
-  if (library || ranks) {
-    if (ui::iconButton("##rankNavigation",
-                       ranks ? ui::Icon::Back : ui::Icon::Rank,
-                       {target, target})) {
-      app.toggleRankSelect();
-    }
-    if (ranks) {
-      ImGui::End();
-      return;
-    }
-    ImGui::SameLine(0, gap);
-  }
-  if (library) {
-    if (ui::iconButton("##decorations", ui::Icon::Background,
-                       {target, target})) {
-      app.openDecorations();
-    }
-    ImGui::SameLine(0, gap);
-  }
-  if (ui::iconButton("##settings",
-                     decorations ? ui::Icon::Close : ui::Icon::Settings,
-                     {target, target})) {
-    if (decorations) {
-      app.closeDecorations();
-    } else {
-      app.openSettings();
-    }
-  }
-  ImGui::End();
-}
-
-bool Interface::navigationContains(float x, float y) const {
-  const SDL_FPoint point{x, y};
-  return SDL_PointInRectFloat(&point, &navigationBounds_);
-}
-
-void Interface::endFrame(Renderer &renderer) {
+void Interface::endFrame(Renderer &renderer, ui::PopupLayer &popup,
+                         float seconds) {
   touch_.endFrame();
   ImGui::Render();
-  auto *native = render::sdl3::renderer(renderer.device());
-  SDL_SetRenderLogicalPresentation(native, 0, 0,
-                                   SDL_LOGICAL_PRESENTATION_DISABLED);
-  ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), native);
-  SDL_SetRenderLogicalPresentation(native, canvas::width, canvas::height,
-                                   SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  auto &device = renderer.device();
+  auto *native = render::sdl3::renderer(device);
+  auto renderLists = [&](ImDrawData &data) {
+    SDL_SetRenderLogicalPresentation(native, 0, 0,
+                                     SDL_LOGICAL_PRESENTATION_DISABLED);
+    ImGui_ImplSDLRenderer3_RenderDrawData(&data, native);
+    SDL_SetRenderLogicalPresentation(native, canvas::width, canvas::height,
+                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
+  };
+  auto &data = *ImGui::GetDrawData();
+  // Legacy menus live in separate ImGui windows. Submit just their lists
+  // to the same overlay used by component pages, including the closing frame.
+  auto &windows = ImGui::GetCurrentContext()->Windows;
+  auto popupWindow = [&](ImDrawList *list) {
+    return std::ranges::find_if(windows, [list](const ImGuiWindow *window) {
+      return window->DrawList == list &&
+             (window->RootWindow->Flags & ImGuiWindowFlags_Popup);
+    });
+  };
+  const auto first =
+      std::ranges::find_if(windows, [](const ImGuiWindow *window) {
+        return window->Active && !window->Hidden &&
+               (window->Flags & ImGuiWindowFlags_Popup);
+      });
+  if (first == windows.end()) {
+    renderLists(data);
+    popup.draw(device, seconds, 0, false, [] {});
+    return;
+  }
+  ImDrawData base, menu;
+  for (auto *part : {&base, &menu}) {
+    part->DisplayPos = data.DisplayPos;
+    part->DisplaySize = data.DisplaySize;
+    part->FramebufferScale = data.FramebufferScale;
+    part->Textures = data.Textures;
+  }
+  for (auto *list : data.CmdLists)
+    (popupWindow(list) == windows.end() ? base : menu).AddDrawList(list);
+  renderLists(base);
+  popup.draw(device, seconds, (*first)->PopupId, true,
+             [&] { renderLists(menu); });
 }
 } // namespace dnx

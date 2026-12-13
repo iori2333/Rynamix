@@ -5,21 +5,20 @@
 
 namespace dnx {
 namespace {
-void drawSprite(ImDrawList &draw, const Texture &texture,
-                const DecorationQuad *quad, ImVec2 anchor, float scale,
-                ImU32 tint) {
+std::array<render::Vertex, 4> vertices(const Texture &texture,
+                                       const DecorationQuad *quad,
+                                       render::Point anchor, float scale,
+                                       float opacity) {
   const DecorationQuad centered{
       -texture.w / 2.f, -texture.h / 2.f, float(texture.w), 0, 0,
       float(texture.h)};
   const auto [x, y, ux, uy, vx, vy] = quad ? *quad : centered;
-  const auto point = [&](float localX, float localY) {
-    return ImVec2{anchor.x + localX * scale, anchor.y + localY * scale};
+  auto vertex = [&](float u, float v) {
+    const float px = anchor.x + (x + ux * u + vx * v) * scale;
+    const float py = anchor.y + (y + uy * u + vy * v) * scale;
+    return render::Vertex{{px, py}, {1, 1, 1, opacity}, {u, v}};
   };
-  draw.AddImageQuad(ImTextureRef{reinterpret_cast<ImTextureID>(
-                        render::sdl3::texture(texture))},
-                    point(x, y), point(x + ux, y + uy),
-                    point(x + ux + vx, y + uy + vy), point(x + vx, y + vy),
-                    {0, 0}, {1, 0}, {1, 1}, {0, 1}, tint);
+  return {vertex(0, 0), vertex(1, 0), vertex(1, 1), vertex(0, 1)};
 }
 } // namespace
 
@@ -35,11 +34,12 @@ Texture loadDecorationTexture(Renderer &renderer, const ResourceId &image) {
 }
 
 void DecorationView::select(const DecorationCatalog &catalog,
-                            const DecorationSelection &selection) {
+                            const DecorationSelection &selection,
+                            float seconds) {
   for (const auto slot : decorationSlots) {
     const auto index = slotIndex(slot);
-    const auto *entry =
-        selectedDecoration(catalog[index], selection.paths[index]);
+    const auto *entry = switches_[index].update(
+        selectedDecoration(catalog[index], selection.paths[index]), seconds);
     auto &part = parts_[index];
     if (entry == part.entry) {
       continue;
@@ -64,9 +64,10 @@ bool DecorationView::empty() const {
                               [](const auto &part) { return part.entry; });
 }
 
-void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
-                          float scale, double seconds, float characterRate,
-                          bool moving, bool edge) {
+template <class Paint>
+void DecorationView::drawParts(Renderer &renderer, render::Point origin,
+                               float scale, double seconds, float characterRate,
+                               bool moving, bool edge, Paint paint) {
   const auto &character = parts_[slotIndex(DecorationSlot::Character)];
   const auto anchors = character.animation ? character.animation->anchors()
                                            : DecorationAnchors{};
@@ -90,10 +91,11 @@ void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
     if (!part.entry) {
       continue;
     }
-    const ImVec2 anchor{origin.x + position[0] * scale,
-                        origin.y + position[1] * scale};
+    const render::Point anchor{origin.x + position[0] * scale,
+                               origin.y + position[1] * scale};
     const auto drawFrame = [&](const ResourceId &resource, float opacity,
                                bool additive) {
+      opacity *= switches_[slotIndex(slot)].opacity();
       if (resource.empty() || opacity <= 0) {
         return;
       }
@@ -102,17 +104,12 @@ void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
       auto &texture = it->second;
       if (inserted) {
         texture = loadDecorationTexture(renderer, resource);
-        if (additive && texture.valid()) {
-          SDL_SetTextureBlendMode(render::sdl3::texture(texture),
-                                  SDL_BLENDMODE_ADD);
-        }
       }
       if (texture.valid()) {
-        const auto tint =
-            IM_COL32(255, 255, 255, static_cast<int>(255 * opacity));
         const auto *quad =
             part.animation ? part.animation->quad(resource) : nullptr;
-        drawSprite(draw, texture, quad, anchor, scale, tint);
+        paint(texture, vertices(texture, quad, anchor, scale, opacity),
+              additive);
       }
     };
     if (part.animation) {
@@ -126,5 +123,39 @@ void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
       drawFrame(part.entry->thumbnail, 1, false);
     }
   }
+}
+
+void DecorationView::draw(Renderer &renderer, render::Point origin, float scale,
+                          double seconds, float characterRate, bool moving,
+                          bool edge, float opacity) {
+  drawParts(renderer, origin, scale, seconds, characterRate, moving, edge,
+            [&](const Texture &texture, auto quad, bool additive) {
+              for (auto &vertex : quad)
+                vertex.color.a *= opacity;
+              const auto blend =
+                  additive ? render::BlendMode::Add : render::BlendMode::Alpha;
+              renderer.canvas().quad(texture.view(), quad, blend);
+            });
+}
+
+// Decoration catalog adapter, removed when the catalog migrates.
+void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
+                          float scale, double seconds, float characterRate,
+                          bool moving, bool edge) {
+  drawParts(
+      renderer, {origin.x, origin.y}, scale, seconds, characterRate, moving,
+      edge, [&](const Texture &texture, const auto &quad, bool additive) {
+        auto *native = render::sdl3::texture(texture);
+        if (additive)
+          SDL_SetTextureBlendMode(native, SDL_BLENDMODE_ADD);
+        auto point = [&](int i) {
+          return ImVec2{quad[i].position.x, quad[i].position.y};
+        };
+        const auto tint =
+            IM_COL32(255, 255, 255, int(255 * quad.front().color.a));
+        draw.AddImageQuad(ImTextureRef{reinterpret_cast<ImTextureID>(native)},
+                          point(0), point(1), point(2), point(3), {0, 0},
+                          {1, 0}, {1, 1}, {0, 1}, tint);
+      });
 }
 } // namespace dnx

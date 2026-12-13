@@ -1,22 +1,12 @@
 #include "dnx/app.h"
-#include "dnx/platform.h"
+#include "dnx/gameplay_hud.h"
 #include "dnx/print.h"
-#include "dnx/render/sdl3.h"
 #include "dnx/resources.h"
-#include "dnx/stage_songselect.h"
-#include "dnx/ui_text.h"
-#include "dnx/ui_widgets.h"
-
+#include "dnx/selection_screen.h"
 #include <algorithm>
+#include <format>
 
 namespace dnx {
-void App::toggleRankSelect() {
-  if (stage_ == Stage::SongSelect || stage_ == Stage::RankSelect) {
-    requestStage(stage_ == Stage::SongSelect ? Stage::RankSelect
-                                             : Stage::SongSelect);
-  }
-}
-
 std::optional<std::pair<int, int>>
 App::resolveRankStage(const RankStageRef &ref) const {
   const auto &library = state_.library;
@@ -68,6 +58,8 @@ void App::startRank(bool replay) {
   if (screens_.active() || selectedRank_ >= state_.library.ranks.size()) {
     return;
   }
+  if (state_.library.ranks[selectedRank_].stages.empty())
+    return;
   std::vector<std::pair<int, int>> stages;
   for (const auto &ref : state_.library.ranks[selectedRank_].stages) {
     const auto stage = resolveRankStage(ref);
@@ -91,195 +83,60 @@ void App::startRank(bool replay) {
   retryResult();
 }
 
-void App::drawRankSelect() {
-  auto &library = state_.library;
+void App::refreshRanks() {
+  const auto &library = state_.library;
   const auto tr = state_.settings.texts();
-  if (!selectUi::beginPage("##rankSelect", "##rankColumns", tr)) {
-    return;
-  }
-  if (library.ranks.empty()) {
-    ImGui::TextUnformatted(tr(TextId::RankNoEntries));
-    selectUi::endPage();
-    return;
-  }
-  ImGui::BeginChild("##collection", {0, 0}, ImGuiChildFlags_None,
-                    ImGuiWindowFlags_NoScrollbar |
-                        ImGuiWindowFlags_NoScrollWithMouse);
-  const auto count =
-      std::ranges::count_if(library.ranks, [&](const auto &rank) {
-        return !rankPackage_ || rank.packageIndex == *rankPackage_;
-      });
-  const auto *label = rankPackage_
-                          ? library.packages[*rankPackage_].name.c_str()
-                          : tr(TextId::AllSongs);
-  if (selectUi::beginFilter("##rankPackages", label,
-                            tr.format(TextId::RankCount, count),
-                            rankPackage_.has_value())) {
-    ImGui::PushID(-1);
-    if (selectUi::filterChoice(tr(TextId::AllSongs), !rankPackage_)) {
-      rankPackage_.reset();
-    }
-    ImGui::PopID();
-    for (std::size_t i = 0; i < library.packages.size(); ++i) {
-      const auto first =
-          std::ranges::find(library.ranks, i, &RankEntry::packageIndex);
-      if (first == library.ranks.end()) {
-        continue;
-      }
-      ImGui::PushID(static_cast<int>(i));
-      if (selectUi::filterChoice(library.packages[i].name.c_str(),
-                                 rankPackage_ == i)) {
-        rankPackage_ = i;
-        if (library.ranks[selectedRank_].packageIndex != i) {
-          selectedRank_ =
-              static_cast<std::size_t>(first - library.ranks.begin());
-          selectedRankStage_.reset();
-          playRankPreview();
-        }
-      }
-      ImGui::PopID();
-    }
-    selectUi::endFilter();
-  }
-  ImGui::BeginChild("##rankRows", {0, 0});
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ui::size(0, 12));
+  ui::SelectionList list;
+  list.empty = tr(TextId::RankNoEntries);
+  list.filters.push_back({tr(TextId::AllSongs)});
+  rankRows_.clear();
+  rankPackages_.clear();
   for (std::size_t i = 0; i < library.ranks.size(); ++i) {
     const auto &rank = library.ranks[i];
-    if (rankPackage_ && rank.packageIndex != *rankPackage_) {
+    if (std::ranges::find(rankPackages_, rank.packageIndex) ==
+        rankPackages_.end())
+      rankPackages_.push_back(rank.packageIndex);
+    if (rankPackage_ && rank.packageIndex != *rankPackage_)
       continue;
-    }
-    ImGui::PushID(static_cast<int>(i));
-    const auto pos = ImGui::GetCursorScreenPos();
-    const float height = ui::target(111);
-    const float width = ImGui::GetContentRegionAvail().x;
-    if (ImGui::InvisibleButton("##rank", {width, height})) {
-      selectedRank_ = i;
-      selectedRankStage_.reset();
-      playRankPreview();
-    }
-    auto &draw = *ImGui::GetWindowDrawList();
-    const ImVec2 end{pos.x + width, pos.y + height};
-    ui::selectionSurface(draw, pos, end, ui::ink::accent, selectedRank_ == i,
-                         ImGui::IsItemHovered());
-    draw.PushClipRect(pos, end, true);
-    if (!rank.cover.empty() && resources().exists(rank.cover)) {
-      const auto texture = state_.render.loadImage(rank.cover);
-      draw.AddImage(ImTextureRef{reinterpret_cast<ImTextureID>(
-                        render::sdl3::texture(texture))},
-                    {pos.x + ui::unit(12), pos.y + ui::unit(13.5f)},
-                    {pos.x + ui::unit(144), pos.y + ui::unit(88.5f)});
-    }
-    draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
-                 {pos.x + ui::unit(162), pos.y + ui::unit(15)},
-                 ui::ink::primary, rank.name.c_str());
-    if (rank.level >= 0) {
-      const auto level = std::format("Lv. {}", rank.level);
-      draw.AddText(ImGui::GetFont(), ui::unit(ui::type::caption),
-                   {pos.x + ui::unit(162), pos.y + ui::unit(55.5f)},
-                   ui::ink::muted, level.c_str());
-    }
-    draw.PopClipRect();
-    ImGui::PopID();
+    if (selectedRank_ == i)
+      list.selected = rankRows_.size();
+    rankRows_.push_back(i);
+    const auto level = rank.level < 0 ? "" : std::format("Lv. {}", rank.level);
+    list.rows.push_back({rank.name, level});
   }
-  ImGui::PopStyleVar();
-  ImGui::EndChild();
-  ImGui::EndChild();
+  for (auto index : rankPackages_) {
+    if (rankPackage_ == index)
+      list.filterIndex = list.filters.size();
+    list.filters.push_back({library.packages[index].name});
+  }
+  list.filter = list.filters[list.filterIndex].title;
+  list.count = tr.format(TextId::RankCount, rankRows_.size());
+  rankCoversLoaded_.assign(rankRows_.size(), false);
+  selection_->page.setList(std::move(list));
+  updateRankDetail();
+}
 
-  ImGui::TableNextColumn();
+void App::prepareRankCovers() {
+  auto &page = selection_->page;
+  const auto [first, end] = page.visibleRows();
+  for (auto i = first; i < end; ++i) {
+    if (rankCoversLoaded_[i])
+      continue;
+    rankCoversLoaded_[i] = true;
+    const auto &cover = state_.library.ranks[rankRows_[i]].cover;
+    if (!cover.empty() && resources().exists(cover))
+      page.setCover(i, state_.render.loadImage(cover).view());
+  }
+}
+
+void App::updateRankDetail() {
+  const auto &library = state_.library;
+  if (selectedRank_ >= library.ranks.size())
+    return;
+  const auto tr = state_.settings.texts();
   const auto &rank = library.ranks[selectedRank_];
-  ImGui::BeginChild("##preview", {0, ImGui::GetContentRegionAvail().y});
-  const float height = ImGui::GetContentRegionAvail().y;
-  const float playHeight = ui::target(90);
-  const float footerY = height - playHeight;
-  const float controlsHeight =
-      std::max(1.f, footerY - ImGui::GetCursorPosY() - ui::unit(12));
-  const bool mobile = ui::touchScale > 0;
-  if (mobile) {
-    ImGui::BeginChild("##chartOptions", {0, controlsHeight});
-  }
-  const float width = ImGui::GetContentRegionAvail().x;
-  const float stagesHeight =
-      std::min(ui::target(57) * rank.stages.size(), ui::unit(342));
-  selectUi::drawInformation(
-      rank.name, library.packages[rank.packageIndex].name,
-      rank.level >= 0 ? std::format("Lv. {}", rank.level) : "", width,
-      controlsHeight, stagesHeight + ui::target(81) + ui::unit(63));
-  bool available = true;
-  bool hasBga = false;
-  ImGui::BeginChild("##rankStages", {width, stagesHeight});
-  for (std::size_t i = 0; i < rank.stages.size(); ++i) {
-    const auto &ref = rank.stages[i];
-    const auto stage = resolveRankStage(ref);
-    const auto pos = ImGui::GetCursorScreenPos();
-    const ImVec2 size{ImGui::GetContentRegionAvail().x, ui::target(57)};
-    const ImVec2 target{size.x, size.y - ImGui::GetStyle().ItemSpacing.y};
-    ImGui::PushID(static_cast<int>(i));
-    if (stage) {
-      if (ImGui::InvisibleButton("##rankStage", target)) {
-        if (selectedRankStage_ == i) {
-          selectedRankStage_.reset();
-        } else {
-          selectedRankStage_ = i;
-        }
-      }
-    } else {
-      ImGui::Dummy(target);
-    }
-    auto &draw = *ImGui::GetWindowDrawList();
-    const ImVec2 end{pos.x + size.x, pos.y + size.y - ui::unit(4.5f)};
-    ui::selectionSurface(draw, pos, end, ui::ink::accent,
-                         selectedRankStage_ == i,
-                         stage && ImGui::IsItemHovered());
-    draw.PushClipRect(pos, end, true);
-    if (stage) {
-      const auto &song = library.songs[stage->first];
-      const auto &chart = song.charts[stage->second];
-      hasBga |= chart.media.bga.has_value();
-      const auto difficulty = std::format(
-          "{} {}", difficultyDisplayName(chart.difficulty, tr), chart.level);
-      const auto difficultyBounds =
-          ui::textBounds(difficulty, ui::type::body, ui::titleFont);
-      const float center = (end.y - pos.y) / (2 * ui::unit(1));
-      const float difficultyX = end.x - ui::unit(18 + difficultyBounds.right);
-      draw.PushClipRect(pos, {difficultyX - ui::unit(18), end.y}, true);
-      const auto title = std::format("{:02}   {}", i + 1, song.name);
-      const auto titleBounds = ui::textBounds(title, ui::type::body);
-      draw.AddText(ImGui::GetFont(), ui::unit(ui::type::body),
-                   {pos.x + ui::unit(18 - titleBounds.left),
-                    pos.y + ui::unit(titleBounds.centeredY(center))},
-                   ui::ink::primary, title.c_str());
-      draw.PopClipRect();
-      const auto color = ui::difficultyColor(chart.difficulty);
-      draw.AddText(
-          ui::titleFont, ui::unit(ui::type::body),
-          {difficultyX, pos.y + ui::unit(difficultyBounds.centeredY(center))},
-          color, difficulty.c_str());
-    } else {
-      available = false;
-      const auto missing =
-          std::format("{:02}   {} · {}/{}/{}", i + 1, tr(TextId::RankMissing),
-                      ref.packageId, ref.songId, ref.chartId);
-      ui::buttonContent(draw, pos, size, missing.c_str(), ui::type::caption,
-                        ui::ink::warning);
-    }
-    draw.PopClipRect();
-    ImGui::PopID();
-  }
-  ImGui::EndChild();
-  ImGui::Dummy(ui::size(0, 15));
-  GameOptions options;
-  options.bleed = true;
-  options.characterHealth = false;
-  options.backgroundDisplay = rankBackground_;
-  if (selectUi::drawGameOptions(options, width, hasBga, tr, true)) {
-    rankBackground_ = options.backgroundDisplay;
-  }
-  if (mobile) {
-    ImGui::EndChild();
-  }
-
-  const auto footer = selectUi::previewFooter(footerY, playHeight);
-  if (const auto key = rankKey(); rankScoreKey_ != key) {
+  const auto key = rankKey();
+  if (rankScoreKey_ != key) {
     rankScoreKey_ = key;
     rankBest_.reset();
     try {
@@ -288,45 +145,114 @@ void App::drawRankSelect() {
       dnx::println(stderr, "read rank best score: {}", error.what());
     }
   }
+  if (rankCharts_.empty()) {
+    for (const auto &stage : rank.stages)
+      rankCharts_.push_back(resolveRankStage(stage));
+  }
+
+  ui::SelectionDetail detail;
+  detail.key = selectedRank_;
+  detail.title = rank.name;
+  detail.author = library.packages[rank.packageIndex].name;
+  if (rank.level >= 0)
+    detail.metadata = std::format("Lv. {}", rank.level);
+  detail.chart = selectedRankStage_;
+  detail.start = tr(TextId::RankStart);
+  detail.available = !rank.stages.empty();
+  bool hasBga = false;
+  for (std::size_t i = 0; i < rank.stages.size(); ++i) {
+    const auto &stage = rankCharts_[i];
+    if (!stage) {
+      const auto &ref = rank.stages[i];
+      const auto missing =
+          std::format("{:02}   {} · {}/{}/{}", i + 1, tr(TextId::RankMissing),
+                      ref.packageId, ref.songId, ref.chartId);
+      detail.charts.push_back({missing, {}, {}, false, ui::Style{}.warning});
+      detail.available = false;
+      continue;
+    }
+    const auto &song = library.songs[stage->first];
+    const auto &chart = song.charts[stage->second];
+    hasBga |= chart.media.bga.has_value();
+    const auto title = std::format("{:02}   {}", i + 1, song.name);
+    const auto difficulty = std::format(
+        "{} {}", difficultyDisplayName(chart.difficulty, tr), chart.level);
+    detail.charts.push_back(
+        {title, {}, difficulty, true, difficultyTint(chart.difficulty)});
+  }
+
+  const GameOptions options{.bleed = true,
+                            .characterHealth = false,
+                            .backgroundDisplay = rankBackground_,
+                            .autoplay = {AutoMode::Off}};
+  selection_->options(detail, options, hasBga, tr);
+
+  const ReplayScore *score = nullptr;
+  std::vector<ReplaySummary> replays;
   if (rankBest_) {
-    const ReplayScore *score = &rankBest_->total;
+    score = &rankBest_->total;
     if (selectedRankStage_) {
       const auto i = *selectedRankStage_;
       score =
           i < rankBest_->stages.size() ? &rankBest_->stages[i].score : nullptr;
     }
-    if (score) {
-      selectUi::drawScoreCard(
-          state_, footerY, playHeight, footer.replayX - ui::unit(18), *score,
-          tr, JudgeMode::Default, rankReplayGrade_,
-          std::chrono::duration<double>(platform::ticks()).count());
-    }
+    replays.push_back(
+        {.playedAt = rankBest_->playedAt, .result = rankBest_->total});
   }
-  const bool play =
-      selectUi::drawFooter(footer, tr(TextId::RankStart), available);
-  if (selectUi::beginReplayMenu(footer.popupAnchor)) {
-    ImGui::TextUnformatted(tr(TextId::Replays));
-    if (rankBest_) {
-      const auto highScore =
-          tr.format(TextId::ReplayHighScore, rankBest_->total.score);
-      ImGui::TextDisabled("%s", highScore.c_str());
-      const ReplaySummary summary{.playedAt = rankBest_->playedAt,
-                                  .result = rankBest_->total};
-      ImGui::BeginDisabled(!available);
-      if (selectUi::replayEntry(summary, tr)) {
-        startRank(true);
-      }
-      ImGui::EndDisabled();
-    } else {
-      ImGui::TextDisabled("%s", tr(TextId::RankNoReplays));
-    }
-    ImGui::EndPopup();
-  }
-  if (play) {
-    startRank();
-  }
-  ImGui::EndChild();
-  selectUi::endPage();
+  selection_->score(detail, state_, score, JudgeMode::Default);
+  selection_->replays(detail, tr, replays);
+  selection_->page.setDetail(std::move(detail));
 }
 
+void App::handleRank(ui::SelectionEvent event) {
+  using Action = ui::SelectionAction;
+  const auto index = event.index;
+  switch (event.action) {
+  case Action::Filter:
+    rankPackage_.reset();
+    if (index > 0) {
+      rankPackage_ = rankPackages_.at(index - 1);
+      const auto &ranks = state_.library.ranks;
+      if (ranks[selectedRank_].packageIndex != *rankPackage_) {
+        const auto first =
+            std::ranges::find(ranks, *rankPackage_, &RankEntry::packageIndex);
+        selectedRank_ = first - ranks.begin();
+        selectedRankStage_.reset();
+        rankCharts_.clear();
+        playRankPreview();
+      }
+    }
+    refreshRanks();
+    return;
+  case Action::Select:
+    if (selectedRank_ != rankRows_.at(index)) {
+      selectedRank_ = rankRows_[index];
+      rankCharts_.clear();
+      selection_->page.select(index);
+      playRankPreview();
+    }
+    selectedRankStage_.reset();
+    break;
+  case Action::Stage:
+    if (selectedRankStage_ == index)
+      selectedRankStage_.reset();
+    else if (rankCharts_.at(index))
+      selectedRankStage_ = index;
+    break;
+  case Action::Option: {
+    GameOptions options{.backgroundDisplay = rankBackground_,
+                        .autoplay = {AutoMode::Off}};
+    selection_->cycle(options, index);
+    rankBackground_ = options.backgroundDisplay;
+    break;
+  }
+  case Action::Play:
+  case Action::Replay:
+    startRank(event.action == Action::Replay);
+    return;
+  default:
+    return;
+  }
+  updateRankDetail();
+}
 } // namespace dnx

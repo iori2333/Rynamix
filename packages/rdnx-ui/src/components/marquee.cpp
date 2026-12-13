@@ -30,12 +30,15 @@ void MarqueeLabel::interactionChanged() {
 }
 SizeHint MarqueeLabel::onMeasure(const Layout &l, Extent) {
   limit_ = -1;
-  if (text_.empty()) {
-    width_ = height_ = 0;
-    return {};
-  }
+  // A single-line field reserves its line even when the value is absent.
   const float size = l.style.size(role_);
-  auto m = l.measureText({text_, l.style.font(role_), l.style.primary}, size);
+  if (text_.empty() && !l.style.font(role_).valid()) {
+    width_ = 0;
+    height_ = size;
+    return {{0, size}, {0, size}};
+  }
+  const auto m =
+      l.measureText({text_, l.style.font(role_), l.style.primary}, size);
   width_ = m.width;
   height_ = Style::lineHeight(role_, m);
   return {{width_, height_}, {0, height_}};
@@ -87,8 +90,9 @@ void MarqueeLabel::onDraw(render::Canvas &c, const Style &style) const {
                   spare * (align_ == Align::Center ? .5f
                            : align_ == Align::End  ? 1.f
                                                    : 0);
+  const auto ink = color_.value_or(style.primary);
   c.text({x, b.y + (b.h - height_) / 2},
          {offset_ > 0 ? std::string_view(text_) : preview(), style.font(role_),
-          style.primary});
+          ink});
 }
 } // namespace dnx::ui

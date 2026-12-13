@@ -1,6 +1,7 @@
 #pragma once
 #include "dnx/game/model.h"
 #include "dnx/grade_badge.h"
+#include "dnx/ui/fade.h"
 #include <optional>
 #include <span>
 #include <vector>
@@ -31,6 +32,8 @@ private:
   const RankEntry *rank_ = nullptr;
   std::vector<Score> stageScores_;
   std::optional<std::size_t> selectedStage_;
+  ui::ContentSwitch<std::optional<std::size_t>> detail_;
+  std::optional<std::size_t> shownStage_;
   Grade overallGrade_ = Grade::F;
   bool failed_ = false;
   GradeBadge grade_;

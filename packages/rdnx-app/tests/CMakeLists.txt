@@ -45,5 +45,6 @@ rdnx_test(rdnx-test-settings-ui integration/app/settings.cpp rdnx-app rdnx_setti
 target_compile_definitions(rdnx-test-settings-ui PRIVATE DNX_THEME_FIXTURES="${RDNX_THEME_FIXTURES}")
 add_dependencies(rdnx-test-settings-ui rdnx-theme-fixtures)
 rdnx_test(rdnx-test-lifecycle integration/app/lifecycle.cpp rdnx-app rdnx_lifecycle platform full rdnx-app-test-fixture)
+rdnx_test(rdnx-test-scene-layers integration/app/scene_layers.cpp rdnx-app rdnx_scene_layers render smoke rdnx-app-test-fixture)
 rdnx_test(rdnx-test-rank-stage integration/app/rank_stage.cpp rdnx-app rdnx_rank_stage render full rdnx-app-test-fixture)
 rdnx_test(rdnx-test-pause integration/app/pause.cpp rdnx-app viewer_pause input full rdnx-app-test-fixture)

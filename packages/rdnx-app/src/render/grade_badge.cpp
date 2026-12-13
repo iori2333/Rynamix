@@ -40,8 +40,8 @@ void GradeBadge::load(Renderer &renderer, const Theme &theme, Grade grade) {
 }
 
 void GradeBadge::draw(Renderer &renderer, Point center, float size,
-                      double elapsed) const {
-  if (!image_ || !image_->valid()) {
+                      double elapsed, float opacity) const {
+  if (opacity <= 0 || !image_ || !image_->valid()) {
     return;
   }
   if (glowScale_ > 0 && glow_.profile.emission > 0) {
@@ -64,9 +64,13 @@ void GradeBadge::draw(Renderer &renderer, Point center, float size,
           static_cast<unsigned>(i + 17), emitter, {glowScale, glowScale},
           glowScale);
     }
+    if (opacity < 1)
+      for (auto &particle : particles_)
+        particle.tint.a *= opacity;
     renderer.canvas().sprites(glow_.texture.view(), particles_, blend_);
   }
-  renderer.drawTexture(*image_, center.x - size / 2, center.y - size / 2, size,
-                       size);
+  renderer.drawTexture(
+      *image_, center.x - size / 2, center.y - size / 2, size, size,
+      Color::white().withAlpha(static_cast<uint8_t>(255 * opacity)));
 }
 } // namespace dnx

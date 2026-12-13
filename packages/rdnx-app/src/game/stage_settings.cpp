@@ -1,7 +1,6 @@
 #include "dnx/stage_settings.h"
 #include "dnx/app.h"
 #include "dnx/render.h"
-#include "dnx/window.h"
 #include <array>
 #include <cmath>
 #include <format>
@@ -274,59 +273,9 @@ void SettingsStage::enter(App &app, Interface &interface) {
   prepare(app, interface);
 }
 void SettingsStage::cancel(App &app) {
-  pointer_.reset();
   context_.cancel();
   context_.closePopup();
   context_.hover({-1, -1});
   apply(app);
-}
-void SettingsStage::processEvent(App &app, const SDL_Event &event,
-                                 const PointerFrame::Event *input) {
-  auto &r = app.state().render;
-  if (!r.viewport().valid())
-    return;
-  context_.layout(r.canvas());
-  if (input) {
-    using Phase = PointerFrame::Phase;
-    const ui::Point point{input->x, input->y};
-    const double time = input->timestamp * 1.e-9;
-    if (input->phase == Phase::Down && !pointer_) {
-      pointer_ = input->id;
-      if (input->id.source == PointerFrame::Source::Touch)
-        context_.hover({-1, -1});
-      context_.press(point, time);
-    } else if (pointer_ == input->id) {
-      if (input->phase == Phase::Move)
-        context_.move(point, time);
-      else if (input->phase == Phase::Up) {
-        pointer_.reset();
-        context_.release(point, time);
-      } else if (input->phase == Phase::Cancel)
-        cancel(app);
-    }
-    return;
-  }
-  const auto window = SDL_GetWindowID(r.window());
-  const auto logical = [&](float x, float y) {
-    const auto size = platform::windowMetrics(r.window());
-    if (!size)
-      return ui::Point{-1, -1};
-    const auto pixel = size->toPixels(x, y);
-    return r.viewport().toLogical({pixel.x, pixel.y});
-  };
-  if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.windowID == window &&
-      event.motion.which != SDL_TOUCH_MOUSEID && !pointer_)
-    context_.hover(logical(event.motion.x, event.motion.y));
-  if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED)
-    scale_ = 0;
-  if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
-    context_.hover({-1, -1});
-  if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.windowID == window &&
-      !pointer_) {
-    const auto &wheel = event.wheel;
-    context_.scroll(
-        logical(wheel.mouse_x, wheel.mouse_y),
-        wheel.y * (wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? 96.f : -96.f));
-  }
 }
 } // namespace dnx

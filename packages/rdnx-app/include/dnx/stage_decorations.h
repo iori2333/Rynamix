@@ -45,6 +45,7 @@ private:
   static constexpr Point previewCenter{(previewTop.x + previewBottom.x) / 2,
                                        (previewTop.y + previewBottom.y) / 2};
   std::array<bool, decorationSlots.size()> expanded_{};
+  std::array<ui::Fade, decorationSlots.size()> expansion_{};
   DecorationView preview_;
   DecorationMotion motion_{previewCenter, previewTop, previewBottom};
   std::unordered_map<std::string, Thumbnail> thumbnails_;

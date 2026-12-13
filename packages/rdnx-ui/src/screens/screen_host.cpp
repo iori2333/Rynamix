@@ -6,12 +6,21 @@ void Transition::begin(Timing timing) {
   if (!(timing.fadeOut > 0 && timing.fadeIn > 0))
     throw std::invalid_argument("Transition durations must be positive");
   timing_ = timing;
-  phase_ = Phase::Out;
+  phase_ = Phase::Requested;
   player_.seek();
 }
 bool Transition::advance(double dt, bool ready) {
-  if (phase_ == Phase::Idle || phase_ == Phase::Preparing)
+  if (phase_ == Phase::Idle || phase_ == Phase::Requested ||
+      phase_ == Phase::Preparing)
     return false;
+
+  // dt spans the previous frame, including the swap and the first paint.
+  // Start the incoming clock at this frame boundary, after that work.
+  if (phase_ == Phase::Ready) {
+    phase_ = Phase::In;
+    player_.seek();
+    return false;
+  }
   player_.advance(dt);
   if (phase_ == Phase::Out && ready && player_.reached(timing_.fadeOut)) {
     phase_ = Phase::Preparing;
@@ -21,19 +30,21 @@ bool Transition::advance(double dt, bool ready) {
     phase_ = Phase::Idle;
   return false;
 }
-void Transition::framePrepared() {
-  if (phase_ == Phase::Preparing) {
-    phase_ = Phase::In;
-    player_.seek();
-  }
+void Transition::frameDrawn(bool ready) {
+  if (phase_ == Phase::Requested)
+    phase_ = Phase::Out;
+  else if (phase_ == Phase::Preparing && ready)
+    phase_ = Phase::Ready;
 }
 float Transition::opacity() const {
   switch (phase_) {
   case Phase::Idle:
+  case Phase::Requested:
     return 1;
   case Phase::Out:
     return 1 - render::smoothStep(player_.elapsed() / timing_.fadeOut);
   case Phase::Preparing:
+  case Phase::Ready:
     return 0;
   case Phase::In:
     return render::smoothStep(player_.elapsed() / timing_.fadeIn);
@@ -49,13 +60,16 @@ bool ScreenHost::begin(Transition::Timing timing) {
   return true;
 }
 bool ScreenHost::advance(double dt, bool ready) {
+  seconds_ = static_cast<float>(dt);
   if (!active()) {
     context_.advance(static_cast<float>(dt));
     return false;
   }
   const bool swap = transition_.advance(dt, ready);
-  if (swap)
+  if (swap) {
+    popup_.reset();
     context_.unmount();
+  }
   if (!active())
     context_.setInputEnabled(true);
   return swap;
@@ -66,12 +80,17 @@ void ScreenHost::reset() {
   transition_ = {};
   invalidate();
 }
-void ScreenHost::draw(render::Device &device, bool ready) {
+void ScreenHost::draw(render::Device &device, bool ready,
+                      const std::function<void(float)> &overlay) {
   context_.layout(device.canvas());
-  renderLayer(device, context_.needsRedraw(),
-              [&] { context_.draw(device.canvas()); });
-  device.composite(foreground_.view(), transition_.opacity());
-  if (ready)
-    transition_.framePrepared();
+  const bool dirty = context_.needsRedraw();
+  foreground_.paint(device, dirty, [&] { context_.drawPage(device.canvas()); });
+  foreground_.draw(device, transition_.opacity());
+  if (overlay)
+    overlay(transition_.opacity());
+  popup_.draw(device, std::exchange(seconds_, 0.f),
+              context_.popup_ ? context_.popup_->id() : 0, dirty,
+              [&] { context_.drawPopup(device.canvas()); });
+  transition_.frameDrawn(ready);
 }
 } // namespace dnx::ui

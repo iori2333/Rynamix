@@ -1,5 +1,6 @@
 #pragma once
 #include "dnx/ui/component.h"
+#include "dnx/ui/fade.h"
 #include "dnx/ui/typography.h"
 #include <array>
 #include <optional>
@@ -72,7 +73,7 @@ private:
   Control toggle_{action_}, back_{action_}, retry_{action_};
   render::TextureView pause_, play_;
   render::Color shade_;
-  float fade_ = 0, opacity_ = 0;
+  Fade fade_;
 };
 
 class GameplayHud final : public Component {

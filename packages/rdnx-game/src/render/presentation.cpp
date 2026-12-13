@@ -25,8 +25,13 @@ void drawBackground(render::Canvas &canvas, const BackgroundFrame &frame,
                     float blend, float shade) {
   const auto &current = frame.video.valid() ? frame.video : frame.cover;
   blend = std::clamp(blend, 0.f, 1.f);
-  if (blend < 1)
-    drawCover(canvas, frame.previous, current.valid() ? 1 : 1 - blend);
+  if (blend < 1 && frame.previous.valid()) {
+    drawCover(canvas, frame.previous, 1);
+    // The previous image may itself be a premultiplied snapshot. Darken
+    // the composite when fading to black, not the texture's alpha alone.
+    if (!current.valid())
+      shade += (1 - shade) * blend;
+  }
   drawCover(canvas, current, blend);
   if (shade > 0)
     canvas.fillRect({0, 0, dnx::canvas::width, dnx::canvas::height},

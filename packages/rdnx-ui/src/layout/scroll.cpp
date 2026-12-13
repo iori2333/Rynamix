@@ -7,6 +7,11 @@ ScrollController::~ScrollController() {
   if (bar_)
     bar_->controller_ = nullptr;
 }
+void ScrollController::setRange(float extent, float content) {
+  extent_ = extent;
+  maximum_ = std::max(0.f, content - extent);
+  offset_ = std::min(offset_, maximum_);
+}
 bool ScrollController::scrollTo(float next) {
   if (!std::isfinite(next))
     return false;

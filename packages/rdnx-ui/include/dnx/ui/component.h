@@ -65,6 +65,7 @@ protected:
   virtual void onArrange(const Layout &, Rect) {}
   // Layout-only containers can skip the backend clip and draw calls.
   virtual bool hasContent() const { return true; }
+  virtual bool clipToOwnHeight() const { return true; }
   virtual void onDraw(render::Canvas &, const Style &) const {}
   // A transparent overlay can let lower siblings receive the pointer.
   virtual bool acceptsPoint(Point) const { return true; }
@@ -78,6 +79,7 @@ protected:
   virtual void interactionChanged() {}
   virtual void tick(float) {}
   void animate(bool active);
+  void recycle();
   Context *context() const { return context_; }
 
 private:
@@ -131,7 +133,7 @@ public:
   void hover(Point point);
   void advance(float seconds);
   void openPopup(Component &anchor, Component &content,
-                 Component *selected = nullptr);
+                 Component *selected = nullptr, float width = 0);
   bool closePopup();
   bool popupOpen() const { return popup_ != nullptr; }
   void cancel();
@@ -141,10 +143,14 @@ public:
 
 private:
   friend class Component;
+  friend class ScreenHost;
+  void drawPage(render::Canvas &canvas);
+  void drawPopup(render::Canvas &canvas) const;
   Component *pick(Point point) const;
   void forget(Component &);
   void setHover(Component *);
   void layoutPopup(const Layout &);
+  float popupWidth_ = 0;
   Component *pendingReveal_ = nullptr;
   Component *popup_ = nullptr, *anchor_ = nullptr, *hover_ = nullptr;
   Component *gesture_ = nullptr, *pan_ = nullptr;

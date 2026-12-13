@@ -149,6 +149,18 @@ void Canvas::sprites(const TextureView &view, std::span<const Sprite> batch,
     batch = batch.subspan(count);
   }
 }
+void Canvas::triangles(std::span<const Vertex> vertices,
+                       std::span<const int> indices) {
+  if (vertices.empty() || indices.empty())
+    return;
+  auto &v = backend_.vertices;
+  v.resize(vertices.size());
+  std::ranges::transform(vertices, v.begin(), convert);
+  SDL_RenderGeometry(backend_.renderer, nullptr, v.data(),
+                     static_cast<int>(v.size()), indices.data(),
+                     static_cast<int>(indices.size()));
+}
+
 void Canvas::mesh(const TextureView &view, std::span<const Vertex> vertices,
                   std::span<const int> indices, BlendMode mode) {
   auto *texture = detail::Backend::native(view, &backend_);

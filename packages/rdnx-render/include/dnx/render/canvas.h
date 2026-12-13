@@ -33,6 +33,8 @@ public:
               BlendMode blend = BlendMode::Alpha);
   void sprites(const TextureView &texture, std::span<const Sprite> batch,
                BlendMode blend = BlendMode::Alpha);
+  void triangles(std::span<const Vertex> vertices,
+                 std::span<const int> indices);
   void mesh(const TextureView &texture, std::span<const Vertex> vertices,
             std::span<const int> indices, BlendMode blend = BlendMode::Alpha);
   // Split shared edges when a backend would round adjacent quads differently.

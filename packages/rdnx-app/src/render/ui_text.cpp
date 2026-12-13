@@ -55,8 +55,8 @@ TextStyle TextStyle::fit(std::string_view value, float width) const {
 void TextStyle::draw(ImDrawList &list, float x, float y,
                      std::string_view value) const {
   if (!value.empty() && size > 0)
-    list.AddText(font(), unit(size), position(x, y), color, value.data(),
-                 value.data() + value.size());
+    list.AddText(font(), unit(size), position(x, y), ImGui::GetColorU32(color),
+                 value.data(), value.data() + value.size());
 }
 
 SeparatedTextLine::SeparatedTextLine(std::span<TextLabel> labels, float size,

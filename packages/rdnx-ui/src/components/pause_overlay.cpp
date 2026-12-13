@@ -1,4 +1,3 @@
-#include "dnx/render/animation.h"
 #include "dnx/ui/screens/gameplay.h"
 #include <algorithm>
 namespace dnx::ui {
@@ -36,7 +35,7 @@ void PauseOverlay::setStyle(const HudStyle &style) {
 }
 void PauseOverlay::reset() {
   action_ = HudAction::None;
-  fade_ = 0;
+  fade_.reset();
   update(HudMode::ReadOnly, 0);
 }
 void PauseOverlay::update(HudMode mode, float seconds) {
@@ -49,14 +48,11 @@ void PauseOverlay::update(HudMode mode, float seconds) {
   retry_.setEnabled(paused);
   toggle_.action = paused ? HudAction::Resume : HudAction::Pause;
   toggle_.icon = paused ? play_ : pause_;
-  constexpr float duration = .22f;
-  fade_ = interactive
-              ? std::clamp(fade_ + (paused ? seconds : -seconds) / duration,
-                           0.f, 1.f)
-              : 0;
-  opacity_ = render::smoothStep(fade_);
+  if (!interactive)
+    fade_.reset();
+  const float opacity = fade_.advance(paused, seconds, Fade::pause);
   back_.tint = retry_.tint = toggle_.tint;
-  back_.tint.a = retry_.tint.a = toggle_.tint.a * opacity_;
+  back_.tint.a = retry_.tint.a = toggle_.tint.a * opacity;
 }
 SizeHint PauseOverlay::onMeasure(const Layout &l, Extent available) {
   for (auto *control : {&toggle_, &back_, &retry_})
@@ -74,9 +70,9 @@ void PauseOverlay::onArrange(const Layout &l, Rect area) {
   retry_.arrange(l, {center + spacing - side / 2, area.y + 12, side, h});
 }
 void PauseOverlay::drawShade(render::Canvas &canvas) const {
-  if (opacity_ > 0) {
+  if (!fade_.hidden()) {
     auto color = shade_;
-    color.a *= opacity_;
+    color.a *= fade_.opacity();
     canvas.fillRect(bounds(), color);
   }
 }

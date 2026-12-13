@@ -130,9 +130,7 @@ void Linear::onArrange(const Layout &layout, Rect area) {
   const float space = row ? area.w : area.h;
   const float breadth = row ? area.h : area.w;
   if (scroll_) {
-    scroll_->extent_ = space;
-    scroll_->maximum_ = std::max(0.f, content_ - space);
-    scroll_->offset_ = std::min(scroll_->offset_, scroll_->maximum_);
+    scroll_->setRange(space, content_);
     if (scroll_->maximum_ > 0) {
       arrangeOverflow(layout, area, scroll_->offset_);
       return;

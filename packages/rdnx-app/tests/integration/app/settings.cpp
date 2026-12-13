@@ -2,7 +2,6 @@
 #include "dnx/platform.h"
 #include <cmath>
 #include <format>
-#include <imgui_internal.h>
 namespace {
 void scrollSettings(dnx::App &app, float steps) {
   SDL_Event event{};
@@ -15,50 +14,15 @@ void scrollSettings(dnx::App &app, float steps) {
   app.runFor(0);
 }
 
-ImGuiWindow &scrollWindow(std::string_view name) {
-  for (auto *window : ImGui::GetCurrentContext()->Windows) {
-    if (window->Active &&
-        std::string_view(window->Name).find(name) != std::string_view::npos &&
-        window->ScrollMax.y > 0) {
-      return *window;
-    }
-  }
-  throw std::runtime_error(std::format("Scrollable window '{}' missing", name));
-}
-
 void exerciseTouchUi(dnx::App &app) {
   app.runFor(.1);
   app.runFor(0);
-  auto &songs = scrollWindow("/##songs");
-  ImGui::SetScrollY(&songs, 0);
-  app.runFor(0);
-  const auto song = app.state().settings.librarySelection.songKey;
-  auto now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 300, 780, now - 61 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_MOTION, 300, 702, now - 41 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_MOTION, 300, 618, now - 21 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_UP, 300, 618, now);
-  app.runFor(0);
-  const auto onRelease = songs.Scroll.y;
-  app.runFor(.06);
-  expect(songs.Scroll.y > onRelease,
-         "the song list keeps scrolling after a finger fling");
-  now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 300, 618, now);
-  finger(app, SDL_EVENT_FINGER_UP, 300, 618, now);
-  app.runFor(0);
-  const auto stopped = songs.Scroll.y;
-  app.runFor(.06);
-  expect(songs.Scroll.y == stopped &&
-             app.state().settings.librarySelection.songKey == song,
-         "a swipe or a tap to stop inertia never selects a song");
-
   click(app, 1800, 89);
   expect(app.stage() == dnx::Stage::Settings,
          "library opens the native page through a transition");
   app.runFor(0);
   const auto percent = app.state().settings.gameplayBackgroundTransparency;
-  now = SDL_GetTicksNS();
+  auto now = SDL_GetTicksNS();
   finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
   finger(app, SDL_EVENT_FINGER_MOTION, 900, 665, now + 20 * SDL_NS_PER_MS);
   finger(app, SDL_EVENT_FINGER_CANCELED, 900, 665, now + 21 * SDL_NS_PER_MS);
@@ -150,8 +114,11 @@ int testMain() {
   expect(app.stage() == Stage::SongSelect,
          "native close button returns to library");
   app.runFor(.1);
-  click(app, 1140, 631.5f);
-  click(app, 1420.5f, 631.5f, true);
+  click(app, 1140, 660);
+  expect(app.state().settings.gameOptions.mirror, "mouse toggles mirror");
+  finger(app, SDL_EVENT_FINGER_DOWN, 1420, 660, SDL_GetTicksNS());
+  finger(app, SDL_EVENT_FINGER_UP, 1420, 660, SDL_GetTicksNS());
+  app.runFor(.1);
   const auto saved = ViewerSettings::load(settingsFile);
   expect(saved.gameOptions.mirror &&
              saved.gameOptions.narrow == NarrowMode::Percent75,

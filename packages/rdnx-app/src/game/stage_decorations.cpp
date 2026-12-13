@@ -32,6 +32,7 @@ void picture(ImDrawList &draw, const Texture &texture, ImVec2 anchor,
 
 void DecorationStage::enter() {
   expanded_.fill(false);
+  expansion_ = {};
   resetScroll_ = true;
   motion_ = DecorationMotion(previewCenter, previewTop, previewBottom);
   frameTime_ = 0;
@@ -65,6 +66,19 @@ void DecorationStage::draw(App &app, float characterRate) {
   drawPreview(app, characterRate);
   drawHealth(app);
   ImGui::End();
+
+  const float target = ui::target(108);
+  const float overhang = (target / ui::unit(1) - ui::type::title) / 2;
+  const auto edge =
+      ui::position(ui::page::right + overhang, ui::page::top - overhang);
+  ImGui::SetNextWindowPos({edge.x - target, edge.y});
+  ImGui::SetNextWindowSize({target, target});
+  ImGui::Begin("##navigation", nullptr,
+               ui::pageFlags | ImGuiWindowFlags_NoScrollbar);
+  ImGui::SetCursorPos({0, 0});
+  if (ui::iconButton("##close", ui::Icon::Close, {target, target}))
+    app.closeDecorations();
+  ImGui::End();
 }
 
 void DecorationStage::drawPreview(App &app, float characterRate) {
@@ -75,7 +89,8 @@ void DecorationStage::drawPreview(App &app, float characterRate) {
   draw.AddRectFilled(origin, bottom, ui::surface::previewPanel);
   draw.PushClipRect(origin, bottom, true);
   const auto center = motion_.origin();
-  preview_.select(state.library.decorations, state.settings.decorations);
+  preview_.select(state.library.decorations, state.settings.decorations,
+                  frameTime_);
   preview_.draw(draw, state.render, ui::position(center.x, center.y),
                 ui::unit(DecorationMotion::displayScale), frameTime_,
                 characterRate, motion_.moving(), motion_.takeCollision());
@@ -139,7 +154,7 @@ void DecorationStage::drawCatalog(App &app) {
   struct Section {
     float offset;
     int visible;
-    int rows;
+    float height;
     bool canExpand;
   };
   std::array<Section, decorationSlots.size()> sections{};
@@ -148,13 +163,16 @@ void DecorationStage::drawCatalog(App &app) {
     const auto index = slotIndex(slot);
     const int count =
         static_cast<int>(state.library.decorations[index].size()) + 1;
-    const int visible = expanded_[index] ? count : std::min(columns, count);
-    const int rows = (visible + columns - 1) / columns;
+    const float amount = expansion_[index].advance(expanded_[index], frameTime_,
+                                                   ui::Fade::selection);
+    const int visible = amount > 0 ? count : std::min(columns, count);
+    const int rows = (count + columns - 1) / columns;
+    const float height = rowHeight * (1 + (rows - 1) * amount);
     if (slot != decorationSlots.front()) {
       contentHeight += ui::unit(24);
     }
-    sections[index] = {contentHeight, visible, rows, count > columns};
-    contentHeight += headerHeight + rows * rowHeight;
+    sections[index] = {contentHeight, visible, height, count > columns};
+    contentHeight += headerHeight + height;
   }
 
   ImGui::SetCursorPosX(ui::unit(previewBottom.x - previewTop.x + 36));
@@ -201,20 +219,22 @@ void DecorationStage::drawCatalog(App &app) {
       ImGui::PopID();
     }
     const float tilesTop = pinnedY + headerHeight;
-    ImGui::PushClipRect({origin.x, tilesTop}, viewportEnd, true);
     for (std::size_t index = active; index < sections.size(); ++index) {
       const auto &section = sections[index];
       const float y = origin.y + section.offset + gridOffset;
       if (y >= viewportEnd.y) {
         break;
       }
-      if (y + section.rows * rowHeight > tilesTop) {
+      const float bottom = y + section.height - spacing.y;
+      if (bottom > tilesTop) {
+        ImGui::PushClipRect({origin.x, tilesTop}, {viewportEnd.x, bottom},
+                            true);
         ImGui::SetCursorScreenPos({origin.x, y});
         drawSectionTiles(app, decorationSlots[index], section.visible,
                          tileSize);
+        ImGui::PopClipRect();
       }
     }
-    ImGui::PopClipRect();
   }
   ImGui::EndChild();
   ImGui::PopStyleVar();
