@@ -14,6 +14,7 @@ int testMain() {
     app.setPlayback(true);
     app.runFor(.1);
   };
+
   start();
   finger(app, SDL_EVENT_FINGER_DOWN, 960, 72, SDL_GetTicksNS());
   app.runFor(0);
@@ -26,9 +27,11 @@ int testMain() {
   app.runFor(0);
   expect(app.state().session.playing() && app.input().events().empty(),
          "focus loss cancels the HUD gesture");
+
   click(app, 960, 72);
   expect(!app.state().session.playing() && !app.state().audio.isPlaying(),
          "pause control stops gameplay and audio");
+
   finger(app, SDL_EVENT_FINGER_DOWN, 350, 800, SDL_GetTicksNS());
   app.runFor(0);
   expect(app.input().active().empty() && app.input().events().empty(),
@@ -40,6 +43,7 @@ int testMain() {
          "resume does not inject a gameplay pointer");
   expect(app.state().session.playing() && app.state().audio.isPlaying(),
          "resume control restores gameplay and audio");
+
   // Finish the paused run using a deterministic end-of-audio snapshot.
   auto &session = test::fixtureState(app).session;
   const double end = app.state().audio.duration();
@@ -59,6 +63,7 @@ int testMain() {
                                       frame.active.empty();
                              }),
          "control touches never enter recorded events or active pointers");
+
   start();
   click(app, 960, 72);
   click(app, 822, 72);
@@ -66,6 +71,7 @@ int testMain() {
          "pause exit restores song selection and preview");
   expect(app.input().active().empty() && app.input().events().empty(),
          "pause exit leaves no active gameplay touch in the menu");
+
   start();
   click(app, 960, 72);
   click(app, 1098, 72, true);

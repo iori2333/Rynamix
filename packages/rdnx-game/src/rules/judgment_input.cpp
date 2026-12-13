@@ -144,7 +144,9 @@ struct JudgmentRun::InputFrame {
           if (note.type != NoteType::Tap) {
             return;
           }
+
           const auto &judgment = track[index];
+
           if (std::abs(delta) <= run.windows_.good) {
             if (!judgment.result && !playable) {
               playable = &note;
@@ -174,12 +176,15 @@ struct JudgmentRun::InputFrame {
           if (note.type != NoteType::Hold) {
             return;
           }
+
           const bool inHitWindow = std::abs(delta) <= run.windows_.good;
           const auto &judgment = track[index];
+
           if (judgment.result &&
               (!inHitWindow || !describesRange(note, judgment))) {
             return;
           }
+
           // A playable Hold under the press outranks a grazed Hold.
           const auto contact = !inHitWindow ? HoldContact::Miss
                                : touchCenterInside(note, rectX)
@@ -187,6 +192,7 @@ struct JudgmentRun::InputFrame {
                                    : HoldContact::Fringe;
           const auto rank =
               std::pair{contact, touchDistance(note, rectX, delta)};
+
           if (!hold || rank < best) {
             hold = &note;
             best = rank;
@@ -216,12 +222,14 @@ struct JudgmentRun::InputFrame {
 
     if (side == NoteSide::Center) {
       const auto track = run.track(side);
+
       // Tap needs a fresh press, while Chain can also use a sliding contact.
       if (tap && selected == tap && touchCenterInside(*tap, rectX) &&
           std::abs(tap->time - sampleBars) <= run.windows_.perfect &&
           !track[tap - notesFor(input.chart, side).data()].result) {
         return tap;
       }
+
       const Note *recentChain = nullptr;
       visitTouchNotes(
           side, rectX,

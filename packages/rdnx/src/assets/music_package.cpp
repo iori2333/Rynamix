@@ -147,10 +147,12 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
         const auto rankId = value.get<std::string>();
         const auto root = manifest.parent() / "ranks" / rankId;
         const auto rank = readJson(root / "rank.json");
+
         if (rank.at("schemaVersion") != 1 || rank.at("id") != rankId) {
           throw std::invalid_argument(
               "Unsupported rank version or mismatched ID");
         }
+
         const auto media = [&](std::string_view key) {
           const auto path = rank.at(key).get<std::string>();
           constexpr std::string_view shared = "package:";
@@ -169,13 +171,16 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
             media("preview"),
             {},
             {}};
+
         for (const auto &stage : rank.at("stages")) {
           entry.stages.push_back(
               {stage.at("packageId"), stage.at("songId"), stage.at("chartId")});
         }
+
         if (entry.stages.empty()) {
           throw std::invalid_argument("Rank has no stages");
         }
+
         for (const auto &reward :
              rank.value("rewards", nlohmann::json::array())) {
           std::optional<Grade> grade;
@@ -194,6 +199,7 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
           readDecorationCatalog(decorations, root, reward);
           entry.rewards.push_back({grade, std::move(decorations)});
         }
+
         library.ranks.push_back(std::move(entry));
       } catch (const std::exception &error) {
         dnx::println(stderr, "load rank in {}: {}", id, error.what());

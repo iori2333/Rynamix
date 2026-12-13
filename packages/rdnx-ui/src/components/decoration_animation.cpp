@@ -89,14 +89,17 @@ struct Player : Layer {
     return std::ranges::all_of(conditions, [&](const Condition &condition) {
       using Comparison = Condition::Comparison;
       const auto &name = condition.parameter;
+
       if (condition.op == Comparison::Flag) {
         const bool value = name == "Moving"      ? moving
                            : name == "Collision" ? collision
                                                  : name == trigger;
         return value == (condition.expected != 0);
       }
+
       const auto found = parameters.find(name);
       const double value = found == parameters.end() ? 0 : found->second;
+
       switch (condition.op) {
       case Comparison::Equal:
         return value == condition.expected;
@@ -229,15 +232,18 @@ void Animation::update(double seconds, bool moving, bool edge) {
     if (layer.weight == 0) {
       continue;
     }
+
     collisionConsumed |= layer.update(seconds, moving, edge, data.collision,
                                       motionEvent, data.rng);
     double offset = 0;
+
     if (layer.fadingImage && layer.fadeRemaining > 0) {
       offset = layer.fadeRemaining / layer.fadeDuration;
       data.sprites.push_back({*layer.fadingImage,
                               layer.weight * static_cast<float>(offset),
                               layer.additive});
     }
+
     if (const auto image = layer.image(); image) {
       data.sprites.push_back({*image,
                               layer.weight * static_cast<float>(1 - offset),

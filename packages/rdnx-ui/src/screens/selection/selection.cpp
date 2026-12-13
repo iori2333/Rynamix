@@ -274,7 +274,9 @@ struct SelectionPage::Impl {
     replayMenu.onChoose = [this](std::size_t index) {
       events.push({SelectionAction::Replay, index});
     };
+
     stages.setHeightLimit(342);
+
     auto &body = preview.content();
     body.setGap(36);
     body.add(information);
@@ -288,6 +290,7 @@ struct SelectionPage::Impl {
     error.setActive(true);
     optionBlock.add(error);
     body.add(optionBlock);
+
     search.onChange = [this] { events.push({SelectionAction::Search}); };
     difficulties.onClick = [this](std::size_t i) {
       events.push({SelectionAction::Difficulty, i});

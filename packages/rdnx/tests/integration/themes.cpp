@@ -48,8 +48,10 @@ void checkThemeMedia(dnx::App &app) {
                    {0, 0, 128, 128}, {1, 1, 1, 1});
     return samplePixel(Frame(state.render), 64, 64);
   };
+
   state.settings.gameplayTheme = "archive";
   app.runFor(0);
+
   expect(rankPixel() == 0xff0000,
          "rank uses the SVG declared in the ZIP theme");
   expect(
@@ -61,8 +63,10 @@ void checkThemeMedia(dnx::App &app) {
   state.audio.play(true);
   state.audio.playFailureSound();
   expect(state.audio.isFailureSoundPlaying(), "theme failure sample starts");
+
   state.settings.gameplayTheme = "invalid";
   app.runFor(0);
+
   expect(!state.audio.isFailureSoundPlaying() && state.audio.isPlaying() &&
              state.audio.isLooping(),
          "theme switch releases old effects and keeps current music");
@@ -78,6 +82,7 @@ void checkThemeMedia(dnx::App &app) {
   state.audio.playFailureSound();
   expect(state.audio.isFailureSoundPlaying(),
          "missing theme effect uses the default clip");
+
   state.audio.stop();
   state.settings.gameplayTheme = "folder";
   app.runFor(0);
@@ -248,6 +253,7 @@ void checkHudColors(dnx::AppState &state) {
              invalid.score.r == 171 && invalid.score.a == 0 &&
              invalid.combo.a == 255,
          "bad and missing HUD colors fall back independently");
+
   const auto savedBleed = state.settings.gameOptions.bleed;
   const auto savedTutorial = state.tutorial;
   state.settings.gameOptions.bleed = true;
@@ -256,6 +262,7 @@ void checkHudColors(dnx::AppState &state) {
   const auto &theme = state.themes.selected("archive");
   assets.load(state.render, theme);
   hud.load(state.render, theme, assets);
+
   const auto draw = [&](bool paused) {
     hud.enter(state);
     auto view = hudView(state);
@@ -265,6 +272,7 @@ void checkHudColors(dnx::AppState &state) {
     hud.draw(state.render, view, .11f);
     return Frame(state.render);
   };
+
   const auto has = [](const Frame &image, int left, int top, int right,
                       int bottom, int color) {
     for (int y = top; y < bottom; ++y) {
@@ -276,6 +284,7 @@ void checkHudColors(dnx::AppState &state) {
     }
     return false;
   };
+
   const auto themed = draw(false);
   expect(has(themed, 110, 15, 390, 140, 0x111213) &&
              has(themed, 1490, 15, 1810, 140, 0x212223),
@@ -286,10 +295,12 @@ void checkHudColors(dnx::AppState &state) {
   expect(samplePixel(themed, 500, 55) != 0 &&
              samplePixel(themed, 500, 155) == 0,
          "the HUD gradient ends above the field");
+
   const auto paused = draw(true);
   const auto shade = samplePixel(paused, 500, 500);
   expect((shade >> 16) >= 30 && (shade >> 16) <= 33,
          "half pause fade multiplies the theme overlay alpha");
+
   state.tutorial.emplace(
       nlohmann::json::parse(R"([{"bar":0,"text":{"en":"Demo"}}])"),
       Language::English);
@@ -297,6 +308,7 @@ void checkHudColors(dnx::AppState &state) {
              has(draw(false), 36, 1000, 400, 1080, 0x414243),
          "tutorial hint replaces difficulty with the theme subtitle color and "
          "suppresses health");
+
   state.settings.gameOptions.bleed = savedBleed;
   state.tutorial = savedTutorial;
 }
@@ -315,6 +327,7 @@ void checkGradeStyles(dnx::AppState &state) {
         0);
     return Frame(renderer);
   };
+
   const auto a = draw(Grade::A, 120);
   const int warm = samplePixel(a, 980, 480) & 255;
   const auto &badgeA = grades.badge(loader, Grade::A);
@@ -322,6 +335,7 @@ void checkGradeStyles(dnx::AppState &state) {
              (samplePixel(a, 994, 480) & 255) == warm &&
              !samplePixel(a, 1004, 480),
          "badge glow has independent placement, scale and tint");
+
   const auto b = draw(Grade::B, 60);
   const int cold = samplePixel(b, 970, 510) & 255;
   expect(&grades.badge(loader, Grade::A) == &badgeA && badgeA.image.valid(),
@@ -330,6 +344,7 @@ void checkGradeStyles(dnx::AppState &state) {
              grades.badge(loader, Grade::B).textColor().r == 1 &&
              !samplePixel(b, 980, 480),
          "grade overrides prewarm and text color, inherits scaled offset");
+
   expect((samplePixel(draw(Grade::C, 120), 980, 480) & 255) == cold,
          "grade alpha blend replaces overlapping particles");
 }
@@ -498,21 +513,25 @@ int testMain() {
         "inconsistent strip heights and invalid animations use built-in data");
     expect(frame("visual") == original,
            "animation overrides cannot replace the system beat pulse");
+
     for (const auto key : {"animations.background", "animations.layout",
                            "animations.sideCue", "background.video"}) {
       expect(!builtin.defaults->contains(key) &&
                  !state.theme().overrides.contains(key),
              "global HUD settings are excluded from theme resources");
     }
+
     expect(state.theme().file("animations.flash.normal").path() ==
                "themes/visual/motion/light.json",
            "hit flash animation remains themeable");
+
     for (const auto key : {"grade.O", "grade.texture.light", "effects.perfect",
                            "ending.texture.splash", "ending.vertices"}) {
       expect(!builtin.defaults->contains(key) &&
                  !state.theme().overrides.contains(key),
              "standalone animation textures and buffers are not theme slots");
     }
+
     const auto inherited =
         readAnimationJson(state.theme().file("animations.ending.fc"));
     expect(inherited.at("textures").at("splash") == "base/splash.png",
@@ -526,6 +545,7 @@ int testMain() {
                title.at("tracks").at("scaleY") == 1,
            "inherit nested objects across folders, replace arrays and delete "
            "with null");
+
     for (const auto path :
          {"themes/invalid/cycle.json", "themes/invalid/missing.json",
           "themes/visual/motion/outside.json"}) {
@@ -537,6 +557,7 @@ int testMain() {
       }
       expect(rejected, "reject cycles, missing bases and directory traversal");
     }
+
     game::HitEffects effects;
     PlayfieldAssets assets;
     {
@@ -615,11 +636,13 @@ int testMain() {
     GradeAssets grades;
     ThemeLoader activeGrades(state.render, state.theme());
     ThemeLoader builtinGrades(state.render, builtin);
+
     for (auto grade : {Grade::O, Grade::Y, Grade::X, Grade::S, Grade::A,
                        Grade::B, Grade::C, Grade::D, Grade::E, Grade::F}) {
       grades.badge(activeGrades, grade);
       grades.badge(builtinGrades, grade);
     }
+
     const auto custom = frame("folder");
     expect(custom != original, "directory overrides Tap textures");
     expect(frame("archive") == custom,

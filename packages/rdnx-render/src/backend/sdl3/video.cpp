@@ -136,6 +136,7 @@ struct VideoFrame::Impl {
           transferCapacity_ = size;
         }
       }
+
       if (transferCapacity_ >= size) {
         // SDL selects an idle backing buffer if a prior upload is in flight.
         if (auto *mapped =
@@ -238,6 +239,7 @@ VideoFrame Device::createVideoFrame() {
     const auto props = SDL_GetRendererProperties(renderer);
     upload.vulkan = static_cast<const RdnxVulkanVideoUpload *>(
         SDL_GetPointerProperty(props, RDNX_PROP_VULKAN_VIDEO_UPLOAD, nullptr));
+
     if (upload.vulkan) {
       const auto *formats =
           static_cast<const SDL_PixelFormat *>(SDL_GetPointerProperty(

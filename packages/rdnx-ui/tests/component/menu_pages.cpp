@@ -30,8 +30,10 @@ void imageCache(Device &device) {
     }
     return dnx::render::Image::blank({64, 32});
   });
+
   expect(!cache.request("cover") && !cache.request("cover"),
          "duplicate requests wait for the same upload");
+
   auto load = [&](const std::string &id, int size = 0) {
     std::optional<Texture> result;
     test::waitUntil(
@@ -43,18 +45,22 @@ void imageCache(Device &device) {
         std::chrono::seconds(2), "image upload completes");
     return *result;
   };
+
   const auto full = load("cover");
   expect(full.w == 64 && reads == 1, "one decode for a shared cover");
+
   host.reset();
   expect(cache.request("cover")->valid(),
          "screen changes retain shared textures");
   expect(cache.preview("cover", 16).w == 64 && reads == 1,
          "a visible cover reuses its loaded background");
+
   const auto small = load("cover", 16);
   expect(small.w == 16 && small.h == 8 && reads == 2,
          "thumbnails preserve aspect ratio and do not replace the original");
   expect(!load("missing").valid() && !load("missing").valid() && reads == 3,
          "broken images do not retry every frame");
+
   cache.clear();
   expect(load("cover").valid() && reads == 4,
          "clearing invalidates cache entries");
@@ -76,36 +82,43 @@ void catalog(Device &device, Style style) {
   group.items.resize(500, {"A very long character name", {}});
   group.selected = 100;
   page.setContent(std::move(labels));
+
   const auto frame = [&] {
     context.layout(device.canvas());
     host.draw(device);
     return page.visibleItems();
   };
+
   auto visible = frame();
   expect(visible.size() == 5 && visible.back().item == 100,
          "collapsed group includes the selection in the final cell");
   const auto preview = page.previewBounds();
   expect(preview.w > 800 && preview.h > 600 && preview.x + preview.w < 960,
          "preview stays inside the left column");
+
   const Point header{1100, preview.y + 25};
   click(context, header);
   host.advance(.2);
   visible = frame();
   expect(visible.size() > 6 && visible.size() < 48,
          "expansion only binds visible rows");
+
   expect(context.scroll({1100, 460}, 3500), "catalog scrolls");
   visible = frame();
   expect(!visible.empty() && visible.front().item > 100,
          "offscreen rows recycled");
+
   click(context, header);
   host.advance(.2);
   visible = frame();
   expect(visible.size() == 5 && visible.back().item == 100,
          "pinned header collapses back to the first row");
+
   click(context, {1170, preview.y + 130});
   const auto events = page.takeEvents();
   expect(events.size() == 1 && events.front().choice == DecorationItem{0, 1},
          "a recycled cell reports its current entry");
+
   frame();
   host.begin(Transition::menu);
   click(context, {1800, 89});
@@ -145,6 +158,7 @@ void results(Device &device, Style style) {
       expect(device.readPixel(1395, y).g < .02f,
              "long result title stays clear of the difficulty column");
     }
+
     const auto sampleScore = [&] {
       float bright = 0;
       for (int x = 980; x < 1750; x += 4) {

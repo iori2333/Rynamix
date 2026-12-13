@@ -28,6 +28,7 @@ void IconCache::warm(render::Viewport viewport, float side) {
       source.sizes.emplace(pendingSize_, device_.upload(image));
     }
   }
+
   while (next_ < sources_.size()) {
     const auto id = static_cast<IconId>(next_);
     const auto &source = sources_[next_++];

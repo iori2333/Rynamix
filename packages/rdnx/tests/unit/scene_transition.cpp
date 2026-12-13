@@ -12,6 +12,7 @@ int testMain() {
   auto source = [&](BackgroundDisplay mode) {
     return SceneBackground::forChart(library, song, media, mode);
   };
+
   const auto image = source(BackgroundDisplay::Image);
   expect(
       !image.cover.empty() && image.bga.path.empty() &&
@@ -24,11 +25,13 @@ int testMain() {
              !off.sameVisibleSource(image, false, false) &&
              off.sameVisibleSource({}, false, false),
          "disabled background is black");
+
   expect(movie.cover == image.cover && !movie.bga.path.empty() &&
              source(BackgroundDisplay::Image).bga.path.empty() &&
              !movie.sameVisibleSource(image, true, false) &&
              !image.sameVisibleSource(movie, false, true),
          "entering or leaving video fades even with the same cover");
+
   expect(movie.sameVisibleSource(image, false, false),
          "decoder failure keeps a matching cover");
   media.cover = "other.png";
@@ -36,9 +39,11 @@ int testMain() {
   expect(other.sameVisibleSource(movie, true, true) &&
              !other.sameVisibleSource(movie, false, false),
          "only the visible media determines identity");
+
   media.bga->loop = render::VideoLoop{1, 3};
   expect(!source(BackgroundDisplay::Bga).sameVisibleSource(movie, true, true),
          "different loop points change the BGA timeline");
+
   media.cover.clear();
   expect(source(BackgroundDisplay::Bga).sameVisibleSource(off, false, false),
          "no usable media falls back to black");

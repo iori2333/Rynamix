@@ -50,13 +50,17 @@ Transition transition(const Json &value) {
 
   if (value.is_object()) {
     result.targets = choices(value.value("to", Json{}));
+
     if (const auto at = value.find("at"); at != value.end()) {
       result.at = at->get<double>();
     }
+
     const auto conditions = value.value("when", Json::array());
+
     if (!conditions.is_array()) {
       throw std::invalid_argument("Expected a list of decoration conditions");
     }
+
     for (const auto &condition : conditions) {
       const bool valid =
           condition.is_array() && !condition.empty() &&
@@ -64,11 +68,14 @@ Transition transition(const Json &value) {
           ((condition.size() == 2 && condition[1].is_boolean()) ||
            (condition.size() == 3 && condition[1].is_string() &&
             condition[2].is_number()));
+
       if (!valid) {
         throw std::invalid_argument("Invalid decoration transition condition");
       }
+
       using Comparison = Condition::Comparison;
       const auto name = condition[0].get<std::string>();
+
       if (condition.size() == 2) {
         const bool flag = condition[1].get<bool>();
         result.usesCollision |= name == "Collision" && flag;
@@ -76,6 +83,7 @@ Transition transition(const Json &value) {
       } else {
         const auto &op = condition[1];
         Comparison comparison;
+
         if (op == "==") {
           comparison = Comparison::Equal;
         } else if (op == ">") {
@@ -87,11 +95,14 @@ Transition transition(const Json &value) {
         } else {
           throw std::invalid_argument("Unknown decoration comparison");
         }
+
         result.conditions.push_back(
             {name, comparison, condition[2].get<double>()});
       }
     }
+
     result.self = value.value("self", true);
+
     if (const auto b = value.find("blend"); b != value.end()) {
       result.blend = std::max(0.0, b->at(0).get<double>());
       result.blendInCycles = b->at(1) == "cycles";

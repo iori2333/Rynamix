@@ -54,6 +54,7 @@ int testMain() {
          "note matching uses strict touch-rectangle overlap");
   {
     const auto base = JudgeWindows::forLevel(LevelName::Hard);
+
     for (const auto &[barPerMin, bounded] :
          std::array{std::pair{24.f, 30.f}, std::pair{38.75f, 38.75f},
                     std::pair{75.f, 40.f}}) {

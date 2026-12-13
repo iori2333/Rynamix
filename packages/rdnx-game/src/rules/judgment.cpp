@@ -23,11 +23,14 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
   for (const auto side : noteSides) {
     const auto notes = notesFor(chart, side);
     tracks_[static_cast<std::size_t>(side)].resize(notes.size());
+
     if ((side == NoteSide::Left && chart.leftRegion == RegionType::None) ||
         (side == NoteSide::Right && chart.rightRegion == RegionType::None)) {
       continue;
     }
+
     const bool automatic = autoplay_.automatic(side);
+
     for (std::size_t index = 0; index < notes.size(); ++index) {
       const auto &note = notes[index];
       if (note.type != NoteType::Tap && note.type != NoteType::Chain &&

@@ -25,12 +25,14 @@ void lifetime() {
     context.layout(view, {});
     expect(context.press({10, 20}), "child captures while mounted");
     bool rejected = false;
+
     try {
       Column other;
       other.add(outside);
     } catch (const std::logic_error &) {
       rejected = true;
     }
+
     expect(rejected, "reject a second parent");
     context.unmount();
     expect(!context.captured() && !outside.id() && !context.release({10, 20}) &&
@@ -202,6 +204,7 @@ void squareCards() {
 void clipAndPaint() {
   auto device = Device::offscreen(view.logical, view.logical);
   expect(device != nullptr, "offscreen device");
+
   auto &canvas = device->canvas();
   Column root;
   Button footer;
@@ -219,6 +222,7 @@ void clipAndPaint() {
   style.button = {1, 1, 1, 1};
   style.pressed = {0, 0, 1, 1};
   context.setStyle(style);
+
   context.layout(canvas);
   canvas.clear({0, 0, 0, 1});
   context.draw(canvas);
@@ -231,6 +235,7 @@ void clipAndPaint() {
          "a retained target is current after paint");
   expect(context.scroll({80, 50}, -1) == false && !context.needsRedraw(),
          "clamped scrolling keeps retained pixels valid");
+
   context.scroll({80, 50}, 500);
   context.layout(canvas);
   expect(context.needsRedraw() && !context.needsLayout(),
@@ -242,6 +247,7 @@ void clipAndPaint() {
              device->readPixel(20, 129).r == 0,
          "scrolled contents and button style follow state");
   expect(!context.needsRedraw(), "drawing consumes pending changes");
+
   context.cancel();
   expect(context.needsRedraw() && !context.needsLayout(),
          "cancel changes only the button appearance");
@@ -258,6 +264,7 @@ void clipAndPaint() {
   expect(!footer.pressed() && !footer.hovered() &&
              device->readPixel(40, 199).r == 1,
          "release removes the pointer highlight");
+
   c.tint({1, 0, 0, 1});
   expect(context.needsRedraw() && !context.needsLayout(),
          "custom paint invalidation preserves layout");
@@ -266,6 +273,7 @@ void clipAndPaint() {
   context.draw(canvas);
   expect(device->readPixel(30, 103).r == 1,
          "explicit draw restores the UI on a cleared target");
+
   context.unmount();
   expect(context.needsRedraw(), "unmount invalidates retained content");
   canvas.fillRect({0, 0, 320, 200}, {1, 0, 0, 1});

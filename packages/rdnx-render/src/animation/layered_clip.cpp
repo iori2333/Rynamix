@@ -27,16 +27,21 @@ void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
   for (const auto &node : clip.layers) {
     auto color = node.color;
     color.a = opacity * std::clamp(node.opacity.sample(time), 0.f, 1.f);
+
     if (!(color.a > 0)) {
       continue;
     }
+
     const auto &texture = node.texture;
+
     if (!texture.valid()) {
       continue;
     }
+
     const Point origin{node.x.sample(time), node.y.sample(time)};
     const Point scale{node.scaleX.sample(time), node.scaleY.sample(time)};
     const float rotation = node.rotation.sample(time);
+
     if (!node.geometry) {
       r.sprite(texture,
                {origin,
@@ -47,15 +52,20 @@ void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
                node.blend);
       continue;
     }
+
     const auto &mesh = clip.meshes.at(*node.geometry);
+
     if (!mesh.frames || mesh.uv.empty() ||
         mesh.frames > mesh.vertices.size() / mesh.uv.size()) {
       continue;
     }
+
     const float sample = timeline.track("frame").sample(time);
+
     if (!std::isfinite(sample)) {
       continue;
     }
+
     const float frame =
         std::clamp(sample, 0.f, static_cast<float>(mesh.frames - 1));
     const auto first = static_cast<std::size_t>(frame);
@@ -64,6 +74,7 @@ void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
     const float angle = rotation * std::numbers::pi_v<float> / 180.f;
     const float cs = std::cos(angle), sn = std::sin(angle);
     scratch_.resize(mesh.uv.size());
+
     for (std::size_t i = 0; i < scratch_.size(); ++i) {
       const auto a = mesh.vertices[first * scratch_.size() + i];
       const auto b = mesh.vertices[second * scratch_.size() + i];
@@ -73,6 +84,7 @@ void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
                      color,
                      {mesh.uv[i].x, mesh.uv[i].y}};
     }
+
     r.mesh(texture, scratch_, mesh.indices, node.blend);
   }
 }

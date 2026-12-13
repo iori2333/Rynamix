@@ -44,6 +44,7 @@ int testMain() {
                      -> std::unique_ptr<platform::VideoDecoder> {
     return std::make_unique<Decoder>();
   });
+
   expect(!video.awaitingFirstFrame(), "no BGA never blocks");
   // Only the application's resource copy is exercised. The decoder synthesizes
   // both frames.
@@ -58,15 +59,18 @@ int testMain() {
     device->canvas().image(texture.view(), {0, 0, 8, 8}, {0, 0, 8, 8});
     return device->readPixel(4, 4).r;
   };
+
   test::waitUntil([&] { return sample(0) > .9f; }, std::chrono::seconds(3),
                   "first NV12 frame");
   expect(!video.awaitingFirstFrame(), "uploaded video is ready");
+
   test::waitUntil(
       [&] {
         const auto r = sample(1);
         return r >= 0 && r < .1f;
       },
       std::chrono::seconds(3), "advance to dark frame");
+
   auto held = video.takeFrame();
   video.freeze();
   video.setSource({test::cue, {}}, device.get());
@@ -77,6 +81,7 @@ int testMain() {
   device->canvas().image(held.view(), {0, 0, 8, 8}, {0, 0, 8, 8});
   expect(device->readPixel(4, 4).r < .1f,
          "retry preserves the last frame of the previous playback");
+
   video.setSource({test::cue, render::VideoLoop{1, 2}}, device.get());
   expect(video.awaitingFirstFrame(), "loop changes reopen the same video");
   test::waitUntil(
@@ -86,6 +91,7 @@ int testMain() {
       },
       std::chrono::seconds(3), "jump into a later cycle");
   auto previous = video.takeFrame();
+
   video.setSource({});
   expect(previous.valid() && !video.awaitingFirstFrame() && sample(0) < 0,
          "transition owns the last uploaded frame");
@@ -94,6 +100,7 @@ int testMain() {
   previous = {};
   expect(!fading.valid(),
          "dropping the transition releases the last video frame");
+
   video.setSource({ResourceId("test/missing.mp4"), {}}, device.get());
   test::waitUntil([&] { return !video.awaitingFirstFrame(); },
                   std::chrono::seconds(3),

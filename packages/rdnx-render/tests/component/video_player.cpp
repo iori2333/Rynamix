@@ -44,6 +44,7 @@ int testMain() {
   auto open = [](const std::atomic_bool &) {
     return std::make_unique<Decoder>();
   };
+
   const auto checkFrame = [&](std::optional<double> time, int expected,
                               std::string_view message) {
     test::waitUntil(
@@ -57,27 +58,33 @@ int testMain() {
         },
         2s, message);
   };
+
   player.open(*device, {open, VideoLoop{.25, 1}});
   expect(player.awaitingFirstFrame(), "opening waits for upload");
   checkFrame(0, 0, "intro starts at zero");
   expect(!player.awaitingFirstFrame(), "upload releases the first-frame wait");
+
   checkFrame(.25, 1, "loop first frame");
   checkFrame(.75, 3, "last frame before end");
   checkFrame(1, 1, "loop excludes the end frame");
   checkFrame(1.25, 2, "second cycle");
   checkFrame(7, 1, "seek across many cycles");
   checkFrame(0, 0, "seek back to intro");
+
   player.open(*device, {open, {}});
   checkFrame(0, 0, "reopen without a loop");
   checkFrame(4, 4, "hold final frame when the video ends");
+
   player.freeze();
   checkFrame(std::nullopt, 4, "frozen pixels survive decoder release");
   expect(!player.awaitingFirstFrame(), "freeze does not wait for an upload");
   checkFrame(0, 0, "resume after freeze reopens the source");
+
   auto previous = player.takeFrame();
   player.close();
   expect(previous.valid() && !player.frame(0).valid(),
          "detached frame survives player shutdown");
+
   player.open(*device, {open, VideoLoop{1, 2}});
   test::waitUntil([&] { return !player.awaitingFirstFrame(); }, 2s,
                   "invalid loop unblocks first-frame wait");

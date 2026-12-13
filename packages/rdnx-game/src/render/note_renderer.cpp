@@ -167,6 +167,7 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
     if (block.start > last || block.end < first) {
       continue;
     }
+
     for (const auto [index, tailIndex] :
          std::span(prepared.entries).subspan(block.first, block.count)) {
       const auto &note = notes[index];

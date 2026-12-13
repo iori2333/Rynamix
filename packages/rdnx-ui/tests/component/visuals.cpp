@@ -22,10 +22,12 @@ void icons() {
          "neighboring sizes reuse their raster");
   expect(cache->get(IconId::Back, 21.5f, viewport).w == 64,
          "a fractional pixel above the bucket changes the raster");
+
   auto high = viewport;
   high.bounds.w = high.bounds.h = 512;
   expect(cache->get(IconId::Back, 24, high).w == 128,
          "high density requests a sharper raster");
+
   Style style;
   style.icons = cache;
   Icon icon{IconId::Back, 20};
@@ -39,11 +41,13 @@ void icons() {
   expect(device->readPixel(96, 96).r > .99f &&
              device->readPixel(78, 96).r < .01f,
          "logical icon size is centered in a larger slot");
+
   icon.setTint({0, 1, 0, 1});
   context.draw(canvas);
   expect(device->readPixel(96, 96).g > .99f &&
              &small == &cache->get(IconId::Back, 20, viewport),
          "tinting reuses the same raster");
+
   auto old = small.view();
   cache->set(IconId::Back, {svg.begin(), svg.end()});
   expect(!old.valid(), "replacing the theme source drops old size buckets");
@@ -52,9 +56,11 @@ void icons() {
   expect(!current.valid(), "device reset discards uploaded textures");
   current = cache->get(IconId::Back, 20, viewport).view();
   expect(current.valid(), "device reset retains SVG bytes for re-upload");
+
   cache.reset();
   expect(style.icons.expired() && !current.valid(),
          "old page styles cannot retain a retired device cache");
+
   auto replacement = Device::offscreen({256, 256}, {128, 128});
   IconCache next(*replacement);
   next.set(IconId::Back, {svg.begin(), svg.end()});

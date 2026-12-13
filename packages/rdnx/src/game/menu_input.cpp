@@ -60,8 +60,10 @@ void App::processMenuInput(const SDL_Event &event,
     using Phase = PointerFrame::Phase;
     const ui::Point point{input->x, input->y};
     const double time = input->timestamp * 1.e-9;
+
     if (input->phase == Phase::Down && !menuPointer_) {
       context.layout(r.canvas());
+
       if (selection_) {
         auto &field = selection_->page.search();
         const auto box = field.bounds();
@@ -70,10 +72,13 @@ void App::processMenuInput(const SDL_Event &event,
           field.blur();
         }
       }
+
       menuPointer_ = input->id;
+
       if (input->id.source == PointerFrame::Source::Touch) {
         context.hover({-1, -1});
       }
+
       context.press(point, time);
     } else if (menuPointer_ == input->id) {
       if (input->phase == Phase::Move) {
@@ -89,6 +94,7 @@ void App::processMenuInput(const SDL_Event &event,
         cancelMenuInput();
       }
     }
+
     syncSearchInput();
     return;
   }
@@ -97,12 +103,15 @@ void App::processMenuInput(const SDL_Event &event,
 
   if (selection_ && selection_->page.search().focused()) {
     auto &field = selection_->page.search();
+
     if (event.type == SDL_EVENT_TEXT_INPUT && event.text.windowID == window) {
       field.insert(event.text.text);
     }
+
     if (event.type == SDL_EVENT_TEXT_EDITING && event.edit.windowID == window) {
       field.compose(event.edit.text ? event.edit.text : "");
     }
+
     if (event.type == SDL_EVENT_KEY_DOWN && event.key.windowID == window) {
       switch (event.key.key) {
       case SDLK_BACKSPACE:

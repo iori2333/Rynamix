@@ -93,10 +93,12 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
   p[0] = root.x + (p[0] + position[0]) * rootScale.x;
   p[1] = root.y + (p[1] + position[1]) * rootScale.y;
   float elapsed = 0;
+
   while (elapsed < age) {
     const float dt = std::min(1.f / 60.f, age - elapsed);
     const float t = (elapsed + dt) / lifetime;
     std::array<float, 3> added{};
+
     if (hasVelocity) {
       for (int axis = 0; axis < 3; ++axis) {
         added[axis] = velocity[axis].sample(t, r);
@@ -105,6 +107,7 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
         added = rotate(added, quaternion);
       }
     }
+
     if (hasLimit) {
       if (separateLimit) {
         for (int axis = 0; axis < 3; ++axis) {
@@ -131,11 +134,14 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
         }
       }
     }
+
     for (int axis = 0; axis < 3; ++axis) {
       p[axis] += (v[axis] + added[axis]) * dt;
     }
+
     elapsed += dt;
   }
+
   Color color{
       colorTracks[0].sample(progress, r), colorTracks[1].sample(progress, r),
       colorTracks[2].sample(progress, r), colorTracks[3].sample(progress, r)};

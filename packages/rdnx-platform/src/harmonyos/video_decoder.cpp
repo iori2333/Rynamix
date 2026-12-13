@@ -147,20 +147,24 @@ public:
       bool isOutput;
       {
         std::unique_lock lock(mutex_);
+
         if (!ready_.wait_for(lock, std::chrono::seconds(1), [&] {
               return failed_ || !output_.empty() ||
                      (!inputEnded_ && !input_.empty());
             })) {
           throw std::runtime_error("HarmonyOS BGA decode timed out");
         }
+
         if (failed_) {
           throw std::runtime_error("HarmonyOS BGA hardware decode failed");
         }
+
         isOutput = !output_.empty();
         auto &queue = isOutput ? output_ : input_;
         buffer = queue.front();
         queue.pop_front();
       }
+
       if (!isOutput) {
         check(OH_AVDemuxer_ReadSampleBuffer(demuxer_.get(), videoTrack_,
                                             buffer.data),
@@ -186,6 +190,7 @@ public:
         }
       }
     }
+
     return VideoRead::End;
   }
 

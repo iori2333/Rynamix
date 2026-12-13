@@ -42,6 +42,7 @@ void JudgmentRun::sustainHolds(const JudgmentInput &input, double bars) {
                    touchRectOverlapsNote(head, sideTouchRectX(pointer.y),
                                          touchWidth);
           });
+
       if (overlap) {
         hold->unheldFrames = 0;
         ++hold;
@@ -52,12 +53,14 @@ void JudgmentRun::sustainHolds(const JudgmentInput &input, double bars) {
       // outside Good. The exact Good boundary stays pending for this frame.
       const double remaining = tail.time - bars;
       const double graceFrames = input.dt > 0 ? 1.0 / input.dt / 5.0 : 0.0;
+
       if (hold->unheldFrames < 2 || remaining == windows_.good ||
           (remaining > windows_.good && hold->unheldFrames <= graceFrames)) {
         ++hold->unheldFrames;
         ++hold;
         continue;
       }
+
       grade = windows_.grade(remaining);
     }
     apply({side, hold->tailIndex, grade, bars, NoteType::Sub});

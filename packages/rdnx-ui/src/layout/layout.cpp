@@ -191,10 +191,12 @@ void Linear::arrangeOverflow(const Layout &layout, Rect area, float offset) {
   const float origin = (row ? area.x : area.y) - offset;
   const float top = (row ? clip.x : clip.y) - origin,
               bottom = top + (row ? clip.w : clip.h);
+
   const auto first = std::partition_point(
       items_.begin(), items_.end(),
       [top](const Item &item) { return item.start + item.length <= top; });
   auto end = first;
+
   while (end != items_.end() && end->start < bottom && clip.h > 0 &&
          clip.w > 0) {
     const float breadth = row ? area.h : area.w;
@@ -209,6 +211,7 @@ void Linear::arrangeOverflow(const Layout &layout, Rect area, float offset) {
                     : Rect{area.x + shift, pos, size, end->length});
     ++end;
   }
+
   setVisibleRange(first - items_.begin(), end - items_.begin());
 }
 
@@ -277,13 +280,16 @@ SizeHint Page::onMeasure(const Layout &layout, Extent available) {
   const auto &style = layout.style;
   const auto box = inset({0, 0, available.width, available.height}, style);
   const Extent inner{box.w, box.h};
+
   auto nav = navigation_.measure(layout, inner).preferred;
   navigationWidth_ = nav.width;
   navigationHeight_ = nav.height;
+
   const auto title =
       title_.measure(layout, {std::max(0.f, box.w - nav.width), inner.height});
   const auto footer = footer_.measure(layout, inner);
   footerHeight_ = std::min(box.h, footer.preferred.height);
+
   const float remaining = box.h - footerHeight_;
   // Keep the design title slot independent of the font's line spacing.
   titleTextHeight_ = title.preferred.height;
@@ -292,10 +298,12 @@ SizeHint Page::onMeasure(const Layout &layout, Extent available) {
   const float navigationBottom = (navigationHeight_ + style.iconSize) / 2;
   titleHeight_ = std::min(
       remaining, std::max(titleSlot, navigationBottom - style.titleGap));
+
   const float gaps =
       style.titleGap + style.gap + (footer_.empty() ? 0 : style.gap);
   const auto body = body_.measure(
       layout, {box.w, std::max(0.f, remaining - titleHeight_ - gaps)});
+
   return {available,
           {std::max(
                {title.minimum.width, body.minimum.width, footer.minimum.width}),

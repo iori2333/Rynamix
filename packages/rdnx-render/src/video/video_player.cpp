@@ -53,24 +53,32 @@ public:
   bool read(DecodedFrame &frame, double target, bool canDrop,
             const std::atomic_bool &stopping) {
     bool rewound = false;
+
     while (!stopping.load()) {
       VideoRange range;
       range.first = first_ - timestampTolerance;
+
       if (loop_) {
         range.end = loop_->end - timestampTolerance;
       }
+
       const double end = loop_ ? loop_->end : decoder_->duration();
+
       // The gap from the final sample to EOF can exceed the catch-up window.
       // After a seek past the end, decode through EOF and keep the last frame.
       if (canDrop && target - offset_ < end) {
         range.first = std::max(range.first, target - offset_ - .12);
       }
+
       const auto result = decoder_->read(frame.buffer, frame.seconds, range);
+
       if (result == VideoRead::Frame) {
         frame.seconds = std::max(first_, frame.seconds) + offset_;
         return true;
       }
+
       const bool eos = result == VideoRead::End;
+
       if (loop_ && (eos || frame.seconds >= range.end)) {
         if (rewound) {
           break;
@@ -84,6 +92,7 @@ public:
         break;
       }
     }
+
     return false;
   }
 
@@ -154,6 +163,7 @@ struct VideoPlayer::Worker {
     std::optional<VideoStream> stream;
     Request previous;
     bool exhausted = false, readable = false;
+
     while (!stopping.load()) {
       Request current;
       DecodedFrame frame;
@@ -175,6 +185,7 @@ struct VideoPlayer::Worker {
       const bool sourceChanged = previous.source != current.source;
       const bool seeked = previous.seek != current.seek;
       previous = current;
+
       try {
         if (sourceChanged) {
           stream.reset();
@@ -183,22 +194,28 @@ struct VideoPlayer::Worker {
             stream.emplace(*current.media, stopping);
           }
         }
+
         if (!stream) {
           continue;
         }
+
         if (seeked || (sourceChanged && current.seconds > 0)) {
           stream->seek(current.seconds);
           exhausted = false;
         }
+
         // Decode ahead on the audio timeline, including across a loop boundary.
         const bool decoded =
             stream->read(frame, current.seconds, readable, stopping);
+
         if (!decoded && !readable && !stopping.load()) {
           throw std::runtime_error("Video contains no readable frames");
         }
+
         exhausted = !decoded;
         readable |= decoded;
         std::lock_guard lock(mutex);
+
         if (request.source == current.source && request.seek == current.seek) {
           // When catching up after a seek, keep only the latest overdue frame.
           if (!decoded) {
@@ -317,6 +334,7 @@ const Texture &VideoPlayer::frame(std::optional<double> seconds) {
   bool refill = false;
   {
     std::lock_guard lock(worker_->mutex);
+
     if (seconds && !worker_->request.media) {
       worker_->prepareFrames(*device_);
       worker_->request.media = source_;
@@ -325,19 +343,24 @@ const Texture &VideoPlayer::frame(std::optional<double> seconds) {
       worker_->failed = false;
       refill = true;
     }
+
     if (worker_->failed) {
       texture_ = {};
       return texture_;
     }
+
     const double target =
         seconds ? std::max(0.0, *seconds) : worker_->request.seconds;
+
     if (target + .001 < worker_->request.seconds ||
         target > worker_->request.seconds + .5) {
       ++worker_->request.seek;
       worker_->recycleReady();
       refill = true;
     }
+
     worker_->request.seconds = target;
+
     while (!worker_->ready.empty() &&
            (worker_->ready.front().seconds <= target + .001 ||
             (!texture_.valid() && !frame))) {

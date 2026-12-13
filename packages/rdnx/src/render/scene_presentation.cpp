@@ -54,6 +54,7 @@ bool ScenePresentation::background(Renderer &renderer,
                                    ui::ImageCache *images) {
   if (source.cover != current_.cover) {
     Texture cover;
+
     if (!source.cover.empty()) {
       if (images) {
         auto loaded = images->request(source.cover.path());
@@ -67,6 +68,7 @@ bool ScenePresentation::background(Renderer &renderer,
         cover = renderer.device().upload(readImage(source.cover));
       }
     }
+
     const bool animate =
         blend >= 1 && source.bga.path.empty() && current_.bga.path.empty();
     background_.setCover(renderer.device(), std::move(cover), animate);

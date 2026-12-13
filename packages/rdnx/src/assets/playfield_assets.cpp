@@ -17,9 +17,11 @@ render::TextureView PlayfieldAssets::keep(render::Texture image) {
 void PlayfieldAssets::loadField(ThemeLoader &loader) {
   auto &field = visuals_.field;
   const auto &colors = loader.theme().hudColors;
+
   field.apGlow = tint(colors.apGlow);
   field.fcGlow = tint(colors.fcGlow);
   field.missGlow = tint(colors.missGlow);
+
   auto piano = loader.buildGroup<6>("layout.piano",
                                     {"core.left", "core.body", "core.right",
                                      "glow.left", "glow.body", "glow.right"},
@@ -36,9 +38,11 @@ void PlayfieldAssets::loadField(ThemeLoader &loader) {
                                          loader.device(), images, piano.edge,
                                          game::field::sideX);
                                    });
+
   field.edges = {.pianoTop = piano.edge, .sideInnerX = side.edge};
   field.pianoLine = keep(std::move(piano.image));
   field.sideLine = keep(std::move(side.image));
+
   auto [body, frame] = loader.group<2>("layout.slider", {"body", "frame"});
   field.sliderBody = keep(std::move(body));
   field.sliderFrame = keep(std::move(frame));
@@ -80,10 +84,12 @@ void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
 
 void PlayfieldAssets::loadHits(ThemeLoader &loader) {
   auto &hits = visuals_.hits;
+
   const auto particles = [&](ParticleAsset asset) {
     return game::HitParticles{keep(std::move(asset.texture)),
                               std::move(asset.profile)};
   };
+
   const auto readFlash = [&](const ResourceId &file, bool mixer) {
     const auto assets = loader.animation(file);
     game::Flash flash;
@@ -113,12 +119,14 @@ void PlayfieldAssets::loadHits(ThemeLoader &loader) {
     }
     return flash;
   };
+
   hits.flash = loader.theme().load(
       "animations.flash.normal",
       [&](const ResourceId &file) { return readFlash(file, false); });
   hits.mixerFlash = loader.theme().load(
       "animations.flash.mixer",
       [&](const ResourceId &file) { return readFlash(file, true); });
+
   const auto loadPair = [&](std::string_view key, ParticleMode mode) {
     return loader.theme().load(key, [&](const ResourceId &file) {
       const auto assets = loader.animation(file);
@@ -129,6 +137,7 @@ void PlayfieldAssets::loadHits(ThemeLoader &loader) {
       return std::array{std::move(piano), std::move(pad)};
     });
   };
+
   hits.perfect = loadPair("animations.hit.perfect", ParticleMode::Burst);
   hits.good = loadPair("animations.hit.good", ParticleMode::Burst);
   hits.hold = loadPair("animations.hit.hold", ParticleMode::Continuous);

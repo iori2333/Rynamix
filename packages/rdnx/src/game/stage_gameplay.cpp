@@ -45,6 +45,7 @@ void GameplayStage::enter(AppState &st, UiAssets &assets) {
                          assets_.visuals().hits, st.settings.particleDetail);
   hud_.load(st.render, theme, assets);
   hud_.enter(st);
+
   const auto &options = st.gameOptions();
   const bool bleed = !st.tutorial && options.bleed;
   const auto slot = slotIndex(DecorationSlot::Character);
@@ -53,6 +54,7 @@ void GameplayStage::enter(AppState &st, UiAssets &assets) {
           ? selectedDecoration(st.library.decorations[slot],
                                st.settings.decorations.paths[slot])
           : nullptr;
+
   const auto &chart = st.session.chart();
   st.session.start({.autoplay = st.effectiveAutoplayOptions(),
                     .bleed = bleed,
@@ -62,7 +64,9 @@ void GameplayStage::enter(AppState &st, UiAssets &assets) {
                     .tutorial = st.tutorial.has_value(),
                     .record = !st.replay && !st.replayChart.songKey.empty(),
                     .durations = ending_.durations()});
+
   resetPresentation(st);
+
   const auto tr = st.settings.texts();
   const auto title =
       st.tutorial

@@ -70,10 +70,12 @@ bool DecorationMotion::process(Drag phase, Point point,
     stop();
   } else if (phase == Move || phase == End) {
     drag(point, timestamp);
+
     if (phase == End) {
       grabbed_ = false;
       Point sum{};
       int count = 0;
+
       for (const auto &sample : samples_) {
         if (sample.time && sample.time <= timestamp &&
             std::chrono::nanoseconds(timestamp - sample.time) <=
@@ -83,9 +85,11 @@ bool DecorationMotion::process(Drag phase, Point point,
           ++count;
         }
       }
+
       if (count > 0) {
         velocity_ = {sum.x / count, sum.y / count};
       }
+
       moving_ = std::hypot(velocity_.x, velocity_.y) > movingSpeed;
     }
   }

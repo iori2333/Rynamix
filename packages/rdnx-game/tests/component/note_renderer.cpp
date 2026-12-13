@@ -114,6 +114,7 @@ int testMain() {
   {
     const auto target = device.createTarget({1366, 768});
     render::Device::Target scope(device, target);
+
     for (auto lane : noteSides) {
       side = lane;
       const bool center = side == NoteSide::Center;
@@ -121,6 +122,7 @@ int testMain() {
       const float distance = (center ? path.end.y - path.start.y
                                      : std::abs(path.end.x - path.start.x)) /
                              2;
+
       for (const float width : {.38f, 1.033f}) {
         const float half = width * (center ? 150 : 72);
         for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
@@ -157,6 +159,7 @@ int testMain() {
 
   for (auto lane : noteSides) {
     side = lane;
+
     for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
       for (const float width : {.5f, .1f}) {
         draw(type, width, true);

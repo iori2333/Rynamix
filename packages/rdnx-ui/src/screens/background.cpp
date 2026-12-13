@@ -91,6 +91,7 @@ void Background::draw(render::Canvas &canvas, render::TextureView video,
   if (fade_) {
     // Exclude time spent on the old selection and the first upload.
     using Phase = CoverFade::Phase;
+
     switch (fade_->phase) {
     case Phase::Changed:
       fade_->phase = Phase::Uploaded;
@@ -102,7 +103,9 @@ void Background::draw(render::Canvas &canvas, render::TextureView video,
       fade_->fade.advance(true, seconds, Fade::selection);
       break;
     }
+
     blend = fade_->fade.opacity();
+
     if (fade_->fade.visible()) {
       fade_.reset();
     }

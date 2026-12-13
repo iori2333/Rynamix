@@ -140,6 +140,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       const auto &sprite = effect.sprites[static_cast<std::size_t>(result)];
       const float rootScale = mixer ? 1.f : width / effect.referenceWidth;
       Point origin;
+
       if (mixer) {
         origin = {sideX, *mixerY};
       } else if (center) {
@@ -148,14 +149,17 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
         origin = {sideX + sprite.padXOffset,
                   start + effect.padYOffset * rootScale};
       }
+
       Point size = sprite.size;
       size.x *= rootScale * animation.sample("scaleX", age);
       float rotation = center ? 0 : -90;
+
       if (side == NoteSide::Left) {
         origin.x = canvas::mirrorX(origin.x);
         size.x = -size.x;
         rotation = 90;
       }
+
       renderer.sprite(
           sprite.image,
           {{origin.x, origin.y},

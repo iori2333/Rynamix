@@ -157,20 +157,25 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
     }
     for (const auto &[part, value] : section.items()) {
       const auto key = prefix + "." + part;
+
       try {
         if (part.empty() || part.contains('.')) {
           throw std::invalid_argument("invalid theme member");
         }
+
         if (readNoteStyle(theme.notes, key, value)) {
           continue;
         }
+
         if (value.is_object()) {
           self(self, value, key, depth + 1);
           continue;
         }
+
         if (base && !knownResource(*base->defaults, key)) {
           throw std::invalid_argument("unknown theme resource");
         }
+
         slots.emplace(key, relativeFile(root, value.get<std::string>()));
       } catch (const std::exception &error) {
         if (!base) {

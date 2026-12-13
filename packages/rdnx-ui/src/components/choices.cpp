@@ -38,6 +38,7 @@ void Options::setOptions(std::span<const Option> options) {
   }
 
   options_.assign(options.begin(), options.end());
+
   while (buttons_.size() > options.size()) {
     buttons_.pop_back();
   }

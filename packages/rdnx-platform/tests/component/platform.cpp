@@ -46,6 +46,7 @@ int testMain() {
          "platform provides a writable settings path");
   {
     platform::LifecycleMonitor monitor;
+
     for (const auto type :
          {SDL_EVENT_WINDOW_MINIMIZED, SDL_EVENT_WILL_ENTER_BACKGROUND,
           SDL_EVENT_WINDOW_RESTORED, SDL_EVENT_DID_ENTER_FOREGROUND}) {
@@ -54,6 +55,7 @@ int testMain() {
       expect(SDL_PushEvent(&event),
              "lifecycle notification enters the SDL event stream");
     }
+
     const auto changes = monitor.takeEvents();
     expect(changes == std::vector{platform::LifecycleEvent::Suspend,
                                   platform::LifecycleEvent::Resume},

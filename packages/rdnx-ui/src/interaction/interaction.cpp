@@ -100,9 +100,11 @@ bool Context::press(Point point, double time) {
   gesture_ = target;
   origin_ = previous_ = point;
   lastTime_ = time;
+
   while (target && !target->interactive()) {
     target = target->parent_;
   }
+
   capture_ = target;
 
   if (target) {
@@ -120,10 +122,13 @@ void Context::move(Point point, double time) {
   if (!dragging_ && !panning_) {
     const float x = std::abs(point.x - origin_.x),
                 y = std::abs(point.y - origin_.y);
+
     if (std::max(x, y) < 8) {
       return;
     }
+
     axis_ = x > y ? Axis::Horizontal : Axis::Vertical;
+
     if (capture_ && capture_->draggable(axis_)) {
       dragging_ = true;
       capture_->drag(Drag::Begin, origin_);
@@ -134,12 +139,15 @@ void Context::move(Point point, double time) {
           break;
         }
       }
+
       capture_ = nullptr;
       redraw_ = true;
+
       if (!pan_) {
         gesture_ = nullptr;
         return;
       }
+
       gesture_ = pan_;
       panning_ = true;
       setHover(nullptr);
@@ -150,6 +158,7 @@ void Context::move(Point point, double time) {
     capture_->drag(Drag::Move, point);
   } else {
     const float delta = along(previous_, axis_) - along(point, axis_);
+
     if (delta != 0) {
       bool moved = false;
       for (auto *node = pan_; node; node = node->parent_) {

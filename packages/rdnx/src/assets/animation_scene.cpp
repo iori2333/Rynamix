@@ -74,16 +74,19 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
       require(uv.is_array() && !uv.empty() && uv.size() <= 65536 &&
               indices.is_array() && !indices.empty() &&
               indices.size() % 3 == 0 && indices.size() <= 393216);
+
       for (const auto &value : uv) {
         auto p = point(value);
         mesh.uv.push_back(
             {std::clamp(p.x, 0.f, 1.f), std::clamp(p.y, 0.f, 1.f)});
       }
+
       for (const auto &index : indices) {
         require(index.is_number_unsigned() &&
                 index.get<std::uint64_t>() < uv.size());
         mesh.indices.push_back(index.get<int>());
       }
+
       require(definition.at("offset").is_number_unsigned() &&
               definition.at("frames").is_number_unsigned());
       const auto offset = definition.at("offset").get<std::uint64_t>();
@@ -110,10 +113,12 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
     scene.textures_.push_back(assets.textures.at(texture));
     node.texture = scene.textures_.back()->view();
     node.blend = animation::blend(layer);
+
     if (const auto color = layer.find("color"); color != layer.end()) {
       const auto rgb = color->get<std::array<float, 3>>();
       node.color = {rgb[0], rgb[1], rgb[2], 1};
     }
+
     if (layer.at("type") == "mesh") {
       node.geometry = meshIds.at(layer.at("geometry").get<std::string>());
       clip.timeline.track("frame");
@@ -124,6 +129,7 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
         node.pivot = point(layer.at("pivot"));
       }
     }
+
     const auto &tracks = layer.at("tracks");
     require(tracks.is_object());
     const auto track = [&](const char *key, float fallback) {

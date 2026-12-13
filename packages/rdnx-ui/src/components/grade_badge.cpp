@@ -37,6 +37,7 @@ void GradeBadge::draw(render::Canvas &canvas, render::Rect box, double elapsed,
         0, static_cast<std::int64_t>(
                std::floor((time - profile.maxLife) * profile.emission)));
     particles_.clear();
+
     for (auto i = first; i <= last; ++i) {
       profile.append(
           particles_,
@@ -44,11 +45,13 @@ void GradeBadge::draw(render::Canvas &canvas, render::Rect box, double elapsed,
           static_cast<unsigned>(i + 17), emitter, {scaleFactor, scaleFactor},
           scaleFactor);
     }
+
     if (opacity < 1) {
       for (auto &particle : particles_) {
         particle.tint.a *= opacity;
       }
     }
+
     canvas.sprites(glow.view(), particles_, blend);
   }
 

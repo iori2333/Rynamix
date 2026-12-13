@@ -62,10 +62,12 @@ void MarqueeLabel::onArrange(const Layout &l, Rect area) {
     overflow_ = width_ > width && width > 0;
     preview_.clear();
     reset();
+
     if (overflow_) {
       // String precision bounds the prefix in display columns. Actual pixel
       // width, including the ellipsis, comes from the current font.
       std::size_t lo = 0, hi = text_.size();
+
       while (lo <= hi) {
         const auto mid = lo + (hi - lo) / 2;
         auto trial = std::format("{:.{}}…", text_, mid);
@@ -80,6 +82,7 @@ void MarqueeLabel::onArrange(const Layout &l, Rect area) {
           hi = mid - 1;
         }
       }
+
       if (preview_.empty()) {
         preview_ = text_;
       }

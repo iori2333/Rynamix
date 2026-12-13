@@ -703,12 +703,15 @@ void App::applyStage(Stage target) {
     enterSelection();
   } else if (stage_ == Stage::Results) {
     results_->mount(screens_.context(), uiAssets_);
+
     if (state_.rankOptions) {
       results_->enterRank(state_, state_.library.ranks.at(selectedRank_),
                           rankScores_, rankFailed_);
       return;
     }
+
     auto result = state_.session.takeResult();
+
     if (result) {
       if (auto replay = takeRecordedReplay(*result)) {
         try {
@@ -719,6 +722,7 @@ void App::applyStage(Stage target) {
         }
       }
     }
+
     results_->enter(state_, result ? result->score : judgments().score(),
                     result ? result->failed : judgments().failed());
   } else if (stage_ == Stage::Gameplay) {
@@ -736,6 +740,7 @@ void App::step(double dt) {
     if (auto content = startup_->poll()) {
       acceptContent(std::move(*content));
     }
+
     if (state_.libraryLoaded && startup_->activated() && !screens_.active()) {
       startupReveal_ = true;
       bool firstRun = false;
@@ -779,18 +784,23 @@ void App::step(double dt) {
       }
       return;
     }
+
     if (gameplay_->update(state_, input_, !screens_.active(), dt) &&
         !screens_.active()) {
       if (state_.rankOptions) {
         auto result = state_.session.takeResult();
+
         if (!result) {
           return;
         }
+
         rankScores_.push_back(result->score);
         rankFailed_ = result->failed;
+
         if (auto replay = takeRecordedReplay(*result)) {
           rankRecording_.push_back(std::move(*replay));
         }
+
         if (!rankFailed_ && rankStage_ + 1 < rankStages_.size()) {
           state_.rankHealth = result->health;
           ++rankStage_;
@@ -815,6 +825,7 @@ void App::step(double dt) {
               dnx::println(stderr, "save rank replay: {}", error.what());
             }
           }
+
           requestStage(Stage::Results);
         }
       } else {
@@ -872,6 +883,7 @@ void App::applySelection() {
       }
       break;
     }
+
     if (screens_.active()) {
       break;
     }
@@ -1027,6 +1039,7 @@ void App::render(float seconds) {
 void App::processEvents() {
   input_.beginFrame();
   SDL_Event event;
+
   while (SDL_PollEvent(&event)) {
     const bool blocked = screens_.active() || suspended_;
     const auto pointEvent =
@@ -1035,6 +1048,7 @@ void App::processEvents() {
                           gameplay_->consume(state_, *pointEvent);
     const bool pointer = pointEvent && !consumed && input_.push(*pointEvent);
     bool decorationHandled = false;
+
     if (pointer) {
       const auto &point = input_.events().back();
       if (selection_) {
@@ -1044,6 +1058,7 @@ void App::processEvents() {
         decorationHandled = decorations_->processInput(point);
       }
     }
+
     if (selection_ || stage_ == Stage::Settings || stage_ == Stage::Results ||
         stage_ == Stage::Decorations ||
         (stage_ == Stage::Startup && startup_->dialogOpen())) {
@@ -1051,6 +1066,7 @@ void App::processEvents() {
         processMenuInput(event, pointer ? &input_.events().back() : nullptr);
       }
     }
+
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
       cancelMenuInput();
       if (stage_ == Stage::Gameplay) {
@@ -1059,6 +1075,7 @@ void App::processEvents() {
       input_.reset();
       decorations_->stopMotion();
     }
+
     if (event.type == SDL_EVENT_RENDER_TARGETS_RESET ||
         event.type == SDL_EVENT_RENDER_DEVICE_RESET) {
       screens_.invalidate();
@@ -1069,6 +1086,7 @@ void App::processEvents() {
         selection_->page.invalidateHeading();
       }
     }
+
     if (event.type == SDL_EVENT_QUIT) {
       quit_ = true;
     }
@@ -1088,17 +1106,21 @@ void App::processEvents() {
 void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
     cancelMenuInput();
+
     if (stage_ == Stage::Gameplay) {
       gameplay_->cancelInput();
     }
+
     input_.reset();
     decorations_->stopMotion();
     resumeAudio_ =
         (state_.audio.isPlaying() || state_.audio.isFailureSoundPlaying()) &&
         (stage_ != Stage::Gameplay || state_.session.ending().active());
+
     if (stage_ == Stage::Gameplay && !state_.session.ending().active()) {
       state_.session.setPlaying(false);
     }
+
     state_.audio.pause();
     suspended_ = true;
 #ifdef SDL_PLATFORM_OPENHARMONY
@@ -1128,12 +1150,14 @@ void App::runLoop(std::optional<double> seconds) {
                  frameModeName(state_.settings.frameMode),
                  state_.session.playing(), state_.audio.isLoaded());
   }
+
   while (!quit_) {
     RDNX_TRACE(gameplay_->timing.begin(
         stage_ == Stage::Gameplay ||
         (screens_.active() && pendingStage_ == Stage::Gameplay)));
     processEvents();
     RDNX_TRACE(gameplay_->timing.input());
+
     if (stage_ == Stage::Settings) {
       settings_->apply(*this, state_);
     } else if (!screens_.active() && !suspended_) {
@@ -1145,6 +1169,7 @@ void App::runLoop(std::optional<double> seconds) {
         decorations_->apply(*this, state_);
       }
     }
+
     syncTheme();
     const auto now = platform::ticks();
     const double dt =
@@ -1156,12 +1181,15 @@ void App::runLoop(std::optional<double> seconds) {
     render(suspended_ ? 0.f : static_cast<float>(dt));
     RDNX_TRACE(gameplay_->timing.finish(
         state_, input_, stage_ == Stage::Gameplay && !suspended_));
+
     if (!seconds) {
       continue;
     }
+
     ++frames;
     const double elapsed =
         std::chrono::duration<double>(platform::ticks() - start).count();
+
     if (elapsed >= nextReport) {
       const auto &score = state_.session.judgments().score();
       dnx::println(stderr,
@@ -1172,6 +1200,7 @@ void App::runLoop(std::optional<double> seconds) {
                    score.miss);
       nextReport += .5;
     }
+
     if (elapsed >= *seconds) {
       dnx::println(
           stderr, "frames={} elapsed={:.3f}s averageFPS={:.2f} mode={}", frames,

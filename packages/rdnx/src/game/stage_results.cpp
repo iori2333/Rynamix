@@ -164,6 +164,7 @@ void ResultsStage::updateDetail(AppState &st) {
                    std::to_string(score->miss)};
     view.combo = std::to_string(score->comboPeak);
     view.total = std::format("/ {}", score->total);
+
     if (failed_ && (overall || *selectedStage_ + 1 == stageScores_.size())) {
       view.status = {tr(TextId::ResultFailed), style.warning};
       view.statusSize = ui::TextSize::Title;

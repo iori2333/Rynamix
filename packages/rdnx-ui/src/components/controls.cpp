@@ -27,14 +27,17 @@ SizeHint Label::onMeasure(const Layout &layout, Extent available) {
   };
   float width = 0, height = 0;
   std::size_t start = 0;
+
   while (start <= text.size()) {
     const auto newline = text.find('\n', start);
     const auto end = newline == text.npos ? text.size() : newline;
     auto line = text.substr(start, end - start);
     auto metrics = measure(line);
+
     if (metrics.width > available.width && !line.empty()) {
       // Prefer spaces, but also allow a break between UTF-8 code points.
       std::size_t fit = 0, word = 0;
+
       for (std::size_t i = 1; i <= line.size(); ++i) {
         if (i < line.size() &&
             (static_cast<unsigned char>(line[i]) & 0xc0) == 0x80) {
@@ -48,23 +51,29 @@ SizeHint Label::onMeasure(const Layout &layout, Extent available) {
           word = i;
         }
       }
+
       line = line.substr(0, word ? word : fit);
       metrics = measure(line);
     }
+
     // Leading belongs between lines. A single line has no trailing gap.
     const float lineHeight = Style::lineHeight(role_, metrics);
+
     if (!lines_.empty()) {
       const float leading = std::max(0.f, metrics.lineAdvance - lineHeight);
       lines_.back().height += leading;
       height += leading;
     }
+
     lines_.push_back({start, line.size(), metrics.width, lineHeight});
     width = std::max(width, metrics.width);
     height += lineHeight;
     start += line.size();
+
     while (start < end && text[start] == ' ') {
       ++start;
     }
+
     if (start == end) {
       if (newline == text.npos) {
         break;
@@ -72,6 +81,7 @@ SizeHint Label::onMeasure(const Layout &layout, Extent available) {
       ++start;
     }
   }
+
   return {{width, height}, {0, height}};
 }
 

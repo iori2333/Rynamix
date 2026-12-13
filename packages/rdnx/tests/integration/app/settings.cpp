@@ -23,6 +23,7 @@ void exerciseTouchUi(dnx::App &app) {
   expect(app.stage() == dnx::Stage::Settings,
          "library opens the native page through a transition");
   app.runFor(0);
+
   const auto percent = app.state().settings.gameplayBackgroundTransparency;
   auto now = SDL_GetTicksNS();
   finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
@@ -31,12 +32,14 @@ void exerciseTouchUi(dnx::App &app) {
   app.runFor(0);
   expect(app.state().settings.gameplayBackgroundTransparency == percent,
          "cancel discards the preview");
+
   now = SDL_GetTicksNS();
   finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
   finger(app, SDL_EVENT_FINGER_MOTION, 1275, 665, now + 20 * SDL_NS_PER_MS);
   app.runFor(0);
   expect(app.state().settings.gameplayBackgroundTransparency == percent,
          "drag has not committed yet");
+
   finger(app, SDL_EVENT_FINGER_UP, 1275, 665, SDL_GetTicksNS());
   app.runFor(0);
   expect(app.state().settings.gameplayBackgroundTransparency != percent,

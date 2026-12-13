@@ -145,10 +145,12 @@ public:
     if (!staging_) {
       D3D11_TEXTURE2D_DESC desc{};
       surface->GetDesc(&desc);
+
       if (desc.Format != surfaceFormat_ || desc.Width < width_ ||
           desc.Height < height_) {
         throw std::runtime_error("Unexpected video decoder surface layout");
       }
+
       desc.ArraySize = 1;
       desc.MipLevels = 1;
       desc.Usage = D3D11_USAGE_STAGING;

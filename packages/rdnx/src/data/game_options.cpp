@@ -69,6 +69,7 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
     }
     std::unreachable();
   };
+
   data = {
       {"bleed", options.bleed},
       {"characterHealth", options.characterHealth},

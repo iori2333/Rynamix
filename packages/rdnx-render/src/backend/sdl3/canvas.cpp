@@ -152,24 +152,30 @@ void Canvas::sprite(const TextureView &view, const Sprite &sprite,
 void Canvas::sprites(const TextureView &view, std::span<const Sprite> batch,
                      BlendMode mode) {
   auto *texture = detail::Backend::native(view, &backend_);
+
   if (!texture || batch.empty()) {
     return;
   }
+
   Blend blend(texture, mode);
   auto &v = backend_.vertices;
   auto &idx = backend_.indices;
+
   while (!batch.empty()) {
     const int count =
         static_cast<int>(std::min<std::size_t>(batch.size(), 4096));
     v.resize(count * 4);
+
     for (int i = 0; i < count; ++i) {
       expand(batch[i], v.data() + 4 * i);
     }
+
     for (int i = static_cast<int>(idx.size() / 6); i < count; ++i) {
       for (int j : quadIndices) {
         idx.push_back(i * 4 + j);
       }
     }
+
     SDL_RenderGeometry(backend_.renderer, texture, v.data(), count * 4,
                        idx.data(), count * 6);
     batch = batch.subspan(count);

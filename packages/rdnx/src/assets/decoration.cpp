@@ -110,14 +110,18 @@ void readDecorationCatalog(DecorationCatalog &catalog, const ResourceId &root,
     auto &entries = catalog[i];
     for (const auto &value : *items) {
       const auto *id = value.get_ptr<const std::string *>();
+
       if (!id || !validId(*id)) {
         continue;
       }
+
       const auto directory = root / "decorations" / decorationKeys[i] / *id;
       const auto descriptor = directory / "decoration.json";
+
       if (selectedDecoration(entries, descriptor.path())) {
         continue;
       }
+
       try {
         const auto item = readJson(descriptor);
         if (item.at("id") != *id) {

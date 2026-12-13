@@ -100,23 +100,29 @@ ReplaySummary readSummary(sqlite3_stmt *row) {
 
 json writePayload(const ReplayData &replay) {
   auto frames = json::array();
+
   for (const auto &frame : replay.frames) {
     auto events = json::array();
+
     for (const auto &e : frame.events) {
       events.push_back({e.id.source == PointerFrame::Source::Touch,
                         std::to_underlying(e.id.device),
                         std::to_underlying(e.id.finger),
                         static_cast<int>(e.phase), e.x, e.y, e.timestamp});
     }
+
     auto active = json::array();
+
     for (const auto &p : frame.active) {
       active.push_back({p.id.source == PointerFrame::Source::Touch,
                         std::to_underlying(p.id.device),
                         std::to_underlying(p.id.finger), p.x, p.y});
     }
+
     frames.push_back({frame.bars, frame.dt, frame.interactive, frame.playing,
                       std::move(events), std::move(active)});
   }
+
   return {{"canvas", {canvas::width, canvas::height}},
           {"frames", std::move(frames)}};
 }
@@ -147,15 +153,18 @@ void readPayload(ReplayData &result, const json &payload) {
         !value.at(5).is_array()) {
       throw std::runtime_error("Invalid replay frame");
     }
+
     ReplayFrame frame;
     value.at(0).get_to(frame.bars);
     value.at(1).get_to(frame.dt);
     value.at(2).get_to(frame.interactive);
     value.at(3).get_to(frame.playing);
+
     if (!std::isfinite(frame.bars) || !std::isfinite(frame.dt) ||
         frame.dt < 0) {
       throw std::runtime_error("Invalid replay clock");
     }
+
     for (const auto &e : value.at(4)) {
       if (!e.is_array() || e.size() != 7) {
         throw std::runtime_error("Invalid replay event fields");
@@ -170,6 +179,7 @@ void readPayload(ReplayData &result, const json &payload) {
                               static_cast<PointerFrame::Phase>(phase), x, y,
                               e.at(6).get<std::uint64_t>()});
     }
+
     for (const auto &p : value.at(5)) {
       if (!p.is_array() || p.size() != 5) {
         throw std::runtime_error("Invalid replay pointer fields");
@@ -180,6 +190,7 @@ void readPayload(ReplayData &result, const json &payload) {
       }
       frame.active.push_back({readPointerId(p), x, y});
     }
+
     result.frames.push_back(std::move(frame));
   }
 }
@@ -208,6 +219,7 @@ std::string replayChartHash(std::span<const std::uint8_t> chartBytes) {
 bool initializeReplayDatabase(const std::filesystem::path &database) {
   const bool created = !std::filesystem::exists(database);
   const auto db = openDatabase(database, true);
+
   exec(db.get(), R"sql(
       CREATE TABLE IF NOT EXISTS replay_data (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -248,6 +260,7 @@ bool initializeReplayDatabase(const std::filesystem::path &database) {
       );
     )sql");
   exec(db.get(), "COMMIT");
+
   return created;
 }
 
@@ -397,6 +410,7 @@ rankReplayScore(const std::filesystem::path &database,
   bindText(query.get(), 1, rankKey);
   RankReplayScore result;
   int status;
+
   while ((status = sqlite3_step(query.get())) == SQLITE_ROW) {
     if (sqlite3_column_type(query.get(), 5) == SQLITE_NULL) {
       throw std::runtime_error("Missing rank song replay");
@@ -406,6 +420,7 @@ rankReplayScore(const std::filesystem::path &database,
     result.stages.push_back({ReplayId{sqlite3_column_int64(query.get(), 5)},
                              readScore(query.get(), 6)});
   }
+
   require(db.get(), status, SQLITE_DONE);
 
   if (result.stages.empty()) {
@@ -480,6 +495,7 @@ ReplayScore saveReplays(const std::filesystem::path &database,
     bindText(previous.get(), 1, rankKey);
     require(db.get(), sqlite3_bind_int(previous.get(), 2, total.score));
     int status;
+
     while ((status = sqlite3_step(previous.get())) == SQLITE_ROW) {
       const auto text = [&](int column) {
         return reinterpret_cast<const char *>(
@@ -490,6 +506,7 @@ ReplayScore saveReplays(const std::filesystem::path &database,
         charts.push_back(std::move(chart));
       }
     }
+
     require(db.get(), status, SQLITE_DONE);
   }
 
