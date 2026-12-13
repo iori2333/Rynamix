@@ -279,6 +279,9 @@ def collect(source, manifest, selectors, all_songs, stack, package_ids=(), inclu
     roots = read_json(manifest)["resources"] if include_core else []
     files = {uri.removeprefix("res://") for uri in roots}
 
+    if not (selectors or all_songs or package_ids):
+        return dependency_closure(source, files, {}), {"version": 3, "packages": [], "songs": []}
+
     library = read_library(source, stack, bundles)
     selected = []
     package_roots = {package["id"]: package["root"] for package in library["packages"]}
@@ -377,54 +380,81 @@ def package_manifest(metadata, songs):
     return manifest
 
 
-def export_package_decorations(packages, manifest, files, mappings):
+def merge_package_entries(manifest, packages):
     for package in packages:
-        if "decorations" not in package:
-            continue
-        output = manifest.setdefault("decorations", {})
-        for slot in DECORATION_SLOTS:
-            incoming = package["decorations"].get(slot)
-            if not incoming:
+        for slot, ids in package.get("decorations", {}).items():
+            if slot not in DECORATION_SLOTS or not ids:
                 continue
-            entries = output.setdefault(slot, [])
-            if duplicates := set(entries).intersection(incoming):
+            entries = manifest.setdefault("decorations", {}).setdefault(slot, [])
+            if duplicates := set(entries).intersection(ids):
                 raise ValueError(f"Duplicate {slot} decoration IDs in merged packages: {', '.join(sorted(duplicates))}")
-            entries.extend(incoming)
-        for path in decoration_resources(package["directory"], package):
-            mappings[path] = files[f"packages/{package['id']}/{path}"]
+            entries.extend(ids)
+        for rank_id in package.get("ranks", ()):
+            ranks = manifest.setdefault("ranks", [])
+            if rank_id in ranks:
+                raise ValueError(f"Duplicate rank ID in merged packages: {rank_id}")
+            ranks.append(rank_id)
+
+
+def write_music_package(output, metadata, packages, songs, files):
+    manifest = package_manifest(metadata, songs)
+    if len(set(manifest["songs"])) != len(songs):
+        raise ValueError("Duplicate song IDs in merged packages")
+    merge_package_entries(manifest, packages)
+    generated = {"package.json": manifest}
+    mappings = {}
+    included = {(song["package"], song["id"]) for song in songs}
+    merged = len(packages) > 1
+
+    for package in packages:
+        package_id = package["id"]
+        prefix = f"packages/{package_id}/"
+        payloads = {path.removeprefix(prefix): file for path, file in files.items()
+                    if path.startswith(prefix)}
+        # Shared media can use the same relative path in different packages.
+        def move_shared(reference):
+            if not reference.startswith("package:"):
+                return reference
+            path = decoration_path(reference.removeprefix("package:")).as_posix()
+            if not merged:
+                return reference
+            target = (f"bga/{package_id}/{path.removeprefix('bga/')}" if path.startswith("bga/")
+                      else f"shared/{package_id}/{path}")
+            mappings[target] = payloads[path]
+            return "package:" + target
+
+        for path, file in payloads.items():
+            if not merged or path.startswith(("songs/", "ranks/", "decorations/")):
+                mappings[path] = file
+
+        if merged:
+            for song in songs:
+                if song["package"] == package_id and any(package_bga(v) for v in relative_resources(song)):
+                    path = f"songs/{song['id']}/song.json"
+                    data = read_json(mappings.pop(path))
+                    remap_bga(data, move_shared)
+                    generated[path] = data
+
+        for rank_id in package.get("ranks", ()):
+            path = f"ranks/{rank_id}/rank.json"
+            rank = read_json(mappings.pop(path))
+            for key in ("cover", "preview"):
+                rank[key] = move_shared(rank[key])
+            for stage in rank.get("stages", ()):
+                if (stage["packageId"], stage["songId"]) in included:
+                    stage["packageId"] = manifest["id"]
+            generated[path] = rank
+
+    count, size = write_archive(output, mappings, generated)
+    return len(songs), count, size
 
 
 def build_music_package(source, output, package_id, name, author, version,
                         selectors=(), package_ids=(), bundles=None):
     with ExitStack() as stack:
         files, library = collect(source, None, selectors, False, stack, package_ids, include_core=False, bundles=bundles)
-        songs = library["songs"]
-        manifest = package_manifest({"id": package_id, "name": name, "author": author, "version": version}, songs)
-        mappings = {}
-        generated = {"package.json": manifest}
-        multiple_packages = len(library["packages"]) > 1
-        export_package_decorations(library["packages"], manifest, files, mappings)
-        for song in songs:
-            package = song["package"]
-            root = f"packages/{package}/"
-            song_path = f"songs/{song['id']}/"
-            prefix = root + song_path
-            for path, file in files.items():
-                if path.startswith(prefix):
-                    mappings[song_path + path[len(prefix):]] = file
-            if any(package_bga(video) for video in relative_resources(song)):
-                def move_bga(video):
-                    shared = package_bga(video)
-                    if not shared:
-                        return video
-                    target = f"bga/{package}/{shared.removeprefix('bga/')}" if multiple_packages else shared
-                    mappings[target] = files[root + shared]
-                    return "package:" + target
-                metadata = read_json(mappings.pop(song_path + "song.json"))
-                remap_bga(metadata, move_bga)
-                generated[song_path + "song.json"] = metadata
-        count, size = write_archive(output, mappings, generated)
-    return len(songs), count, size
+        metadata = {"id": package_id, "name": name, "author": author, "version": version}
+        return write_music_package(output, metadata, library["packages"], library["songs"], files)
 
 
 def main():

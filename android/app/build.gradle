@@ -63,14 +63,13 @@ android {
 if (withAssets == 'ON') {
     def packageResources = tasks.register('packageResources', Exec) {
         workingDir repoRoot
-        inputs.dir file("${repoRoot}/assets/v1")
+        inputs.dir file("${repoRoot}/assets/v1/themes")
+        inputs.dir file("${repoRoot}/assets/v1/tutorial")
         inputs.files file("${repoRoot}/tools/assets/pack.py"), file("${repoRoot}/packages/rdnx/resources.json")
         commandLine 'python', "${repoRoot}/tools/assets/pack.py",
                 '--source', "${repoRoot}/assets/v1",
                 '--output', resourcesPackage,
-                '--package', 'dynamix',
-                '--package', 'dynamix.wave-test',
-                '--package', 'dynamix.extra'
+                '--core-only'
         outputs.file resourcesPackage
         doFirst {
             generatedAssets.mkdirs()

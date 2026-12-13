@@ -7,7 +7,7 @@ from unittest.mock import patch
 import zipfile
 from contextlib import ExitStack
 
-from install_bga import rewrite_archives, write_bga_directory
+from install_bga import install as install_bga, rewrite_archives, write_bga_directory
 from install_song_decorations import install as install_song_decorations
 from pack import build, build_music_package, decoration_images, read_library, theme_files, write_archive
 from prepare import prepare, prepare_library, prepare_resources, prepare_slider
@@ -217,7 +217,6 @@ class PackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "assets"
-            builtin = root / "builtin"
             bundles = root / "bundles"
             work = root / "work"
             entries = [("Phase1Free", "dynamix", "One"), ("Package1", "dynamix.package-001", "Two")]
@@ -234,10 +233,10 @@ class PackTests(unittest.TestCase):
                 descriptor.with_name("image.png").write_bytes(b"image")
             base = {"charts": [{"file": "hidden.json"}], "bga": {"file":"bga/loop.webm"}}
             package = {"id": "dynamix", "songs": ["one", "hidden"]}
-            write_json(builtin / "dynamix/package.json", package)
-            loose_song = builtin / "dynamix/songs/one/song.json"
+            write_json(bundles / "dynamix/package.json", package)
+            loose_song = bundles / "dynamix/songs/one/song.json"
             write_json(loose_song, {"id": "one", **base})
-            hidden = builtin / "dynamix/songs/hidden/song.json"
+            hidden = bundles / "dynamix/songs/hidden/song.json"
             write_json(hidden, {"id": "hidden", **base})
             archive = bundles / "dynamix.package-001.zip"
             prefix = "songs/Two/"
@@ -245,7 +244,7 @@ class PackTests(unittest.TestCase):
                                        prefix + "song.json": {"id": "Two", **base},
                                        prefix + "hidden.json": {"existing": True}})
             before = archive.read_bytes()
-            install_song_decorations(source, builtin, bundles, work)
+            install_song_decorations(source, bundles, work)
 
             self.assertEqual(json.loads(loose_song.read_bytes()), {"id": "one", **base, "decorations": decorations})
             self.assertEqual(json.loads(hidden.read_bytes()), {"id": "hidden", **base})
@@ -263,7 +262,7 @@ class PackTests(unittest.TestCase):
             backups = list(work.glob("*/*.zip"))
             self.assertEqual([path.read_bytes() for path in backups], [before])
             after = archive.read_bytes()
-            install_song_decorations(source, builtin, bundles, work)
+            install_song_decorations(source, bundles, work)
             self.assertEqual(list(work.glob("*/*.zip")), backups)
             self.assertEqual(archive.read_bytes(), after)
 
@@ -419,6 +418,48 @@ class PackTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "frame track"):
                 list(decoration_images(data))
 
+    def test_external_rank_references(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            output = root / "external"
+            stages = [{"packageId": name, "songId": "track", "chartId": "hard"}
+                      for name in ("album", "other")]
+            for name in ("album", "course"):
+                package = source / "packages" / name
+                write_json(package / "package.json", {
+                    "id": name, "name": name, "author": "", "version": "1",
+                    "songs": ["track"] if name == "album" else [], "ranks": [name]})
+                write_json(package / "ranks" / name / "rank.json", {
+                    "id": name, "schemaVersion": 1, "name": name, "stages": stages,
+                    "cover": "cover.png", "preview": "package:preview.ogg"})
+                (package / "ranks" / name / "cover.png").write_bytes(b"cover")
+                (package / "preview.ogg").write_bytes(name.encode())
+            track = source / "packages/album/songs/track"
+            write_json(track / "song.json", {"id": "track", "name": "Track", "charts": [
+                {"id": "hard", "file": "chart.json"}], "audio": "music.ogg", "cover": "", "preview": ""})
+            write_json(track / "chart.json", {})
+            (track / "music.ogg").write_bytes(b"music")
+
+            for name in ("album", "course"):
+                build_music_package(source, output / f"{name}.zip", name, name, "", "1", package_ids=[name])
+                with zipfile.ZipFile(output / f"{name}.zip") as archive:
+                    self.assertEqual(json.loads(archive.read("package.json"))["ranks"], [name])
+                    rank = json.loads(archive.read(f"ranks/{name}/rank.json"))
+                    self.assertEqual(rank["stages"], stages)
+                    self.assertEqual(archive.read("preview.ogg"), name.encode())
+
+            for selected in (["album"], ["album", "course"]):
+                combined = root / "combined.zip"
+                build_music_package(source, combined, "combined", "Combined", "", "1", package_ids=selected)
+                with zipfile.ZipFile(combined) as archive:
+                    self.assertEqual(json.loads(archive.read("package.json"))["ranks"], selected)
+                    for name in selected:
+                        rank = json.loads(archive.read(f"ranks/{name}/rank.json"))
+                        self.assertEqual(rank["stages"], [{**stages[0], "packageId": "combined"}, stages[1]])
+                        self.assertEqual(archive.read(rank["preview"].removeprefix("package:")), name.encode())
+                        self.assertEqual(archive.read(f"ranks/{name}/cover.png"), b"cover")
+
     def test_package_and_song_decoration_exports(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -493,6 +534,8 @@ class PackTests(unittest.TestCase):
             with zipfile.ZipFile(output) as archive:
                 descriptor = json.loads(archive.read("package.json"))
                 self.assertEqual(descriptor["decorations"], {"titles": ["item"], "characters": ["item"]})
+                self.assertEqual(descriptor["ranks"], ["test-rank"])
+                self.assertEqual(archive.read("ranks/test-rank/decorations/titles/reward/badge.png"), b"reward")
                 self.assertEqual(archive.read("decorations/titles/item/frame.png"), b"first")
                 self.assertEqual(archive.read("decorations/characters/item/frame.png"), b"second")
                 self.assertEqual(archive.read("decorations/characters/item/idle.png"), b"second")
@@ -500,6 +543,8 @@ class PackTests(unittest.TestCase):
             build_music_package(source, output, "one", "One", "Author", "1", selectors=["one"])
             with zipfile.ZipFile(output) as archive:
                 self.assertNotIn("decorations", json.loads(archive.read("package.json")))
+                self.assertNotIn("ranks", json.loads(archive.read("package.json")))
+                self.assertFalse(any(name.startswith("ranks/") for name in archive.namelist()))
                 self.assertIn("songs/one/decorations/characters/other/preview.png", archive.namelist())
             build_song(source / "packages/first/songs/one", output)
             with zipfile.ZipFile(output) as archive:
@@ -626,13 +671,31 @@ class PackTests(unittest.TestCase):
             write_json(root / "roots.json", {"resources": []})
             with patch("prepare.new_backup", return_value=root / "backup"):
                 prepare(source, root / "runtime", root / "roots.json", root / "bundles")
-            package = root / "runtime/packages/dynamix.wave-test"
+            package = root / "bundles/dynamix.wave-test"
             self.assertEqual((package / "bga" / name).read_bytes(), b"wave")
             for id in songs:
                 song = package / "songs" / id
                 self.assertFalse((song / "bga").exists())
                 metadata = json.loads((song / "song.json").read_bytes())
                 self.assertEqual(metadata["bga"], {"file": f"package:bga/{name}", "loop": loop})
+
+            # Updating any member of an archived group replaces its shared video once.
+            bundles = root / "archived"
+            archive = bundles / "dynamix.wave-test.zip"
+            write_archive(archive, {p.relative_to(package).as_posix(): p
+                                    for p in package.rglob("*") if p.is_file()}, {})
+            (videos / name).write_bytes(b"new video")
+            with patch("install_bga.new_backup", return_value=root / "backup"):
+                install_bga(source / "songs", bundles, [songs[0]])
+            with zipfile.ZipFile(archive) as updated:
+                self.assertEqual(updated.read("bga/" + name), b"new video")
+                self.assertEqual(sum(path.endswith(".mp4") for path in updated.namelist()), 1)
+                for record in json.loads(updated.read("resource-index.json"))["resources"]:
+                    content = updated.read(record["id"].removeprefix("res://"))
+                    self.assertEqual(hashlib.sha256(content).hexdigest(), record["sha256"])
+                for id in songs:
+                    data = json.loads(updated.read(f"songs/{id}/song.json"))
+                    self.assertEqual(data["bga"], {"file": f"package:bga/{name}", "loop": loop})
 
     def test_prepare_installs_a_rank_only_package(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -647,11 +710,11 @@ class PackTests(unittest.TestCase):
             write_json(manifest, {"resources": []})
             output = Path(temporary) / "runtime"
             prepare(source, output, manifest, Path(temporary) / "bundles")
-            installed = output / "packages/dynamix.wave-test"
+            installed = Path(temporary) / "bundles/dynamix.wave-test"
             self.assertEqual(json.loads((installed / "package.json").read_bytes())["ranks"], ["rank"])
             self.assertEqual((installed / "preview/shared.ogg").read_bytes(), b"preview")
             self.assertEqual(json.loads((output / "packages/index.json").read_bytes())["packages"],
-                             ["res://packages/dynamix.wave-test/package.json"])
+                             [])
 
     def test_selective_core_and_external_archives(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -697,6 +760,12 @@ class PackTests(unittest.TestCase):
                 self.assertEqual(json.loads(archive.read("packages/test/package.json"))["songs"], ["_song_Other", "_song_Test"])
             with self.assertRaisesRegex(ValueError, "Unknown song selectors"):
                 build(source, manifest, second, ["unknown"])
+            (source / "packages/test/package.json").write_text("invalid", encoding="utf-8")
+            build(source, manifest, second, [])
+            with zipfile.ZipFile(second) as archive:
+                self.assertEqual(json.loads(archive.read("packages/index.json"))["packages"], [])
+                self.assertIn("images/endings/title.png", archive.namelist())
+                self.assertFalse(any(name.startswith("packages/test/") for name in archive.namelist()))
 
 
 if __name__ == "__main__":

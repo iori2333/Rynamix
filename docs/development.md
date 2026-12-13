@@ -60,6 +60,8 @@ cd android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
+所有平台的标准构建只打包公共资源、默认主题和教程。首次安装后，需将 `bundles/` 中的曲包 ZIP 放入应用数据目录的 `music-packages/`。
+
 Windows 使用 `gradlew.bat`。Gradle 的 `packageResources` 在构建时从 `assets/v1/` 生成 APK 内的 `assets/resources.rpak`。启用 USB 或无线调试后，可用 `adb -s <设备序列号>` 指定设备。应用包名为 `dev.rynamix`。已安装的版本需要与新 APK 使用兼容签名才可覆盖安装。
 
 ## HarmonyOS
@@ -73,7 +75,18 @@ bash harmonyos/build.sh
 hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signed.hap
 ```
 
-通过 IDE 调试时，可先运行 `bash harmonyos/build.sh --assets-only` 生成 rawfile 下的 `resources.rpak`，再运行 `entry`。应用包名为 `dev.rynamix.game`。签名 HAP 的输出目录是 `harmonyos/entry/build/default/outputs/default/`。两种移动端构建使用相同的默认内置曲包集合。
+HAP 仅内置公共资源、默认主题和教程。通过 IDE 调试时，先运行 `bash harmonyos/build.sh --assets-only` 生成 rawfile 下的 `resources.rpak`，再运行 `entry`。签名 HAP 的输出目录是 `harmonyos/entry/build/default/outputs/default/`。
+
+首次安装签名调试包后，在游戏关闭时运行以下命令，将三个曲包单独安装到应用沙箱。后续覆盖安装 HAP 会保留曲包。更新曲包时只需传输有变化的 ZIP。
+
+```sh
+app=dev.rynamix.game
+dest=data/storage/el2/base/files/rynamix/music-packages
+hdc shell -b "$app" "mkdir -p $dest"
+for pack in dynamix dynamix.wave-test dynamix.extra; do
+  hdc file send -b "$app" "bundles/$pack.zip" "$dest/"
+done
+```
 
 ## 本地数据
 

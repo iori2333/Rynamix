@@ -23,13 +23,12 @@ assets/v1/
       hit/                打击粒子动画和贴图
     fonts/                正文和标题字体
   packages/
-    index.json            内置曲包索引
-    <包 ID>/
-      package.json
-      songs/<歌曲 ID>/     谱面、媒体及单曲装扮
+    index.json            空曲包索引
+bundles/
+  <包 ID>.zip             歌曲、媒体、段位及装扮
 ```
 
-`assets/v1/` 保存游戏公共资源与内置曲包，`bundles/` 保存本机外部曲包。两个目录的内容由本地素材提供。 [素材工具](../tools/README.md) · [音乐包格式](music-packages.md)
+`assets/v1/` 保存游戏公共资源，`bundles/` 保存本机外部曲包。两个目录的内容由本地素材提供。 [素材工具](../tools/README.md) · [音乐包格式](music-packages.md)
 
 音效、界面音乐、图标和启动 Logo 都由[主题清单](themes.md#音频图标和启动画面)指定相对路径。修改默认主题后，使用归档的构建还需重新打包。
 
@@ -86,7 +85,7 @@ assets/v1/
 
 `packages/rdnx/resources.json` 只声明 `tutorial/tutorial.json` 和 `themes/default/theme.json` 两个公共资源入口。`tools/assets/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
 
-桌面 `pack-assets`、Android 的 `packageResources` 和 HarmonyOS 的 `harmonyos/build.sh` 默认使用同一份清单和曲包列表。移动端加载 `resources.rpak`，Android 从生成的 assets 目录打包，HarmonyOS 从 `entry/src/main/resources/rawfile/` 打包。仅重新链接原生库不会更新已有的移动端资源归档。
+桌面 `pack-assets`、Android 的 `packageResources` 和 HarmonyOS 的 `harmonyos/build.sh` 均使用 `--core-only` 生成公共资源和空曲包索引。曲包从 `bundles/` 单独分发。移动端加载 `resources.rpak`，Android 从生成的 assets 目录打包，HarmonyOS 从 `entry/src/main/resources/rawfile/` 打包。仅重新链接原生库不会更新已有的移动端资源归档。
 
 以下命令生成桌面的默认内置资源包。
 
@@ -97,11 +96,11 @@ cmake --build build --target pack-assets
 也可以只打包指定曲目。将命令里的 `example.song` 换成自己的歌曲 ID。
 
 ```sh
-python tools/assets/pack.py --song example.song --output build/bin/resources.rpak
-build/bin/rdnx --assets resources.rpak
+python tools/assets/pack.py --bundles bundles --song example.song --output build/bin/resources.rpak
+build/bin/rdnx --assets resources.rpak --packages build/empty-packages
 ```
 
-`--song` 可重复，也可用 `--package` 选包或用 `--all-songs` 收集全部曲目。纯公共素材使用 `--core-only`。从 CMake 配置选包时使用 `RDNX_BUILTIN_PACKAGES`，按歌曲筛选时使用 `RDNX_PACK_SONGS`，多个 ID 用分号分隔。
+`--song` 可重复，也可用 `--package` 选包或用 `--all-songs` 收集全部曲目。纯公共素材使用 `--core-only`。手动把曲目放入归档时，外部目录应避免再次加载同 ID 的曲包。
 
 | 配置 | 行为 |
 | --- | --- |
