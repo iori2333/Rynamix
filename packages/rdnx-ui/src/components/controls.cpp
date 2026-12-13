@@ -177,13 +177,12 @@ void ActionButton::setIcon(IconId icon) {
 }
 
 SizeHint ActionButton::onMeasure(const Layout &layout, Extent available) {
-  const auto role = kind_ == Kind::Primary ? TextSize::Heading : TextSize::Body;
   const float width = std::min(available.width, size_.width);
   const float height = std::max(layout.style.minTouch, size_.height);
   const float inset = 36 + (icon_ != IconId::None ? 48 : 0);
-  const auto face = layout.style.font(role);
+  const auto face = layout.style.font(labelSize);
   const auto metrics =
-      fitText(layout, text_, role, width - inset, face, fitted_);
+      fitText(layout, text_, labelSize, width - inset, face, fitted_);
   const auto font = fitted_.view().valid() ? fitted_.view() : face;
   const auto line = textLine(font, text_, metrics.baseline);
   width_ = metrics.width;
@@ -212,8 +211,8 @@ void ActionButton::onDraw(render::Canvas &canvas, const Style &style) const {
     Icon::draw(canvas, style, icon_, {x - 46, center - size / 2, size, size},
                visual.icon);
   }
-  const auto role = primary ? TextSize::Heading : TextSize::Body;
-  const auto font = fitted_.view().valid() ? fitted_.view() : style.font(role);
+  const auto font =
+      fitted_.view().valid() ? fitted_.view() : style.font(labelSize);
   canvas.text({x, center + originY_}, {text_, font, visual.icon});
 }
 } // namespace dnx::ui

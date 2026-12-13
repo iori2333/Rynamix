@@ -172,53 +172,47 @@ void SelectionScreen::cycle(GameOptions &value, std::size_t index) const {
   }
 }
 
-void SelectionScreen::score(ui::SelectionDetail &detail, AppState &state,
-                            const ReplayScore *score, JudgeMode mode) {
-  if (!score)
-    return;
-  grade_.load(state.render, state.theme(), score->grade);
-  detail.grade = &grade_.badge();
+void SelectionScreen::score(ui::SelectionDetail &detail, ThemeLoader &loader,
+                            Texts tr, const ReplayScore &score,
+                            JudgeMode mode) {
+  detail.grade = &grades_.badge(loader, score.grade);
   detail.scoreColor = detail.grade->textColor();
-  detail.score = std::format("{:07d}", score->score);
-  const auto tr = state.settings.texts();
+  detail.score = std::format("{:07d}", score.score);
   const ui::Style style;
   auto statistic = [&](TextId label, int count, render::Color ink) {
     detail.statistics.push_back({tr(label), std::to_string(count), ink});
   };
-  statistic(TextId::JudgmentPerfect, score->perfect, style.gold);
-  statistic(TextId::JudgmentGood, score->good, style.success);
-  statistic(TextId::JudgmentMiss, score->miss, style.warning);
+  statistic(TextId::JudgmentPerfect, score.perfect, style.gold);
+  statistic(TextId::JudgmentGood, score.good, style.success);
+  statistic(TextId::JudgmentMiss, score.miss, style.warning);
   if (const auto color = judgeColor(mode))
     detail.statistics.push_back({tr(judgeModeText(mode)), {}, *color});
 }
 
-void SelectionScreen::replays(ui::SelectionDetail &detail, Texts tr,
+void SelectionScreen::replays(ui::SelectionDetail &detail, ThemeLoader &loader,
+                              Texts tr,
                               std::span<const ReplaySummary> entries) {
-  auto header = [&](std::string text) {
-    detail.replays.push_back({std::move(text), {}, {}, false});
-  };
-  header(tr(TextId::Replays));
+  detail.replayTitle = tr(TextId::Replays);
   if (entries.empty()) {
     const auto empty = mode_ == ui::SelectionMode::Songs
                            ? TextId::NoReplays
                            : TextId::RankNoReplays;
-    header(detail.error.empty() ? tr(empty) : detail.error);
+    detail.replayEmpty = detail.error.empty() ? tr(empty) : detail.error;
     return;
   }
-  replayStart_ = detail.replays.size();
+  detail.replays.reserve(entries.size());
   for (const auto &entry : entries) {
-    const auto title =
-        std::format("{}   {:07d}", std::to_underlying(entry.result.grade),
-                    entry.result.score);
     const auto accent = judgeColor(entry.judgeMode);
-    const char *judge = accent ? tr(judgeModeText(entry.judgeMode)) : "";
-    detail.replays.push_back(
-        {title, timestamp(entry, tr), judge, detail.available, accent});
+    const auto &badge = grades_.badge(loader, entry.result.grade);
+    detail.replays.push_back({
+        .icon = badge.image.view(),
+        .scoreColor = badge.textColor(),
+        .score = std::format("{:07d}", entry.result.score),
+        .timestamp = timestamp(entry, tr),
+        .judge = accent ? tr(judgeModeText(entry.judgeMode)) : "",
+        .judgeColor = accent.value_or(render::Color{}),
+    });
   }
-}
-
-std::size_t SelectionScreen::replayIndex(std::size_t row) const {
-  return row - replayStart_;
 }
 
 } // namespace dnx

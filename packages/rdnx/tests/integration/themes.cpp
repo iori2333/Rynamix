@@ -260,10 +260,11 @@ void checkGradeStyles(dnx::AppState &state) {
   using namespace dnx;
   GradeAssets grades;
   auto &renderer = state.render;
+  ThemeLoader loader(renderer, state.themes.selected("effects"));
   const auto draw = [&](Grade grade, float size) {
-    grades.load(renderer, state.themes.selected("effects"), grade);
+    const auto &badge = grades.badge(loader, grade);
     renderer.beginFrame(Color::rgb(0, 0, 0));
-    grades.badge().draw(
+    badge.draw(
         renderer.canvas(),
         {(canvas::width - size) / 2, (canvas::height - size) / 2, size, size},
         0);
@@ -271,13 +272,17 @@ void checkGradeStyles(dnx::AppState &state) {
   };
   const auto a = draw(Grade::A, 120);
   const int warm = samplePixel(a, 980, 480) & 255;
-  expect(warm > 0 && grades.badge().textColor().r == 15.f / 255 &&
+  const auto &badgeA = grades.badge(loader, Grade::A);
+  expect(warm > 0 && badgeA.textColor().r == 15.f / 255 &&
              (samplePixel(a, 994, 480) & 255) == warm &&
              !samplePixel(a, 1004, 480),
          "badge glow has independent placement, scale and tint");
   const auto b = draw(Grade::B, 60);
   const int cold = samplePixel(b, 970, 510) & 255;
-  expect(cold > 0 && warm == cold * 4 && grades.badge().textColor().r == 1 &&
+  expect(&grades.badge(loader, Grade::A) == &badgeA && badgeA.image.valid(),
+         "loading another replay grade preserves the first badge");
+  expect(cold > 0 && warm == cold * 4 &&
+             grades.badge(loader, Grade::B).textColor().r == 1 &&
              !samplePixel(b, 980, 480),
          "grade overrides prewarm and text color, inherits scaled offset");
   expect((samplePixel(draw(Grade::C, 120), 980, 480) & 255) == cold,
@@ -562,10 +567,12 @@ int testMain() {
     expect(renderEnding(EndingKind::Cleared, 0) == clear,
            "ordinary clears have no overlay");
     GradeAssets grades;
+    ThemeLoader activeGrades(state.render, state.theme());
+    ThemeLoader builtinGrades(state.render, builtin);
     for (auto grade : {Grade::O, Grade::Y, Grade::X, Grade::S, Grade::A,
                        Grade::B, Grade::C, Grade::D, Grade::E, Grade::F}) {
-      grades.load(state.render, state.theme(), grade);
-      grades.load(state.render, builtin, grade);
+      grades.badge(activeGrades, grade);
+      grades.badge(builtinGrades, grade);
     }
     const auto custom = frame("folder");
     expect(custom != original, "directory overrides Tap textures");

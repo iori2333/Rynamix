@@ -1,5 +1,6 @@
 #include "dnx/ui/decoration_view.h"
 #include "dnx/ui/grade_badge.h"
+#include "dnx/ui/image.h"
 #include "dnx/ui/menu.h"
 #include "selection_parts.h"
 #include <algorithm>
@@ -23,20 +24,111 @@ private:
 
   void onDraw(render::Canvas &canvas, const Style &style) const override {
     const auto box = bounds();
-    const auto label = style.titleFont(TextSize::Caption);
-    const auto count = style.titleFont(TextSize::Body);
+    const auto font = style.titleFont(TextSize::Body);
     float y = box.y + rowHeight / 2;
     for (const auto &stat : detail_.statistics) {
-      drawLine(canvas, {box.x + style.buttonPadding, y}, stat.label, label,
+      drawLine(canvas, {box.x + style.buttonPadding, y}, stat.label, font,
                stat.color);
       drawLine(canvas, {box.x + box.w - style.buttonPadding, y}, stat.value,
-               count, stat.color, Align::End);
+               font, stat.color, Align::End);
       y += rowHeight;
     }
   }
 
   static constexpr float rowHeight = 78;
   const SelectionDetail &detail_;
+};
+
+constexpr ListItemStyle menuItemStyle{.title = TextSize::Caption};
+
+class ReplayRow final : public VirtualList::Item {
+public:
+  ReplayRow(Menu &menu, const SelectionDetail &detail)
+      : menu_(menu), detail_(detail) {}
+
+  void bindRow(std::size_t index) override {
+    index_ = index;
+    if (index == 0) {
+      if (!heading_) {
+        heading_ = std::make_unique<ListItem>(menuItemStyle, ListItem::Bind{});
+        attach(*heading_);
+      }
+      heading_->show({.title = detail_.replayTitle, .enabled = false}, false);
+    }
+    setVisibleRange(0, index == 0 ? 1 : 0);
+    setEnabled(isRecord() && detail_.available);
+    invalidate();
+  }
+
+private:
+  bool isRecord() const { return index_ > 0 && !detail_.replays.empty(); }
+  bool hasContent() const override { return index_ != 0; }
+  bool interactive() const override { return isRecord(); }
+  void activate() override { menu_.choose(index_ - 1); }
+
+  SizeHint onMeasure(const Layout &layout, Extent available) override {
+    if (index_ == 0)
+      return heading_->measure(layout, available);
+    const auto &style = layout.style;
+    if (!isRecord()) {
+      fitText(layout, detail_.replayEmpty, TextSize::Caption,
+              available.width - 2 * style.buttonPadding,
+              style.font(TextSize::Caption), messageFont_);
+      return {available, {}};
+    }
+    const auto &entry = detail_.replays.at(index_ - 1);
+    const auto line = [&](const std::string &text, render::FontView face,
+                          TextSize role) {
+      const auto metrics = layout.measureText({text, face}, Style::size(role));
+      return textLine(face, text, metrics.baseline);
+    };
+    score_ = line(entry.score, style.titleFont(TextSize::Body), TextSize::Body);
+    time_ =
+        line(entry.timestamp, style.font(TextSize::Caption), TextSize::Caption);
+    return {available, {}};
+  }
+
+  void onArrange(const Layout &layout, Rect area) override {
+    if (index_ == 0)
+      heading_->arrange(layout, area);
+  }
+
+  void onDraw(render::Canvas &canvas, const Style &style) const override {
+    const auto box = bounds();
+    const float left = box.x + style.buttonPadding;
+    const float center = box.y + box.h / 2;
+    const auto caption = style.font(TextSize::Caption);
+    if (!isRecord()) {
+      const auto face =
+          messageFont_.view().valid() ? messageFont_.view() : caption;
+      drawLine(canvas, {left, center}, detail_.replayEmpty, face, style.muted);
+      return;
+    }
+    const auto &entry = detail_.replays.at(index_ - 1);
+    if (hovered() || pressed()) {
+      const auto visual =
+          style.buttonVisual({enabled(), pressed(), false, hovered(), false});
+      canvas.fillRect(box, visual.background);
+    }
+    constexpr float badgeSize = 66;
+    Image{entry.icon}.draw(canvas,
+                           {left, center - badgeSize / 2, badgeSize, badgeSize},
+                           Image::Fit::Contain);
+    const float x = left + badgeSize + style.gap;
+    const auto y = textPairY(score_, time_, center, TextSpacing::Compact);
+    canvas.text({x, y[0]}, {entry.score, style.titleFont(TextSize::Body),
+                            entry.scoreColor});
+    canvas.text({x, y[1]}, {entry.timestamp, caption, style.muted});
+    drawLine(canvas, {box.x + box.w - style.buttonPadding, center}, entry.judge,
+             caption, entry.judgeColor, Align::End);
+  }
+
+  Menu &menu_;
+  const SelectionDetail &detail_;
+  std::size_t index_ = 0;
+  std::unique_ptr<ListItem> heading_;
+  render::Font messageFont_;
+  TextLine score_, time_;
 };
 
 class PackageFilter final : public ButtonBase {
@@ -151,6 +243,7 @@ struct SelectionPage::Impl {
   PlayActions footer;
   ScoreBreakdown breakdown{detail};
   Menu menu;
+  Menu replayMenu;
   std::span<const ListItemData> menuItems;
   SelectionAction menuAction = SelectionAction::Sort;
   Extent navSize{};
@@ -161,9 +254,16 @@ struct SelectionPage::Impl {
       : mode(mode), navigation(mode, events),
         collection(111, 12, [this] { return collectionRow(); }),
         stages(60, 6, [this] { return stageRow(); }),
-        menu([this] { return menuRow(); }, 78) {
+        menu([this] { return menuRow(); }, 78),
+        replayMenu(
+            [this] { return std::make_unique<ReplayRow>(replayMenu, detail); },
+            96) {
     menu.onChoose = [this](std::size_t index) {
       events.push({menuAction, index});
+    };
+    replayMenu.setHeaderHeight(60);
+    replayMenu.onChoose = [this](std::size_t index) {
+      events.push({SelectionAction::Replay, index});
     };
     stages.setHeightLimit(342);
     auto &body = preview.content();
@@ -218,9 +318,8 @@ struct SelectionPage::Impl {
   }
 
   std::unique_ptr<ListItem> menuRow() {
-    const ListItemStyle style{.title = TextSize::Caption};
     auto row = std::make_unique<ListItem>(
-        style, [this](ListItem &row, std::size_t index) {
+        menuItemStyle, [this](ListItem &row, std::size_t index) {
           row.show(menuItems[index], menu.selected(index));
         });
     row->onSelect = [this](std::size_t index) { menu.choose(index); };
@@ -265,8 +364,9 @@ SelectionPage::SelectionPage(SelectionMode mode)
   };
   d.footer.replay.onClick = [this] {
     auto &d = *data_;
-    d.open(*context(), d.footer.replay, SelectionAction::Replay,
-           d.detail.replays, 510);
+    const auto rows =
+        d.detail.replays.empty() ? 2 : d.detail.replays.size() + 1;
+    d.replayMenu.open(*context(), d.footer.replay, rows, 510);
   };
   d.footer.score.onClick = [this] {
     auto &d = *data_;

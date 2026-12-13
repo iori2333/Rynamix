@@ -19,9 +19,10 @@ public:
                float characterRate);
   void options(ui::SelectionDetail &, const GameOptions &, bool hasBga, Texts);
   void cycle(GameOptions &, std::size_t index) const;
-  void score(ui::SelectionDetail &, AppState &, const ReplayScore *, JudgeMode);
-  void replays(ui::SelectionDetail &, Texts, std::span<const ReplaySummary>);
-  std::size_t replayIndex(std::size_t row) const;
+  void score(ui::SelectionDetail &, ThemeLoader &, Texts, const ReplayScore &,
+             JudgeMode);
+  void replays(ui::SelectionDetail &, ThemeLoader &, Texts,
+               std::span<const ReplaySummary>);
   ui::SelectionPage page;
 
 private:
@@ -40,7 +41,6 @@ private:
   DecorationAssets &decoration_;
   std::vector<Option> options_;
   bool hasBga_ = false;
-  GradeAssets grade_;
-  std::size_t replayStart_ = 0;
+  GradeAssets grades_;
 };
 } // namespace dnx

@@ -31,6 +31,8 @@ public:
   ~VirtualList() override;
   void reload(std::size_t count);
   void center(std::size_t index);
+  // A non-interactive heading at index zero scrolls with the other rows.
+  void setHeaderHeight(float height);
   void setHeightLimit(float limit);
   void refresh(std::size_t index);
   Item *visible(std::size_t index);

@@ -175,8 +175,10 @@ void App::updateRankDetail() {
     replays.push_back(
         {.playedAt = rankBest_->playedAt, .result = rankBest_->total});
   }
-  selection_->score(detail, state_, score, JudgeMode::Default);
-  selection_->replays(detail, tr, replays);
+  ThemeLoader loader(state_.render, state_.theme());
+  if (score)
+    selection_->score(detail, loader, tr, *score, JudgeMode::Default);
+  selection_->replays(detail, loader, tr, replays);
   selection_->page.setDetail(std::move(detail));
 }
 

@@ -45,7 +45,7 @@ public:
   std::vector<Slot> pool;
   std::size_t count = 0, first = 0, end = 0;
   std::optional<std::size_t> target;
-  std::optional<float> height;
+  std::optional<float> height, headerHeight;
   float gap;
   Factory factory;
 
@@ -63,11 +63,17 @@ public:
     target = i;
     invalidatePlacement();
   }
+  void setHeaderHeight(float value) {
+    if (!(value > 0))
+      throw std::invalid_argument("Invalid header height");
+    headerHeight = value;
+    invalidate();
+  }
   SizeHint onMeasure(const Layout &, Extent e) override { return {e, {}}; }
   float contentHeight(float rowHeight) const {
     if (!count)
       return 0;
-    return count * rowHeight + (count - 1) * gap;
+    return headerHeight.value_or(rowHeight) + (count - 1) * (rowHeight + gap);
   }
 
   void reserveRows(std::size_t capacity) {
@@ -82,19 +88,31 @@ public:
 
   void onArrange(const Layout &layout, Rect area) override {
     const float rowHeight = effectiveHeight(layout.style);
+    const float firstHeight = headerHeight.value_or(rowHeight);
     const float stride = rowHeight + gap;
+    const auto rowTop = [&](std::size_t index) {
+      return index == 0 ? 0.f : firstHeight + gap + (index - 1) * stride;
+    };
+    const auto heightAt = [&](std::size_t index) {
+      return index == 0 ? firstHeight : rowHeight;
+    };
     auto &scroll = scrollController();
     scroll.setRange(area.h, contentHeight(rowHeight));
     if (target) {
-      const float center = *target * stride + rowHeight / 2;
+      const float center = rowTop(*target) + heightAt(*target) / 2;
       scroll.scrollTo(center - area.h / 2);
       target.reset();
     }
 
     const float offset = scroll.offset();
-    first = std::min(count, std::size_t((offset + gap) / stride));
-    end = std::min(count, std::size_t(std::ceil((offset + area.h) / stride)));
-    end = std::max(first, end);
+    // After the first row, every item follows the same stride.
+    first =
+        offset < firstHeight
+            ? 0
+            : std::min(count, 1 + std::size_t((offset - firstHeight) / stride));
+    const float visibleEnd = std::max(0.f, offset + area.h - rowTop(1));
+    end = std::min(count, 1 + std::size_t(std::ceil(visibleEnd / stride)));
+    end = area.h > 0 ? std::max(first, end) : first;
     const auto capacity = std::size_t(std::ceil(area.h / stride)) + 1;
     reserveRows(std::min(count, capacity));
 
@@ -112,9 +130,10 @@ public:
         slot.index = index;
         slot.row->bindRow(index);
       }
-      const float y = area.y + index * stride - offset;
-      slot.row->measure(layout, {area.w, rowHeight});
-      slot.row->arrange(layout, {area.x, y, area.w, rowHeight});
+      const float y = area.y + rowTop(index) - offset;
+      const float h = heightAt(index);
+      slot.row->measure(layout, {area.w, h});
+      slot.row->arrange(layout, {area.x, y, area.w, h});
     }
     setVisibleRange(0, pool.size());
   }
@@ -130,6 +149,10 @@ VirtualList::~VirtualList() = default;
 void VirtualList::reload(std::size_t count) { rows_->reload(count); }
 
 void VirtualList::center(std::size_t index) { rows_->center(index); }
+
+void VirtualList::setHeaderHeight(float height) {
+  rows_->setHeaderHeight(height);
+}
 
 ScrollController &VirtualList::scroll() { return rows_->scrollController(); }
 

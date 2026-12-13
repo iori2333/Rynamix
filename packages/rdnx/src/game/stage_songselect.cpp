@@ -266,13 +266,12 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
   screen.options(detail, state.settings.gameOptions, media.bga.has_value(), tr);
   if (state.replayError)
     detail.error = tr(*state.replayError);
+  ThemeLoader loader(state.render, state.theme());
   if (!replays_.empty()) {
     const auto &best = replays_.front();
-    screen.score(detail, state, &best.result, best.judgeMode);
-  } else {
-    screen.score(detail, state, nullptr, JudgeMode::Default);
+    screen.score(detail, loader, tr, best.result, best.judgeMode);
   }
-  screen.replays(detail, tr, replays_);
+  screen.replays(detail, loader, tr, replays_);
   screen.page.setDetail(std::move(detail));
 }
 
@@ -341,7 +340,7 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
     break;
   case Action::Replay:
     try {
-      if (app.startReplay(replays_.at(screen.replayIndex(index)).id))
+      if (app.startReplay(replays_.at(index).id))
         return;
       state.replayError = TextId::ReplayUnavailable;
     } catch (const std::exception &error) {

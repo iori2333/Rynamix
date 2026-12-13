@@ -1,17 +1,17 @@
 #pragma once
 #include "dnx/game/model.h"
-#include "dnx/render.h"
 #include "dnx/ui/grade_badge.h"
+#include <map>
+#include <string>
+
 namespace dnx {
-struct Theme;
+class ThemeLoader;
 class GradeAssets {
 public:
-  void load(Renderer &renderer, const Theme &theme, Grade grade);
-  const ui::GradeBadge &badge() const { return badge_; }
+  const ui::GradeBadge &badge(ThemeLoader &loader, Grade grade);
 
 private:
   std::string themeId_;
-  Grade grade_{};
-  ui::GradeBadge badge_;
+  std::map<Grade, ui::GradeBadge> badges_;
 };
 } // namespace dnx

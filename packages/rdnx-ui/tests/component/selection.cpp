@@ -314,6 +314,119 @@ void checkScore(Device &device, Style style, SelectionMode mode) {
            "each judgment and count share its judgment color");
     y += 78;
   }
+  const auto labels = strip(device, 754, 700, 140, 42);
+  const auto counts = strip(device, 930, 700, 106, 42);
+  style.titleFonts[static_cast<std::size_t>(TextSize::Body)] =
+      style.font(TextSize::Small);
+  context.setStyle(style);
+  draw();
+  expect(labels != strip(device, 754, 700, 140, 42) &&
+             counts != strip(device, 930, 700, 106, 42),
+         "both columns use the same body-sized title face");
+}
+
+void checkReplays(Device &device, Style style, SelectionMode mode) {
+  auto badge =
+      device.upload({1, 1}, std::array<std::uint8_t, 4>{255, 0, 0, 255});
+  SelectionPage page(mode);
+  Context context;
+  context.mount(page);
+  context.setStyle(style);
+  page.setList(library());
+  SelectionDetail detail;
+  detail.replayTitle = "Replays";
+  detail.replays = {
+      {badge.view(), style.gold, "0954321", "2026-12-12 10:03:43", "Strict",
+       style.warning},
+      {badge.view(), style.success, "0843210", "2026-12-10 09:08:49", {}, {}}};
+  const auto draw = [&] {
+    page.prepare(device, 0);
+    auto &canvas = device.canvas();
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+  };
+  const auto open = [&] {
+    page.setDetail(detail);
+    draw();
+    click(context, {1400, 965});
+    draw();
+  };
+  open();
+  expect(context.popupOpen() && device.readPixel(990, 770).r > .95f &&
+             device.readPixel(990, 870).r > .95f,
+         "each replay draws its grade icon to the left");
+  const auto hasInk = [&](int x, int y, int width, Color ink) {
+    for (int row = y; row < y + 30; ++row) {
+      for (int col = x; col < x + width; ++col) {
+        const auto c = device.readPixel(col, row);
+        if (std::abs(c.r - ink.r) < .04f && std::abs(c.g - ink.g) < .04f &&
+            std::abs(c.b - ink.b) < .04f)
+          return true;
+      }
+    }
+    return false;
+  };
+  expect(device.readPixel(940, 650).g < .01f &&
+             hasInk(960, 672, 130, style.muted),
+         "the compact replay heading uses the disabled package section color");
+  for (int x : {940, 1440}) {
+    near(device.readPixel(x, 662).g, style.track.g, .01,
+         "package section background spans the replay heading");
+    near(device.readPixel(x, 712).g, style.track.g, .01,
+         "section background fills the heading height");
+    near(device.readPixel(x, 770).g, style.panel.g, .01,
+         "replay records keep the popup background");
+  }
+  click(context, {1100, 685});
+  expect(context.popupOpen() && page.takeEvents().empty(),
+         "the replay heading cannot be selected");
+  expect(hasInk(1050, 735, 160, style.gold) &&
+             hasInk(1050, 835, 160, style.success),
+         "each score uses its own grade color");
+  expect(hasInk(1050, 775, 170, style.muted) &&
+             hasInk(1320, 754, 105, style.warning),
+         "time sits below the score and the judge mode keeps its own color");
+  const auto score = strip(device, 1050, 734, 160, 38);
+  style.titleFonts[static_cast<std::size_t>(TextSize::Body)] =
+      style.font(TextSize::Small);
+  context.setStyle(style);
+  draw();
+  expect(score != strip(device, 1050, 734, 160, 38),
+         "replay score uses the title face");
+  click(context, {1100, 870});
+  const auto events = page.takeEvents();
+  expect(events.size() == 1 && events[0].action == SelectionAction::Replay &&
+             events[0].index == 1,
+         "replay selection excludes the heading from the record index");
+
+  detail.replays.resize(1);
+  open();
+  expect(hasInk(960, 772, 130, style.muted) &&
+             device.readPixel(990, 870).r > .95f,
+         "a single replay keeps its full row below the compact heading");
+  click(context, {1100, 870});
+  const auto single = page.takeEvents();
+  expect(single.size() == 1 && single[0].index == 0,
+         "the only replay selects record zero");
+
+  const auto record = detail.replays.front();
+  detail.replays.assign(10, record);
+  open();
+  expect(context.scroll({1100, 600}, 1000), "long replay list scrolls");
+  draw();
+  click(context, {1100, 870});
+  const auto last = page.takeEvents();
+  expect(last.size() == 1 && last[0].index == 9,
+         "the last replay is reachable after scrolling past the heading");
+
+  detail.replays.clear();
+  detail.replayEmpty = "No replays";
+  open();
+  expect(hasInk(960, 772, 130, style.muted) &&
+             hasInk(960, 854, 150, style.muted),
+         "the empty message stays separate from the compact heading");
+  click(context, {1100, 870});
+  expect(page.takeEvents().empty(), "empty replay message is inactive");
 }
 
 void renderSelection() {
@@ -436,6 +549,8 @@ void renderSelection() {
   checkRankRows(*device, style);
   checkScore(*device, style, SelectionMode::Songs);
   checkScore(*device, style, SelectionMode::Ranks);
+  checkReplays(*device, style, SelectionMode::Songs);
+  checkReplays(*device, style, SelectionMode::Ranks);
 }
 } // namespace
 

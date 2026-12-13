@@ -35,11 +35,19 @@ struct ScoreStatistic {
   std::string label, value;
   render::Color color;
 };
+struct ReplayEntry {
+  render::TextureView icon;
+  render::Color scoreColor;
+  std::string score, timestamp, judge;
+  render::Color judgeColor;
+};
 struct SelectionDetail {
   // Stable identity of a song or rank, independent of the chosen chart.
   std::size_t key = 0;
   std::string title, author, metadata;
-  std::vector<ListItemData> charts, options, replays;
+  std::vector<ListItemData> charts, options;
+  std::string replayTitle, replayEmpty;
+  std::vector<ReplayEntry> replays;
   std::vector<ScoreStatistic> statistics;
   std::optional<std::size_t> chart;
   std::string start, optionsTitle, score, error;

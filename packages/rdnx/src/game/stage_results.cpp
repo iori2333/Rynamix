@@ -145,9 +145,9 @@ void ResultsStage::updateDetail(AppState &st) {
     view.score = view.combo = "—";
     view.counts.fill("—");
   } else {
-    grade_.load(st.render, st.theme(),
-                rank_ && overall ? overallGrade_ : score->grade());
-    view.grade = &grade_.badge();
+    ThemeLoader loader(st.render, st.theme());
+    view.grade = &grade_.badge(loader, rank_ && overall ? overallGrade_
+                                                        : score->grade());
     view.score = std::to_string(overall ? points_ : score->value());
     view.counts = {std::to_string(score->perfect), std::to_string(score->good),
                    std::to_string(score->miss)};

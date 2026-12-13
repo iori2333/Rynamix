@@ -174,6 +174,7 @@ private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onDraw(render::Canvas &, const Style &) const override;
 
+  static constexpr TextSize labelSize = TextSize::Heading;
   Kind kind_;
   Extent size_;
   std::string text_;

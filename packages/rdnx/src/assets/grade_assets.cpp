@@ -8,12 +8,16 @@
 #include <utility>
 
 namespace dnx {
-void GradeAssets::load(Renderer &renderer, const Theme &theme, Grade grade) {
-  if (themeId_ == theme.id && grade == grade_ && badge_.image.valid())
-    return;
+const ui::GradeBadge &GradeAssets::badge(ThemeLoader &loader, Grade grade) {
+  const auto &theme = loader.theme();
+  if (themeId_ != theme.id) {
+    badges_.clear();
+    themeId_ = theme.id;
+  }
+  if (const auto it = badges_.find(grade); it != badges_.end())
+    return it->second;
   const auto symbol = std::string(1, std::to_underlying(grade));
-  ThemeLoader loader(renderer, theme);
-  badge_ =
+  auto loaded =
       theme.load("animations.grade." + symbol, [&](const ResourceId &file) {
         const auto assets = loader.animation(file);
         const auto &data = assets.definition;
@@ -31,7 +35,6 @@ void GradeAssets::load(Renderer &renderer, const Theme &theme, Grade grade) {
         badge.textWhiteMix = animation::number(data.at("textWhiteMix"), 0, 1);
         return badge;
       });
-  themeId_ = theme.id;
-  grade_ = grade;
+  return badges_.emplace(grade, std::move(loaded)).first->second;
 }
 } // namespace dnx

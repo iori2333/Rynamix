@@ -122,7 +122,7 @@ void results(Device &device, Style style) {
   labels.stages = {"Summary", "First", "Second"};
   labels.retry = "Retry";
   labels.next = "Continue";
-  page.setLabels(std::move(labels));
+  page.setLabels(labels);
   ResultDetail detail;
   detail.score = "10000000";
   detail.combo = "888";
@@ -193,6 +193,28 @@ void results(Device &device, Style style) {
     context.release({100, 100});
     context.hover({100, 100});
     checkContinue(style.accent);
+
+    // Compare the same glyphs so descenders in "Retry" don't skew the result.
+    labels.retry = labels.next = "HHH";
+    page.setLabels(labels);
+    draw();
+    const auto labelHeight = [&](int center, bool lightText) {
+      int height = 0;
+      for (int y = 938; y < 1010; ++y) {
+        for (int x = center - 35; x < center + 35; ++x) {
+          const auto green = device.readPixel(x, y).g;
+          if (lightText ? green > .5f : green < .5f) {
+            ++height;
+            break;
+          }
+        }
+      }
+      return height;
+    };
+    const auto retryHeight = labelHeight(1389, true);
+    const auto nextHeight = labelHeight(1701, false);
+    expect(retryHeight > 0 && retryHeight == nextHeight,
+           "retry and continue use the same text size");
   }
   click(context, {1755, grade.y + 110});
   draw();
