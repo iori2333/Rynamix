@@ -12,6 +12,7 @@ Linear::Linear(Axis axis, Justify justify, Align align, Scroll scroll)
     setVisibleRange(0, 0);
   }
 }
+
 void Linear::setGap(float gap) {
   if (!std::isfinite(gap) || gap < 0)
     throw std::invalid_argument("Invalid gap");
@@ -181,12 +182,15 @@ void Linear::arrangeOverflow(const Layout &layout, Rect area, float offset) {
   }
   setVisibleRange(first - items_.begin(), end - items_.begin());
 }
+
 bool Linear::scrolls(Axis axis) const {
   return scroll_ && scroll_->maximum() > 0 && axis == axis_;
 }
+
 bool Linear::scrollBy(float delta) {
   return scroll_ && scroll_->scrollTo(scroll_->offset() + delta);
 }
+
 void Linear::reveal(const Component &child) {
   if (!scroll_ || !scroll_->maximum())
     return;
@@ -221,17 +225,21 @@ Page::Page() {
   attach(footer_);
   attach(navigation_);
 }
+
 void Page::setNavigation(Component &node) { navigation_.add(node); }
+
 void Page::setBody(Component &body) {
   if (!body_.empty())
     throw std::logic_error("Page body already set");
   body_.add(body, 1);
 }
+
 void Page::setFooter(Component &footer) {
   if (!footer_.empty())
     throw std::logic_error("Page footer already set");
   footer_.add(footer, 1);
 }
+
 SizeHint Page::onMeasure(const Layout &layout, Extent available) {
   const auto &style = layout.style;
   const auto box = inset({0, 0, available.width, available.height}, style);
@@ -260,6 +268,7 @@ SizeHint Page::onMeasure(const Layout &layout, Extent available) {
                {title.minimum.width, body.minimum.width, footer.minimum.width}),
            title.minimum.height + body.minimum.height + footer.minimum.height}};
 }
+
 void Page::onArrange(const Layout &layout, Rect area) {
   const auto &style = layout.style;
   const auto box = inset(area, style);
@@ -283,6 +292,7 @@ void Page::onArrange(const Layout &layout, Rect area) {
   body_.arrange(layout, {box.x, top, box.w, std::max(0.f, bottom - top - gap)});
   footer_.arrange(layout, {box.x, bottom, box.w, footerHeight_});
 }
+
 void Page::onDraw(render::Canvas &canvas, const Style &style) const {
   if (divider_.h > 0)
     canvas.fillRect(divider_, style.divider);

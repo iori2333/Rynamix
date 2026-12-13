@@ -9,12 +9,14 @@
 
 namespace dnx {
 struct AnimationAssets;
+
 // One layered clip. Related clips can share textures and vertex buffers.
 class AnimationScene {
 public:
   struct Cache {
     std::map<ResourceId, std::shared_ptr<std::vector<render::Point>>> buffers;
   };
+
   static AnimationScene read(const AnimationAssets &assets, Cache &cache);
   const render::LayeredClip &clip() const { return clip_; }
 

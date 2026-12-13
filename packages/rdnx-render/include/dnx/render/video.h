@@ -11,6 +11,7 @@ struct VideoLoop {
 };
 
 enum class VideoFormat { NV12, P010 };
+
 struct VideoPlanes {
   std::uint8_t *pixels;
   std::size_t uvOffset;

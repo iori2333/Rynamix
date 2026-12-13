@@ -13,20 +13,24 @@ namespace {
 using Json = nlohmann::json;
 
 using namespace ui::decoration;
+
 struct Images {
   ResourceId directory;
   std::vector<ResourceId> files;
   std::unordered_map<std::string, std::size_t> indices;
+
   std::size_t index(const ResourceId &image) {
     const auto [it, inserted] = indices.try_emplace(image.path(), files.size());
     if (inserted)
       files.push_back(image);
     return it->second;
   }
+
   std::size_t resolve(const std::string &path) {
     return index(decorationImage(directory, path));
   }
 };
+
 SpriteClip still(std::size_t image) {
   return {{image},
           readAnimationClip({{"duration", 1}, {"tracks", {{"frame", 0}}}})};

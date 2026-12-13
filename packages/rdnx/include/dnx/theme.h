@@ -27,6 +27,7 @@ struct AnimationAssets {
 };
 
 struct Theme;
+
 // Only CPU data travels through the worker pool. Device resources are
 // created and retained by the loader on the rendering thread.
 class ThemeBatch {
@@ -39,11 +40,13 @@ private:
   void prepareImage(const ResourceId &file);
   render::Image takeImage(const ResourceId &file);
   std::uint64_t pixels_ = 0;
+
   struct Source {
     nlohmann::json definition;
     std::map<std::string, ResourceId> textures;
     ResourceId vertices;
   };
+
   std::map<ResourceId, Source> sources_;
   std::map<ResourceId, render::Image> images_;
 };
@@ -66,6 +69,7 @@ struct Theme {
   HudColors hudColors;
 
   const ResourceId &file(std::string_view key) const;
+
   template <class Loader> auto load(std::string_view key, Loader loader) const {
     if (const auto it = overrides.find(key); it != overrides.end()) {
       try {
@@ -86,10 +90,12 @@ class ThemeLoader {
 public:
   ThemeLoader(Renderer &renderer, const Theme &theme, ThemeBatch batch = {})
       : device_(renderer.device()), theme_(theme), batch_(std::move(batch)) {}
+
   render::Device &device() const { return device_; }
   const Theme &theme() const { return theme_; }
   AnimationAssets animation(const ResourceId &file);
   Texture image(std::string_view key);
+
   template <std::size_t N>
   std::array<Texture, N> group(std::string_view key,
                                const std::array<std::string_view, N> &parts) {
@@ -134,5 +140,6 @@ struct ThemeCatalog {
   std::vector<Theme> entries;
   const Theme &selected(std::string_view id) const;
 };
+
 ThemeCatalog loadThemes(const std::filesystem::path &directory);
 } // namespace dnx

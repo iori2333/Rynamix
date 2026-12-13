@@ -12,6 +12,7 @@ PauseOverlay::PauseOverlay() {
   toggle_.onClick = [this] { emit(toggleAction_); };
   reset();
 }
+
 void PauseOverlay::emit(HudAction action) {
   if (action_ == HudAction::None)
     action_ = action;
@@ -24,11 +25,13 @@ void PauseOverlay::setStyle(const HudStyle &style) {
   shade_ = style.pauseOverlay;
   reset();
 }
+
 void PauseOverlay::reset() {
   action_ = HudAction::None;
   fade_.reset();
   update(HudMode::ReadOnly, 0);
 }
+
 void PauseOverlay::update(HudMode mode, float seconds) {
   const bool paused = mode == HudMode::Paused;
   const bool interactive = mode != HudMode::ReadOnly;
@@ -48,11 +51,13 @@ void PauseOverlay::update(HudMode mode, float seconds) {
   back_.setTint(tint);
   retry_.setTint(tint);
 }
+
 SizeHint PauseOverlay::onMeasure(const Layout &l, Extent available) {
   for (auto *control : {&toggle_, &back_, &retry_})
     control->measure(l, available);
   return {available, {}};
 }
+
 void PauseOverlay::onArrange(const Layout &l, Rect area) {
   const float h = std::max(l.style.minTouch, 120.f),
               w = std::max(l.style.minTouch, 114.f);
@@ -63,6 +68,7 @@ void PauseOverlay::onArrange(const Layout &l, Rect area) {
   back_.arrange(l, {center - spacing - side / 2, area.y + 12, side, h});
   retry_.arrange(l, {center + spacing - side / 2, area.y + 12, side, h});
 }
+
 void PauseOverlay::drawShade(render::Canvas &canvas) const {
   if (!fade_.hidden())
     canvas.fillRect(bounds(), opacity(shade_, fade_.opacity()));

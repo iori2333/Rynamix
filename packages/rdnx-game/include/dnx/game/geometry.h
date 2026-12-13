@@ -8,19 +8,24 @@ struct ScrollTiming {
   float rate; // Travel lengths per chart bar.
   bool accel = false;
   double travelBars() const { return 1.0 / rate; }
+
   // Keep approach progress unbounded so long Hold tails can extend offscreen.
   float approach(double barsUntil) const {
     return static_cast<float>(1.0 - barsUntil * rate);
   }
+
   float departure(double barsSince) const;
 };
+
 ScrollTiming scrollTiming(float scrollSpeed, float barPerMin,
                           bool accel = false);
+
 struct NoteMovement {
   Point start, end, exit;
   ScrollTiming timing;
   Point at(double noteTime, double now, double perfectWindow) const;
 };
+
 float noteStart(const Note &note, NoteSide side);
 float noteWidth(const Note &note, NoteSide side);
 float mixerNoteCenter(const Note &note);

@@ -18,6 +18,7 @@ void to_json(nlohmann::json &data, const LibrarySelection &selection) {
           {"song", selection.songKey},
           {"chart", selection.chartId}};
 }
+
 void from_json(const nlohmann::json &input, LibrarySelection &selection) {
   nlohmann::json data = LibrarySelection{};
   data.update(input);

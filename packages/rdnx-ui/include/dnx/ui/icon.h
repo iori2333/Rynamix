@@ -45,6 +45,7 @@ private:
     std::vector<std::uint8_t> svg;
     std::unordered_map<int, render::Texture> sizes;
   };
+
   render::Device &device_;
   Task<render::Image> raster_;
   std::size_t next_ = 0;

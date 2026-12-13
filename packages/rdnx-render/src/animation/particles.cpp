@@ -25,9 +25,11 @@ float ParticleProfile::scaledAmount(float amount, float width) const {
   return std::clamp(scaleWithWidth ? amount * width : amount, 0.f,
                     static_cast<float>(maxParticles));
 }
+
 int ParticleProfile::burstCount(float width) const {
   return static_cast<int>(scaledAmount(burst, width));
 }
+
 float ParticleProfile::emissionRate(float width) const {
   return scaledAmount(emission, width);
 }
@@ -52,6 +54,7 @@ const std::array<float, 9> &ParticleProfile::randomValues(unsigned seed) const {
   }
   return sample.values;
 }
+
 void ParticleProfile::append(std::vector<Sprite> &batch, float age,
                              unsigned seed, Point root, Point rootScale,
                              float sizeScale) const {

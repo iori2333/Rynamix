@@ -37,6 +37,7 @@ private:
     Judge,
     Auto
   };
+
   ui::SelectionMode mode_;
   ui::DecorationMotion &motion_;
   DecorationAssets &decoration_;

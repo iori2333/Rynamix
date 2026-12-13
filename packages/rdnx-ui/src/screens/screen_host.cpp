@@ -10,6 +10,7 @@ void Transition::begin(Timing timing) {
   phase_ = Phase::Requested;
   player_.seek();
 }
+
 bool Transition::advance(double dt, bool ready) {
   if (phase_ == Phase::Idle || phase_ == Phase::Requested ||
       phase_ == Phase::Preparing)
@@ -31,12 +32,14 @@ bool Transition::advance(double dt, bool ready) {
     phase_ = Phase::Idle;
   return false;
 }
+
 void Transition::frameDrawn(bool ready) {
   if (phase_ == Phase::Requested)
     phase_ = Phase::Out;
   else if (phase_ == Phase::Preparing && ready)
     phase_ = Phase::Ready;
 }
+
 float Transition::opacity() const {
   switch (phase_) {
   case Phase::Idle:
@@ -67,6 +70,7 @@ bool ScreenHost::begin(Transition::Timing timing) {
   context_.setInputEnabled(false);
   return true;
 }
+
 bool ScreenHost::advance(double dt, bool ready) {
   seconds_ = static_cast<float>(dt);
   if (!active()) {
@@ -82,12 +86,14 @@ bool ScreenHost::advance(double dt, bool ready) {
     context_.setInputEnabled(true);
   return swap;
 }
+
 void ScreenHost::reset() {
   context_.unmount();
   context_.setInputEnabled(true);
   transition_ = {};
   invalidate();
 }
+
 void ScreenHost::draw(render::Device &device, bool ready) {
   context_.layout(device.canvas());
   const float opacity = transition_.opacity();

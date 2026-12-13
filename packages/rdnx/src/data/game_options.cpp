@@ -43,6 +43,7 @@ std::string_view backgroundDisplayValue(BackgroundDisplay display) {
   }
   std::unreachable();
 }
+
 BackgroundDisplay parseBackgroundDisplay(std::string_view value) {
   for (const auto display : backgroundDisplays) {
     if (backgroundDisplayValue(display) == value) {
@@ -51,6 +52,7 @@ BackgroundDisplay parseBackgroundDisplay(std::string_view value) {
   }
   throw std::invalid_argument("Background display must be bga, image or off");
 }
+
 void to_json(nlohmann::json &data, const GameOptions &options) {
   const auto autoModeValue = [](AutoMode mode) {
     switch (mode) {
@@ -77,6 +79,7 @@ void to_json(nlohmann::json &data, const GameOptions &options) {
       {"autoMode", autoModeValue(options.autoplay.mode)},
       {"judgeMode", judgeModes.at(std::to_underlying(options.judgeMode))}};
 }
+
 void from_json(const nlohmann::json &input, GameOptions &options) {
   nlohmann::json data = GameOptions{};
   data.update(input);

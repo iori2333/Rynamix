@@ -122,6 +122,7 @@ public:
   }
 
   double duration() const override { return duration_; }
+
   void seek(double seconds) override {
     check(AMediaExtractor_seekTo(extractor_.get(),
                                  static_cast<int64_t>(seconds * timeUnits),
@@ -130,6 +131,7 @@ public:
     check(AMediaCodec_flush(codec_.get()), "Flush Android video buffers");
     inputEnded_ = outputEnded_ = false;
   }
+
   VideoRead read(VideoFrame &frame, VideoFrameRange range) override {
     for (int attempt = 0; attempt < 250 && !outputEnded_; ++attempt) {
       if (!inputEnded_)

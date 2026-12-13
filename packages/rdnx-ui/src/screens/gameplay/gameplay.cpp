@@ -9,6 +9,7 @@ namespace {
 using render::Color;
 constexpr float margin = 36, step = 61;
 constexpr std::string_view digits = "0123456789";
+
 void healthBar(render::Canvas &canvas, float width, float fraction,
                Color color) {
   const float half = width * .5f * std::clamp(fraction, 0.f, 1.f);
@@ -34,27 +35,32 @@ void healthBar(render::Canvas &canvas, float width, float fraction,
 } // namespace
 
 GameplayHud::GameplayHud() { attach(pause_); }
+
 void GameplayHud::setStyle(HudStyle style) {
   style_ = std::move(style);
   pause_.setStyle(style_);
   invalidate();
 }
+
 void GameplayHud::setInfo(HudInfo info) {
   modes_.setModes(std::move(info.modes));
   info_ = std::move(info);
   reset();
   invalidate();
 }
+
 void GameplayHud::reset() {
   pause_.reset();
   hint_.reset();
 }
+
 void GameplayHud::Counter::set(int next) {
   if (next == value)
     return;
   value = next;
   text = std::to_string(value);
 }
+
 void GameplayHud::update(const HudView &view, float seconds) {
   score_.set(view.score);
   combo_.set(view.combo);
@@ -71,6 +77,7 @@ void GameplayHud::update(const HudView &view, float seconds) {
   pause_.update(view.mode, seconds);
   invalidatePaint();
 }
+
 SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
   // Fit the largest visible glyph in a cell, keeping the original 61-unit
   // advance and at least 9 units of air even for wide display faces.
@@ -111,10 +118,12 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
   pause_.measure(l, available);
   return {available, {}};
 }
+
 void GameplayHud::onArrange(const Layout &l, Rect area) {
   prepareDigits_ = true;
   pause_.arrange(l, area);
 }
+
 void GameplayHud::number(render::Canvas &canvas, const Counter &counter,
                          float right, Color tint) const {
   for (auto it = counter.text.rbegin(); it != counter.text.rend(); ++it) {
@@ -127,6 +136,7 @@ void GameplayHud::number(render::Canvas &canvas, const Counter &counter,
     right -= step;
   }
 }
+
 void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
   if (prepareDigits_) {
     const auto fitted = fittedDigits_.view();

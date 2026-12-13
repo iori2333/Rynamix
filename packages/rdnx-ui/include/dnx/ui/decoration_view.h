@@ -7,6 +7,7 @@
 
 namespace dnx::ui {
 using DecorationQuad = std::array<float, 6>;
+
 struct DecorationAnchors {
   std::array<float, 3> title{0, 190, -10};
   std::array<float, 3> background{0, 0, 10};
@@ -29,6 +30,7 @@ private:
     Point velocity{};
     std::uint64_t time = 0;
   };
+
   void drag(Point point, std::uint64_t timestamp);
 
   Point origin_;
@@ -52,10 +54,12 @@ public:
     float opacity;
     bool additive;
   };
+
   struct Part {
     std::vector<Sprite> sprites;
     float opacity = 1;
   };
+
   Point origin;
   DecorationAnchors anchors;
   Part character, background, foreground, title;

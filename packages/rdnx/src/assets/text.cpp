@@ -9,19 +9,23 @@ constexpr std::array names{
     TextId::LanguageEnglish, TextId::LanguageSimplifiedChinese,
     TextId::LanguageTraditionalChinese, TextId::LanguageJapanese};
 using Entry = std::array<const char *, languages.size()>;
+
 constexpr Entry entry(const char *english) {
   return {english, english, english, english};
 }
+
 constexpr Entry entry(const char *english, const char *simplified,
                       const char *traditional, const char *japanese) {
   return {english, simplified, traditional, japanese};
 }
+
 constexpr std::array catalog{
 #define LOCALIZED(id, ...) entry(__VA_ARGS__),
 #include <dnx/text_catalog.inc>
 #undef LOCALIZED
 };
 static_assert(catalog.size() == static_cast<std::size_t>(TextId::Count));
+
 static_assert(std::ranges::all_of(catalog, [](const Entry &entry) {
   return std::ranges::all_of(entry, [](const char *text) { return *text; });
 }));

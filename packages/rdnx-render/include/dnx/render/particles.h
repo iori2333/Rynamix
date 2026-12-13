@@ -30,11 +30,13 @@ struct ParticleProfile {
 
 private:
   float scaledAmount(float amount, float width) const;
+
   struct RandomSample {
     unsigned seed = 0;
     bool valid = false;
     std::array<float, 9> values;
   };
+
   const std::array<float, 9> &randomValues(unsigned seed) const;
   mutable std::vector<RandomSample> randomSamples_;
 };

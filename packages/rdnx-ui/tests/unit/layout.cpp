@@ -9,8 +9,10 @@
 namespace {
 using namespace dnx::ui;
 constexpr Viewport design{{1920, 1080}, {0, 0, 1920, 1080}};
+
 struct FixedMetrics {
   int calls = 0;
+
   dnx::render::TextMetrics operator()(const dnx::render::TextRun &run,
                                       float size) {
     ++calls;
@@ -22,12 +24,14 @@ struct FixedMetrics {
     return {glyphs * size / 2, size, size * .8f};
   }
 };
+
 struct SamplePage final : Page {
   Column form{Scroll::Enabled};
   Row footer{Justify::Between};
   Button left, right;
   std::array<Button, 12> options;
   ActionQueue<int> actions;
+
   SamplePage() {
     setBody(form);
     setFooter(footer);
@@ -38,6 +42,7 @@ struct SamplePage final : Page {
     left.onClick = [this] { actions.push(1); };
     right.onClick = [this] { actions.push(2); };
   }
+
   void update(std::string_view title) {
     setTitle(title);
     left.setText("Back");
@@ -136,15 +141,19 @@ void pageAndScroll() {
 struct Probe final : Component {
   int measures = 0, placements = 0;
   float height = 20;
+
   void grow() {
     height += 20;
     invalidate();
   }
+
   bool interactive() const override { return true; }
+
   SizeHint onMeasure(const Layout &, Extent available) override {
     ++measures;
     return {{available.width, height}, {0, height}};
   }
+
   void onArrange(const Layout &, Rect) override { ++placements; }
 };
 

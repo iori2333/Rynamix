@@ -18,15 +18,18 @@
 
 namespace dnx {
 struct AppState;
+
 class GameplayStage {
 public:
 #ifdef RDNX_DIAGNOSTICS
   diagnostics::GameplayTiming timing;
 #endif
   void prepareVisuals(const Theme &theme);
+
   bool visualsReady() const {
     return !visualsTask_.valid() || visualsTask_.ready();
   }
+
   void enter(AppState &state, UiAssets &assets);
   bool consume(AppState &state, const PointerFrame::Event &event);
   void cancelInput() { hud_.cancel(); }

@@ -25,6 +25,7 @@ void sameRun(const dnx::JudgmentRun &a, const dnx::JudgmentRun &b) {
     }
   }
 }
+
 int testMain() {
   const dnx::Score denseScore{5000, 0, 0, 5000, 5000};
   check(denseScore.value() == 1000000,

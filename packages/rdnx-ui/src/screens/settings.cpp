@@ -35,6 +35,7 @@ SettingsPage::SettingsPage() {
   addLevel(Level::Sound, sound_);
   addLevel(Level::Speed, speed_);
 }
+
 void SettingsPage::addChoice(Setting key) {
   auto &group = groups_[static_cast<std::size_t>(key)];
   form_.content().add(choiceLabels_[key]);
@@ -43,6 +44,7 @@ void SettingsPage::addChoice(Setting key) {
     actions_.push(ChooseSetting{key, std::move(id)});
   };
 }
+
 void SettingsPage::addMenu(Setting key, Select &menu) {
   form_.content().add(choiceLabels_[key]);
   form_.content().add(menu);
@@ -50,6 +52,7 @@ void SettingsPage::addMenu(Setting key, Select &menu) {
     actions_.push(ChooseSetting{key, std::move(id)});
   };
 }
+
 void SettingsPage::addLevel(Level key, Slider &control) {
   sliders_[key] = &control;
   form_.content().add(levelLabels_[key]);
@@ -58,6 +61,7 @@ void SettingsPage::addLevel(Level key, Slider &control) {
     actions_.push(EditLevel{key, edit});
   };
 }
+
 void SettingsPage::setLabels(const SettingsLabels &labels) {
   setTitle(labels.title);
   display_.setText(labels.display);
@@ -77,6 +81,7 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   for (std::size_t i = 0; i < levelLabels_.values.size(); ++i)
     levelLabels_.values[i].setText(labels.levels.values[i]);
 }
+
 void SettingsPage::update(const SettingsView &view) {
   for (std::size_t i = 0; i < groups_.size(); ++i)
     groups_[i].options.select(view.choices.values[i]);

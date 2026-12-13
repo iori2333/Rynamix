@@ -21,6 +21,7 @@ Backend::~Backend() {
   if (surface)
     SDL_DestroySurface(surface);
 }
+
 detail::Image::~Image() {
   if (!owner)
     return;
@@ -71,6 +72,7 @@ SDL_Texture *Backend::native(const TextureView &view, const Backend *owner) {
     return nullptr;
   return image->texture;
 }
+
 bool TextureView::valid() const {
   return w > 0 && h > 0 && Backend::native(*this);
 }
@@ -82,6 +84,7 @@ std::unique_ptr<Device> Device::offscreen(Size output, Size logical) {
     return {};
   return Backend::create(SDL_CreateSoftwareRenderer(surface), logical, surface);
 }
+
 std::unique_ptr<Device> Device::open(std::uint32_t windowId,
                                      const std::string &requestedDriver,
                                      Size logical) {
@@ -115,6 +118,7 @@ std::unique_ptr<Device> Device::open(std::uint32_t windowId,
 
   return Backend::create(renderer, logical);
 }
+
 Texture Device::upload(Size size, std::span<const std::uint8_t> rgba) {
   if (size.width <= 0 || size.height <= 0 ||
       size.width > std::numeric_limits<int>::max() / 4 ||
@@ -132,6 +136,7 @@ Texture Device::upload(Size size, std::span<const std::uint8_t> rgba) {
   SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
   return result;
 }
+
 std::vector<std::string> Device::drivers() {
   std::vector<std::string> drivers;
   const int count = SDL_GetNumRenderDrivers();
@@ -154,6 +159,7 @@ Size Device::outputSize() const {
   SDL_GetRenderOutputSize(backend_->renderer, &size.width, &size.height);
   return size;
 }
+
 void Device::beginFrame(Color clear) {
   int width, height;
   if (SDL_GetRenderOutputSize(backend_->renderer, &width, &height) &&
@@ -170,13 +176,16 @@ void Device::beginFrame(Color clear) {
 
   canvas_.clear(clear);
 }
+
 void Device::setFrameMode(FrameMode mode) {
   if (!SDL_SetRenderVSync(backend_->renderer, mode == FrameMode::VSync ? 1 : 0))
     throw std::runtime_error(SDL_GetError());
   backend_->pacer.reset(mode, SDL_GetTicksNS());
 }
+
 FrameMode Device::frameMode() const { return backend_->pacer.mode(); }
 double Device::fps() const { return backend_->pacer.fps(); }
+
 void Device::present() {
   SDL_RenderPresent(backend_->renderer);
   auto now = SDL_GetTicksNS();
@@ -199,9 +208,11 @@ public:
                                           SDL_LOGICAL_PRESENTATION_DISABLED))
       throw std::runtime_error(SDL_GetError());
   }
+
   ~OutputSpace() {
     SDL_SetRenderLogicalPresentation(renderer_, width_, height_, mode_);
   }
+
   OutputSpace(const OutputSpace &) = delete;
 
 private:
@@ -255,8 +266,10 @@ Texture Device::createTarget(Size size) {
   SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
   return Backend::adopt(*this, texture);
 }
+
 Device::Target::Target(Device &device, const Texture &target)
     : Target(device, target, device.backend_->logical) {}
+
 Device::Target::Target(Device &device, const Texture &target, Size logical)
     : device_(device), target_(target), previous_(device.backend_->logical) {
   auto &state = *device_.backend_;
@@ -274,12 +287,14 @@ Device::Target::Target(Device &device, const Texture &target, Size logical)
   }
   state.logical = logical;
 }
+
 Device::Target::~Target() {
   device_.backend_->logical = previous_;
   auto &state = *device_.backend_;
   SDL_SetRenderTarget(state.renderer, state.targets.back());
   state.targets.pop_back();
 }
+
 void Device::composite(const TextureView &target, float opacity) {
   auto *image = Backend::native(target, backend_.get());
   if (!image)

@@ -21,6 +21,7 @@ std::string_view videoSuffix(std::string_view path) {
 class VideoFile {
 public:
   ~VideoFile() { clear(); }
+
   void clear() {
     if (!path.empty()) {
       std::error_code error;
@@ -74,6 +75,7 @@ struct DecodedFrame final : platform::VideoFrame {
     uvOffset = planes.uvOffset;
     return planes.pixels;
   }
+
   void unmapPixels() override { buffer.unmap(); }
 };
 
@@ -84,8 +86,10 @@ public:
     if (!file_.copy(path, stopping) || !(decoder_ = open(file_.path)))
       throw std::runtime_error("Could not open BGA decoder");
   }
+
   double duration() const override { return decoder_->duration(); }
   void seek(double seconds) override { decoder_->seek(seconds); }
+
   render::VideoRead read(render::VideoFrame &buffer, double &seconds,
                          render::VideoRange range) override {
     DecodedFrame frame(buffer);
@@ -112,6 +116,7 @@ void BgaVideo::clear() {
   player_.close();
   source_ = {};
 }
+
 void BgaVideo::setSource(const BgaSource &source, render::Device *device) {
   if (source == source_)
     return;
@@ -129,6 +134,7 @@ void BgaVideo::setSource(const BgaSource &source, render::Device *device) {
        source.loop});
   source_ = source;
 }
+
 const render::Texture &BgaVideo::frame(std::optional<double> seconds) {
   const auto &frame = player_.frame(seconds);
   if (const auto error = player_.takeError(); !error.empty())

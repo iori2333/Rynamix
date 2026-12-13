@@ -10,24 +10,30 @@
 namespace dnx::ui {
 class DecorationView;
 class DecorationMotion;
+
 struct DecorationGroup {
   std::string title;
+
   struct Choice {
     std::string name, thumbnail;
   };
+
   std::vector<Choice> items;
   // Zero denotes the empty choice. Real entries start at one.
   std::size_t selected = 0;
 };
+
 struct DecorationLabels {
   std::string title, preview, effects, empty;
   std::array<std::string, 4> attributes;
   std::vector<DecorationGroup> groups;
 };
+
 struct DecorationItem {
   std::size_t group, item;
   bool operator==(const DecorationItem &) const = default;
 };
+
 struct DecorationEvent {
   enum class Action { Close, Select };
   Action action;

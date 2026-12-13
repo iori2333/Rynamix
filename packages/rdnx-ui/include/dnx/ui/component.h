@@ -19,12 +19,14 @@ struct Extent {
   float width = 0, height = 0;
   bool operator==(const Extent &) const = default;
 };
+
 struct SizeHint {
   Extent preferred, minimum;
 };
 
 using MeasureText =
     std::function<render::TextMetrics(const render::TextRun &, float)>;
+
 struct Layout {
   const Style &style;
   const MeasureText &measureText;
@@ -36,6 +38,7 @@ enum class Align { Start, Center, End, Stretch };
 enum class Axis { Horizontal, Vertical };
 enum class Drag { Begin, Move, End, Cancel };
 class Context;
+
 // Parents borrow stable instances. Destruction unlinks either end of each edge.
 class Component {
 public:
@@ -59,6 +62,7 @@ protected:
     Component *node;
     float weight;
   };
+
   std::span<const Child> children() const { return children_; }
   void attach(Component &child, float weight = 0);
   void setVisibleRange(std::size_t first, std::size_t end);
@@ -127,10 +131,12 @@ public:
   void setStyle(Style style);
   void setMinimumTouch(float minimum);
   const Style &style() const { return style_; }
+
   bool needsLayout() const {
     return (root_ && root_->dirty_ != Component::Dirty::Clean) ||
            (popup_ && popup_->dirty_ != Component::Dirty::Clean);
   }
+
   // Only a retained target can reuse a previous draw. Fresh frames always draw.
   bool needsRedraw() const { return redraw_; }
   void layout(Viewport viewport, const MeasureText &measure);

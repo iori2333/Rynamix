@@ -9,11 +9,13 @@ void Fonts::setText(Data data) {
   text_ = std::move(data);
   titleFonts_ = {};
 }
+
 void Fonts::setTitle(Data data) {
   digits_ = render::Font::load(data, HudStyle::digitSize);
   title_ = std::move(data);
   titleFonts_ = {};
 }
+
 void Fonts::addTitleFaces(Style &style, std::initializer_list<TextSize> roles) {
   for (const auto role : roles) {
     const auto i = static_cast<std::size_t>(role);
@@ -24,18 +26,21 @@ void Fonts::addTitleFaces(Style &style, std::initializer_list<TextSize> roles) {
     style.titleFonts[i] = titleFonts_[i].view();
   }
 }
+
 Style Fonts::selection() {
   auto style = menu();
   addTitleFaces(style, {TextSize::Small, TextSize::Caption, TextSize::Body,
                         TextSize::Title});
   return style;
 }
+
 Style Fonts::results() {
   auto style = menu();
   addTitleFaces(style, {TextSize::Caption, TextSize::Body, TextSize::Heading,
                         TextSize::Title, TextSize::Score});
   return style;
 }
+
 Style Fonts::menu() {
   Style style;
   for (std::size_t i = 0; i < menuFonts_.size(); ++i) {

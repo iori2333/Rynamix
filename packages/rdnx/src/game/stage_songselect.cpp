@@ -104,6 +104,7 @@ void SongSelectStage::rebuildFilter(AppState &st) {
                                       selectedDifficulty_);
   }
 }
+
 void SongSelectStage::reorder(AppState &st) {
   const int selected = selectedLibraryIndex();
   sortSongs(visible_, st.library, order_, ascending_);

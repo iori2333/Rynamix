@@ -27,6 +27,7 @@ T mediaValue(const nlohmann::json &data, const char *field,
   }
   return value.at(count == 1 ? 0 : chartIndex).get<T>();
 }
+
 std::optional<BgaReference> readBga(const nlohmann::json &value) {
   if (value.is_null())
     return std::nullopt;
@@ -84,6 +85,7 @@ SongEntry readSongEntry(const nlohmann::json &data,
   }
   return song;
 }
+
 namespace {
 // Package readers only append. Keep indices stable if a later song fails.
 void loadSource(Library &library, std::string source,
@@ -199,6 +201,7 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
     }
   }
 }
+
 void loadExternal(Library &library, const ResourceId &root) {
   if (resources().exists(root / "package.json")) {
     loadMusicPackage(library, root / "package.json", false);

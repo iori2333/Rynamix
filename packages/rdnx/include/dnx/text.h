@@ -12,6 +12,7 @@ enum class Language {
   TraditionalChinese,
   Japanese
 };
+
 inline constexpr std::array languages{
     Language::English, Language::SimplifiedChinese,
     Language::TraditionalChinese, Language::Japanese};
@@ -41,6 +42,7 @@ public:
 private:
   Language language_;
 };
+
 std::string difficultyDisplayName(std::string_view name,
                                   Texts tr = Texts(defaultLanguage));
 } // namespace dnx

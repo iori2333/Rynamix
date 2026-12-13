@@ -9,6 +9,7 @@ void MarqueeLabel::reset() {
   offset_ = elapsed_ = 0;
   invalidatePaint();
 }
+
 void MarqueeLabel::setText(std::string_view text) {
   if (text_ == text)
     return;
@@ -16,12 +17,14 @@ void MarqueeLabel::setText(std::string_view text) {
   reset();
   invalidate();
 }
+
 void MarqueeLabel::setActive(bool active) {
   if (active_ == active)
     return;
   active_ = active;
   interactionChanged();
 }
+
 void MarqueeLabel::interactionChanged() {
   bool run =
       active_ && overflow_ && visibleBounds().w > 0 && visibleBounds().h > 0;
@@ -29,6 +32,7 @@ void MarqueeLabel::interactionChanged() {
   if (!run && (offset_ != 0 || elapsed_ != 0))
     reset();
 }
+
 SizeHint MarqueeLabel::onMeasure(const Layout &l, Extent) {
   limit_ = -1;
   // A single-line field reserves its line even when the value is absent.
@@ -44,6 +48,7 @@ SizeHint MarqueeLabel::onMeasure(const Layout &l, Extent) {
   height_ = Style::lineHeight(role_, m);
   return {{width_, height_}, {0, height_}};
 }
+
 void MarqueeLabel::onArrange(const Layout &l, Rect area) {
   // Compare in the same logical units as measure(). Pixel snapping can
   // otherwise make a label allocated its exact advance appear to overflow.
@@ -76,6 +81,7 @@ void MarqueeLabel::onArrange(const Layout &l, Rect area) {
   }
   interactionChanged();
 }
+
 void MarqueeLabel::tick(float dt) {
   constexpr float speed = 66, hold = .9f;
   const float distance = width_ - limit_;
@@ -86,6 +92,7 @@ void MarqueeLabel::tick(float dt) {
     invalidatePaint();
   }
 }
+
 void MarqueeLabel::onDraw(render::Canvas &c, const Style &style) const {
   const auto b = bounds();
   const float spare = std::max(0.f, b.w - width_);

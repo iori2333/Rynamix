@@ -36,6 +36,7 @@ namespace {
 // Mixer and a fresh press share the full early window. Sliding across
 // piano Chains only catches the first half of it and skips recent late hits.
 enum class ChainContact { Press, Slide, Mixer };
+
 std::optional<Judgment> chainGrade(double delta, const JudgeWindows &windows,
                                    ChainContact contact) {
   const bool sliding = contact == ChainContact::Slide;
@@ -77,6 +78,7 @@ struct JudgmentRun::InputFrame {
     }
     return std::nullopt;
   }
+
   void visitTouchNotes(NoteSide side, float rectX, auto visit,
                        bool includeJudged = false, float width = touchWidth) {
     const auto notes = notesFor(input.chart, side);
@@ -97,6 +99,7 @@ struct JudgmentRun::InputFrame {
       visit(index, note, d);
     }
   }
+
   std::optional<Judgment> pressGrade(NoteSide side, NoteType type,
                                      double delta) const {
     if (type == NoteType::Tap || type == NoteType::Hold) {
@@ -290,11 +293,13 @@ struct JudgmentRun::InputFrame {
   static NoteSide padSide(const TouchSample &touch) {
     return touch.point.x < canvas::centerX ? NoteSide::Left : NoteSide::Right;
   }
+
   std::optional<float> padRect(NoteSide side, const TouchSample &touch) {
     const auto region = side == NoteSide::Left ? input.chart.leftRegion
                                                : input.chart.rightRegion;
     return region == RegionType::Pad ? touchRect(side, touch) : std::nullopt;
   }
+
   bool processPress(const TouchSample &touch, bool deferContested) {
     const auto side = padSide(touch);
     const auto centerRect = touchRect(NoteSide::Center, touch);

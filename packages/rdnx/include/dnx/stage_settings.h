@@ -9,6 +9,7 @@ namespace dnx {
 class App;
 class UiAssets;
 struct AppState;
+
 class SettingsStage {
 public:
   explicit SettingsStage(ui::Context &context) : context_(context) {}

@@ -7,6 +7,7 @@
 #include <dnx/tests/test.h>
 
 namespace {} // namespace
+
 int testMain() {
   dnx::platform::initialize();
   using namespace dnx;

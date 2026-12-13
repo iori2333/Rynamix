@@ -10,6 +10,7 @@
 
 namespace dnx::render {
 class Image;
+
 class Device {
 public:
   // The platform owns the window and must keep it alive until device teardown.
@@ -52,6 +53,7 @@ public:
     Texture target_;
     Size previous_;
   };
+
   void composite(const TextureView &target, float opacity);
 
 private:

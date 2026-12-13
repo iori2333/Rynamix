@@ -32,6 +32,7 @@ struct MediaFoundation {
       check(status, "MFStartup");
     }
   }
+
   ~MediaFoundation() {
     MFShutdown();
     CoUninitialize();
@@ -99,6 +100,7 @@ public:
   }
 
   double duration() const override { return durationTicks_ / timeUnits; }
+
   void seek(double seconds) override {
     PROPVARIANT position{};
     position.vt = VT_I8;

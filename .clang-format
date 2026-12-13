@@ -1,4 +1,5 @@
 BasedOnStyle: LLVM
+MaxEmptyLinesToKeep: 1
 # Enforce the project include convention: standard library, then third-party /
 # platform SDK headers, then project-internal headers, with one blank line
 # between the blocks.

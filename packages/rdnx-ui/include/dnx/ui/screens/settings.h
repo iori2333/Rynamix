@@ -19,37 +19,47 @@ enum class Setting {
   Renderer,
   Count
 };
+
 enum class Level { Background, Master, Music, Sound, Speed, Count };
+
 template <typename Key, typename Value> struct Fields {
   Value &operator[](Key k) { return values[static_cast<std::size_t>(k)]; }
+
   const Value &operator[](Key k) const {
     return values[static_cast<std::size_t>(k)];
   }
+
   std::array<Value, static_cast<std::size_t>(Key::Count)> values;
 };
+
 struct ChoiceText {
   std::string label;
   std::vector<Option> options;
 };
+
 struct SettingsLabels {
   std::string title, display, audio, tutorial, reset, backendHint, automatic;
   Fields<Setting, ChoiceText> choices;
   Fields<Level, std::string> levels;
 };
+
 struct SettingsView {
   Fields<Setting, std::string_view> choices;
   Fields<Level, float> levels;
   std::string_view fps;
   bool automaticRenderer = false;
 };
+
 struct ChooseSetting {
   Setting field;
   std::string key;
 };
+
 struct EditLevel {
   Level field;
   Edit edit;
 };
+
 enum class SettingsCommand { Close, Tutorial, Reset };
 using SettingsAction = std::variant<ChooseSetting, EditLevel, SettingsCommand>;
 

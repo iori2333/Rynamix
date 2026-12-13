@@ -14,6 +14,7 @@ inline void expect(bool condition, std::string_view message,
         std::format("{}:{}: {}", at.file_name(), at.line(), message));
   }
 }
+
 inline void near(double actual, double expected, double tolerance,
                  std::string_view message,
                  std::source_location at = std::source_location::current()) {
@@ -25,6 +26,7 @@ inline void near(double actual, double expected, double tolerance,
 } // namespace test
 using test::expect;
 using test::near;
+
 inline void check(bool condition, std::string_view message,
                   std::source_location at = std::source_location::current()) {
   test::expect(condition, message, at);

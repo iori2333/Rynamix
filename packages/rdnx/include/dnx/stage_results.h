@@ -14,6 +14,7 @@ struct AppState;
 struct RankEntry;
 struct SongEntry;
 class UiAssets;
+
 class ResultsStage {
 public:
   void enter(AppState &state, const Score &score, bool failed);

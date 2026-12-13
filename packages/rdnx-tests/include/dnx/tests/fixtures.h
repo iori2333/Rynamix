@@ -30,6 +30,7 @@ public:
   TempDirectory() = default;
   TempDirectory(const TempDirectory &) = delete;
   TempDirectory &operator=(const TempDirectory &) = delete;
+
   ~TempDirectory() {
     std::error_code ignored;
     std::filesystem::remove_all(path, ignored);

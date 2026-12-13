@@ -6,6 +6,7 @@
 namespace dnx::ui {
 namespace {
 float along(Point p, Axis axis) { return axis == Axis::Horizontal ? p.x : p.y; }
+
 bool inside(Rect r, Point p) {
   return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }
@@ -24,6 +25,7 @@ void Context::forget(Component &node) {
   if (gesture_ == &node || capture_ == &node || pan_ == &node)
     cancel();
 }
+
 void Context::setInputEnabled(bool enabled) {
   inputEnabled_ = enabled;
   if (!enabled) {
@@ -32,11 +34,13 @@ void Context::setInputEnabled(bool enabled) {
     setHover(nullptr);
   }
 }
+
 Component *Context::pick(Point point) const {
   if (!inputEnabled_ || !root_ || needsLayout())
     return nullptr;
   return (popup_ ? popup_ : root_)->pick(point);
 }
+
 void Context::setHover(Component *target) {
   if (target == hover_)
     return;
@@ -47,18 +51,21 @@ void Context::setHover(Component *target) {
     target->interactionChanged();
   redraw_ = true;
 }
+
 void Context::hover(Point point) {
   auto *node = pick(point);
   while (node && !node->interactive())
     node = node->parent_;
   setHover(node);
 }
+
 bool Context::hitTest(Point point) const {
   for (auto *target = pick(point); target; target = target->parent_)
     if (target->interactive())
       return true;
   return false;
 }
+
 bool Context::press(Point point, double time) {
   if (!inputEnabled_ || capture_ || panning_)
     return false;
@@ -81,6 +88,7 @@ bool Context::press(Point point, double time) {
     redraw_ = true;
   return suppressTap_ || target != nullptr;
 }
+
 void Context::move(Point point, double time) {
   if (!gesture_)
     return;
@@ -130,6 +138,7 @@ void Context::move(Point point, double time) {
   }
   previous_ = point;
 }
+
 bool Context::release(Point point, double time) {
   if (!gesture_)
     return false;
@@ -156,6 +165,7 @@ bool Context::release(Point point, double time) {
   }
   return true;
 }
+
 void Context::cancel() {
   auto *captured = std::exchange(capture_, nullptr);
   gesture_ = pan_ = nullptr;
@@ -166,6 +176,7 @@ void Context::cancel() {
   if (std::exchange(dragging_, false) && captured)
     captured->drag(Drag::Cancel, previous_);
 }
+
 bool Context::scroll(Point point, float delta) {
   for (auto *node = pick(point); node; node = node->parent_)
     if (node->scrollBy(delta)) {
@@ -175,6 +186,7 @@ bool Context::scroll(Point point, float delta) {
     }
   return false;
 }
+
 void Context::advance(float seconds) {
   if (seconds <= 0)
     return;

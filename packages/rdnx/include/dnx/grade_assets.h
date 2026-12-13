@@ -8,6 +8,7 @@
 
 namespace dnx {
 class ThemeLoader;
+
 class GradeAssets {
 public:
   const ui::GradeBadge &badge(ThemeLoader &loader, Grade grade);

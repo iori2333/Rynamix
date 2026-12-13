@@ -22,6 +22,7 @@ render::Interpolation interpolation(std::string_view name) {
     return render::Interpolation::Hermite;
   throw std::invalid_argument("unknown interpolation: " + std::string(name));
 }
+
 float number(const nlohmann::json &data) {
   if (!data.is_number())
     throw std::invalid_argument("expected numeric animation value");
@@ -30,6 +31,7 @@ float number(const nlohmann::json &data) {
     throw std::invalid_argument("non-finite animation value");
   return value;
 }
+
 render::AnimationTrack::Curve readCurve(const nlohmann::json &data,
                                         double duration) {
   render::AnimationTrack::Curve curve;

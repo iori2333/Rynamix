@@ -9,6 +9,7 @@ namespace dnx::ui {
 class DecorationView;
 class GradeBadge;
 enum class SelectionMode { Songs, Ranks };
+
 enum class SelectionAction {
   Songs,
   Ranks,
@@ -24,25 +25,30 @@ enum class SelectionAction {
   Replay,
   Play
 };
+
 struct SelectionEvent {
   SelectionAction action;
   std::size_t index = 0;
 };
+
 struct SelectionList {
   std::string filter, count, empty;
   std::vector<ListItemData> rows, filters, sorting;
   std::size_t selected = 0, filterIndex = 0, sortIndex = 0;
 };
+
 struct ScoreStatistic {
   std::string label, value;
   render::Color color;
 };
+
 struct ReplayEntry {
   render::TextureView icon;
   render::Color scoreColor;
   std::string score, timestamp, judge;
   render::Color judgeColor;
 };
+
 struct SelectionDetail {
   // Stable identity of a song or rank, independent of the chosen chart.
   std::size_t key = 0;
@@ -57,6 +63,7 @@ struct SelectionDetail {
   bool available = true;
   const GradeBadge *grade = nullptr;
 };
+
 class SelectionPage final : public Component {
 public:
   explicit SelectionPage(SelectionMode mode);

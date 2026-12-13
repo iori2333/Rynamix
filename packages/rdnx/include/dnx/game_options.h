@@ -16,6 +16,7 @@ inline constexpr std::array backgroundDisplays{
     BackgroundDisplay::Bga, BackgroundDisplay::Image, BackgroundDisplay::Off};
 std::string_view backgroundDisplayValue(BackgroundDisplay display);
 BackgroundDisplay parseBackgroundDisplay(std::string_view value);
+
 constexpr TextId judgeModeText(JudgeMode mode) {
   switch (mode) {
   case JudgeMode::Fixed:
@@ -37,6 +38,7 @@ struct GameOptions {
   AutoPlayOptions autoplay;
   JudgeMode judgeMode = JudgeMode::Default;
 };
+
 void to_json(nlohmann::json &data, const GameOptions &options);
 void from_json(const nlohmann::json &data, GameOptions &options);
 } // namespace dnx

@@ -65,6 +65,7 @@ SizeHint Label::onMeasure(const Layout &layout, Extent available) {
   }
   return {{width, height}, {0, height}};
 }
+
 void Label::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto box = bounds();
   float y = box.y;
@@ -89,12 +90,14 @@ void ButtonBase::setSelected(bool selected) {
   selected_ = selected;
   invalidatePaint();
 }
+
 void ButtonBase::setIcon(IconId icon) {
   if (icon_ == icon)
     return;
   icon_ = icon;
   invalidate();
 }
+
 SizeHint ButtonBase::onMeasure(const Layout &layout, Extent available) {
   const auto &style = layout.style;
   const float padding = std::min(style.buttonPadding, available.width / 4);
@@ -108,6 +111,7 @@ SizeHint ButtonBase::onMeasure(const Layout &layout, Extent available) {
       {std::max(size, content.preferred.width + 2 * padding + icon), height},
       {size, height}};
 }
+
 void ButtonBase::onArrange(const Layout &layout, Rect area) {
   const float padding = std::min(layout.style.buttonPadding, area.w / 4);
   // Clip at the button edges so descenders can extend past the line box.
@@ -118,6 +122,7 @@ void ButtonBase::onArrange(const Layout &layout, Rect area) {
                          (icon_ != IconId::None ? layout.style.iconSize : 0)),
        area.h});
 }
+
 void ButtonBase::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto b = bounds();
   const auto visual =

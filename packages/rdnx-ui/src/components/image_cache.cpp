@@ -13,14 +13,17 @@ struct Key {
   std::string id;
   int maxSide;
   bool operator==(const Key &) const = default;
+
   bool operator<(const Key &other) const {
     return id == other.id ? maxSide < other.maxSide : id < other.id;
   }
 };
+
 struct Entry {
   render::Texture texture;
   std::uint64_t lastUse;
 };
+
 struct Pending {
   Key key;
   Task<render::Image> decode;

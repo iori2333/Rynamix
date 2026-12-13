@@ -9,13 +9,16 @@ namespace {
 bool same(Rect a, Rect b) {
   return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
 }
+
 bool same(Viewport a, Viewport b) {
   return a.logical.width == b.logical.width &&
          a.logical.height == b.logical.height && same(a.bounds, b.bounds);
 }
+
 bool contains(Rect r, Point p) {
   return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
 }
+
 Rect intersect(Rect a, Rect b) {
   const float x = std::max(a.x, b.x), y = std::max(a.y, b.y);
   return {x, y, std::max(0.f, std::min(a.x + a.w, b.x + b.w) - x),
@@ -93,7 +96,9 @@ void Component::bind(Context *context) {
 bool Component::pressed() const {
   return context_ && context_->captured() == this;
 }
+
 bool Component::hovered() const { return context_ && context_->hover_ == this; }
+
 void Component::setEnabled(bool enabled) {
   if (enabled_ == enabled)
     return;
@@ -106,6 +111,7 @@ void Component::setEnabled(bool enabled) {
   }
   invalidatePaint();
 }
+
 void Component::recycle() {
   if (context_) {
     if (hovered())
@@ -117,6 +123,7 @@ void Component::recycle() {
   for (auto child : children_)
     child.node->recycle();
 }
+
 void Component::animate(bool active) {
   if (!context_ || animating_ == active)
     return;
@@ -126,15 +133,18 @@ void Component::animate(bool active) {
   else
     std::erase(context_->animations_, this);
 }
+
 void Component::invalidatePaint() {
   if (context_)
     context_->redraw_ = true;
 }
+
 void Component::markDirty(Dirty level) {
   invalidatePaint();
   for (auto *node = this; node && node->dirty_ < level; node = node->parent_)
     node->dirty_ = level;
 }
+
 void Component::invalidate() { markDirty(Dirty::Measure); }
 void Component::invalidatePlacement() { markDirty(Dirty::Placement); }
 
@@ -143,6 +153,7 @@ void Component::resetLayout(Dirty level) {
   for (auto child : children_)
     child.node->resetLayout(level);
 }
+
 SizeHint Component::measure(const Layout &layout, Extent available) {
   if (context_ && !needsMeasure() && available == constraint_)
     return hint_;
@@ -166,9 +177,11 @@ void Component::arrange(const Layout &layout, Rect area) {
   onArrange(layout, area);
   dirty_ = Dirty::Clean;
 }
+
 std::span<const Component::Child> Component::visibleChildren() const {
   return children().subspan(first_, std::min(end_, children_.size()) - first_);
 }
+
 void Component::hide() {
   if (clip_.w <= 0 || clip_.h <= 0)
     return;
@@ -177,6 +190,7 @@ void Component::hide() {
   for (auto child : visibleChildren())
     child.node->hide();
 }
+
 void Component::setVisibleRange(std::size_t first, std::size_t end) {
   const auto previousEnd = std::min(end_, children_.size());
   for (auto i = first_; i < std::min(first, previousEnd); ++i)
@@ -196,6 +210,7 @@ Component *Component::pick(Point point) {
       return child;
   return acceptsPoint(point) ? this : nullptr;
 }
+
 void Component::paint(render::Canvas &canvas, const Style &style) const {
   if (clip_.w <= 0 || clip_.h <= 0)
     return;
@@ -214,6 +229,7 @@ void Component::paint(render::Canvas &canvas, const Style &style) const {
 }
 
 Context::~Context() { unmount(); }
+
 void Context::mount(Component &root) {
   if (root_ == &root)
     return;
@@ -224,6 +240,7 @@ void Context::mount(Component &root) {
   root_->bind(this);
   redraw_ = true;
 }
+
 void Context::unmount() {
   cancel();
   closePopup();
@@ -234,6 +251,7 @@ void Context::unmount() {
     redraw_ = true;
   }
 }
+
 void Context::setStyle(Style style) {
   style_ = std::move(style);
   if (popup_)
@@ -243,6 +261,7 @@ void Context::setStyle(Style style) {
     redraw_ = true;
   }
 }
+
 void Context::setMinimumTouch(float minimum) {
   if (style_.minTouch == minimum)
     return;
@@ -250,6 +269,7 @@ void Context::setMinimumTouch(float minimum) {
   updated.minTouch = minimum;
   setStyle(std::move(updated));
 }
+
 void Context::layout(Viewport viewport, const MeasureText &measure) {
   if (!root_ || (!needsLayout() && same(viewport_, viewport)))
     return;
@@ -283,16 +303,19 @@ void Context::layout(Viewport viewport, const MeasureText &measure) {
     layoutPopup(pass);
   }
 }
+
 void Context::layout(render::Canvas &canvas) {
   layout(canvas.viewport(), [&](const render::TextRun &run, float) {
     return canvas.measure(run);
   });
 }
+
 void Context::draw(render::Canvas &canvas) {
   drawPage(canvas);
   if (popup_)
     drawPopup(canvas);
 }
+
 render::TextureView Context::image(const std::string &id, int maxSide) {
   if (auto texture = images_.request(id, maxSide))
     return texture->view();
@@ -309,10 +332,12 @@ void Context::drawPage(render::Canvas &canvas) {
   }
   redraw_ = false;
 }
+
 void Context::drawPopup(render::Canvas &canvas) const {
   canvas.fillRect(popup_->bounds(), style_.panel);
   popup_->paint(canvas, style_);
 }
+
 void Context::layoutPopup(const Layout &pass) {
   const auto anchor = anchor_->visibleBounds();
   if (anchor.w <= 0 || anchor.h <= 0) {
@@ -333,6 +358,7 @@ void Context::layoutPopup(const Layout &pass) {
   const float y = height <= below ? anchor.y + anchor.h + gap : above - height;
   popup_->arrange(pass, {x, y, width, height});
 }
+
 void Context::openPopup(Component &anchor, Component &content,
                         Component *selected, float width) {
   if (selected) {
@@ -353,6 +379,7 @@ void Context::openPopup(Component &anchor, Component &content,
   pendingReveal_ = selected;
   redraw_ = true;
 }
+
 bool Context::closePopup() {
   if (!popup_)
     return false;

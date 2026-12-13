@@ -11,15 +11,18 @@ public:
   struct Timing {
     double fadeOut, fadeIn;
   };
+
   static constexpr Timing scene{.35, .45}, menu{.18, .18};
   void begin(Timing timing);
   // True exactly once when the caller may replace the outgoing content.
   bool advance(double dt, bool ready);
   void frameDrawn(bool ready);
   bool active() const { return phase_ != Phase::Idle; }
+
   bool fadingOut() const {
     return phase_ == Phase::Requested || phase_ == Phase::Out;
   }
+
   float opacity() const;
   void drawReveal(render::Canvas &canvas, render::Color from) const;
 
@@ -38,6 +41,7 @@ public:
     return target_.valid() && target_.w == size.width &&
            target_.h == size.height;
   }
+
   template <class Paint>
   void paint(render::Device &device, bool redraw, Paint &&paint) {
     if (!fits(device))
@@ -48,6 +52,7 @@ public:
     device.canvas().clear({0, 0, 0, 0});
     paint();
   }
+
   void draw(render::Device &device, float opacity) const {
     device.composite(target_.view(), opacity);
   }
@@ -80,6 +85,7 @@ public:
     else if (opacity > 0)
       layer_.draw(device, opacity);
   }
+
   void reset() {
     layer_ = {};
     fade_.reset();
@@ -102,11 +108,14 @@ public:
   bool begin(Transition::Timing timing);
   bool advance(double dt, bool ready = true);
   void reset();
+
   void invalidate() {
     foreground_ = {};
     popup_ = {};
   }
+
   void draw(render::Device &device, bool ready = true);
+
   template <class Paint>
   void drawImmediate(render::Device &device, bool ready, Paint paint) {
     const float opacity = transition_.opacity();

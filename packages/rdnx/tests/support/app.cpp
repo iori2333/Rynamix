@@ -19,6 +19,7 @@ int sampleSong(dnx::App &app) {
   expect(sample != songs.end(), "packaged content contains a playable song");
   return static_cast<int>(sample - songs.begin());
 }
+
 void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
   if (app.transitioning()) {
     test::waitFor(
@@ -61,6 +62,7 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
         "scene transition releases the next input");
   }
 }
+
 void finger(dnx::App &app, SDL_EventType type, float x, float y,
             Uint64 timestamp) {
   auto *window = app.state().render.window();

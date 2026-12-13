@@ -34,6 +34,7 @@ void GameplayStage::loadVisuals(AppState &st, const Theme &theme) {
   ending_ = std::move(ending);
   loadedTheme_ = theme.id;
 }
+
 void GameplayStage::enter(AppState &st, UiAssets &assets) {
   const auto &theme = st.theme();
   playfield_.prepare(st.session.chart(),
@@ -69,6 +70,7 @@ void GameplayStage::enter(AppState &st, UiAssets &assets) {
                       difficultyDisplayName(chart.difficulty, tr), chart.level);
   SDL_SetWindowTitle(st.render.window(), title.c_str());
 }
+
 void GameplayStage::restart(AppState &st) {
   st.audio.stop();
   st.session.restart();
@@ -93,6 +95,7 @@ void GameplayStage::resetPresentation(AppState &st) {
     recording_->summary.judgeMode = st.gameOptions().judgeMode;
   }
 }
+
 void GameplayStage::seek(AppState &st, double bars) {
   hud_.cancel();
   recording_.reset();
@@ -147,6 +150,7 @@ bool GameplayStage::consume(AppState &st, const PointerFrame::Event &event) {
     return true;
   return hud_.consume(st, event);
 }
+
 ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
   auto &r = st.render;
   if (!st.chartLoaded)

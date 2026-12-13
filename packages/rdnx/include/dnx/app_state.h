@@ -39,7 +39,9 @@ struct AppState {
   const GameOptions &gameOptions() const {
     return rankOptions ? *rankOptions : settings.gameOptions;
   }
+
   double gameRate() const { return rankOptions ? 1.0 : playbackRate; }
+
   AutoPlayOptions effectiveAutoplayOptions() const {
     if (tutorial) {
       return {AutoMode::FullAuto};

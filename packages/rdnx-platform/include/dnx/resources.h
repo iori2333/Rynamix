@@ -26,6 +26,7 @@ public:
   bool empty() const { return path_.empty(); }
   void clear() { path_.clear(); }
   bool operator==(const ResourceId &) const = default;
+
   std::strong_ordering operator<=>(const ResourceId &other) const {
     return path_.compare(other.path_) <=> 0;
   }
@@ -33,6 +34,7 @@ public:
 private:
   std::string path_;
 };
+
 class ResourceStream {
 public:
   ~ResourceStream();
@@ -51,6 +53,7 @@ private:
   struct Impl;
   std::unique_ptr<Impl> impl_;
 };
+
 using ResourceBytes = std::vector<std::uint8_t>;
 
 class Vfs {
@@ -75,6 +78,7 @@ private:
   void ensureMounted();
   bool mounted_ = false;
 };
+
 Vfs &resources();
 inline const ResourceId gameAssets;
 } // namespace dnx

@@ -11,6 +11,7 @@ void FramePacer::reset(FrameMode mode, std::uint64_t now) {
   frames_ = 0;
   fps_ = 0;
 }
+
 void FramePacer::finish(std::uint64_t now) {
   if (period_ != 0) {
     deadline_ += period_;

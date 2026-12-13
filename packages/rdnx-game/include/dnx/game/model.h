@@ -84,6 +84,7 @@ struct Chart {
   float barDurationSeconds() const {
     return barPerMin > 0.f ? 60.f / barPerMin : 0.f;
   }
+
   float lastNoteTime() const;
 };
 
@@ -95,10 +96,12 @@ struct Chart {
 // those bar windows when the chart tempo is outside 120–160 BPM.
 // ---------------------------------------------------------------------------
 enum class Judgment { Perfect, Good, Miss };
+
 struct NoteJudgment {
   std::optional<Judgment> result;
   double time = 0;
 };
+
 enum class JudgeMode { Default = 0, Fixed = 1, Strict = 2 };
 
 struct JudgeWindows {

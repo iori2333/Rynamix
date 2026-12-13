@@ -24,6 +24,7 @@ struct NoteStyle {
 struct NoteStrip {
   render::TextureView left, body, right;
 };
+
 struct NoteVisuals {
   NoteStrip tap, tapChord, chain, holdHead, holdTail, holdChordHead;
   std::array<render::TextureView, 2> holdRails, holdChordRails;
@@ -39,6 +40,7 @@ struct JudgmentLine {
                               const std::array<render::Image, 6> &,
                               float length, float center);
 };
+
 struct FieldVisuals {
   render::TextureView pianoLine, sideLine, sliderBody, sliderFrame;
   LineEdges edges{};
@@ -50,16 +52,19 @@ struct FlashSprite {
   Point size{};
   float pianoYOffset = 0, padXOffset = 0;
 };
+
 struct Flash {
   render::AnimationClip clip;
   Point pivot{};
   float referenceWidth = 1, padYOffset = 0;
   std::array<FlashSprite, 3> sprites;
 };
+
 struct HitParticles {
   render::TextureView texture;
   render::ParticleProfile profile;
 };
+
 struct HitVisuals {
   Flash flash, mixerFlash;
   std::array<HitParticles, 2> perfect, good, hold;

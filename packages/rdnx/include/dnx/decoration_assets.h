@@ -14,16 +14,19 @@ struct DecorationClip {
   ui::DecorationAnchors anchors;
   std::unique_ptr<ui::decoration::Animation> animation;
 };
+
 DecorationClip readDecoration(const DecorationEntry &);
 
 class DecorationAssets {
 public:
   bool process(ui::DecorationMotion &, const PointerFrame::Event &,
                bool allowGrab = true);
+
   void stop(ui::DecorationMotion &motion) {
     owner_.reset();
     motion.stop();
   }
+
   void prepare(ui::ImageCache &, const DecorationCatalog &,
                const DecorationSelection &, ui::DecorationMotion &,
                double seconds, float characterRate, ui::DecorationView &view);
@@ -38,6 +41,7 @@ private:
     void prepare(ui::ImageCache &, ui::DecorationView::Part &, double seconds,
                  bool moving, bool edge);
   };
+
   std::array<Part, decorationSlots.size()> parts_;
   std::array<ui::ContentSwitch<const DecorationEntry *>, decorationSlots.size()>
       switches_;

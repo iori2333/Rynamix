@@ -9,6 +9,7 @@ namespace dnx {
 
 enum class NoteType : int;
 struct Theme;
+
 class Audio {
 public:
   Audio();

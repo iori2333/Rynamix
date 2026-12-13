@@ -10,6 +10,7 @@
 
 namespace dnx {
 struct Theme;
+
 class UiAssets {
 public:
   void load(Renderer &renderer, const Theme &theme);

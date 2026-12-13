@@ -12,10 +12,12 @@ Slider::Slider(float low, float high, float step)
     throw std::invalid_argument("Invalid slider range");
   update(low);
 }
+
 void Slider::setValue(float value) {
   if (!editing_ && value != value_)
     update(value);
 }
+
 void Slider::update(float value) {
   value_ = std::clamp(value, low_, high_);
   metrics_.reset();
@@ -23,11 +25,13 @@ void Slider::update(float value) {
                                   : std::format("{:.2f}", value_);
   invalidatePaint();
 }
+
 SizeHint Slider::onMeasure(const Layout &l, Extent available) {
   metrics_.reset();
   const float h = std::max(l.style.minTouch, l.style.controlHeight);
   return {{available.width, h}, {h, h}};
 }
+
 void Slider::onDraw(render::Canvas &c, const Style &s) const {
   const auto b = bounds();
   c.fillRect(b, pressed() || hovered() ? s.hover : s.track);
@@ -44,6 +48,7 @@ void Slider::onDraw(render::Canvas &c, const Style &s) const {
           b.y + (b.h - Style::lineHeight(TextSize::Body, metrics)) / 2},
          run);
 }
+
 void Slider::drag(Drag phase, Point p) {
   if (phase == Drag::Begin) {
     original_ = value_;

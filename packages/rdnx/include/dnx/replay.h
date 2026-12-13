@@ -61,15 +61,18 @@ std::optional<ReplayData> loadReplay(const std::filesystem::path &database,
 ReplayScore saveReplays(const std::filesystem::path &database,
                         std::span<const Replay> replays,
                         const std::string &rankKey = {});
+
 struct RankReplayScore {
   struct Stage {
     ReplayId replayId;
     ReplayScore score;
   };
+
   ReplayScore total;
   std::int64_t playedAt = 0;
   std::vector<Stage> stages;
 };
+
 std::optional<RankReplayScore>
 rankReplayScore(const std::filesystem::path &database,
                 const std::string &rankKey);

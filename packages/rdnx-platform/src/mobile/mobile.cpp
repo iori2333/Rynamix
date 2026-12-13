@@ -20,9 +20,11 @@ bool SDLCALL timestampTouch(void *, SDL_Event *event) {
 std::filesystem::path musicPackagesDirectory() {
   return settingsFile().parent_path() / "music-packages";
 }
+
 std::filesystem::path themesDirectory() {
   return settingsFile().parent_path() / "themes";
 }
+
 void mountDefaultResources(Vfs &vfs) { vfs.mountArchive(DNX_RESOURCE_SOURCE); }
 
 SDL_Window *createWindow(std::string_view title, int width, int height) {

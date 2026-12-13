@@ -38,6 +38,7 @@ private:
     MusicFilter scope;
     std::string package;
   };
+
   void updateList(AppState &, SelectionScreen &);
   void updateDetail(App &, AppState &, SelectionScreen &);
   void readReplays(App &, AppState &);

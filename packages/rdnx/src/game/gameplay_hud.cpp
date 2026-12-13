@@ -22,6 +22,7 @@ render::Color difficultyTint(std::string_view name) {
   }
   return tint(Color::rgb(184, 194, 207));
 }
+
 ui::ModeSummary gameModeSummary(const AppState &state) {
   const ui::Style palette;
   const auto &options = state.gameOptions();
@@ -68,6 +69,7 @@ ui::ModeSummary gameModeSummary(const AppState &state) {
                              : palette.warning};
   return result;
 }
+
 ui::HudView hudView(const AppState &st) {
   const auto &session = st.session;
   const auto &chart = session.chart();
@@ -91,6 +93,7 @@ ui::HudView hudView(const AppState &st) {
 }
 
 HudPresenter::HudPresenter() { context_.mount(hud_); }
+
 void HudPresenter::load(Renderer &renderer, const Theme &theme,
                         UiAssets &assets) {
   const auto &progress = assets.progress(renderer, theme);
@@ -103,6 +106,7 @@ void HudPresenter::load(Renderer &renderer, const Theme &theme,
                  tint(colors.icon), tint(colors.topGradient),
                  tint(colors.healthGradient), tint(colors.pauseOverlay)});
 }
+
 void HudPresenter::enter(const AppState &st) {
   const auto &chart = st.session.chart();
   hud_.setInfo({chart.songName,
@@ -115,15 +119,18 @@ void HudPresenter::enter(const AppState &st) {
                 game::field::sideX,
                 game::field::pianoY});
 }
+
 void HudPresenter::reset() {
   cancel();
   hud_.reset();
 }
+
 void HudPresenter::cancel() {
   owner_.reset();
   context_.cancel();
   hud_.takeAction();
 }
+
 bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
   const bool paused = !st.session.playing();
   using Phase = PointerFrame::Phase;
@@ -150,12 +157,14 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
   }
   return true;
 }
+
 void HudPresenter::prepare(Renderer &r, const ui::HudView &view,
                            float seconds) {
   context_.setMinimumTouch(UiAssets::minimumTouch(r.window()));
   hud_.update(view, seconds);
   context_.layout(r.canvas());
 }
+
 void HudPresenter::draw(Renderer &r, const ui::HudView &view, float seconds) {
   prepare(r, view, seconds);
   context_.draw(r.canvas());

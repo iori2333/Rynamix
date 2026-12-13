@@ -12,6 +12,7 @@ struct EndingDurations {
   double fullCombo = 0;
   double failed = 0;
 };
+
 struct EndingState {
   EndingKind kind = EndingKind::None;
   double elapsed = 0;

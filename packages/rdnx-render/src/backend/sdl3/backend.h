@@ -25,6 +25,7 @@ struct Backend {
   static SDL_Texture *native(const TextureView &view,
                              const Backend *owner = nullptr);
 };
+
 struct Image {
   Backend *owner = nullptr;
   std::size_t slot = 0;

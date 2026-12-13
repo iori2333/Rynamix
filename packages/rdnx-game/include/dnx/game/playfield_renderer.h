@@ -12,6 +12,7 @@ namespace dnx::game {
 class Session;
 
 enum class SliderLayer { Frame, Body };
+
 class FieldRenderer {
 public:
   void update(const Chart &chart, double now, double dt, float scrollSpeed);
@@ -38,10 +39,12 @@ private:
     static constexpr double duration = 6 * interval;
     double elapsed_ = duration;
   };
+
   std::array<SideCue, 2> cues_;
 };
 
 enum class NoteLayer { Hold, Regular };
+
 class NoteRenderer {
 public:
   // Prepare once per chart. Draw with the same lane and its judgment array.
@@ -61,19 +64,23 @@ private:
   struct Entry {
     std::size_t head, tail;
   };
+
   struct Block {
     std::size_t first, count;
     float start, end;
   };
+
   struct Layer {
     std::vector<Entry> entries;
     std::vector<Block> blocks;
   };
+
   std::array<std::array<Layer, 2>, 3> lanes_;
   std::vector<double> measureGuideTimes_;
 };
 
 enum class HitEffectLayer { Flash, Particles };
+
 class HitEffects {
 public:
   void prepare(render::Canvas &, const Chart &, const HitVisuals &,
@@ -102,10 +109,12 @@ class PlayfieldRenderer {
 public:
   void prepare(const Chart &chart, bool chordCue);
   bool needsChordTextures() const;
+
   void prepareHits(render::Canvas &canvas, const Chart &chart,
                    const HitVisuals &hits, ParticleDetail detail) {
     effects_.prepare(canvas, chart, hits, detail);
   }
+
   void seek(const Session &session, float scrollSpeed);
   void update(const Session &session, double dt, float scrollSpeed);
   void draw(render::Canvas &canvas, const Session &session,

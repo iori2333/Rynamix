@@ -10,9 +10,11 @@ namespace dnx::ui {
 // the space below the baseline without pushing the next line down.
 struct TextLine {
   float top = 0, baseline = 0;
+
   constexpr float heightAboveBaseline() const {
     return std::max(0.f, baseline - top);
   }
+
   constexpr float centeredY(float center) const {
     return center + heightAboveBaseline() / 2 - baseline;
   }

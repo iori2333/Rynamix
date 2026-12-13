@@ -18,6 +18,7 @@ TextId songOrderText(SongOrder order) {
   }
   std::unreachable();
 }
+
 void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
                bool ascending) {
   std::ranges::stable_sort(songs, [&](int left, int right) {

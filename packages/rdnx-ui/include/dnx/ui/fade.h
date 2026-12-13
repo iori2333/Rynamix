@@ -15,6 +15,7 @@ public:
   bool hidden() const { return progress_ == 0; }
   bool visible() const { return progress_ == 1; }
   float timeToHide(float duration) const { return progress_ * duration; }
+
   float advance(bool show, float seconds, float duration) {
     const float step = std::max(0.f, seconds) / duration;
     progress_ = std::clamp(progress_ + (show ? step : -step), 0.f, 1.f);
@@ -31,6 +32,7 @@ template <class Key> class ContentSwitch {
 public:
   void reset() { shown_.reset(); }
   float opacity() const { return fade_.opacity(); }
+
   const Key &update(const Key &selected, float seconds) {
     constexpr float half = Fade::selection / 2;
     if (!shown_) {

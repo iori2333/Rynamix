@@ -47,6 +47,7 @@ std::string rendererLabel(const std::string &driver, Texts tr) {
 
 using dnx::ui::Level;
 using dnx::ui::Setting;
+
 dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   using namespace dnx;
   const auto tr = state.settings.texts();
@@ -102,6 +103,7 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   labels.levels[Level::Speed] = tr(TextId::ScrollSpeed);
   return labels;
 }
+
 dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
                              std::string_view fps) {
   using namespace dnx;
@@ -128,6 +130,7 @@ dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
   view.fps = fps;
   return view;
 }
+
 void choose(dnx::App &app, dnx::AppState &state,
             const dnx::ui::ChooseSetting &action) {
   using namespace dnx;
@@ -170,6 +173,7 @@ void choose(dnx::App &app, dnx::AppState &state,
   }
   app.saveSettings();
 }
+
 void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
   using namespace dnx;
   auto &s = state.settings;
@@ -209,6 +213,7 @@ void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
   if (commit)
     app.saveSettings();
 }
+
 void reset(dnx::App &app, dnx::ViewerSettings &s) {
   dnx::ViewerSettings defaults;
   defaults.librarySelection = std::move(s.librarySelection);
@@ -240,6 +245,7 @@ void SettingsStage::apply(App &app, AppState &state) {
       }
   }
 }
+
 void SettingsStage::prepare(App &app, UiAssets &assets) {
   auto &state = app.state();
   auto &s = state.settings;
@@ -260,12 +266,14 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
   }
   page_.update(viewOf(s, fps_));
 }
+
 void SettingsStage::enter(App &app, UiAssets &assets) {
   context_.mount(page_);
   theme_.clear();
   language_.reset();
   prepare(app, assets);
 }
+
 void SettingsStage::cancel(App &app, AppState &state) {
   context_.cancel();
   context_.closePopup();

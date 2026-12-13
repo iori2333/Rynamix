@@ -31,6 +31,7 @@ class ResultsStage;
 class StartupStage;
 struct StartupContent;
 enum class StartupMode { Direct, Interactive };
+
 enum class Stage {
   SongSelect,
   Gameplay,
@@ -65,9 +66,11 @@ public:
                    std::optional<ReplayId> replayId = std::nullopt);
 
   const AppState &state() const { return state_; }
+
   void setGameOptions(const GameOptions &options) {
     state_.settings.gameOptions = options;
   }
+
   bool loadSelectedChart();
   void seekBars(double bars);
   Stage stage() const { return stage_; }
@@ -115,10 +118,12 @@ private:
   resolveRankStage(const RankStageRef &ref) const;
   void commitTutorial();
   void leaveTutorial();
+
   struct LoadedChart {
     ResourceBytes bytes;
     PreparedChart prepared;
   };
+
   auto chartLoader(const SongEntry &, const ChartRef &) const;
   bool activateChart(int songIndex, int chartIndex,
                      std::optional<ReplayId> replayId, LoadedChart loaded);

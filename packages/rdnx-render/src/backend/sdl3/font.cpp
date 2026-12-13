@@ -16,6 +16,7 @@ struct TtfRuntime {
     if (!TTF_Init())
       throw std::runtime_error(SDL_GetError());
   }
+
   ~TtfRuntime() { TTF_Quit(); }
 };
 
@@ -26,12 +27,15 @@ struct FontFace {
   using Face = std::unique_ptr<TTF_Font, decltype(&TTF_CloseFont)>;
   Face font{nullptr, TTF_CloseFont};
   float baseline = 0, lineHeight = 0, lineAdvance = 0;
+
   TextMetrics metrics(int w, int h) const {
     return {float(w), float(h), baseline, lineHeight, lineAdvance};
   }
+
   // Keep logical metrics stable. Only the drawing face follows the target
   // density, with one reusable copy per face even during continuous resizing.
   Face raster{nullptr, TTF_CloseFont};
+
   TTF_Font *atScale(float scale) {
     if (scale == 1)
       return font.get();
@@ -54,6 +58,7 @@ struct TextEngine {
   TtfRuntime runtime;
   std::unique_ptr<TTF_TextEngine, decltype(&TTF_DestroyRendererTextEngine)>
       engine;
+
   explicit TextEngine(SDL_Renderer *renderer)
       : engine(TTF_CreateRendererTextEngine(renderer),
                TTF_DestroyRendererTextEngine) {

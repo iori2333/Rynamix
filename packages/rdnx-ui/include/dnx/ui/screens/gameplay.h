@@ -13,11 +13,13 @@
 namespace dnx::ui {
 enum class HudAction { None, Pause, Resume, Retry, Exit };
 enum class HudMode { ReadOnly, Playing, Paused };
+
 struct ProgressStrip {
   render::Texture body, head;
   static ProgressStrip compose(render::Device &,
                                const std::array<render::Image, 4> &);
 };
+
 struct HudStyle {
   static constexpr float digitSize = 94, captionSize = 20;
   render::FontView digits;
@@ -25,6 +27,7 @@ struct HudStyle {
   render::Color score, combo, subtitle, icon, topGradient, healthGradient,
       pauseOverlay;
 };
+
 // Fixed for a run. The anchors are supplied by the playfield's owner.
 struct HudInfo {
   std::string title;
@@ -32,6 +35,7 @@ struct HudInfo {
   ModeSummary modes;
   float rightLine, bottomLine;
 };
+
 struct HudView {
   int score = 0, combo = 0;
   float progress = 0;
@@ -78,6 +82,7 @@ private:
     std::string text = "0";
     void set(int next);
   };
+
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
   void onDraw(render::Canvas &, const Style &) const override;

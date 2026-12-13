@@ -27,11 +27,14 @@ inline render::Color opacity(render::Color color, float factor) {
 struct ButtonState {
   bool enabled, pressed, selected, hovered, iconOnly;
 };
+
 struct ButtonVisual {
   render::Color background, icon;
   bool underline;
 };
+
 class IconCache;
+
 struct Style {
   std::weak_ptr<IconCache> icons;
   ButtonVisual buttonVisual(ButtonState state) const;
@@ -40,17 +43,21 @@ struct Style {
   static constexpr std::array<float, static_cast<std::size_t>(TextSize::Count)>
       sizes{18, 24, 30, 36, 48, 60, 120};
   std::array<render::FontView, sizes.size()> fonts, titleFonts;
+
   const render::FontView &titleFont(TextSize role) const {
     const auto &face = titleFonts[static_cast<std::size_t>(role)];
     return face.valid() ? face : font(role);
   }
+
   static constexpr float size(TextSize role) {
     return sizes[static_cast<std::size_t>(role)];
   }
+
   static constexpr float lineHeight(TextSize role,
                                     const render::TextMetrics &metrics) {
     return std::max(size(role), metrics.lineHeight);
   }
+
   const render::FontView &font(TextSize role) const {
     return fonts[static_cast<std::size_t>(role)];
   }

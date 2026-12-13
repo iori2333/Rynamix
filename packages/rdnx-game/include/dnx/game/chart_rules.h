@@ -32,8 +32,10 @@ using ChordHighlights = std::array<std::vector<std::uint8_t>, 3>;
 ChordHighlights chordHighlights(const Chart &chart);
 
 enum class AutoMode { Off, LeftAuto, RightAuto, LeftRightAuto, FullAuto };
+
 struct AutoPlayOptions {
   AutoMode mode = AutoMode::Off;
+
   bool automatic(NoteSide side) const {
     return mode == AutoMode::FullAuto ||
            (side == NoteSide::Left &&
@@ -45,6 +47,7 @@ struct AutoPlayOptions {
 
 enum class NarrowMode { Off = 100, Percent75 = 75, Percent50 = 50 };
 void applyNarrow(Chart &chart, NarrowMode mode);
+
 struct ChartRules {
   bool mirror;
   NarrowMode narrow;

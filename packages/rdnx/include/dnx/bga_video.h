@@ -18,8 +18,10 @@ struct BgaSource {
 class BgaVideo {
 public:
   using OpenDecoder = decltype(&platform::openHardwareVideo);
+
   explicit BgaVideo(OpenDecoder open = platform::openHardwareVideo)
       : open_(open) {}
+
   void setSource(const BgaSource &source, render::Device *device = nullptr);
   void freeze() { player_.freeze(); }
   render::Texture takeFrame() { return player_.takeFrame(); }

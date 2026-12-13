@@ -37,6 +37,7 @@ std::optional<LocalDateTime> localTime(std::chrono::milliseconds unixTime) {
 int compareUtf8IgnoreCase(const std::string &left, const std::string &right) {
   return SDL_strcasecmp(left.c_str(), right.c_str());
 }
+
 std::uint32_t crc32(std::span<const std::uint8_t> bytes) {
   return SDL_crc32(0, bytes.data(), bytes.size());
 }
@@ -60,6 +61,7 @@ std::string packageId(const std::filesystem::path &source) {
   return pathToUtf8(std::filesystem::is_directory(source) ? source.filename()
                                                           : source.stem());
 }
+
 static std::vector<std::filesystem::path>
 discoverPackages(const std::filesystem::path &directory,
                  std::initializer_list<const char *> manifests) {
@@ -87,10 +89,12 @@ discoverPackages(const std::filesystem::path &directory,
   }
   return sources;
 }
+
 std::vector<std::filesystem::path>
 discoverMusicPackages(const std::filesystem::path &directory) {
   return discoverPackages(directory, {"package.json", "song.json"});
 }
+
 std::vector<std::filesystem::path>
 discoverThemes(const std::filesystem::path &directory) {
   return discoverPackages(directory, {"theme.json"});
@@ -104,6 +108,7 @@ std::filesystem::path settingsFile() {
   }
   return pathFromUtf8(directory.get()) / "settings.json";
 }
+
 FileBytes readFile(const std::filesystem::path &file) {
   std::size_t size = 0;
   const std::unique_ptr<void, decltype(&SDL_free)> data(
@@ -114,6 +119,7 @@ FileBytes readFile(const std::filesystem::path &file) {
   const auto *begin = static_cast<const std::uint8_t *>(data.get());
   return {begin, begin + size};
 }
+
 void writeFile(const std::filesystem::path &file,
                std::span<const std::uint8_t> bytes) {
   if (!SDL_SaveFile(pathToUtf8(file).c_str(), bytes.data(), bytes.size())) {
@@ -124,6 +130,7 @@ void writeFile(const std::filesystem::path &file,
 struct LifecycleMonitor::Impl {
   std::mutex mutex;
   std::vector<LifecycleEvent> events;
+
   static bool SDLCALL watch(void *userdata, SDL_Event *event) {
     const auto change = classifyLifecycleEvent(*event);
     if (change != LifecycleEvent::None) {
@@ -134,14 +141,17 @@ struct LifecycleMonitor::Impl {
     return true;
   }
 };
+
 LifecycleMonitor::LifecycleMonitor() : impl_(std::make_unique<Impl>()) {
   if (!SDL_AddEventWatch(Impl::watch, impl_.get())) {
     throw std::runtime_error(SDL_GetError());
   }
 }
+
 LifecycleMonitor::~LifecycleMonitor() {
   SDL_RemoveEventWatch(Impl::watch, impl_.get());
 }
+
 std::vector<LifecycleEvent> LifecycleMonitor::takeEvents() {
   std::lock_guard lock(impl_->mutex);
   return std::exchange(impl_->events, {});

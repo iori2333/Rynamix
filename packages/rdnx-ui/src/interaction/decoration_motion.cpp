@@ -36,6 +36,7 @@ bool moveAxis(float &position, float &velocity, float travel, float low,
 DecorationMotion::DecorationMotion() : DecorationMotion({0, 0, 1920, 1080}) {
   origin_ = {1434, 180};
 }
+
 DecorationMotion::DecorationMotion(Rect bounds)
     : origin_{bounds.x + bounds.w / 2, bounds.y + bounds.h / 2} {
   const float dx = std::max(0.f, bounds.w / 2 - halfBody);

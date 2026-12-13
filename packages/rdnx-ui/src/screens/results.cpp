@@ -36,6 +36,7 @@ public:
                      selectedStage);
     };
   }
+
   void refresh() { invalidate(); }
 
 private:
@@ -52,6 +53,7 @@ private:
     stages.measure(layout, e);
     return {e, {}};
   }
+
   void onArrange(const Layout &layout, Rect b) override {
     constexpr float heading = 60 + 12 + 24 + 18;
     const float top =
@@ -67,6 +69,7 @@ private:
                                : Rect{panel_.x + panel_.w - 36 - size,
                                       top + 13.5f, size, size});
   }
+
   void onDraw(render::Canvas &canvas, const Style &style) const override {
     const auto b = bounds();
     const auto p = panel_;
@@ -154,11 +157,14 @@ void ResultsPage::setDetail(ResultDetail detail) {
   data_->body.detail = std::move(detail);
   data_->body.refresh();
 }
+
 void ResultsPage::onDrawUnderlay(render::Canvas &canvas, float opacity) const {
   if (const auto *grade = data_->body.detail.grade)
     grade->draw(canvas, gradeBounds(), elapsed_, opacity);
 }
+
 Rect ResultsPage::gradeBounds() const { return data_->body.grade; }
+
 std::vector<ResultEvent> ResultsPage::takeEvents() {
   return data_->events.take();
 }

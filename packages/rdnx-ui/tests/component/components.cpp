@@ -12,6 +12,7 @@ namespace {
 using namespace dnx::ui;
 using namespace dnx::render;
 constexpr Viewport view{{320, 200}, {0, 0, 320, 200}};
+
 void lifetime() {
   Context context;
   int clicks = 0;
@@ -104,6 +105,7 @@ public:
   explicit Tile(Color color) : color_(color) {}
   mutable int draws = 0;
   bool overdraw = true;
+
   void tint(Color color) {
     color_ = color;
     invalidatePaint();
@@ -113,11 +115,13 @@ private:
   SizeHint onMeasure(const Layout &, Extent size) override {
     return {{size.width, 80}, {0, 80}};
   }
+
   void onDraw(Canvas &canvas, const Style &) const override {
     ++draws;
     // Deliberately overdraw. Only the node's clipped area may change.
     canvas.fillRect(overdraw ? Rect{0, 0, 320, 200} : bounds(), color_);
   }
+
   Color color_;
 };
 

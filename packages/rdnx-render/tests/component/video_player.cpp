@@ -8,11 +8,13 @@
 
 namespace {
 using namespace dnx::render;
+
 // Five gray frames at 4 fps. The last one falls outside the loop.
 class Decoder final : public VideoDecoder {
 public:
   double duration() const override { return 1.25; }
   void seek(double seconds) override { index_ = static_cast<int>(seconds * 4); }
+
   VideoRead read(VideoFrame &frame, double &seconds,
                  VideoRange range) override {
     if (index_ >= 5)

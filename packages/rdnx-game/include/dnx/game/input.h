@@ -40,6 +40,7 @@ public:
   void restoreFrame(std::span<const Event> events,
                     std::span<const Pointer> active, std::uint64_t frameTime);
   void beginFrame() { events_.clear(); }
+
   void reset() {
     events_.clear();
     active_.clear();

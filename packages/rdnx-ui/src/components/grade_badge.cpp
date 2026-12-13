@@ -15,6 +15,7 @@ render::Color GradeBadge::textColor() const {
   return {channel(lower.r, upper.r), channel(lower.g, upper.g),
           channel(lower.b, upper.b), 1};
 }
+
 void GradeBadge::draw(render::Canvas &canvas, render::Rect box, double elapsed,
                       float opacity) const {
   if (opacity <= 0 || !image.valid())

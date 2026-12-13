@@ -99,6 +99,7 @@ void FieldRenderer::update(const Chart &chart, double now, double dt,
     cues_[1].update(chart.notesRight, now, dt, lead);
   }
 }
+
 void FieldRenderer::seek(const Chart &chart, double now, float scrollSpeed) {
   const double lead = scrollTiming(scrollSpeed, chart.barPerMin).travelBars();
   const double start = std::min(now, static_cast<double>(chart.timeOffset));
@@ -111,6 +112,7 @@ void FieldRenderer::seek(const Chart &chart, double now, float scrollSpeed) {
            scrollSpeed);
   }
 }
+
 void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
                          const Chart &chart, double now, Judgment judgment,
                          bool apFcIndicator) const {
@@ -156,6 +158,7 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
   }
   drawLine(renderer, visuals.pianoLine, NoteSide::Center, canvas::width);
 }
+
 void FieldRenderer::drawSliders(render::Canvas &renderer,
                                 const FieldVisuals &visuals, const Chart &chart,
                                 SliderLayer layer,

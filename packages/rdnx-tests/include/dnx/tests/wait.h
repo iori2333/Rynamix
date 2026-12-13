@@ -19,6 +19,7 @@ void waitUntil(Predicate ready, std::chrono::milliseconds timeout, Pump pump,
     pump();
   }
 }
+
 template <class Predicate>
 void waitUntil(Predicate ready, std::chrono::milliseconds timeout,
                std::string_view message,

@@ -77,6 +77,7 @@ std::size_t AnimationClip::frame(double elapsed, bool reverse) const {
     throw std::out_of_range("invalid sprite index");
   return static_cast<std::size_t>(value);
 }
+
 double AnimationClip::localTime(double elapsed) const {
   if (!std::isfinite(elapsed))
     return 0;
@@ -92,6 +93,7 @@ const AnimationTrack &AnimationClip::track(std::string_view name) const {
                                 std::string(name));
   return it->second;
 }
+
 float AnimationClip::sample(std::string_view name, double elapsed) const {
   return track(name).sample(localTime(elapsed));
 }
@@ -101,11 +103,13 @@ void AnimationPlayer::seek(double time) {
     throw std::invalid_argument("invalid animation time");
   previous_ = elapsed_ = time;
 }
+
 void AnimationPlayer::advance(double delta, double rate) {
   previous_ = elapsed_;
   if (!paused_)
     elapsed_ += delta * rate;
 }
+
 bool AnimationPlayer::crossed(double time, double period) const {
   if (elapsed_ < time || elapsed_ <= previous_)
     return false;

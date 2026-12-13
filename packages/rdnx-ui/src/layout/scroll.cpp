@@ -9,11 +9,13 @@ ScrollController::~ScrollController() {
   if (bar_)
     bar_->controller_ = nullptr;
 }
+
 void ScrollController::setRange(float extent, float content) {
   extent_ = extent;
   maximum_ = std::max(0.f, content - extent);
   offset_ = std::min(offset_, maximum_);
 }
+
 bool ScrollController::scrollTo(float next) {
   if (!std::isfinite(next))
     return false;
@@ -26,6 +28,7 @@ bool ScrollController::scrollTo(float next) {
     bar_->invalidatePaint();
   return true;
 }
+
 ScrollBar::ScrollBar(ScrollController &controller, Placement placement)
     : controller_(&controller),
       vertical_(controller.owner_.axis_ == Axis::Vertical),
@@ -34,16 +37,19 @@ ScrollBar::ScrollBar(ScrollController &controller, Placement placement)
     throw std::logic_error("Scroll bar already bound");
   controller.bar_ = this;
 }
+
 ScrollBar::~ScrollBar() {
   if (controller_)
     controller_->bar_ = nullptr;
 }
+
 SizeHint ScrollBar::onMeasure(const Layout &l, Extent) {
   minThumb_ = l.style.minThumb;
   const float width = std::max(l.style.scrollWidth, l.style.minTouch);
   const auto size = vertical_ ? Extent{width, 0} : Extent{0, width};
   return {size, size};
 }
+
 bool ScrollBar::acceptsPoint(Point point) const {
   if (placement_ == Placement::Standalone)
     return true;
@@ -53,12 +59,15 @@ bool ScrollBar::acceptsPoint(Point point) const {
   return vertical_ ? point.y >= t.y && point.y < t.y + t.h
                    : point.x >= t.x && point.x < t.x + t.w;
 }
+
 bool ScrollBar::interactive() const {
   return controller_ && controller_->maximum() > 0;
 }
+
 bool ScrollBar::draggable(Axis axis) const {
   return interactive() && vertical_ == (axis == Axis::Vertical);
 }
+
 Rect ScrollBar::thumb() const {
   const auto b = bounds();
   const float length = vertical_ ? b.h : b.w;
@@ -71,6 +80,7 @@ Rect ScrollBar::thumb() const {
   return vertical_ ? Rect{b.x, b.y + pos, b.w, size}
                    : Rect{b.x + pos, b.y, size, b.h};
 }
+
 void ScrollBar::onDraw(render::Canvas &c, const Style &style) const {
   if (!interactive())
     return;
@@ -85,9 +95,11 @@ void ScrollBar::onDraw(render::Canvas &c, const Style &style) const {
   }
   c.fillRect(box, pressed() || hovered() ? style.accent : style.thumb);
 }
+
 bool ScrollBar::scrollBy(float delta) {
   return controller_ && controller_->owner_.scrollBy(delta);
 }
+
 void ScrollBar::drag(Drag drag, Point p) {
   if (!interactive() || drag == Drag::Cancel)
     return;
@@ -105,22 +117,26 @@ void ScrollBar::drag(Drag drag, Point p) {
   controller_->scrollTo((at - (vertical_ ? b.y : b.x) - grab_) / space *
                         controller_->maximum());
 }
+
 ScrollView::ScrollView()
     : owned_(std::make_unique<Column>(Scroll::Enabled)), content_(*owned_),
       bar_(content_.scrollController(), ScrollBar::Placement::Overlay) {
   attach(content_);
   attach(bar_);
 }
+
 ScrollView::ScrollView(Column &content)
     : content_(content),
       bar_(content_.scrollController(), ScrollBar::Placement::Overlay) {
   attach(content_);
   attach(bar_);
 }
+
 SizeHint ScrollView::onMeasure(const Layout &l, Extent available) {
   barWidth_ = bar_.measure(l, available).preferred.width;
   return content_.measure(l, available);
 }
+
 void ScrollView::onArrange(const Layout &l, Rect area) {
   content_.arrange(l, area);
   const float width = std::min(barWidth_, area.w);

@@ -16,6 +16,7 @@ void require(bool valid) {
   if (!valid)
     throw std::invalid_argument("invalid animation scene");
 }
+
 render::Point point(const Json &data) {
   require(data.is_array() && data.size() == 2);
   render::Point result{data.at(0), data.at(1)};

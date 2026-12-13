@@ -16,6 +16,7 @@ enum class Interpolation {
   SmoothStep,
   Hermite
 };
+
 float smoothStep(double progress);
 
 class AnimationTrack {
@@ -24,6 +25,7 @@ public:
     double time;
     float value, inSlope = 0, outSlope = 0;
   };
+
   float sample(double time, float random = 0) const;
   void validateValues(float min, float max) const;
   void validateFrames(std::size_t imageCount) const;
@@ -34,8 +36,10 @@ public:
     float constant = 0;
     float sample(double time) const;
   };
+
   AnimationTrack() = default;
   explicit AnimationTrack(Curve curve) : upper_(std::move(curve)) {}
+
   AnimationTrack(Curve lower, Curve upper)
       : lower_(std::move(lower)), upper_(std::move(upper)), range_(true) {}
 
@@ -49,8 +53,10 @@ class AnimationClip {
 public:
   using Tracks = std::map<std::string, AnimationTrack, std::less<>>;
   AnimationClip() = default;
+
   AnimationClip(double duration, bool loop, Tracks tracks)
       : duration_(duration), loop_(loop), tracks_(std::move(tracks)) {}
+
   std::size_t frame(double elapsed, bool reverse = false) const;
   double duration() const { return duration_; }
   bool loops() const { return loop_; }
@@ -75,6 +81,7 @@ public:
   double elapsed() const { return elapsed_; }
   bool reached(double time) const { return elapsed_ >= time; }
   bool crossed(double time, double period = 0) const;
+
   float sample(const AnimationClip &clip, std::string_view name) const {
     return clip.sample(name, elapsed_);
   }

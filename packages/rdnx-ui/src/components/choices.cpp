@@ -11,12 +11,14 @@ public:
       : OptionRow(Align::Stretch), label_(TextSize::Body, align) {
     row_.add(label_, 1);
   }
+
   void update(const Option &option) override { label_.setText(option.label); }
 
 private:
   void interactionChanged() override { label_.setActive(hovered()); }
   MarqueeLabel label_;
 };
+
 RowFactory textRows(Align align) {
   return [align] { return std::make_unique<TextOptionRow>(align); };
 }
@@ -55,6 +57,7 @@ void Options::setOptions(std::span<const Option> options) {
   index_ = buttons_.size();
   select(key_);
 }
+
 void Options::select(std::string_view key) {
   if (selected() && key == key_)
     return;
@@ -66,9 +69,11 @@ void Options::select(std::string_view key) {
   if (auto *button = selected())
     button->setSelected(true);
 }
+
 OptionRow *Options::selected() const {
   return index_ < buttons_.size() ? buttons_[index_].get() : nullptr;
 }
+
 std::string_view Options::label() const {
   return selected() ? std::string_view(options_[index_].label)
                     : std::string_view{};
@@ -96,9 +101,11 @@ private:
   SizeHint onMeasure(const Layout &layout, Extent area) override {
     return row_->measure(layout, area);
   }
+
   void onArrange(const Layout &layout, Rect area) override {
     row_->arrange(layout, area);
   }
+
   bool hasContent() const override { return false; }
   Select &owner_;
   std::unique_ptr<OptionRow> row_;

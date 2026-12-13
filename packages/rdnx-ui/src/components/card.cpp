@@ -4,6 +4,7 @@
 
 namespace dnx::ui {
 using render::Rect;
+
 void Card::draw(render::Canvas &canvas, Rect b) const {
   if (b.w <= 0 || b.h <= 0)
     return;

@@ -15,6 +15,7 @@ ButtonVisual Style::buttonVisual(ButtonState state) const {
   return {background, state.enabled ? primary : disabled,
           state.enabled && state.selected};
 }
+
 void Style::drawUnderline(render::Canvas &canvas, render::Rect bounds) const {
   // Round the thickness once so controls on different rows match at any DPI.
   const auto view = canvas.viewport();

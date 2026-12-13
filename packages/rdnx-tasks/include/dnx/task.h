@@ -9,6 +9,7 @@
 namespace dnx {
 namespace detail {
 class Executor;
+
 class TaskSlot {
 public:
   TaskSlot() = default;
@@ -37,19 +38,24 @@ public:
     slot_.schedule([job] { (*job)(); });
     result_ = std::move(result);
   }
+
   void cancel() {
     slot_.cancel(false);
     result_ = {};
   }
+
   void reset() {
     slot_.cancel(true);
     result_ = {};
   }
+
   bool valid() const { return result_.valid(); }
+
   bool ready() const {
     return valid() && result_.wait_for(std::chrono::seconds(0)) ==
                           std::future_status::ready;
   }
+
   T get() { return result_.get(); }
 
 private:

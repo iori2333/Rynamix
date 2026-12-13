@@ -18,6 +18,7 @@ std::string_view frameModeName(FrameMode mode) {
   }
   std::unreachable();
 }
+
 FrameMode parseFrameMode(std::string_view name) {
   for (const auto mode : frameModes) {
     if (frameModeName(mode) == name) {
@@ -26,6 +27,7 @@ FrameMode parseFrameMode(std::string_view name) {
   }
   throw std::invalid_argument("Frame mode must be unlimited, 120, 60 or vsync");
 }
+
 void to_json(nlohmann::json &data, const ViewerSettings &settings) {
   data = {{"frameMode", frameModeName(settings.frameMode)},
           {"gameplayTheme", settings.gameplayTheme},
@@ -47,6 +49,7 @@ void to_json(nlohmann::json &data, const ViewerSettings &settings) {
           {"language", languageTag(settings.language)},
           {"unlockedDecorations", settings.unlockedDecorations}};
 }
+
 void from_json(const nlohmann::json &input, ViewerSettings &settings) {
   // Each settings group applies its own defaults, including partial groups.
   nlohmann::json data = ViewerSettings{};
@@ -71,6 +74,7 @@ void from_json(const nlohmann::json &input, ViewerSettings &settings) {
   settings.language = parseLanguage(data.at("language").get<std::string>());
   data.at("unlockedDecorations").get_to(settings.unlockedDecorations);
 }
+
 ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
   if (!std::filesystem::exists(file)) {
     return {};
@@ -79,6 +83,7 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
   return nlohmann::json::parse(bytes.begin(), bytes.end())
       .get<ViewerSettings>();
 }
+
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json(*this).dump(2) + '\n';
   platform::writeFile(

@@ -27,6 +27,7 @@ public:
     virtual void bindRow(std::size_t index) = 0;
     void recycleRow() { recycle(); }
   };
+
   using Factory = std::function<std::unique_ptr<Item>()>;
   // An unspecified row height follows the active style's control height.
   VirtualList(std::optional<float> rowHeight, float gap, Factory factory);

@@ -17,6 +17,7 @@ enum class Justify { Start, Between, Equal };
 enum class Scroll { Disabled, Enabled };
 class Linear;
 class ScrollBar;
+
 class ScrollController {
 public:
   explicit ScrollController(Linear &owner) : owner_(owner) {}
@@ -58,6 +59,7 @@ private:
     float preferred, minimum, cross, length, start;
     std::uint64_t id;
   };
+
   float distribute(float space, float gap);
   friend class ScrollController;
   friend class ScrollBar;
@@ -78,17 +80,21 @@ public:
   explicit Row(Justify justify = Justify::Start, Align align = Align::Stretch,
                Scroll scroll = Scroll::Disabled)
       : Linear(Axis::Horizontal, justify, align, scroll) {}
+
   explicit Row(Scroll scroll) : Row(Justify::Start, Align::Stretch, scroll) {}
 };
+
 class Column : public Linear {
 public:
   explicit Column(Justify justify = Justify::Start,
                   Align align = Align::Stretch,
                   Scroll scroll = Scroll::Disabled)
       : Linear(Axis::Vertical, justify, align, scroll) {}
+
   explicit Column(Scroll scroll)
       : Column(Justify::Start, Align::Stretch, scroll) {}
 };
+
 class ScrollBar final : public Component {
 public:
   enum class Placement { Standalone, Overlay };

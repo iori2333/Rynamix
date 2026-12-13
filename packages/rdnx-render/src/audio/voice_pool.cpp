@@ -12,17 +12,20 @@ VoicePool::VoicePool(AudioDevice &device, const AudioClip &clip,
   for (std::size_t i = 0; i < count; ++i)
     voices_.emplace_back(device, clip);
 }
+
 void VoicePool::play() {
   if (volume_ == 0)
     return;
   voices_[next_].restart();
   next_ = (next_ + 1) % voices_.size();
 }
+
 void VoicePool::stop() {
   for (auto &voice : voices_)
     voice.stop();
   next_ = 0;
 }
+
 void VoicePool::setVolume(float volume) {
   for (auto &voice : voices_)
     voice.setVolume(volume);

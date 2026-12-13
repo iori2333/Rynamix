@@ -14,6 +14,7 @@ struct LayeredClip {
     std::vector<Point> uv;
     std::vector<int> indices;
   };
+
   struct Layer {
     TextureView texture;
     std::optional<std::size_t> geometry;
@@ -23,6 +24,7 @@ struct LayeredClip {
     BlendMode blend = BlendMode::Alpha;
     AnimationTrack x, y, scaleX, scaleY, rotation, opacity;
   };
+
   AnimationClip timeline;
   std::vector<Layer> layers;
   std::vector<Mesh> meshes;

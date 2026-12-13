@@ -203,6 +203,7 @@ public:
       tiles_[i]->set(items[i], selected == i);
     }
   }
+
   std::function<void(std::size_t)> onClick;
 
 private:
@@ -476,6 +477,7 @@ render::TextureView SelectionPage::headingTexture() const {
 }
 
 DecorationView &SelectionPage::decoration() { return data_->decoration; }
+
 void SelectionPage::onDrawOverlay(render::Canvas &canvas, float opacity) const {
   auto &d = *data_;
   // Covers arrive independently of the retained labels and selection cards.

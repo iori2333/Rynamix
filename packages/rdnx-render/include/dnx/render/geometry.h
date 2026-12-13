@@ -6,12 +6,15 @@ namespace dnx::render {
 struct Point {
   float x = 0, y = 0;
 };
+
 struct Rect {
   float x = 0, y = 0, w = 0, h = 0;
 };
+
 struct Size {
   int width, height;
 };
+
 struct Vertex {
   Point position;
   Color color;

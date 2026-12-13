@@ -8,9 +8,11 @@ namespace dnx::render::detail {
 class FramePacer {
 public:
   void reset(FrameMode mode, std::uint64_t now);
+
   std::uint64_t delay(std::uint64_t now) const {
     return now < deadline_ ? deadline_ - now : 0;
   }
+
   void finish(std::uint64_t now);
   FrameMode mode() const { return mode_; }
   double fps() const { return fps_; }

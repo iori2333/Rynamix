@@ -43,6 +43,7 @@ void PlayfieldAssets::loadField(ThemeLoader &loader) {
   field.sliderBody = keep(std::move(body));
   field.sliderFrame = keep(std::move(frame));
 }
+
 void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
   auto &notes = visuals_.notes;
   notes.style = loader.theme().notes;
@@ -74,6 +75,7 @@ void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
     notes.holdChordFill = keep(loader.image("notes.hold.chordFill"));
   }
 }
+
 void PlayfieldAssets::loadHits(ThemeLoader &loader) {
   auto &hits = visuals_.hits;
   const auto particles = [&](ParticleAsset asset) {

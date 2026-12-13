@@ -47,11 +47,13 @@ void IconCache::invalidate() {
   for (auto &source : sources_)
     source.sizes.clear();
 }
+
 void IconCache::set(IconId id, std::vector<std::uint8_t> svg) {
   raster_.cancel();
   next_ = 0;
   sources_.at(static_cast<std::size_t>(id)) = {std::move(svg), {}};
 }
+
 const render::Texture &IconCache::get(IconId id, float side,
                                       render::Viewport viewport) {
   auto &source = sources_.at(static_cast<std::size_t>(id));
@@ -68,27 +70,32 @@ void Icon::setIcon(IconId id) {
     invalidatePaint();
   }
 }
+
 void Icon::setSize(float size) {
   if (size_ != size) {
     size_ = size;
     invalidate();
   }
 }
+
 void Icon::setTint(render::Color tint) {
   if (tint_ != tint) {
     tint_ = tint;
     invalidatePaint();
   }
 }
+
 SizeHint Icon::onMeasure(const Layout &, Extent) {
   return {{size_, size_}, {size_, size_}};
 }
+
 void Icon::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto b = bounds();
   const float side = std::min({size_, b.w, b.h});
   draw(canvas, style, id_,
        {b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side}, tint_);
 }
+
 void Icon::draw(render::Canvas &canvas, const Style &style, IconId id, Rect box,
                 render::Color tint) {
   const auto icons = style.icons.lock();

@@ -4,32 +4,41 @@
 
 namespace {
 using namespace dnx::ui;
+
 struct Menu final : Component {
   mutable int paints = 0;
   SizeHint onMeasure(const Layout &, Extent) override { return {{24, 20}, {}}; }
+
   void onDraw(dnx::render::Canvas &canvas, const Style &) const override {
     ++paints;
     canvas.fillRect(bounds(), {0, 1, 0, 1});
   }
 };
+
 struct Screen final : Component {
   mutable int underlays = 0, overlays = 0;
+
   void onDrawUnderlay(dnx::render::Canvas &, float) const override {
     ++underlays;
   }
+
   void onDrawOverlay(dnx::render::Canvas &, float) const override {
     ++overlays;
   }
+
   mutable int paints = 0;
   Button control;
   Screen() { attach(control); }
+
   SizeHint onMeasure(const Layout &layout, Extent size) override {
     control.measure(layout, size);
     return {size, {}};
   }
+
   void onArrange(const Layout &layout, Rect box) override {
     control.arrange(layout, {0, 0, box.w / 2, 28});
   }
+
   void onDraw(dnx::render::Canvas &canvas, const Style &) const override {
     ++paints;
     canvas.fillRect(bounds(), {1, 0, 0, 1});

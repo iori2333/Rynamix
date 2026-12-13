@@ -15,10 +15,12 @@ namespace dnx::render {
 namespace {
 constexpr std::size_t bufferedFrames = 5;
 constexpr double timestampTolerance = .00001;
+
 struct DecodedFrame {
   VideoFrame buffer;
   double seconds = 0;
 };
+
 class VideoStream {
 public:
   VideoStream(const VideoSource &source, const std::atomic_bool &stopping)
@@ -95,6 +97,7 @@ struct VideoPlayer::Worker {
     double seconds = 0;
     std::uint64_t source = 0, seek = 0;
   } request;
+
   std::mutex mutex;
   std::condition_variable changed;
   std::deque<DecodedFrame> ready;
@@ -218,6 +221,7 @@ struct VideoPlayer::Worker {
 VideoPlayer::VideoPlayer() = default;
 VideoPlayer::~VideoPlayer() = default;
 Texture VideoPlayer::takeFrame() { return std::exchange(texture_, {}); }
+
 void VideoPlayer::close() {
   worker_.reset();
   source_.reset();
@@ -249,6 +253,7 @@ void VideoPlayer::open(Device &device, VideoSource source) {
   }
   worker_->changed.notify_one();
 }
+
 std::string VideoPlayer::takeError() {
   if (!worker_)
     return {};

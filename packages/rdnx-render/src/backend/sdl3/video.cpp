@@ -90,6 +90,7 @@ struct VideoFrame::Impl {
 
   explicit Impl(VideoUploadTarget target)
       : target_(target), transfer_(nullptr, {target.gpu}) {}
+
   SDL_Renderer *owner() const { return target_.renderer; }
 
   Uint8 *mapPixels(int w, int h, int stride, SDL_PixelFormat pixelFormat) {
@@ -147,6 +148,7 @@ struct VideoFrame::Impl {
 
   bool hasVulkanUpload() const { return vulkan_.token != 0; }
   void releaseVulkanUpload() { vulkan_.reset(); }
+
   RdnxVulkanUploadResult uploadVulkan(SDL_Texture *texture) const {
     return vulkan_.api->submit(vulkan_.renderer, texture, vulkan_.token,
                                static_cast<Uint32>(pitch),
@@ -164,12 +166,15 @@ private:
     Uint64 token = 0;
 
     VulkanUpload() = default;
+
     VulkanUpload(SDL_Renderer *renderer, const RdnxVulkanVideoUpload *api,
                  Uint64 token)
         : renderer(renderer), api(api), token(token) {}
+
     VulkanUpload(VulkanUpload &&other) noexcept
         : VulkanUpload(other.renderer, other.api,
                        std::exchange(other.token, 0)) {}
+
     VulkanUpload &operator=(VulkanUpload &&other) noexcept {
       if (this != &other) {
         reset();
@@ -179,21 +184,26 @@ private:
       }
       return *this;
     }
+
     ~VulkanUpload() { reset(); }
+
     void reset() {
       if (token)
         api->release(renderer, std::exchange(token, 0));
     }
   };
+
   VideoUploadTarget target_;
   VulkanUpload vulkan_;
 
   struct ReleaseTransfer {
     SDL_GPUDevice *device = nullptr;
+
     void operator()(SDL_GPUTransferBuffer *transfer) const {
       SDL_ReleaseGPUTransferBuffer(device, transfer);
     }
   };
+
   using Transfer = std::unique_ptr<SDL_GPUTransferBuffer, ReleaseTransfer>;
   Transfer transfer_{nullptr, {}};
   std::size_t transferCapacity_ = 0;
@@ -228,6 +238,7 @@ VideoFrame Device::createVideoFrame() {
   frame.impl_ = std::make_unique<VideoFrame::Impl>(upload);
   return frame;
 }
+
 VideoPlanes VideoFrame::map(int width, int height, int pitch,
                             VideoFormat format) {
   if (!impl_ || impl_->mapped)
@@ -245,6 +256,7 @@ VideoPlanes VideoFrame::map(int width, int height, int pitch,
   impl_->mapped = true;
   return {pixels, impl_->uvOffset};
 }
+
 void VideoFrame::unmap() {
   if (!impl_ || !impl_->mapped)
     throw std::logic_error("Video frame is not mapped");
@@ -252,6 +264,7 @@ void VideoFrame::unmap() {
   impl_->mapped = false;
   impl_->ready = true;
 }
+
 void VideoFrame::recycle() {
   if (!impl_)
     return;

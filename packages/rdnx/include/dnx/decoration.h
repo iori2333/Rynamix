@@ -16,6 +16,7 @@ inline constexpr std::array decorationKeys{"characters", "backgrounds",
                                            "foregrounds", "titles"};
 
 static_assert(decorationKeys.size() == decorationSlots.size());
+
 constexpr std::size_t slotIndex(DecorationSlot slot) {
   return static_cast<std::size_t>(slot);
 }
@@ -26,6 +27,7 @@ struct DecorationEntry {
   std::string name;
   HealthModifiers health{};
 };
+
 using DecorationCatalog =
     std::array<std::vector<DecorationEntry>, decorationSlots.size()>;
 

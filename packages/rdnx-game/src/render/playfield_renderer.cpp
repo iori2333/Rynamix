@@ -10,13 +10,16 @@ void PlayfieldRenderer::prepare(const Chart &chart, bool chordCue) {
     notes_.prepareLane(side, notesFor(chart, side));
   notes_.prepareMeasureGuides(chart);
 }
+
 bool PlayfieldRenderer::needsChordTextures() const {
   return std::ranges::any_of(highlights_,
                              [](const auto &side) { return !side.empty(); });
 }
+
 void PlayfieldRenderer::seek(const Session &session, float scrollSpeed) {
   field_.seek(session.chart(), session.nowBars(), scrollSpeed);
 }
+
 void PlayfieldRenderer::update(const Session &session, double dt,
                                float scrollSpeed) {
   field_.update(session.chart(), session.nowBars(), dt, scrollSpeed);

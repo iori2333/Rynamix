@@ -8,6 +8,7 @@
 
 namespace dnx::render {
 enum class AddressMode { Clamp, Repeat };
+
 struct Sprite {
   Point origin, size;
   Point pivot{.5f, .5f};
@@ -58,6 +59,7 @@ public:
     bool enabled_;
     Rect previous_;
   };
+
   [[nodiscard]] Clip clip(Rect bounds) { return Clip(backend_, bounds); }
 
 private:

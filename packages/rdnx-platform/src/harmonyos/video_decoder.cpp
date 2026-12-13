@@ -38,6 +38,7 @@ int readInt(OH_AVFormat *format, const char *key, int fallback = 0) {
 
 struct OpenFile {
   int fd = -1;
+
   ~OpenFile() {
     if (fd >= 0)
       close(fd);
@@ -108,6 +109,7 @@ public:
   }
 
   double duration() const override { return duration_; }
+
   void seek(double seconds) override {
     check(OH_VideoDecoder_Flush(decoder_.get()),
           "Flush HarmonyOS video buffers");
@@ -124,6 +126,7 @@ public:
     check(OH_VideoDecoder_Start(decoder_.get()),
           "Restart the HarmonyOS video decoder");
   }
+
   VideoRead read(VideoFrame &frame, VideoFrameRange range) override {
     while (!outputEnded_) {
       Buffer buffer{};
@@ -177,11 +180,13 @@ private:
     int left = 0, top = 0;
     int width = 0, height = 0;
   };
+
   struct Buffer {
     uint32_t index;
     OH_AVBuffer *data;
     Layout layout{};
   };
+
   Layout outputLayout(OH_AVFormat *format) const {
     const auto nativeFormat =
         readInt(format, OH_MD_KEY_VIDEO_NATIVE_BUFFER_FORMAT, -1);
@@ -205,17 +210,20 @@ private:
             readInt(format, OH_MD_KEY_VIDEO_PIC_HEIGHT,
                     readInt(format, OH_MD_KEY_HEIGHT, height_))};
   }
+
   static void onError(OH_AVCodec *, int32_t, void *user) {
     auto &self = *static_cast<HarmonyVideo *>(user);
     std::lock_guard lock(self.mutex_);
     self.failed_ = true;
     self.ready_.notify_one();
   }
+
   static void onFormat(OH_AVCodec *, OH_AVFormat *format, void *user) {
     auto &self = *static_cast<HarmonyVideo *>(user);
     std::lock_guard lock(self.mutex_);
     self.layout_ = self.outputLayout(format);
   }
+
   static void onInput(OH_AVCodec *, uint32_t index, OH_AVBuffer *data,
                       void *user) {
     auto &self = *static_cast<HarmonyVideo *>(user);
@@ -223,6 +231,7 @@ private:
     self.input_.push_back({index, data});
     self.ready_.notify_one();
   }
+
   static void onOutput(OH_AVCodec *, uint32_t index, OH_AVBuffer *data,
                        void *user) {
     auto &self = *static_cast<HarmonyVideo *>(user);
@@ -230,6 +239,7 @@ private:
     self.output_.push_back({index, data, self.layout_});
     self.ready_.notify_one();
   }
+
   std::optional<VideoRead> copy(VideoFrame &frame, VideoFrameRange range,
                                 const Buffer &buffer) {
     OH_AVCodecBufferAttr attr{};

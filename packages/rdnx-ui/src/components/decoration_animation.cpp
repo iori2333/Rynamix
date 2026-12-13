@@ -16,6 +16,7 @@ struct Player : Layer {
                                                                    1)(rng)],
           rng);
   }
+
   std::unordered_map<std::string, int> parameters;
   std::string active;
   std::string trigger;
@@ -194,6 +195,7 @@ struct Animation::Data {
   bool moving = false;
   bool collision = false;
 };
+
 Animation::Animation(std::vector<Layer> layers,
                      std::optional<std::size_t> fallback)
     : data_(std::make_unique<Data>()) {
@@ -203,8 +205,10 @@ Animation::Animation(std::vector<Layer> layers,
     data_->layers.emplace_back(std::move(layer), data_->rng);
   update(0);
 }
+
 Animation::~Animation() = default;
 std::span<const Sprite> Animation::sprites() const { return data_->sprites; }
+
 void Animation::update(double seconds, bool moving, bool edge) {
   auto &data = *data_;
   const int motionEvent = moving != data.moving ? (moving ? 1 : 2) : -1;

@@ -27,11 +27,13 @@ public:
   TempDirectory directory;
   const std::filesystem::path settingsFile = directory.path / "settings.json";
   dnx::App app;
+
   AppFixture() {
     expect(initApp(app, settingsFile), "application fixture initializes");
     app.setFrameMode(dnx::FrameMode::Fps60, false);
   }
 };
+
 // Pump real frames only for integration contracts. Pure rules advance time by
 // passing dt directly; they must not use this application fixture.
 template <class Predicate>

@@ -15,6 +15,7 @@ NarrowMode nextNarrow(NarrowMode mode) {
   }
   std::unreachable();
 }
+
 NarrowMode parseNarrow(std::string_view value) {
   if (value == "off") {
     return NarrowMode::Off;
@@ -27,6 +28,7 @@ NarrowMode parseNarrow(std::string_view value) {
   }
   throw std::invalid_argument("Narrow mode must be off, 75 or 50");
 }
+
 TextId narrowText(NarrowMode mode) {
   switch (mode) {
   case NarrowMode::Off:

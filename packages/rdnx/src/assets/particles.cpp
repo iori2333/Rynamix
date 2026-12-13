@@ -14,6 +14,7 @@ void readTransform(render::ParticleProfile &p, const nlohmann::json &data) {
       data.contains("offset") ? animation::point(data.at("offset")) : Point{};
   p.offset = {offset.x, offset.y};
 }
+
 void readEmission(render::ParticleProfile &p, const nlohmann::json &data,
                   ParticleMode mode) {
   p.scaleWithWidth = data.value("scaleWithWidth", p.scaleWithWidth);
@@ -38,6 +39,7 @@ void readParticleVariant(render::ParticleProfile &p, const nlohmann::json &data,
   readTransform(p, data);
   readEmission(p, data, mode);
 }
+
 ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
   const auto &data = assets.definition;
   ParticleAsset asset;

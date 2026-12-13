@@ -18,6 +18,7 @@ class Catalog final : public Column {
 public:
   explicit Catalog(ActionQueue<DecorationEvent> &events)
       : Column(Scroll::Enabled), events_(events) {}
+
   std::vector<DecorationItem> visible;
 
   void reset(std::vector<DecorationGroup> groups, std::string empty) {
@@ -45,6 +46,7 @@ private:
   class Cell final : public Component {
   public:
     explicit Cell(Catalog &owner) : owner_(owner) { attach(label_); }
+
     void place(const Layout &l, DecorationItem key, bool header, Rect full,
                Rect visible) {
       if (key != key_ || header != header_)
@@ -68,17 +70,22 @@ private:
       label_.measure(layout, area);
       return {area, {}};
     }
+
     void onArrange(const Layout &layout, Rect) override {
       label_.arrange(layout,
                      {full_.x + 6, full_.y + full_.h - 33, full_.w - 12, 31});
     }
+
     void interactionChanged() override {
       label_.setActive(selected_ || hovered());
     }
+
     bool interactive() const override {
       return !header_ || owner_.sections_[key_.group].expandable();
     }
+
     void activate() override { owner_.choose(key_, header_); }
+
     void onDraw(render::Canvas &canvas, const Style &style) const override {
       const auto &section = owner_.sections_[key_.group];
       const auto &group = section.group;
@@ -114,6 +121,7 @@ private:
         canvas.fillRect({left + side - 3, top, 3, side}, color);
       }
     }
+
     MarqueeLabel label_{TextSize::Caption, Align::Center};
     bool selected_ = false;
     Catalog &owner_;
@@ -136,6 +144,7 @@ private:
       invalidatePlacement();
     }
   }
+
   void tick(float dt) override {
     bool moving = false;
     for (auto &section : sections_) {
@@ -146,9 +155,11 @@ private:
     animate(moving);
     invalidatePlacement();
   }
+
   SizeHint onMeasure(const Layout &, Extent available) override {
     return {available, {}};
   }
+
   Cell &nextCell() {
     if (used_ == cells_.size()) {
       cells_.push_back(std::make_unique<Cell>(*this));
@@ -235,11 +246,13 @@ public:
       : catalog(events), viewport_(catalog) {
     attach(viewport_);
   }
+
   Catalog catalog;
   Rect preview;
   DecorationMotion motion;
   DecorationView view;
   DecorationLabels labels;
+
   void setEffects(std::array<int, 4> effects) {
     if (effects == effects_)
       return;
@@ -253,12 +266,14 @@ public:
 
 private:
   static constexpr Split split{.5f, 36, -12};
+
   SizeHint onMeasure(const Layout &layout, Extent available) override {
     const auto right =
         split.columns({0, 0, available.width, available.height}).second;
     viewport_.measure(layout, {right.w, right.h});
     return {available, {}};
   }
+
   void onArrange(const Layout &layout, Rect b) override {
     auto [left, right] = split.columns(b);
     left.h -= 171;
@@ -269,6 +284,7 @@ private:
     }
     viewport_.arrange(layout, right);
   }
+
   void onDraw(render::Canvas &canvas, const Style &style) const override {
     const auto p = preview;
     const auto font = style.font(TextSize::Body);
@@ -291,6 +307,7 @@ private:
     StatGroup{TextSize::Body}.draw(
         canvas, style, {panel.x + 21, panel.y + 89.25f}, panel.w - 42, stats);
   }
+
   std::array<std::string, 4> values_{"-", "-", "-", "-"};
   std::array<int, 4> effects_{};
   ScrollView viewport_;
@@ -309,7 +326,9 @@ DecorationsPage::DecorationsPage() : data_(std::make_unique<Impl>()) {
     data_->events.push({DecorationEvent::Action::Close});
   };
 }
+
 DecorationsPage::~DecorationsPage() = default;
+
 void DecorationsPage::setContent(DecorationLabels labels) {
   data_->events.take();
   data_->body.preview = {};
@@ -318,15 +337,19 @@ void DecorationsPage::setContent(DecorationLabels labels) {
   data_->body.catalog.reset(std::move(labels.groups), std::move(labels.empty));
   data_->body.labels = std::move(labels);
 }
+
 void DecorationsPage::setEffects(std::array<int, 4> effects) {
   data_->body.setEffects(effects);
 }
+
 std::span<const DecorationItem> DecorationsPage::visibleItems() const {
   return data_->body.catalog.visible;
 }
+
 Rect DecorationsPage::previewBounds() const { return data_->body.preview; }
 DecorationView &DecorationsPage::preview() { return data_->body.view; }
 DecorationMotion &DecorationsPage::motion() { return data_->body.motion; }
+
 void DecorationsPage::onDrawUnderlay(render::Canvas &canvas,
                                      float opacity) const {
   const auto area = previewBounds();

@@ -20,8 +20,10 @@ protected:
       : row_(Justify::Start, align) {
     setContent(row_);
   }
+
   Row row_;
 };
+
 using RowFactory = std::function<std::unique_ptr<OptionRow>()>;
 
 // Keeps button identities stable when only labels or selection change.

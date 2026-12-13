@@ -16,10 +16,12 @@ namespace dnx {
 struct Color {
   uint8_t r = 255, g = 255, b = 255, a = 255;
   static constexpr Color white() { return {255, 255, 255, 255}; }
+
   static constexpr Color rgb(int r_, int g_, int b_) {
     return {static_cast<uint8_t>(r_), static_cast<uint8_t>(g_),
             static_cast<uint8_t>(b_), 255};
   }
+
   Color withAlpha(uint8_t a_) const { return {r, g, b, a_}; }
 };
 

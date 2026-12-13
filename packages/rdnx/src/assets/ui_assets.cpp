@@ -51,6 +51,7 @@ void UiAssets::load(Renderer &renderer, const Theme &theme) {
   fonts_ = std::move(fonts);
   fontPaths_ = paths;
 }
+
 const ui::ProgressStrip &UiAssets::progress(Renderer &renderer,
                                             const Theme &theme) {
   if (!progress_.body.valid()) {
@@ -65,11 +66,13 @@ const ui::ProgressStrip &UiAssets::progress(Renderer &renderer,
   }
   return progress_;
 }
+
 ui::Style UiAssets::bind(ui::Style style) {
   style.icons = icons_;
   style.minTouch = minimumTouch(window_);
   return style;
 }
+
 void UiAssets::clear() {
   progress_ = {};
   icons_.reset();
@@ -77,6 +80,7 @@ void UiAssets::clear() {
   fontPaths_ = {};
   window_ = nullptr;
 }
+
 float UiAssets::minimumTouch([[maybe_unused]] SDL_Window *window) {
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_OPENHARMONY)
   int width = 0, height = 0;

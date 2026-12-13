@@ -7,6 +7,7 @@
 
 namespace dnx::ui {
 class GradeBadge;
+
 struct ResultsLabels {
   std::string title, name, score, combo, retry, next;
   std::array<std::string, 3> judgments;
@@ -24,6 +25,7 @@ struct ResultDetail {
 };
 
 enum class ResultAction { Retry, Continue, Stage };
+
 struct ResultEvent {
   ResultAction action;
   std::size_t index = 0;

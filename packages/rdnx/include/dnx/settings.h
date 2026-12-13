@@ -34,6 +34,7 @@ struct ViewerSettings {
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;
 };
+
 void to_json(nlohmann::json &data, const ViewerSettings &settings);
 void from_json(const nlohmann::json &data, ViewerSettings &settings);
 } // namespace dnx

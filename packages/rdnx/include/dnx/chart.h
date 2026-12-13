@@ -117,6 +117,7 @@ private:
     double bar;
     std::string text;
   };
+
   std::vector<Hint> hints_;
 };
 

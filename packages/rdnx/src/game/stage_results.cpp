@@ -83,6 +83,7 @@ void ResultsStage::prepare(AppState &st, Grade grade) {
   st.audio.setRate(1);
   st.audio.play(true, .65);
 }
+
 const SongEntry *ResultsStage::rankStageSong(const AppState &st,
                                              std::size_t index) const {
   const auto &ref = rank_->stages[index];

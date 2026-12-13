@@ -20,6 +20,7 @@ struct Scene {
       dnx::render::Device::offscreen({1920, 1080}, {1920, 1080});
   std::vector<dnx::render::Texture> textures;
   Scene() { expect(device != nullptr, "offscreen playfield"); }
+
   template <class Paint>
   dnx::render::TextureView texture(int width, int height, Paint paint) {
     std::vector<std::uint8_t> rgba;
@@ -33,10 +34,13 @@ struct Scene {
     textures.push_back(device->upload({width, height}, rgba));
     return textures.back().view();
   }
+
   dnx::render::TextureView solid(int width, int height, std::uint32_t color) {
     return texture(width, height, [=](int, int) { return color; });
   }
+
   void clear() { device->canvas().clear({0, 0, 0, 1}); }
+
   int pixel(float x, float y) const {
     const auto p = device->canvas().viewport().toPixels({x, y});
     const auto c = device->readPixel(int(p.x), int(p.y));

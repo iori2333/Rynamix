@@ -3,6 +3,7 @@
 
 namespace {
 using namespace dnx;
+
 void flashes(test::Scene &scene) {
   game::HitEffects effects;
   game::HitVisuals hits;

@@ -9,6 +9,7 @@
 
 namespace {
 using namespace dnx::render;
+
 void checkBaseline(const Font &font, int scale) {
   // In the fixture font the stacked accents extend above the font ascent.
   // SDL_ttf shifts the entire run to accommodate them, including the H.

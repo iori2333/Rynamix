@@ -20,13 +20,16 @@ class Label final : public TextComponent {
 public:
   explicit Label(TextSize role = TextSize::Body, Align align = Align::Start)
       : role_(role), align_(align) {}
+
   void setText(std::string_view text);
+
   void setMuted(bool muted) {
     if (muted_ != muted) {
       muted_ = muted;
       invalidatePaint();
     }
   }
+
   std::string_view text() const { return text_; }
   std::size_t lineCount() const { return lines_.size(); }
 
@@ -34,10 +37,12 @@ private:
   SizeHint onMeasure(const Layout &, Extent) override;
   bool hasContent() const override { return !lines_.empty(); }
   void onDraw(render::Canvas &, const Style &) const override;
+
   struct Line {
     std::size_t start, length;
     float width, height;
   };
+
   bool muted_ = false;
   TextSize role_;
   Align align_;
@@ -52,6 +57,7 @@ public:
   explicit FittedLabel(TextSize role, Typeface face = Typeface::Body,
                        float overflowScale = 1)
       : role_(role), face_(face), overflowScale_(overflowScale) {}
+
   void setText(std::string_view text);
   float inkHeight() const { return height_; }
 
@@ -73,15 +79,18 @@ public:
   explicit MarqueeLabel(TextSize role = TextSize::Body,
                         Align align = Align::Start)
       : role_(role), align_(align) {}
+
   void setText(std::string_view);
   void setActive(bool);
   std::string_view text() const { return text_; }
+
   void setColor(render::Color color) {
     if (color_ == color)
       return;
     color_ = color;
     invalidatePaint();
   }
+
   void reset();
   float offset() const { return offset_; }
   std::string_view preview() const { return overflow_ ? preview_ : text_; }
@@ -117,10 +126,12 @@ private:
   void onArrange(const Layout &, Rect) override;
   void onDraw(render::Canvas &, const Style &) const override;
   bool interactive() const override { return true; }
+
   void activate() override {
     if (onClick)
       onClick();
   }
+
   IconId icon_ = IconId::None;
   bool selected_ = false;
 };
@@ -130,6 +141,7 @@ public:
   explicit Button(Align align = Align::Center) : label_(TextSize::Body, align) {
     setContent(label_);
   }
+
   void setText(std::string_view text) { label_.setText(text); }
 
 private:
@@ -149,10 +161,12 @@ private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onDraw(render::Canvas &, const Style &) const override;
   bool interactive() const override { return true; }
+
   void activate() override {
     if (onClick)
       onClick();
   }
+
   float size_;
   IconId icon_ = IconId::None;
   std::optional<render::Color> tint_;
@@ -169,10 +183,12 @@ public:
 
 private:
   bool interactive() const override { return true; }
+
   void activate() override {
     if (onClick)
       onClick();
   }
+
   SizeHint onMeasure(const Layout &, Extent) override;
   void onDraw(render::Canvas &, const Style &) const override;
 
@@ -208,10 +224,12 @@ private:
 };
 
 enum class EditPhase { Preview, Commit, Cancel };
+
 struct Edit {
   float value;
   EditPhase phase;
 };
+
 class Slider final : public Component {
 public:
   explicit Slider(float low = 0, float high = 1, float step = .01f);

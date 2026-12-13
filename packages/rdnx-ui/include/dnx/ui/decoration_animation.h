@@ -15,6 +15,7 @@ struct SpriteClip {
   std::vector<std::size_t> images;
   render::AnimationClip timeline;
 };
+
 struct Condition {
   std::string parameter;
   enum class Comparison { Flag, Equal, Greater, Less, Different };
@@ -52,6 +53,7 @@ struct Layer {
   float weight = 1;
   bool additive = false;
 };
+
 struct Sprite {
   std::size_t image;
   float opacity;

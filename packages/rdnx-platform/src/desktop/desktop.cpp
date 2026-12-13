@@ -15,8 +15,10 @@ std::filesystem::path desktopPath(std::string_view value) {
 std::filesystem::path musicPackagesDirectory() {
   return desktopPath(DNX_MUSIC_PACKAGES_DIR);
 }
+
 std::filesystem::path themesDirectory() { return desktopPath(DNX_THEMES_DIR); }
 bool initializeVfs() { return PHYSFS_init(nullptr) != 0; }
+
 void mountDefaultResources(Vfs &vfs) {
   vfs.mount(desktopPath(DNX_RESOURCE_SOURCE));
 }

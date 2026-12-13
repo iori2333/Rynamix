@@ -20,6 +20,7 @@ void drawCover(render::Canvas &renderer, const render::TextureView &texture,
   const render::Rect target{0, 0, width, height};
   renderer.image(texture, source, target, {1, 1, 1, std::min(opacity, 1.f)});
 }
+
 void drawBackground(render::Canvas &canvas, render::TextureView previous,
                     render::TextureView current, float blend, float shade) {
   blend = std::clamp(blend, 0.f, 1.f);
@@ -45,10 +46,12 @@ void Background::resetTransition() {
   fade_.reset();
   initialized_ = false;
 }
+
 void Background::capture(render::Texture video) {
   resetTransition();
   previous_ = video.valid() ? std::move(video) : cover_;
 }
+
 void Background::captureMix(render::Device &device) {
   if (!fade_) {
     previous_ = cover_;
@@ -68,6 +71,7 @@ void Background::captureMix(render::Device &device) {
   }
   fade_.emplace();
 }
+
 void Background::setCover(render::Device &device, render::Texture cover,
                           bool animate) {
   if (initialized_ && animate)
@@ -76,6 +80,7 @@ void Background::setCover(render::Device &device, render::Texture cover,
     fade_.reset();
   cover_ = std::move(cover);
 }
+
 void Background::draw(render::Canvas &canvas, render::TextureView video,
                       bool sameSource, float blend, float shade,
                       float seconds) {

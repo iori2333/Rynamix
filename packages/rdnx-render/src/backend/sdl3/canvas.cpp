@@ -8,6 +8,7 @@
 namespace dnx::render {
 namespace {
 constexpr std::array quadIndices{0, 1, 2, 0, 2, 3};
+
 class Blend {
 public:
   Blend(SDL_Texture *texture, BlendMode mode) : texture_(texture) {
@@ -21,6 +22,7 @@ public:
     else
       texture_ = nullptr;
   }
+
   ~Blend() {
     if (texture_)
       SDL_SetTextureBlendMode(texture_, previous_);
@@ -30,6 +32,7 @@ private:
   SDL_Texture *texture_;
   SDL_BlendMode previous_ = SDL_BLENDMODE_BLEND;
 };
+
 void expand(const Sprite &sprite, SDL_Vertex *dest) {
   const float angle = sprite.rotation * std::numbers::pi_v<float> / 180.f;
   const float cosine = std::cos(angle), sine = std::sin(angle);
@@ -47,10 +50,12 @@ void expand(const Sprite &sprite, SDL_Vertex *dest) {
   dest[2] = corner(1, 1);
   dest[3] = corner(0, 1);
 }
+
 SDL_Vertex convert(const Vertex &v) {
   return {
       {v.position.x, v.position.y}, detail::color(v.color), {v.uv.x, v.uv.y}};
 }
+
 Viewport presentation(const detail::Backend &backend) {
   SDL_FRect r{};
   SDL_GetRenderLogicalPresentationRect(backend.renderer, &r);
@@ -88,18 +93,22 @@ SDL_FRect alignedRect(const detail::Backend &backend, Rect rect, bool clip) {
 } // namespace
 
 Viewport Canvas::viewport() const { return presentation(backend_); }
+
 void Canvas::clear(Color c) {
   SDL_SetRenderDrawColorFloat(backend_.renderer, c.r, c.g, c.b, c.a);
   SDL_RenderClear(backend_.renderer);
 }
+
 void Canvas::fillRect(Rect rect, Color c) {
   SDL_SetRenderDrawColorFloat(backend_.renderer, c.r, c.g, c.b, c.a);
   const auto bounds = alignedRect(backend_, rect, false);
   SDL_RenderFillRect(backend_.renderer, &bounds);
 }
+
 void Canvas::gradient(Rect r, Color top, Color bottom) {
   gradient(r, top, top, bottom, bottom);
 }
+
 void Canvas::gradient(Rect r, Color tl, Color tr, Color br, Color bl) {
   const SDL_Vertex vertices[4] = {
       {{r.x, r.y}, detail::color(tl), {}},
@@ -109,6 +118,7 @@ void Canvas::gradient(Rect r, Color tl, Color tr, Color br, Color bl) {
   SDL_RenderGeometry(backend_.renderer, nullptr, vertices, 4,
                      quadIndices.data(), 6);
 }
+
 void Canvas::image(const TextureView &view, Rect source, Rect target,
                    Color tint) {
   auto *texture = detail::Backend::native(view, &backend_);
@@ -124,10 +134,12 @@ void Canvas::image(const TextureView &view, Rect source, Rect target,
   SDL_SetTextureColorModFloat(texture, previous.r, previous.g, previous.b);
   SDL_SetTextureAlphaModFloat(texture, previous.a);
 }
+
 void Canvas::sprite(const TextureView &view, const Sprite &sprite,
                     BlendMode mode) {
   sprites(view, {&sprite, 1}, mode);
 }
+
 void Canvas::sprites(const TextureView &view, std::span<const Sprite> batch,
                      BlendMode mode) {
   auto *texture = detail::Backend::native(view, &backend_);
@@ -150,6 +162,7 @@ void Canvas::sprites(const TextureView &view, std::span<const Sprite> batch,
     batch = batch.subspan(count);
   }
 }
+
 void Canvas::triangles(std::span<const Vertex> vertices,
                        std::span<const int> indices) {
   if (vertices.empty() || indices.empty())
@@ -175,6 +188,7 @@ void Canvas::mesh(const TextureView &view, std::span<const Vertex> vertices,
                      static_cast<int>(v.size()), indices.data(),
                      static_cast<int>(indices.size()));
 }
+
 void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
                   BlendMode mode, AddressMode address) {
   auto *texture = detail::Backend::native(view, &backend_);
@@ -215,6 +229,7 @@ Canvas::Clip::Clip(detail::Backend &backend, Rect bounds) : backend_(backend) {
   }
   SDL_SetRenderClipRectFloat(r, &next);
 }
+
 Canvas::Clip::~Clip() {
   const auto old = detail::rect(previous_);
   SDL_SetRenderClipRectFloat(backend_.renderer, enabled_ ? &old : nullptr);

@@ -13,12 +13,15 @@ bool Renderer::init(SDL_Window *win, const std::string &requestedDriver) {
   }
   return true;
 }
+
 std::vector<std::string> Renderer::availableDrivers() {
   return render::Device::drivers();
 }
+
 std::string Renderer::driverName() const {
   return device_ ? device_->driverName() : std::string{};
 }
+
 void Renderer::shutdown() {
   device_.reset();
   if (win_) {
@@ -26,6 +29,7 @@ void Renderer::shutdown() {
     win_ = nullptr;
   }
 }
+
 void Renderer::beginFrame(Color c) { device_->beginFrame(tint(c)); }
 void Renderer::endFrame() { device_->present(); }
 } // namespace dnx

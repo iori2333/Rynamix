@@ -39,10 +39,12 @@ public:
     if ((height && !(*height > 0)) || !(gap >= 0) || !this->factory)
       throw std::invalid_argument("Invalid virtual list");
   }
+
   struct Slot {
     std::unique_ptr<VirtualList::Item> row;
     std::optional<std::size_t> index;
   };
+
   std::vector<Slot> pool;
   std::size_t count = 0, first = 0, end = 0;
   std::optional<std::size_t> target;
@@ -53,6 +55,7 @@ public:
   float effectiveHeight(const Style &style) const {
     return std::max(height.value_or(style.controlHeight), style.minTouch);
   }
+
   void reload(std::size_t size) {
     count = size;
     for (auto &s : pool)
@@ -60,17 +63,21 @@ public:
     first = end = 0;
     invalidate();
   }
+
   void center(std::size_t i) {
     target = i;
     invalidatePlacement();
   }
+
   void setHeaderHeight(float value) {
     if (!(value > 0))
       throw std::invalid_argument("Invalid header height");
     headerHeight = value;
     invalidate();
   }
+
   SizeHint onMeasure(const Layout &, Extent e) override { return {e, {}}; }
+
   float contentHeight(float rowHeight) const {
     if (!count)
       return 0;
@@ -139,6 +146,7 @@ public:
     setVisibleRange(0, pool.size());
   }
 };
+
 VirtualList::VirtualList(std::optional<float> height, float gap,
                          Factory factory)
     : rows_(std::make_unique<Rows>(height, gap, std::move(factory))),

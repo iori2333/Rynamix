@@ -303,6 +303,7 @@ void App::seekBars(double bars) {
 }
 
 void App::saveSettings() { state_.settings.save(settingsPath_); }
+
 void App::applySettings(bool persist) {
   if (state_.render.device().frameMode() != state_.settings.frameMode) {
     state_.render.device().setFrameMode(state_.settings.frameMode);
@@ -314,10 +315,12 @@ void App::applySettings(bool persist) {
     saveSettings();
   }
 }
+
 void App::setFrameMode(FrameMode mode, bool persist) {
   state_.settings.frameMode = mode;
   applySettings(persist);
 }
+
 void App::openSettings() {
   if (selection_)
     requestStage(Stage::Settings);
@@ -351,16 +354,21 @@ void App::setPlayback(bool playing) {
   else
     state_.audio.pause();
 }
+
 void App::togglePlayback() { setPlayback(!state_.session.playing()); }
+
 void App::restartPlayback() {
   input_.reset();
   gameplay_->restart(state_);
   setPlayback(true);
 }
+
 void App::startSelected() { requestStage(Stage::Gameplay, Entry::Selection); }
+
 std::filesystem::path App::replayDatabase() const {
   return settingsPath_.parent_path() / "replays.sqlite3";
 }
+
 std::optional<Replay> App::takeRecordedReplay(game::RunResult &result) {
   auto replay = gameplay_->takeReplay(result);
   if (replay) {
@@ -371,6 +379,7 @@ std::optional<Replay> App::takeRecordedReplay(game::RunResult &result) {
   }
   return replay;
 }
+
 ReplayChart App::replayChartFor(const SongEntry &song,
                                 const ChartRef &ref) const {
   auto chart = chartIdentity(state_.library, song, ref);
@@ -380,10 +389,12 @@ ReplayChart App::replayChartFor(const SongEntry &song,
   }
   return chart;
 }
+
 std::vector<ReplaySummary> App::replaysFor(const ReplayChart &chart) const {
   return chart.sha256.empty() ? std::vector<ReplaySummary>{}
                               : listReplays(replayDatabase(), chart);
 }
+
 bool App::startReplay(ReplayId id) {
   if (stage_ != Stage::SongSelect || screens_.active() ||
       select_->selectedLibraryIndex() < 0) {
@@ -394,11 +405,13 @@ bool App::startReplay(ReplayId id) {
   requestStage(Stage::Gameplay, Entry::Replay);
   return true;
 }
+
 void App::startTutorial() {
   if (stage_ == Stage::Settings && !screens_.active()) {
     requestStage(Stage::Gameplay, Entry::Tutorial);
   }
 }
+
 void App::commitTutorial() {
   auto tutorial = std::move(pendingTutorial_.value());
   pendingTutorial_.reset();
@@ -417,6 +430,7 @@ void App::commitTutorial() {
   state_.replayChart = {};
   state_.tutorial = std::move(tutorial.hints);
 }
+
 void App::leaveTutorial() {
   state_.tutorial.reset();
   state_.session.setPlaying(false);
@@ -434,6 +448,7 @@ void App::leaveTutorial() {
   SDL_SetWindowTitle(state_.render.window(),
                      state_.settings.texts()(TextId::AppTitle));
 }
+
 void App::retryResult() {
   if (state_.rankOptions && !screens_.active()) {
     rankStage_ = 0;
@@ -447,6 +462,7 @@ void App::retryResult() {
   requestStage(Stage::Gameplay,
                state_.tutorial ? Entry::Current : Entry::Retry);
 }
+
 void App::requestStage(Stage target, Entry entry) {
   if (screens_.active()) {
     return;
@@ -506,6 +522,7 @@ void App::requestStage(Stage target, Entry entry) {
     state_.audio.fadeOut(timing.fadeOut);
   }
 }
+
 void App::commitStage() {
   presentation_.captureBackground();
 #ifdef SDL_PLATFORM_OPENHARMONY
@@ -566,6 +583,7 @@ void App::commitStage() {
   reportForegroundGameScene(stage_);
 #endif
 }
+
 void App::setStage(Stage target) {
   chartTask_.cancel();
   screens_.reset();
@@ -574,7 +592,9 @@ void App::setStage(Stage target) {
   presentation_.resetBackgroundTransition();
   applyStage(target);
 }
+
 const JudgmentRun &App::judgments() const { return state_.session.judgments(); }
+
 void App::applyStage(Stage target) {
   const Stage previous = stage_;
   if (previous == Stage::Gameplay)
@@ -918,11 +938,13 @@ void App::drawFrame(float seconds) {
     retryResult();
   }
 }
+
 void App::render(float seconds) {
   drawFrame(seconds);
   RDNX_TRACE(gameplay_->timing.compose());
   state_.render.endFrame();
 }
+
 void App::processEvents() {
   input_.beginFrame();
   SDL_Event event;
@@ -977,6 +999,7 @@ void App::processEvents() {
     handleLifecycle(event);
   }
 }
+
 void App::handleLifecycle(platform::LifecycleEvent event) {
   if (event == platform::LifecycleEvent::Suspend && !suspended_) {
     cancelMenuInput();
@@ -1007,6 +1030,7 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
 #endif
   }
 }
+
 void App::runLoop(std::optional<double> seconds) {
   auto previous = platform::ticks();
   const auto start = previous;
@@ -1067,6 +1091,7 @@ void App::runLoop(std::optional<double> seconds) {
     }
   }
 }
+
 void App::run() { runLoop(std::nullopt); }
 void App::runFor(double seconds) { runLoop(seconds); }
 

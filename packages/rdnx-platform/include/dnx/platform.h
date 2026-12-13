@@ -35,6 +35,7 @@ Ticks ticks();
 struct LocalDateTime {
   int year, month, day, hour, minute, second;
 };
+
 std::optional<LocalDateTime> localTime(std::chrono::milliseconds unixTime);
 int compareUtf8IgnoreCase(const std::string &left, const std::string &right);
 std::uint32_t crc32(std::span<const std::uint8_t> bytes);

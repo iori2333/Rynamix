@@ -12,6 +12,7 @@ constexpr float pianoLeft = (canvas::width - pianoWidth) / 2;
 float ScrollTiming::departure(double barsSince) const {
   return std::clamp(static_cast<float>(barsSince * rate), 0.f, 1.f);
 }
+
 Point NoteMovement::at(double noteTime, double now,
                        double perfectWindow) const {
   const auto positionAt = [&](float t) {
@@ -35,22 +36,27 @@ ScrollTiming scrollTiming(float scrollSpeed, float barPerMin, bool accel) {
   // The original chart player travels 1.5 * scrollSpeed lengths per second.
   return {scrollSpeed / barPerMin * 90.f, accel};
 }
+
 float noteStart(const Note &note, NoteSide side) {
   // Side chart positions increase upwards from the lower edge of the lane.
   return side == NoteSide::Center ? pianoLeft + note.position * pianoWidth / 5.f
                                   : 900.f - note.position * 144.f;
 }
+
 float noteWidth(const Note &note, NoteSide side) {
   return note.width * (side == NoteSide::Center ? pianoWidth / 5.f : 144.f);
 }
+
 float mixerNoteCenter(const Note &note) {
   return 900.f - note.position * 144.f - note.width * 72.f;
 }
+
 bool pianoHitRegion(float x, float y) {
   return (x >= pianoLeft && x <= canvas::mirrorX(pianoLeft) && y >= 280 &&
           y <= 1480) ||
          (x >= 0 && x <= canvas::width && y >= 780 && y <= 1480);
 }
+
 bool sideHitRegion(RegionType region, NoteSide side, float x, float y) {
   if (y < 0 || y > canvas::height)
     return false;
@@ -58,14 +64,19 @@ bool sideHitRegion(RegionType region, NoteSide side, float x, float y) {
   return rightX <= 3320 && ((region == RegionType::Pad && rightX >= 1570) ||
                             (region == RegionType::Mixer && rightX >= 1640));
 }
+
 float pianoTouchRectX(float x) {
   return (x - pianoLeft) / pianoWidth * 5.f - touchWidth / 2;
 }
+
 float sideTouchRectX(float y) { return (930.f - y) / 144.f - touchWidth / 2; }
+
 float mixerTouchRectX(float sliderY) {
   return (930.f - sliderY) / 144.f - mixerTouchWidth / 2;
 }
+
 float clampMixerSliderY(float y) { return std::clamp(y, 235.f, 845.f); }
+
 bool touchRectOverlapsNote(const Note &note, float rectX, float rectWidth) {
   return note.position < rectX + rectWidth &&
          note.position + note.width > rectX;

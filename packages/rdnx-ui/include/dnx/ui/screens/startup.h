@@ -17,9 +17,11 @@ private:
   SizeHint onMeasure(const Layout &layout, Extent available) override {
     return dialog_.measure(layout, available);
   }
+
   void onArrange(const Layout &layout, Rect area) override {
     dialog_.arrange(layout, area);
   }
+
   void onDraw(render::Canvas &, const Style &) const override;
   void onDrawOverlay(render::Canvas &, float) const override;
   mutable std::size_t warmup_ = 0;

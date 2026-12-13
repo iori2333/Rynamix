@@ -12,8 +12,10 @@
 namespace {
 using namespace dnx::ui;
 constexpr Viewport view{{400, 200}, {0, 0, 400, 200}};
+
 struct Metrics {
   int calls = 0;
+
   dnx::render::TextMetrics operator()(const dnx::render::TextRun &run,
                                       float size) {
     ++calls;
@@ -110,6 +112,7 @@ void gestures() {
   near(strip.scrollController().offset(), 100, .01,
        "horizontal strip scrolls along its main axis");
 }
+
 void popup() {
   Metrics metrics;
   Context context;
@@ -480,6 +483,7 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
     context.cancel();
   }
 }
+
 void page() {
   Context context;
   SettingsPage page;

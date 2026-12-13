@@ -28,6 +28,7 @@ struct JudgmentEvent {
   double time;
   NoteType type;
 };
+
 // Borrowed for one interactive frame of live or recorded input.
 struct JudgmentInput {
   const Chart &chart; // The same chart passed to reset().
@@ -48,9 +49,11 @@ public:
   // advance.
   std::span<const JudgmentEvent> advance(double bars,
                                          const JudgmentInput *input = nullptr);
+
   std::span<const NoteJudgment> track(NoteSide side) const {
     return tracks_[static_cast<std::size_t>(side)];
   }
+
   bool manual(NoteSide side) const { return !autoplay_.automatic(side); }
   const Score &score() const { return score_; }
   const Health &health() const { return health_; }
@@ -60,20 +63,24 @@ public:
 
 private:
   struct InputFrame;
+
   struct TouchSample {
     PointerFrame::Id id;
     Point point;
     bool began;
     std::uint64_t timestamp;
   };
+
   void collectTouches(const PointerFrame &, std::uint64_t frameTime);
   std::vector<TouchSample> touches_;
+
   struct HoldState {
     NoteSide side;
     std::size_t headIndex;
     std::size_t tailIndex;
     int unheldFrames = 0;
   };
+
   void judge(const JudgmentInput &input, double bars);
   void beginHold(const Chart &chart, NoteSide side, std::size_t index);
   void sustainHolds(const JudgmentInput &input, double bars);

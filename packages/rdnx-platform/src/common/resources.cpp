@@ -15,19 +15,25 @@ void requirePhysics(bool success) {
     throw std::runtime_error(PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
   }
 }
+
 struct CloseArchive {
   void operator()(SDL_IOStream *stream) const { SDL_CloseIO(stream); }
 };
+
 using ArchiveInput = std::unique_ptr<SDL_IOStream, CloseArchive>;
+
 struct ArchiveStream {
   ArchiveInput stream;
   std::string source;
   PHYSFS_Io io{};
 };
+
 PHYSFS_Io *openArchive(const std::string &source);
+
 ArchiveStream &archive(PHYSFS_Io *io) {
   return *static_cast<ArchiveStream *>(io->opaque);
 }
+
 PHYSFS_Io *openArchive(const std::string &source) {
   ArchiveInput stream(SDL_IOFromFile(source.c_str(), "rb"));
   if (!stream) {
@@ -82,37 +88,45 @@ ResourceId ResourceId::fromUri(std::string_view uri) {
   }
   return ResourceId(uri.substr(6));
 }
+
 ResourceId ResourceId::operator/(std::string_view part) const {
   return ResourceId(path_.empty() ? std::string(part)
                                   : path_ + '/' + std::string(part));
 }
+
 ResourceId ResourceId::parent() const {
   const auto slash = path_.find_last_of('/');
   return slash == std::string::npos ? ResourceId{}
                                     : ResourceId(path_.substr(0, slash));
 }
+
 Vfs::Vfs() { requirePhysics(platform::initializeVfs()); }
 Vfs::~Vfs() { PHYSFS_deinit(); }
+
 Vfs &resources() {
   static Vfs instance;
   return instance;
 }
+
 void Vfs::ensureMounted() {
   if (!mounted_) {
     platform::mountDefaultResources(*this);
   }
 }
+
 void Vfs::mount(const std::filesystem::path &source, const ResourceId &point) {
   requirePhysics(
       PHYSFS_mount(pathToUtf8(source).c_str(), point.path().c_str(), 0));
   mounted_ = true;
 }
+
 void Vfs::unmount(const std::filesystem::path &source) {
   requirePhysics(PHYSFS_unmount(pathToUtf8(source).c_str()));
   const std::unique_ptr<char *, decltype(&PHYSFS_freeList)> paths(
       PHYSFS_getSearchPath(), PHYSFS_freeList);
   mounted_ = paths && *paths;
 }
+
 void Vfs::mountArchive(std::string_view source, const ResourceId &point) {
   const std::string name(source);
   auto *io = openArchive(name);
@@ -124,6 +138,7 @@ void Vfs::mountArchive(std::string_view source, const ResourceId &point) {
   }
   mounted_ = true;
 }
+
 void Vfs::useSource(const std::filesystem::path &source) {
   const std::unique_ptr<char *, decltype(&PHYSFS_freeList)> paths(
       PHYSFS_getSearchPath(), PHYSFS_freeList);
@@ -132,10 +147,12 @@ void Vfs::useSource(const std::filesystem::path &source) {
   }
   mount(source);
 }
+
 bool Vfs::exists(const ResourceId &id) {
   ensureMounted();
   return PHYSFS_exists(id.path().c_str()) != 0;
 }
+
 struct ResourceStream::Impl {
   explicit Impl(const ResourceId &id)
       : file(PHYSFS_openRead(id.path().c_str()), PHYSFS_close) {
@@ -148,22 +165,26 @@ struct ResourceStream::Impl {
       throw std::length_error(id.uri() + ": resource too large");
     size = static_cast<std::size_t>(length);
   }
+
   std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> file;
   std::size_t size;
 };
 
 ResourceStream::ResourceStream(const ResourceId &id)
     : impl_(std::make_unique<Impl>(id)) {}
+
 ResourceStream::~ResourceStream() = default;
 ResourceStream::ResourceStream(ResourceStream &&) noexcept = default;
 ResourceStream &ResourceStream::operator=(ResourceStream &&) noexcept = default;
 
 std::size_t ResourceStream::size() const { return impl_->size; }
+
 std::size_t ResourceStream::tell() const {
   const auto position = PHYSFS_tell(impl_->file.get());
   requirePhysics(position >= 0);
   return static_cast<std::size_t>(position);
 }
+
 void ResourceStream::seek(std::int64_t offset, std::ios_base::seekdir origin) {
   const auto base =
       static_cast<std::int64_t>(origin == std::ios_base::end   ? size()
@@ -173,6 +194,7 @@ void ResourceStream::seek(std::int64_t offset, std::ios_base::seekdir origin) {
     throw std::out_of_range("Resource seek outside entry");
   requirePhysics(PHYSFS_seek(impl_->file.get(), base + offset));
 }
+
 std::size_t ResourceStream::read(std::span<std::byte> buffer) {
   if (buffer.empty())
     return 0;
@@ -183,10 +205,12 @@ std::size_t ResourceStream::read(std::span<std::byte> buffer) {
     throw std::runtime_error("Truncated resource");
   return static_cast<std::size_t>(count);
 }
+
 ResourceStream Vfs::open(const ResourceId &id) {
   ensureMounted();
   return ResourceStream(id);
 }
+
 ResourceBytes Vfs::read(const ResourceId &id, std::size_t limit) {
   auto stream = open(id);
   if (stream.size() > limit)

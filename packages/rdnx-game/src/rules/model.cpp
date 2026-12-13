@@ -27,12 +27,14 @@ JudgeWindows JudgeWindows::forLevel(LevelName lv) {
     return {}; // HARD / MEGA / GIGA share the default windows.
   }
 }
+
 JudgeWindows JudgeWindows::forDifficulty(std::string_view difficulty) {
   difficulty = canonicalDifficulty(difficulty);
   return forLevel(difficulty == "BASIC"    ? LevelName::Basic
                   : difficulty == "NORMAL" ? LevelName::Normal
                                            : LevelName::Hard);
 }
+
 JudgeWindows JudgeWindows::scaledForTempo(float barPerMin,
                                           JudgeMode mode) const {
   if (mode == JudgeMode::Strict) {
@@ -99,6 +101,7 @@ int Score::value() const {
   return static_cast<int>(base) +
          static_cast<int>(static_cast<float>(kGoodWeight) * good / total);
 }
+
 // CGameSetting::getGrade @ 0x136b2bc
 Grade Score::gradeForValue(int s) {
   if (s > 999999) {

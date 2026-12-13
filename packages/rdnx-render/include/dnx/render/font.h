@@ -15,6 +15,7 @@ struct TextEngine;
 } // namespace detail
 
 class Font;
+
 class FontView {
 public:
   Font resized(float size) const;
@@ -34,6 +35,7 @@ public:
   // The shared bytes must stay immutable while a face references them.
   static Font load(std::shared_ptr<const std::vector<std::uint8_t>> data,
                    float size, FontView fallback = {});
+
   FontView view() const {
     FontView result;
     result.face_ = face_;

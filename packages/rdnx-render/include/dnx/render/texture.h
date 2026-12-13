@@ -25,6 +25,7 @@ private:
 class Texture {
 public:
   Texture() = default;
+
   TextureView view() const {
     TextureView result;
     result.image_ = image_;
@@ -32,6 +33,7 @@ public:
     result.h = h;
     return result;
   }
+
   bool valid() const { return view().valid(); }
   int w = 0, h = 0;
 

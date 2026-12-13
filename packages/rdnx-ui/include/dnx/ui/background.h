@@ -18,10 +18,12 @@ public:
 private:
   void captureMix(render::Device &);
   render::Texture cover_, previous_;
+
   struct CoverFade {
     Fade fade;
     enum class Phase { Changed, Uploaded, Visible } phase = Phase::Changed;
   };
+
   std::optional<CoverFade> fade_;
   bool initialized_ = false;
 };

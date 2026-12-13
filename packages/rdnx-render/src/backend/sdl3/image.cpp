@@ -8,6 +8,7 @@
 namespace dnx::render {
 namespace {
 using Stream = std::unique_ptr<SDL_IOStream, decltype(&SDL_CloseIO)>;
+
 Stream open(std::span<const std::uint8_t> bytes) {
   Stream stream(SDL_IOFromConstMem(bytes.data(), bytes.size()), SDL_CloseIO);
   if (!stream)
@@ -21,8 +22,10 @@ struct Image::Surface {
     if (!image)
       throw std::runtime_error(SDL_GetError());
   }
+
   std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> value;
 };
+
 Image::Image() = default;
 Image::Image(std::unique_ptr<Surface> surface) : surface_(std::move(surface)) {}
 Image::~Image() = default;
@@ -35,6 +38,7 @@ Image Image::decode(std::span<const std::uint8_t> bytes) {
   auto stream = open(bytes);
   return Image(std::make_unique<Surface>(IMG_Load_IO(stream.get(), false)));
 }
+
 Image Image::png(std::span<const std::uint8_t> bytes, int maxSide) {
   auto stream = open(bytes);
   // Bound allocations before asking SDL_image to decode an external texture.
@@ -52,21 +56,25 @@ Image Image::png(std::span<const std::uint8_t> bytes, int maxSide) {
     throw std::runtime_error(SDL_GetError());
   return Image(std::make_unique<Surface>(IMG_LoadPNG_IO(stream.get())));
 }
+
 Image Image::svg(std::span<const std::uint8_t> bytes, Size size) {
   auto stream = open(bytes);
   return Image(std::make_unique<Surface>(
       IMG_LoadSizedSVG_IO(stream.get(), size.width, size.height)));
 }
+
 Image Image::blank(Size size) {
   return Image(std::make_unique<Surface>(
       SDL_CreateSurface(size.width, size.height, SDL_PIXELFORMAT_RGBA32)));
 }
+
 Image Image::scaled(Size size) const {
   if (!surface_)
     throw std::invalid_argument("Empty image");
   return Image(std::make_unique<Surface>(SDL_ScaleSurface(
       surface_->value.get(), size.width, size.height, SDL_SCALEMODE_LINEAR)));
 }
+
 void Image::blit(const Image &source, int x, int y, int width, int sourceX,
                  int sourceWidth) {
   if (width <= 0)
