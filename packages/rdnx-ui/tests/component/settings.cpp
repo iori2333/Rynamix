@@ -136,15 +136,22 @@ void popup() {
   context.mount(column);
   constexpr Viewport v{{600, 400}, {0, 0, 430, 287}};
   auto layout = [&] { context.layout(v, std::ref(metrics)); };
+  const auto selectedRow = [&]() -> CustomRow * {
+    for (auto *row : rows)
+      if (row->visibleBounds().h > 0 && row->detail.text() == "10")
+        return row;
+    return nullptr;
+  };
   auto open = [&] {
     context.press({40, 120});
     context.release({40, 120});
     layout();
-    expect(context.popupOpen() && rows.at(10)->visibleBounds().h > 0,
+    expect(context.popupOpen() && selectedRow() != nullptr,
            "popup reveals selected row by key");
   };
   layout();
   open();
+  auto *original = selectedRow();
   context.press({20, 12});
   context.release({20, 12});
   expect(!context.popupOpen() && !calls,
@@ -153,9 +160,9 @@ void popup() {
   select.setOptions(options);
   layout();
   open();
-  auto &row = *rows.at(10);
-  expect(rows.size() == options.size() && row.title.text() == "Updated" &&
-             row.detail.text() == "10" &&
+  auto &row = *selectedRow();
+  expect(rows.size() < options.size() && original == &row &&
+             row.title.text() == "Updated" && row.detail.text() == "10" &&
              row.title.bounds().x < row.detail.bounds().x,
          "custom rows update both columns in place");
   const auto box = row.detail.visibleBounds();
@@ -168,6 +175,46 @@ void popup() {
   open();
   context.unmount();
   expect(!context.captured() && !context.popupOpen(), "unmount forgets popup");
+}
+
+void recycledOptions() {
+  Context context;
+  Column form;
+  Select select(Align::Start);
+  form.add(select);
+  context.mount(form);
+  Metrics metrics;
+  constexpr Viewport screen{{600, 480}, {0, 0, 600, 480}};
+  auto layout = [&] { context.layout(screen, std::ref(metrics)); };
+  auto tap = [&](float y) {
+    context.press({40, y});
+    context.release({40, y});
+    layout();
+  };
+  std::vector<Option> options;
+  for (int i = 0; i < 10000; ++i)
+    options.push_back({std::to_string(i), "Duplicate", i != 0});
+  std::string chosen;
+  select.onChange = [&](std::string key) { chosen = key; };
+  select.setOptions(options);
+  select.setSelectedKey("1");
+  layout();
+  tap(32);
+  expect(context.popupOpen() && metrics.calls < 50,
+         "long menu only measures a viewport of options");
+  tap(100);
+  expect(context.popupOpen() && chosen.empty(),
+         "a disabled row neither chooses nor dismisses");
+  expect(context.scroll({40, 120}, 7600), "long menu scrolls");
+  layout();
+  tap(100);
+  expect(!context.popupOpen() && chosen == "100",
+         "recycled row reports its new key and enabled state");
+  select.setSelectedKey("9999");
+  layout();
+  tap(32);
+  tap(460);
+  expect(chosen == "9999", "reopening reveals the last selected option");
 }
 
 void marquee() {
@@ -201,6 +248,14 @@ void marquee() {
   context.advance(2);
   expect(label.offset() == 0 && label.preview() == "123456",
          "exact fit never scrolls");
+
+  context.unmount();
+  Row row;
+  row.add(label);
+  context.mount(row);
+  context.layout({{320, 200}, {0, 0, 257, 160.625f}}, std::ref(metrics));
+  expect(label.bounds().w < 90 && label.preview() == "123456",
+         "a rounded pixel edge does not truncate an exact logical fit");
 }
 
 void checkDescenders(dnx::render::Device &device, Style style) {
@@ -495,6 +550,7 @@ void page() {
 int testMain() {
   gestures();
   popup();
+  recycledOptions();
   marquee();
   page();
   return 0;

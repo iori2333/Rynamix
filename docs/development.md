@@ -85,9 +85,9 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 namespace dnx::ui {
 enum class MenuAction { Back };
 
-class Menu final : public Page {
+class SamplePage final : public Page {
 public:
-  Menu() {
+  SamplePage() {
     setBody(content_);
     setFooter(back_);
     content_.add(description_);
@@ -117,10 +117,18 @@ private:
 - 首次输入前调用 `context.layout(canvas)`。后续以逻辑坐标分发 `press`、`move`、`release`、`hover` 和 `scroll`。指针时间戳和 `context.advance(dt)` 的时间都以秒为单位。失焦时取消捕获并关闭弹层。应用在事件分发结束后取走动作，更新业务数据，再同步页面、布局和绘制。相同文本不触发重新测量，滚动只更新位置与裁剪。
 - `Row` 和 `Column` 先按内容测量，`add(child, weight)` 的正权重分配剩余空间。`Justify::Between` 使两端对齐，`Justify::Equal` 等分可用空间。约束不足时先压缩间距，再按最小尺寸分配。`Scroll::Enabled` 让行或列沿主轴滚动，要求有限视口，末项后不留间距。需要独立滚动条时，将容器的 `scrollController()` 传给 `ScrollBar`。竖向表单可直接使用 `ScrollView`，将内容添加到 `content()`。内容始终按全宽测量和放置。溢出时，滚动条叠绘在右侧，滑块以外的轨道区域将指针事件传给下层控件。
 
+### 共享组件
+
+- `Page::inset` 按样式计算内容区。`Split{fraction, gap, offset}.columns(area)` 先扣除栏间距，再按比例划分，偏移量从右栏转给左栏。页面决定是否预留标题、预览区和底栏。
+- `ScrollView` 默认拥有可滚动的列，也可以借用外部滚动列。后者必须在视口存活期间保持有效。`VirtualList` 和装扮目录都由视口叠绘滚动条。前者复用定高行，后者维护分组高度、吸顶标题和折叠状态。
+- `Menu` 可锚定到任意已挂载组件。打开时提供行数、最小宽度和可选的选中索引。菜单通过工厂创建可见行，行激活时调用 `choose(index)`，菜单关闭后触发 `onChoose`。每次绑定都要更新内容、启用和选中状态，回收行时不能用首次创建的索引。`ListItem` 支持封面、主副标题和尾部内容，尺寸与字体由 `ListItemStyle` 指定。
+- `IconButton` 管理图标按钮的点击与悬停。暂停层自行提供图标颜色和透明度，保留独立的触控范围。`ActionButton` 用于开始、重试和继续。`Card`、`SelectableCard`、`Image` 和 `StatGroup` 提供无状态绘制，页面持有交互状态。图片可拉伸、等比居中或按宽度缩放。
+- 选曲与段位共用的导航、难度卡、选项和曲目信息放在 `src/screens/selection/`。游玩数字、进度条与暂停时序放在 `src/screens/gameplay/`。应用继续持有评级和装扮动画，UI 提供绘制区域。
+
 ### 设置页
 
 - `dnx/ui/screens/settings.h` 定义 `SettingsPage` 及其输入和动作。应用在语言变化时传入 `SettingsLabels`，在主题切换时更新图标和字体，平时用 `SettingsView` 同步数值、选项键与帧率。选项身份与显示名称分离。
-- `ChoiceGroup` 等分选项，`Select` 共用选项状态并在顶层展开菜单。弹层根据触发器上下空间选择方向，选中行自动进入可见区域。点外部只关闭弹层。`Select(Align::Start)` 让菜单文字左对齐。需要多列时，传入创建 `OptionRow` 子类的工厂，在构造时向 `row_` 添加子组件，在 `update(const Option &)` 中同步内容。选中背景、下划线和点击由整行处理。按钮的 `MarqueeLabel` 显示单行省略文本，溢出且悬停才滚动，离屏后停止。
+- `ChoiceGroup` 等分选项。`Select` 组合按钮和 `Menu`，按选项键同步选中行，并支持禁用项。弹层根据触发器上下空间选择方向，选中行自动进入可见区域。点外部只关闭弹层。`Select(Align::Start)` 让菜单文字左对齐。需要多列时，传入创建 `OptionRow` 子类的工厂，在构造时向 `row_` 添加子组件，在 `update(const Option &)` 中同步内容。选中背景、下划线和点击由整行处理。按钮的 `MarqueeLabel` 显示单行省略文本，溢出且悬停才滚动，离屏后停止。
 - `Slider` 通过 `EditPhase` 报告预览、提交和取消。应用只在提交时保存，拖动音量时试听，取消后恢复已保存的音量。纵向拖动表单和停止惯性不会触发一次编辑。应用只将一个活动指针交给设置页，其余界面继续按原有规则路由输入。
 
 ### 更新和重绘
@@ -133,7 +141,7 @@ private:
 | 滚动、位置变化 | `invalidatePlacement()` | 重新放置受影响的分支，复用尺寸 |
 | 文案、间距、子项增删 | `invalidate()` | 沿父链标记重新测量，约束未变的其他分支复用结果 |
 
-每帧同步数据后可以直接调 `context.layout(canvas)`。上下文会检查视口，无变化时立即返回。测量使用逻辑单位，仅输出缩放改变时重新计算像素边界和裁剪。可滚动的容器在测量时记录各行位置，滚动时二分查找首行，放置、绘制和命中检测共用可见区间。首次测量仍覆盖全部行。
+每帧同步数据后可以直接调 `context.layout(canvas)`。上下文会检查视口，无变化时立即返回。测量使用逻辑单位，仅输出缩放改变时重新计算像素边界和裁剪。可滚动的容器在测量时记录各行位置，滚动时二分查找首行，放置、绘制和命中检测共用可见区间。普通列首次测量覆盖全部行，定高虚拟列表和菜单只绑定可见行。
 
 `ui::ScreenHost` 管理整页的组件上下文、前景纹理和转场时钟。应用调用 `begin(timing)` 后，宿主取消指针捕获并关闭弹层。每帧调用 `advance(dt, readyToSwitch)`，淡出结束且允许切换时卸载旧组件，仅返回一次 `true`。此时应用切换场景，组件页通过 `host.context().mount(page)` 挂载。新画面就绪后开始淡入，淡入结束时恢复输入。
 
@@ -141,7 +149,7 @@ private:
 
 页内变化使用 `dnx/ui/fade.h`。可逆的显隐或展开进度由 `ui::Fade` 提供。`ui::ContentSwitch<Key>` 只保留正在展示的键，调用方每帧传入最新的选择和经过时间，按返回的键绘制详情并应用 `opacity()`。键在整个淡出期间必须有效。业务操作、音频和查询均使用当前选择，避免交互跟着显示延迟。
 
-`ScreenHost` 将弹层与页面分开合成。仅在弹层可见时持有额外纹理，关闭时立即解绑组件，淡出后释放纹理。段位结算的分曲选择复用 `Select`。成绩面板和装扮目录单独缓存，等级动画与装扮预览在前景下方按帧绘制，预览裁剪和布局由组件页提供。
+`ScreenHost` 将弹层与页面分开合成。仅在弹层可见时持有额外纹理，关闭时立即解绑组件，淡出后释放纹理。段位结算使用 `IconButton` 打开分曲菜单，切换时成绩和评级立即更新，只有背景混合。成绩面板和装扮目录单独缓存，等级动画与装扮预览在前景下方按帧绘制，预览裁剪和布局由组件页提供。
 
 单独构建和验证组件可运行以下命令。
 

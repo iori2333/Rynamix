@@ -1,6 +1,6 @@
 #pragma once
 #include "dnx/render/device.h"
-#include "dnx/ui/collection.h"
+#include "dnx/ui/list_item.h"
 #include <optional>
 
 namespace dnx::ui {
@@ -24,22 +24,16 @@ struct SelectionEvent {
   SelectionAction action;
   std::size_t index = 0;
 };
-struct SelectionItem {
-  std::string title, subtitle{}, suffix{};
-  bool enabled = true;
-  std::optional<render::Color> color{};
-  render::TextureView icon{};
-};
 struct SelectionList {
   std::string filter, count, empty;
-  std::vector<SelectionItem> rows, filters, sorting;
+  std::vector<ListItemData> rows, filters, sorting;
   std::size_t selected = 0, filterIndex = 0, sortIndex = 0;
 };
 struct SelectionDetail {
   // Stable identity of a song or rank, independent of the chosen chart.
   std::size_t key = 0;
   std::string title, author, metadata;
-  std::vector<SelectionItem> charts, options, replays, statistics;
+  std::vector<ListItemData> charts, options, replays, statistics;
   std::optional<std::size_t> chart;
   std::string start, optionsTitle, score, error;
   render::Color scoreColor;

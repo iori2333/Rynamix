@@ -104,7 +104,14 @@ void ScrollBar::drag(Drag drag, Point p) {
                         controller_->maximum());
 }
 ScrollView::ScrollView()
-    : bar_(content_.scrollController(), ScrollBar::Placement::Overlay) {
+    : owned_(std::make_unique<Column>(Scroll::Enabled)), content_(*owned_),
+      bar_(content_.scrollController(), ScrollBar::Placement::Overlay) {
+  attach(content_);
+  attach(bar_);
+}
+ScrollView::ScrollView(Column &content)
+    : content_(content),
+      bar_(content_.scrollController(), ScrollBar::Placement::Overlay) {
   attach(content_);
   attach(bar_);
 }

@@ -1,3 +1,4 @@
+#include "dnx/ui/menu.h"
 #include "selection_parts.h"
 #include <algorithm>
 
@@ -5,20 +6,8 @@ namespace dnx::ui {
 using namespace selection;
 
 namespace {
-struct Columns {
-  Rect collection;
-  Rect preview;
-};
-
-Columns split(const Style &style, Extent size) {
-  const float left = size.width * style.horizontalInset;
-  const float top = size.height * style.verticalInset;
-  const float gutter = 2 * style.gap;
-  const float height = size.height - 2 * top;
-  const float available = size.width - 2 * left - gutter;
-  const float width = available * .35f;
-  return {{left, top, width, height},
-          {left + width + gutter, top, available - width, height}};
+auto split(const Style &style, Rect area) {
+  return Split{.35f, 2 * style.gap}.columns(Page::inset(area, style));
 }
 
 class PackageFilter final : public ButtonBase {
@@ -78,7 +67,7 @@ public:
     attach(grid_);
   }
 
-  void update(const std::vector<SelectionItem> &items,
+  void update(const std::vector<ListItemData> &items,
               std::optional<std::size_t> selected) {
     while (tiles_.size() > items.size())
       tiles_.pop_back();
@@ -116,7 +105,7 @@ struct SelectionPage::Impl {
   SelectionDetail detail;
   Navigation navigation;
   TextField search;
-  Button sort;
+  IconButton sort;
   PackageFilter filter;
   VirtualList collection;
   Label empty;
@@ -129,10 +118,9 @@ struct SelectionPage::Impl {
   Tiles<Tile> options{4, 81};
   MarqueeLabel error{TextSize::Caption};
   PlayActions footer;
-  VirtualList menu;
-  std::span<const SelectionItem> menuItems;
-  std::optional<std::size_t> menuSelection;
-  SelectionAction menuAction{};
+  Menu menu;
+  std::span<const ListItemData> menuItems;
+  std::optional<SelectionAction> menuAction;
   Extent navSize{};
   float previewHeight = 0;
   float footerHeight = 0;
@@ -141,7 +129,11 @@ struct SelectionPage::Impl {
       : mode(mode), navigation(mode, events),
         collection(111, 12, [this] { return collectionRow(); }),
         stages(60, 6, [this] { return stageRow(); }),
-        menu(78, 4, [this] { return menuRow(); }) {
+        menu([this] { return menuRow(); }, 78) {
+    menu.onChoose = [this](std::size_t index) {
+      if (menuAction)
+        events.push({*menuAction, index});
+    };
     stages.setHeightLimit(342);
     auto &body = preview.content();
     body.setGap(36);
@@ -166,11 +158,15 @@ struct SelectionPage::Impl {
     footer.play.onClick = [this] { events.push({SelectionAction::Play}); };
   }
 
-  std::unique_ptr<Entry> collectionRow() {
-    auto row = std::make_unique<Entry>(
-        EntryKind::Library, [this](Entry &row, std::size_t i) {
-          row.show(list.rows[i], i == list.selected,
-                   mode == SelectionMode::Ranks);
+  std::unique_ptr<ListItem> collectionRow() {
+    auto row = std::make_unique<ListItem>(
+        ListItemStyle{.framed = true,
+                      .reserveSubtitle = true,
+                      .reserveCover = mode == SelectionMode::Ranks,
+                      .padding = 24,
+                      .trailingInset = 9},
+        [this](ListItem &row, std::size_t i) {
+          row.show(list.rows[i], i == list.selected);
         });
     row->onSelect = [this](std::size_t i) {
       events.push({SelectionAction::Select, i});
@@ -178,9 +174,10 @@ struct SelectionPage::Impl {
     return row;
   }
 
-  std::unique_ptr<Entry> stageRow() {
-    auto row = std::make_unique<Entry>(
-        EntryKind::Stage, [this](Entry &row, std::size_t i) {
+  std::unique_ptr<ListItem> stageRow() {
+    auto row = std::make_unique<ListItem>(
+        ListItemStyle{.suffix = TextSize::Body, .suffixFace = Typeface::Title},
+        [this](ListItem &row, std::size_t i) {
           row.show(detail.charts[i], detail.chart == i);
         });
     row->onSelect = [this](std::size_t i) {
@@ -189,26 +186,25 @@ struct SelectionPage::Impl {
     return row;
   }
 
-  std::unique_ptr<Entry> menuRow() {
-    auto row = std::make_unique<Entry>(
-        EntryKind::Menu, [this](Entry &row, std::size_t i) {
-          row.show(menuItems[i], menuSelection == i);
+  std::unique_ptr<ListItem> menuRow() {
+    const ListItemStyle style{.title = TextSize::Caption};
+    auto row = std::make_unique<ListItem>(
+        style, [this](ListItem &row, std::size_t index) {
+          row.show(menuItems[index], menu.selected(index));
         });
-    row->onSelect = [this](std::size_t i) { events.push({menuAction, i}); };
+    row->onSelect = [this](std::size_t index) { menu.choose(index); };
     return row;
   }
 
-  void open(Context &context, Component &anchor, SelectionAction action,
-            std::span<const SelectionItem> items, float width,
+  void open(Context &context, Component &anchor,
+            std::optional<SelectionAction> action,
+            std::span<const ListItemData> items, float width,
             std::optional<std::size_t> selected = {}) {
     if (items.empty())
       return;
     menuAction = action;
     menuItems = items;
-    menuSelection = selected;
-    menu.reload(items.size());
-    menu.center(selected.value_or(0));
-    context.openPopup(anchor, menu, nullptr, width);
+    menu.open(context, anchor, items.size(), width, selected);
   }
 };
 
@@ -243,13 +239,7 @@ SelectionPage::SelectionPage(SelectionMode mode)
   };
   d.footer.score.onClick = [this] {
     auto &d = *data_;
-    if (d.detail.statistics.empty())
-      return;
-    d.menuItems = d.detail.statistics;
-    d.menuSelection.reset();
-    d.menu.reload(d.menuItems.size());
-    d.menu.center(0);
-    context()->openPopup(d.footer.score, d.menu, nullptr, 450);
+    d.open(*context(), d.footer.score, std::nullopt, d.detail.statistics, 450);
   };
 }
 
@@ -259,9 +249,9 @@ void SelectionPage::setIcons(const SelectionIcons &icons) {
   auto &d = *data_;
   d.footer.play.setIcon(icons.play);
   d.navigation.setIcons(icons);
-  d.sort.setIcon(icons.sort, true);
+  d.sort.setIcon(icons.sort);
   d.filter.setIcon(icons.expand);
-  d.footer.replay.setIcon(icons.replay, true);
+  d.footer.replay.setIcon(icons.replay);
   d.information.clear();
 }
 
@@ -309,7 +299,7 @@ void SelectionPage::setCover(std::size_t index, render::TextureView cover) {
     return;
   d.list.rows[index].icon = cover;
   if (auto *row = d.collection.visible(index))
-    static_cast<Entry *>(row)->setCover(cover);
+    static_cast<ListItem *>(row)->setCover(cover);
 }
 
 void SelectionPage::setDetail(SelectionDetail detail) {
@@ -353,10 +343,7 @@ bool SelectionPage::navigationContains(Point point) const {
 }
 
 std::vector<SelectionEvent> SelectionPage::takeEvents() {
-  auto events = data_->events.take();
-  if (!events.empty() && context() && context()->popupOpen())
-    context()->closePopup();
-  return events;
+  return data_->events.take();
 }
 
 void SelectionPage::prepare(render::Device &device, float seconds) {
@@ -380,7 +367,8 @@ float SelectionPage::scrollOffset() const {
 
 SizeHint SelectionPage::onMeasure(const Layout &layout, Extent size) {
   auto &d = *data_;
-  const auto [left, right] = split(layout.style, size);
+  const auto [left, right] =
+      split(layout.style, {0, 0, size.width, size.height});
   d.navSize = d.navigation.measure(layout, size).preferred;
   const Extent collection{left.w, left.h};
   d.filter.measure(layout, collection);
@@ -399,7 +387,7 @@ SizeHint SelectionPage::onMeasure(const Layout &layout, Extent size) {
 void SelectionPage::onArrange(const Layout &layout, Rect area) {
   auto &d = *data_;
   const auto &style = layout.style;
-  auto [left, right] = split(style, {area.w, area.h});
+  auto [left, right] = split(style, area);
   const float gap = style.gap / 2;
   const float control = std::max(60.f, style.minTouch);
   if (d.mode == SelectionMode::Songs) {

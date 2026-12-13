@@ -66,7 +66,8 @@ private:
   ActionQueue<SettingsAction> actions_;
   ScrollView form_;
   Row footer_{Justify::Between};
-  Button close_, tutorial_, reset_;
+  IconButton close_;
+  Button tutorial_, reset_;
   Label display_, audio_, fps_{TextSize::Caption}, hint_{TextSize::Caption};
   Fields<Setting, Label> choiceLabels_;
   Fields<Level, Label> levelLabels_;

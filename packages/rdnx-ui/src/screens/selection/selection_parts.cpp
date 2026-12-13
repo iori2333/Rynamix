@@ -1,145 +1,11 @@
 #include "selection_parts.h"
+#include "dnx/ui/card.h"
+#include "dnx/ui/image.h"
 #include <algorithm>
 #include <cmath>
 
 namespace dnx::ui::selection {
-namespace {
-void image(render::Canvas &canvas, render::TextureView icon, Rect box,
-           render::Color color = {}) {
-  if (icon.valid())
-    canvas.image(icon, {0, 0, float(icon.w), float(icon.h)}, box, color);
-}
-
-render::Color withAlpha(render::Color color, int alpha) {
-  color.a = alpha / 255.f;
-  return color;
-}
-
-// Combine the dark base and tint before drawing to avoid a second fill.
-render::Color tintedSurface(render::Color base, render::Color tint,
-                            float weight) {
-  const float alpha = weight + base.a * (1 - weight);
-  const float t = weight / alpha;
-  return {std::lerp(base.r, tint.r, t), std::lerp(base.g, tint.g, t),
-          std::lerp(base.b, tint.b, t), alpha};
-}
-
-void selectionSurface(render::Canvas &canvas, const Style &style, Rect b,
-                      render::Color tint, bool selected, bool hovered) {
-  const auto base = selected ? withAlpha(style.card, 215) : style.card;
-  const float weight = (selected ? 46 : hovered ? 30 : 12) / 255.f;
-  const auto fill = tintedSurface(base, tint, weight);
-  style.drawCard(canvas, b, fill, tint, selected ? 2.25f : 0.f);
-  if (selected) {
-    const float x = b.x + b.w - 12, y = b.y + 12;
-    const render::Vertex corner[] = {{{x - 10.5f, y}, tint, {}},
-                                     {{x, y}, tint, {}},
-                                     {{x, y + 10.5f}, tint, {}}};
-    constexpr int indices[] = {0, 1, 2};
-    canvas.triangles(corner, indices);
-  }
-}
-} // namespace
-
-Entry::Entry(EntryKind kind, Bind bind)
-    : bind_(std::move(bind)), kind_(kind),
-      title_(kind == EntryKind::Menu ? TextSize::Caption : TextSize::Body) {
-  attach(title_);
-  attach(subtitle_);
-}
-
-void Entry::bindRow(std::size_t index) {
-  index_ = index;
-  bind_(*this, index);
-}
-
-void Entry::show(const SelectionItem &item, bool selected, bool reserveCover) {
-  reserveCover_ = reserveCover;
-  selected_ = selected;
-  suffix_ = item.suffix;
-  color_ = item.color;
-  cover_ = item.icon;
-  setEnabled(item.enabled);
-  title_.setText(item.title);
-  subtitle_.setText(item.subtitle);
-  const auto &style = context()->style();
-  auto ink = item.enabled ? style.primary : style.muted;
-  if (suffix_.empty() && color_)
-    ink = *color_;
-  title_.setColor(ink);
-  subtitle_.setColor(style.muted);
-  interactionChanged();
-  invalidate();
-}
-
-void Entry::setCover(render::TextureView cover) {
-  cover_ = cover;
-  invalidatePaint();
-}
-
-void Entry::interactionChanged() {
-  title_.setActive(hovered() || selected_);
-  subtitle_.setActive(hovered() || selected_);
-}
-
-void Entry::activate() { onSelect(index_); }
-
-SizeHint Entry::onMeasure(const Layout &layout, Extent available) {
-  const auto &style = layout.style;
-  titleHeight_ = title_.measure(layout, available).preferred.height;
-  const auto subtitle = subtitle_.measure(layout, available).preferred;
-  const bool paired = kind_ == EntryKind::Library || !subtitle_.text().empty();
-  subtitleHeight_ = paired ? subtitle.height : 0;
-  if (!suffix_.empty()) {
-    const bool difficulty = kind_ == EntryKind::Stage;
-    const auto role = difficulty ? TextSize::Body : TextSize::Caption;
-    suffixFont_ = difficulty ? style.titleFont(role) : style.font(role);
-    const auto metrics =
-        layout.measureText({suffix_, suffixFont_}, Style::size(role));
-    suffixWidth_ = metrics.width;
-    suffixHeight_ =
-        difficulty ? metrics.lineHeight : Style::lineHeight(role, metrics);
-  }
-  return {available, {}};
-}
-
-void Entry::onArrange(const Layout &layout, Rect area) {
-  const float left = reserveCover_                 ? 162.f
-                     : kind_ == EntryKind::Library ? 24.f
-                                                   : 21.f;
-  const float right = suffix_.empty() ? 24.f : suffixWidth_ + 42;
-  const float width = std::max(0.f, area.w - left - right);
-  const float gap = subtitleHeight_ > 0 ? 12.f : 0.f;
-  const float height = titleHeight_ + gap + subtitleHeight_;
-  const float top = area.y + (area.h - height) / 2;
-  title_.arrange(layout, {area.x + left, top, width, titleHeight_});
-  subtitle_.arrange(layout, {area.x + left, top + titleHeight_ + gap, width,
-                             subtitleHeight_});
-}
-
-void Entry::onDraw(render::Canvas &canvas, const Style &style) const {
-  auto b = bounds();
-  if (kind_ == EntryKind::Library) {
-    b.w -= 9;
-    if (selected_ || hovered())
-      selectionSurface(canvas, style, b, style.accent, selected_, hovered());
-  } else {
-    const auto visual =
-        style.buttonVisual({enabled(), pressed(), selected_, hovered(), false});
-    canvas.fillRect(b, visual.background);
-    if (selected_)
-      style.drawUnderline(canvas, b);
-  }
-  image(canvas, cover_, {b.x + 12, b.y + (b.h - 75) / 2, 132, 75});
-  if (!suffix_.empty()) {
-    const render::TextRun text{suffix_, suffixFont_,
-                               color_.value_or(style.accent)};
-    canvas.text(
-        {b.x + b.w - 24 - suffixWidth_, b.y + (b.h - suffixHeight_) / 2}, text);
-  }
-}
-
-void DifficultyCard::set(SelectionItem item, bool selected) {
+void DifficultyCard::set(ListItemData item, bool selected) {
   item_ = std::move(item);
   selected_ = selected;
   setEnabled(item_.enabled);
@@ -162,24 +28,25 @@ SizeHint DifficultyCard::onMeasure(const Layout &layout, Extent available) {
 void DifficultyCard::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto b = bounds();
   const auto color = item_.color.value_or(style.accent);
-  selectionSurface(canvas, style, b, color, selected_, hovered());
+  SelectableCard{color, selected_, hovered()}.draw(canvas, style, b);
   const float x = b.x + 18;
   canvas.fillRect({x, b.y + 18, 27, 3},
-                  enabled() ? color : withAlpha(style.disabled, 80));
+                  enabled() ? color : opacity(style.disabled, 80.f / 255));
   const auto name = nameFont_.view().valid() ? nameFont_.view()
                                              : style.titleFont(TextSize::Small);
   const auto level = levelFont_.view().valid()
                          ? levelFont_.view()
                          : style.titleFont(TextSize::Title);
+  canvas.text({x, b.y + nameY_},
+              {item_.title, name,
+               enabled() ? color : opacity(style.disabled, 140.f / 255)});
   canvas.text(
-      {x, b.y + nameY_},
-      {item_.title, name, enabled() ? color : withAlpha(style.disabled, 140)});
-  canvas.text({x, b.y + levelY_},
-              {item_.subtitle, level,
-               enabled() ? style.primary : withAlpha(style.disabled, 100)});
+      {x, b.y + levelY_},
+      {item_.subtitle, level,
+       enabled() ? style.primary : opacity(style.disabled, 100.f / 255)});
 }
 
-void Tile::set(SelectionItem item, bool selected) {
+void Tile::set(ListItemData item, bool selected) {
   item_ = std::move(item);
   selected_ = selected;
   setEnabled(item_.enabled);
@@ -206,16 +73,11 @@ SizeHint Tile::onMeasure(const Layout &layout, Extent available) {
       fitText(layout, item_.title, firstSize_, width, firstFace, firstFont_);
   const auto second = fitText(layout, item_.subtitle, secondSize_, width,
                               secondFace, secondFont_);
-  const auto line = [](render::FontView font, std::string_view text,
-                       float baseline) {
-    if (text.empty())
-      return TextLine{};
-    return TextLine{font.valid() ? font.inkBounds(text).y : 0.f, baseline};
-  };
-  first_ = line(firstFont_.view().valid() ? firstFont_.view() : firstFace,
-                item_.title, first.baseline);
-  second_ = line(secondFont_.view().valid() ? secondFont_.view() : secondFace,
-                 item_.subtitle, second.baseline);
+  first_ = textLine(firstFont_.view().valid() ? firstFont_.view() : firstFace,
+                    item_.title, first.baseline);
+  second_ =
+      textLine(secondFont_.view().valid() ? secondFont_.view() : secondFace,
+               item_.subtitle, second.baseline);
   return {available, {}};
 }
 
@@ -242,16 +104,16 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
     if (item_.color == style.warning) {
       // Keep the warning tint independent of the cyan interaction surfaces.
       const float weight = pressed() ? .44f : hovered() ? .34f : .22f;
-      fill = tintedSurface(style.button, style.warning, weight);
+      fill = Card::tinted(style.button, style.warning, weight);
     } else if (item_.color) {
-      fill = tintedSurface(fill, *item_.color, .22f);
+      fill = Card::tinted(fill, *item_.color, .22f);
     } else if (enabled()) {
       value = style.muted;
     }
     x = b.x + 63;
   }
-  canvas.fillRect(b, fill);
-  image(canvas, item_.icon, {x - 46, center - 15, 30, 30}, title);
+  Card{fill}.draw(canvas, b);
+  Image{item_.icon, title}.draw(canvas, {x - 46, center - 15, 30, 30});
 
   const auto y = textPairY(first_, second_, center, TextSpacing::Compact);
   const auto first =
@@ -344,7 +206,7 @@ void Information::prepare(render::Device &device, float seconds) {
 
 void Information::onDraw(render::Canvas &canvas, const Style &) const {
   const auto b = bounds();
-  image(canvas, cache_.view(), {b.x, b.y, b.w, headingHeight_});
+  Image{cache_.view()}.draw(canvas, {b.x, b.y, b.w, headingHeight_});
 }
 
 Navigation::Navigation(SelectionMode mode, ActionQueue<SelectionEvent> &events)
@@ -367,10 +229,9 @@ Navigation::Navigation(SelectionMode mode, ActionQueue<SelectionEvent> &events)
 }
 
 void Navigation::setIcons(const SelectionIcons &icons) {
-  first_.setIcon(mode_ == SelectionMode::Songs ? icons.ranks : icons.songs,
-                 true);
-  decorations_.setIcon(icons.decorations, true);
-  settings_.setIcon(icons.settings, true);
+  first_.setIcon(mode_ == SelectionMode::Songs ? icons.ranks : icons.songs);
+  decorations_.setIcon(icons.decorations);
+  settings_.setIcon(icons.settings);
 }
 
 PlayActions::PlayActions() {

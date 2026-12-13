@@ -1,6 +1,9 @@
 #include "dnx/ui/screens/decorations.h"
+#include "dnx/ui/card.h"
 #include "dnx/ui/fade.h"
-#include "screen_text.h"
+#include "dnx/ui/image.h"
+#include "dnx/ui/stat_group.h"
+#include "dnx/ui/typography.h"
 #include <cmath>
 #include <format>
 
@@ -8,7 +11,6 @@ namespace dnx::ui {
 namespace {
 constexpr std::size_t columns = 6;
 constexpr float gap = 9;
-using screen::line;
 
 class Catalog final : public Column {
 public:
@@ -91,13 +93,12 @@ private:
       const auto b = full_;
       const float center = b.y + b.h / 2;
       if (header_) {
-        style.drawCard(canvas, b, hovered() ? style.hover : style.card);
-        line(canvas, {b.x + 18, center}, group.title,
-             style.font(TextSize::Body), style.primary);
+        Card{hovered() ? style.hover : style.card}.draw(canvas, b);
+        drawLine(canvas, {b.x + 18, center}, group.title,
+                 style.font(TextSize::Body), style.primary);
         if (section.expandable())
-          screen::image(canvas, section.expanded ? owner_.up : owner_.down,
-                        {b.x + b.w - 49.5f, center - 13.5f, 27, 27},
-                        style.muted);
+          Image{section.expanded ? owner_.up : owner_.down, style.muted}.draw(
+              canvas, {b.x + b.w - 49.5f, center - 13.5f, 27, 27});
         return;
       }
       const bool selected = group.selected == key_.item;
@@ -105,17 +106,13 @@ private:
       const float x = b.x + b.w / 2;
       const auto font = style.font(TextSize::Caption);
       if (key_.item == 0) {
-        line(canvas, {x, center}, owner_.empty_, font, color, Align::Center);
+        drawLine(canvas, {x, center}, owner_.empty_, font, color,
+                 Align::Center);
         return;
       }
       const float side = std::min(b.w - 12, b.h - 39);
-      const auto image = section.images[key_.item - 1];
-      if (image.valid()) {
-        const float scale = side / std::max(image.w, image.h);
-        const float w = image.w * scale, h = image.h * scale;
-        screen::image(canvas, image,
-                      {x - w / 2, b.y + 3 + (side - h) / 2, w, h});
-      }
+      Image{section.images[key_.item - 1]}.draw(
+          canvas, {x - side / 2, b.y + 3, side, side}, Image::Fit::Contain);
       if (selected || hovered()) {
         const float left = x - side / 2, top = b.y + 3;
         canvas.fillRect({left, top, side, 3}, color);
@@ -242,61 +239,68 @@ private:
 class DecorationBody final : public Component {
 public:
   explicit DecorationBody(ActionQueue<DecorationEvent> &events)
-      : catalog(events),
-        bar_(catalog.scrollController(), ScrollBar::Placement::Overlay) {
-    attach(catalog);
-    attach(bar_);
+      : catalog(events), viewport_(catalog) {
+    attach(viewport_);
   }
   Catalog catalog;
   Rect preview;
   DecorationLabels labels;
-  std::array<int, 4> effects{};
-  void refresh() { invalidatePaint(); }
+  void setEffects(std::array<int, 4> effects) {
+    if (effects == effects_)
+      return;
+    effects_ = effects;
+    for (std::size_t i = 0; i < effects.size(); ++i) {
+      const auto amount = effects[i];
+      values_[i] = amount == 0 ? "-" : std::format("{:+d}%", amount);
+    }
+    invalidatePaint();
+  }
 
 private:
+  static constexpr Split split{.5f, 36, -12};
   SizeHint onMeasure(const Layout &layout, Extent available) override {
-    barWidth_ = bar_.measure(layout, available).preferred.width;
-    catalog.measure(layout, available);
+    const auto right =
+        split.columns({0, 0, available.width, available.height}).second;
+    viewport_.measure(layout, {right.w, right.h});
     return {available, {}};
   }
   void onArrange(const Layout &layout, Rect b) override {
-    const float width = (b.w - 60) / 2;
-    preview = {b.x, b.y, width, b.h - 171};
-    catalog.arrange(layout, {b.x + width + 36, b.y, b.w - width - 36, b.h});
-    bar_.arrange(layout, {b.x + b.w - barWidth_, b.y, barWidth_, b.h});
+    auto [left, right] = split.columns(b);
+    preview = left;
+    preview.h -= 171;
+    viewport_.arrange(layout, right);
   }
   void onDraw(render::Canvas &canvas, const Style &style) const override {
     const auto p = preview;
     const auto font = style.font(TextSize::Body);
-    line(canvas, {p.x + 21, p.y + 30}, labels.preview, font, style.primary);
+    drawLine(canvas, {p.x + 21, p.y + 30}, labels.preview, font, style.primary);
     const Rect panel{p.x, p.y + p.h + 15, p.w, 156};
     canvas.fillRect(panel, style.previewPanel);
-    line(canvas, {panel.x + 21, panel.y + 30}, labels.effects, font,
-         style.primary);
+    drawLine(canvas, {panel.x + 21, panel.y + 30}, labels.effects, font,
+             style.primary);
     const std::array colors{style.muted, style.gold, style.success,
                             style.warning};
-    for (std::size_t i = 0; i < effects.size(); ++i) {
-      const auto amount = effects[i];
-      const float x = panel.x + 21 + i * (panel.w - 42) / effects.size();
-      const auto value = amount == 0 ? "-" : std::format("{:+d}%", amount);
+    std::array<Stat, 4> stats;
+    for (std::size_t i = 0; i < stats.size(); ++i) {
+      const auto amount = effects_[i];
       const bool beneficial = i == 3 ? amount < 0 : amount > 0;
       const auto color = amount == 0  ? style.primary
                          : beneficial ? style.accent
                                       : style.warning;
-      line(canvas, {x, panel.y + 72}, labels.attributes[i],
-           style.titleFont(TextSize::Caption), colors[i]);
-      line(canvas, {x, panel.y + 106.5f}, value,
-           style.titleFont(TextSize::Body), color);
+      stats[i] = {labels.attributes[i], values_[i], colors[i], color};
     }
+    StatGroup{TextSize::Body}.draw(
+        canvas, style, {panel.x + 21, panel.y + 89.25f}, panel.w - 42, stats);
   }
-  ScrollBar bar_;
-  float barWidth_ = 0;
+  std::array<std::string, 4> values_{"-", "-", "-", "-"};
+  std::array<int, 4> effects_{};
+  ScrollView viewport_;
 };
 } // namespace
 struct DecorationsPage::Impl {
   ActionQueue<DecorationEvent> events;
   DecorationBody body{events};
-  Button close;
+  IconButton close;
 };
 
 DecorationsPage::DecorationsPage() : data_(std::make_unique<Impl>()) {
@@ -312,18 +316,16 @@ void DecorationsPage::setContent(DecorationLabels labels) {
   setTitle(labels.title);
   data_->body.catalog.reset(std::move(labels.groups), std::move(labels.empty));
   data_->body.labels = std::move(labels);
-  data_->body.refresh();
 }
 void DecorationsPage::setIcons(render::TextureView close,
                                render::TextureView up,
                                render::TextureView down) {
-  data_->close.setIcon(close, true);
+  data_->close.setIcon(close);
   data_->body.catalog.up = up;
   data_->body.catalog.down = down;
 }
 void DecorationsPage::setEffects(std::array<int, 4> effects) {
-  data_->body.effects = effects;
-  data_->body.refresh();
+  data_->body.setEffects(effects);
 }
 std::span<const DecorationItem> DecorationsPage::visibleItems() const {
   return data_->body.catalog.visible;
@@ -338,8 +340,7 @@ void DecorationsPage::drawPreview(render::Canvas &canvas, float opacity,
   const auto area = previewBounds();
   if (opacity <= 0 || area.w <= 0 || area.h <= 0)
     return;
-  canvas.fillRect(area,
-                  screen::opacity(context()->style().previewPanel, opacity));
+  canvas.fillRect(area, ui::opacity(context()->style().previewPanel, opacity));
   const auto clip = canvas.clip(area);
   paint();
 }

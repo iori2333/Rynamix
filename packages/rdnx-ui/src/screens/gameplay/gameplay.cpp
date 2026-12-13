@@ -1,26 +1,13 @@
 #include "dnx/ui/screens/gameplay.h"
+#include "dnx/ui/image.h"
 #include <algorithm>
 #include <cmath>
 
 namespace dnx::ui {
 namespace {
 using render::Color;
-constexpr float margin = 36, separatorGap = 9, step = 61;
+constexpr float margin = 36, step = 61;
 constexpr std::string_view digits = "0123456789";
-TextLine textLine(render::FontView font, std::string_view text,
-                  float baseline) {
-  const auto ink = font.inkBounds(text);
-  return ink.h > 0 ? TextLine{ink.y, baseline} : TextLine{};
-}
-Color opacity(Color color, float factor) {
-  color.a *= factor;
-  return color;
-}
-void image(render::Canvas &canvas, render::TextureView texture, Rect target,
-           Color tint = {}) {
-  canvas.image(texture, {0, 0, float(texture.w), float(texture.h)}, target,
-               tint);
-}
 void healthBar(render::Canvas &canvas, float width, float fraction,
                Color color) {
   const float half = width * .5f * std::clamp(fraction, 0.f, 1.f);
@@ -52,6 +39,7 @@ void GameplayHud::setStyle(HudStyle style) {
   invalidate();
 }
 void GameplayHud::setInfo(HudInfo info) {
+  modes_.setModes(std::move(info.modes));
   info_ = std::move(info);
   reset();
   invalidate();
@@ -102,49 +90,18 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
         std::max(1.f, std::floor(HudStyle::digitSize * scale)));
     measureDigits(fittedDigits_.view());
   }
-  auto measure = [&](std::string_view text) {
-    return l.measureText({text, l.style.font(TextSize::Caption)},
-                         HudStyle::captionSize);
-  };
-  const auto separator = measure("/");
-  separatorWidth_ = separator.width;
+  const auto summary = modes_.measure(l, available).preferred;
   const auto &caption = l.style.font(TextSize::Caption);
-  captionBaseline_ = separator.baseline;
+  captionBaseline_ =
+      l.measureText({{}, caption}, HudStyle::captionSize).baseline;
   const auto captionLine = [&](std::string_view text) {
     return textLine(caption, text, captionBaseline_);
   };
-  status_ = captionLine(info_.modes.status.text);
-  options_ = {};
-  auto includeOption = [&](std::string_view text) {
-    const auto line = captionLine(text);
-    if (line.heightAboveBaseline() > options_.heightAboveBaseline())
-      options_ = line;
-  };
-  statusWidth_ = measure(info_.modes.status.text).width;
-  optionsWidth_ = 0;
-  for (std::size_t i = 0; i < widths_.size(); ++i) {
-    widths_[i] = measure(info_.modes.options[i].text).width;
-    if (!widths_[i])
-      continue;
-    if (optionsWidth_ > 0) {
-      optionsWidth_ += separatorWidth_ + 2 * separatorGap;
-      includeOption("/");
-    }
-    includeOption(info_.modes.options[i].text);
-    optionsWidth_ += widths_[i];
-  }
-  footerWidth_ = std::max(0.f, available.width - 3 * margin -
-                                   std::max(statusWidth_, optionsWidth_));
+  footerWidth_ = std::max(0.f, available.width - 3 * margin - summary.width);
   const auto &font = l.style.font(TextSize::Title);
-  const auto size = Style::size(TextSize::Title);
-  auto title = l.measureText({info_.title, font}, size);
-  fittedTitle_ = {};
-  const float limit = std::min(1425.f, footerWidth_);
-  if (title.width > limit && limit > 0) {
-    const float fitted = std::max(1.f, size * limit / title.width);
-    fittedTitle_ = font.resized(fitted);
-    title = l.measureText({info_.title, fittedTitle_.view()}, fitted);
-  }
+  const auto title =
+      fitText(l, info_.title, TextSize::Title, std::min(1425.f, footerWidth_),
+              font, fittedTitle_);
   title_ = textLine(fittedTitle_.view().valid() ? fittedTitle_.view() : font,
                     info_.title, title.baseline);
   difficulty_ = captionLine(info_.difficulty.text);
@@ -182,23 +139,9 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
   number(canvas, combo_, info_.rightLine - gap - 94 + inset, style_.combo);
   const auto &font = s.font(TextSize::Caption);
   const float center = (info_.bottomLine + area.h) / 2;
-  const auto [statusY, optionsY] = textPairY(status_, options_, center);
-  const float right = area.w - margin;
-  const auto &m = info_.modes;
-  if (statusWidth_)
-    canvas.text({right - statusWidth_, statusY},
-                {m.status.text, font, m.status.color});
-  float x = right - optionsWidth_;
-  for (std::size_t i = 0; i < widths_.size(); ++i) {
-    if (!widths_[i])
-      continue;
-    if (x > right - optionsWidth_) {
-      canvas.text({x + separatorGap, optionsY}, {"/", font, s.muted});
-      x += separatorWidth_ + 2 * separatorGap;
-    }
-    canvas.text({x, optionsY}, {m.options[i].text, font, m.options[i].color});
-    x += widths_[i];
-  }
+  modes_.drawAt(canvas, s,
+                {margin, info_.bottomLine, area.w - 2 * margin,
+                 area.h - info_.bottomLine});
   {
     auto clip = canvas.clip(
         {margin, info_.bottomLine, footerWidth_, area.h - info_.bottomLine});
@@ -217,7 +160,7 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
   const float h = float(style_.body.h), w = float(style_.head.w);
   const float end = area.w * progress_ - w / 2;
   if (end > 0)
-    image(canvas, style_.body, {0, 0, end, h});
-  image(canvas, style_.head, {end, 0, w, h});
+    Image{style_.body}.draw(canvas, {0, 0, end, h});
+  Image{style_.head}.draw(canvas, {end, 0, w, h});
 }
 } // namespace dnx::ui

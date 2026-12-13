@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/ui/choices.h"
+#include "dnx/ui/layout.h"
 #include "dnx/ui/mode_summary.h"
 #include <memory>
 

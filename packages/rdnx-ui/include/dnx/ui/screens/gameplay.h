@@ -42,28 +42,14 @@ public:
   HudAction takeAction() { return std::exchange(action_, HudAction::None); }
 
 private:
-  class Control final : public Component {
-  public:
-    explicit Control(HudAction &output) : output_(output) {}
-    HudAction action = HudAction::None;
-    render::TextureView icon;
-    render::Color tint;
-    float size = 60;
-
-  private:
-    SizeHint onMeasure(const Layout &, Extent available) override {
-      return {available, {}};
-    }
-    bool interactive() const override { return true; }
-    void activate() override;
-    void onDraw(render::Canvas &, const Style &) const override;
-    HudAction &output_;
-  };
+  void emit(HudAction action);
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
   bool hasContent() const override { return false; }
   HudAction action_ = HudAction::None;
-  Control toggle_{action_}, back_{action_}, retry_{action_};
+  HudAction toggleAction_ = HudAction::Pause;
+  IconButton toggle_{69}, back_{60}, retry_{60};
+  render::Color tint_;
   render::TextureView pause_, play_;
   render::Color shade_;
   Fade fade_;
@@ -98,9 +84,8 @@ private:
   std::optional<float> health_;
   std::optional<std::string> hint_;
   std::array<Rect, 10> digits_{};
-  TextLine title_, difficulty_, hintLine_, status_, options_;
+  ModeLabels modes_{Align::End, Typeface::Body, HudStyle::captionSize};
+  TextLine title_, difficulty_, hintLine_;
   float captionBaseline_ = 0, footerWidth_ = 0;
-  float statusWidth_ = 0, optionsWidth_ = 0, separatorWidth_ = 0;
-  std::array<float, 4> widths_{};
 };
 } // namespace dnx::ui

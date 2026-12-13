@@ -43,8 +43,10 @@ SizeHint MarqueeLabel::onMeasure(const Layout &l, Extent) {
   height_ = Style::lineHeight(role_, m);
   return {{width_, height_}, {0, height_}};
 }
-void MarqueeLabel::onArrange(const Layout &l, Rect) {
-  const auto width = bounds().w;
+void MarqueeLabel::onArrange(const Layout &l, Rect area) {
+  // Compare in the same logical units as measure(). Pixel snapping can
+  // otherwise make a label allocated its exact advance appear to overflow.
+  const auto width = area.w;
   if (limit_ != width) {
     limit_ = width;
     overflow_ = width_ > width && width > 0;

@@ -21,13 +21,13 @@ struct FixedMetrics {
     return {glyphs * size / 2, size, size * .8f};
   }
 };
-struct Menu final : Page {
+struct SamplePage final : Page {
   Column form{Scroll::Enabled};
   Row footer{Justify::Between};
   Button left, right;
   std::array<Button, 12> options;
   ActionQueue<int> actions;
-  Menu() {
+  SamplePage() {
     setBody(form);
     setFooter(footer);
     footer.add(left);
@@ -48,7 +48,7 @@ struct Menu final : Page {
 
 void pageAndScroll() {
   Context context;
-  Menu page;
+  SamplePage page;
   context.mount(page);
   FixedMetrics metrics;
   page.update("Settings");
@@ -309,8 +309,15 @@ void columnsAndWidths() {
 } // namespace
 
 int testMain() {
-  static_assert(!std::is_move_constructible_v<Menu> &&
-                !std::is_copy_constructible_v<Menu>);
+  static_assert(!std::is_move_constructible_v<SamplePage> &&
+                !std::is_copy_constructible_v<SamplePage>);
+  const auto [left, right] = Split{.35f, 40}.columns({20, 10, 1040, 400});
+  near(left.w, 350, .01, "split distributes the width after the gap");
+  near(right.x, 410, .01, "split preserves the parent's origin");
+  near(right.x + right.w, 1060, .01, "split fills the available width");
+  const auto small = Split{.5f, 40, -12}.columns({0, 0, 24, 60});
+  expect(small.first.w == 0 && small.second.w == 0 && small.second.x == 24,
+         "narrow splits shrink the gap and avoid negative sizes");
   pageAndScroll();
   visibleRows();
   rowReflow();

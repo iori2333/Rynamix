@@ -1,10 +1,11 @@
 #pragma once
-#include "dnx/ui/layout.h"
+#include "dnx/ui/menu.h"
 #include <memory>
 
 namespace dnx::ui {
 struct Option {
   std::string key, label;
+  bool enabled = true;
   bool operator==(const Option &) const = default;
 };
 
@@ -57,7 +58,11 @@ public:
 
 private:
   float popupWidth_ = 0;
-  ScrollView menu_;
-  Options options_;
+  class Slot;
+  void updateSelection();
+  std::string key_;
+  std::vector<Option> options_;
+  std::optional<std::size_t> selected_;
+  Menu menu_;
 };
 } // namespace dnx::ui

@@ -1,8 +1,15 @@
 #pragma once
 #include "dnx/ui/controls.h"
+#include <memory>
 #include <optional>
 
 namespace dnx::ui {
+struct Split {
+  float fraction, gap;
+  float offset = 0;
+  std::pair<Rect, Rect> columns(Rect area) const;
+};
+
 enum class Justify { Start, Between, Equal };
 
 enum class Scroll { Disabled, Enabled };
@@ -108,12 +115,15 @@ private:
 class ScrollView final : public Component {
 public:
   ScrollView();
+  explicit ScrollView(Column &content);
   Column &content() { return content_; }
 
 private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
-  Column content_{Scroll::Enabled};
+  bool hasContent() const override { return false; }
+  std::unique_ptr<Column> owned_;
+  Column &content_;
   ScrollBar bar_;
   float barWidth_ = 0;
 };
@@ -121,6 +131,7 @@ private:
 class Page : public Component {
 public:
   Page();
+  static Rect inset(Rect area, const Style &style);
   void setTitle(std::string_view title) { title_.setText(title); }
   void setBody(Component &body);
   void setNavigation(Component &navigation);

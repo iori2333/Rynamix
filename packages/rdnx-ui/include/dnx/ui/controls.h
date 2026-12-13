@@ -5,7 +5,6 @@
 #include <string_view>
 
 namespace dnx::ui {
-enum class Align { Start, Center, End, Stretch };
 
 // Line height controls placement. Glyphs can extend above or below that
 // line, so only the parent (button, list row, viewport) clips vertically.
@@ -43,6 +42,29 @@ private:
   std::vector<Line> lines_;
 };
 
+enum class Typeface { Body, Title };
+
+class FittedLabel final : public TextComponent {
+public:
+  explicit FittedLabel(TextSize role, Typeface face = Typeface::Body,
+                       float overflowScale = 1)
+      : role_(role), face_(face), overflowScale_(overflowScale) {}
+  void setText(std::string_view text);
+  float inkHeight() const { return height_; }
+
+private:
+  SizeHint onMeasure(const Layout &, Extent) override;
+  void onDraw(render::Canvas &, const Style &) const override;
+  bool hasContent() const override { return !text_.empty(); }
+  TextSize role_;
+  Typeface face_;
+  float overflowScale_;
+  std::string text_;
+  render::Font fitted_;
+  render::FontView font_;
+  float height_ = 0, originY_ = 0;
+};
+
 class MarqueeLabel final : public TextComponent {
 public:
   explicit MarqueeLabel(TextSize role = TextSize::Body,
@@ -52,6 +74,8 @@ public:
   void setActive(bool);
   std::string_view text() const { return text_; }
   void setColor(render::Color color) {
+    if (color_ == color)
+      return;
     color_ = color;
     invalidatePaint();
   }
@@ -77,7 +101,7 @@ private:
 class ButtonBase : public Component {
 public:
   void setSelected(bool selected);
-  void setIcon(render::TextureView image, bool iconOnly = false);
+  void setIcon(render::TextureView image);
   std::function<void()> onClick;
 
 protected:
@@ -95,7 +119,7 @@ private:
       onClick();
   }
   render::TextureView icon_;
-  bool iconOnly_ = false, selected_ = false;
+  bool selected_ = false;
 };
 
 class Button : public ButtonBase {
@@ -108,6 +132,27 @@ public:
 private:
   void interactionChanged() override { label_.setActive(hovered()); }
   MarqueeLabel label_;
+};
+
+class IconButton final : public Component {
+public:
+  explicit IconButton(float size = 0) : size_(size) {}
+  void setIcon(render::TextureView icon);
+  // Overlay controls supply their own tint, including transition opacity.
+  void setTint(render::Color tint);
+  std::function<void()> onClick;
+
+private:
+  SizeHint onMeasure(const Layout &, Extent) override;
+  void onDraw(render::Canvas &, const Style &) const override;
+  bool interactive() const override { return true; }
+  void activate() override {
+    if (onClick)
+      onClick();
+  }
+  float size_;
+  render::TextureView icon_;
+  std::optional<render::Color> tint_;
 };
 
 class ActionButton final : public Component {

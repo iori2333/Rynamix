@@ -65,10 +65,12 @@
 
 ## 控件与面板
 
-组件共用 [ui::Style](../packages/rdnx-ui/include/dnx/ui/style.h) 的配色和按钮状态。设置和段位分曲选择都使用 `Select`，菜单与选中行使用相同的底色和下划线。
+组件共用 [ui::Style](../packages/rdnx-ui/include/dnx/ui/style.h) 的配色和按钮状态。设置下拉与段位分曲选择共用 `Menu`，选中行的底色和下划线延伸到滚动条下方。
+
+游玩 HUD 和结算底栏用 `ModeLabels` 排列模式和选项。HUD 使用右对齐的正文字体并按基线排版，结算使用左对齐的标题字体和固定行距。结算判定与装扮效果使用 `StatGroup` 等分列宽，标签与数值的行中心间距统一为 42 个逻辑像素，各自保留原有数值字号。
 
 ## 添加新文字
 
-优先使用 `Label` 和 `MarqueeLabel`。自绘文字时，测量和绘制应使用同一个 `render::FontView`。从 `style.font(role)` 获取正文，从 `style.titleFont(role)` 获取标题字体。应用按字体预设构建对应的字形和回退链。
+多行换行使用 `Label`，省略并在激活后滚动使用 `MarqueeLabel`，需要单行完整显示且允许缩小字号时使用 `FittedLabel`。自绘文字时，测量和绘制应使用同一个 `render::FontView`。从 `style.font(role)` 获取正文，从 `style.titleFont(role)` 获取标题字体。应用按字体预设构建对应的字形和回退链。
 
 单行文字参考 [TextLine](../packages/rdnx-ui/include/dnx/ui/typography.h) 以字形顶端和基线居中，裁剪区域要容纳下伸部。多行使用固定行高，避免内容变化导致浮动。成绩页的 Combo 标签、实际连击数与总数共用实际连击数的垂直中心。

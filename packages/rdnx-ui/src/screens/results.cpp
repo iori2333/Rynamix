@@ -1,74 +1,52 @@
 #include "dnx/ui/screens/results.h"
-#include "screen_text.h"
-#include <charconv>
+#include "dnx/ui/card.h"
+#include "dnx/ui/list_item.h"
+#include "dnx/ui/menu.h"
+#include "dnx/ui/stat_group.h"
+#include "dnx/ui/typography.h"
 #include <numeric>
 
 namespace dnx::ui {
 namespace {
-using screen::line;
-using screen::opacity;
-
-class ModeLabels final : public Component {
-public:
-  ModeSummary modes;
-
-private:
-  SizeHint onMeasure(const Layout &, Extent) override { return {}; }
-  void onDraw(render::Canvas &canvas, const Style &style) const override {
-    const auto b = bounds();
-    const auto font = style.titleFont(TextSize::Caption);
-    const bool both =
-        !modes.status.text.empty() &&
-        std::ranges::any_of(modes.options, [](const HudLabel &item) {
-          return !item.text.empty();
-        });
-    const float center = b.y + b.h / 2;
-    const float shift = both ? (Style::size(TextSize::Caption) + 16) / 2 : 0;
-    line(canvas, {b.x, center - shift}, modes.status.text, font,
-         modes.status.color);
-    float x = b.x;
-    for (const auto &item : modes.options) {
-      if (item.text.empty())
-        continue;
-      if (x != b.x)
-        x += 18 + line(canvas, {x + 9, center + shift}, "/", font, style.muted);
-      x += line(canvas, {x, center + shift}, item.text, font, item.color);
-    }
-  }
-};
 
 class ScorePanel final : public Component {
 public:
   ResultsLabels labels;
   ResultDetail detail;
-  Select stages{Align::Start};
+  IconButton stages;
+  std::size_t selectedStage = 0;
+  Menu stageMenu{[this] {
+    auto row = std::make_unique<ListItem>(
+        ListItemStyle{.padding = 24}, [this](ListItem &row, std::size_t index) {
+          row.show({labels.stages.at(index)}, stageMenu.selected(index));
+        });
+    row->onSelect = [this](std::size_t index) { stageMenu.choose(index); };
+    return row;
+  }};
   Rect grade;
 
   ScorePanel() {
+    attach(name_);
+    attach(score_);
     attach(stages);
-    stages.setPopupWidth(483);
+    stages.onClick = [this] {
+      stageMenu.open(*context(), stages, labels.stages.size(), 483,
+                     selectedStage);
+    };
   }
   void refresh() { invalidate(); }
 
 private:
   static constexpr float panelHeight = 495;
   Rect panel_;
-  render::Font fittedName_, fittedScore_;
-
-  static render::Font fit(const Layout &layout, render::FontView face,
-                          std::string_view text, float limit, float size) {
-    const auto width = layout.measureText({text, face}, size).width;
-    if (!face.valid() || width <= limit)
-      return {};
-    return face.resized(std::max(1.f, size * limit / width));
-  }
+  FittedLabel name_{TextSize::Display};
+  FittedLabel score_{TextSize::Score, Typeface::Title, 5.f / 6};
 
   SizeHint onMeasure(const Layout &layout, Extent e) override {
-    const auto &style = layout.style;
-    fittedName_ = fit(layout, style.font(TextSize::Display), labels.name,
-                      e.width - 438, Style::size(TextSize::Display));
-    fittedScore_ = fit(layout, style.titleFont(TextSize::Score), detail.score,
-                       e.width - 930, Style::size(TextSize::Score) * 5 / 6);
+    name_.setText(labels.name);
+    score_.setText(detail.score);
+    name_.measure(layout, {e.width - 438, 60});
+    score_.measure(layout, {e.width - 930, 120});
     stages.measure(layout, e);
     return {e, {}};
   }
@@ -76,9 +54,11 @@ private:
     constexpr float heading = 60 + 12 + 24 + 18;
     const float top =
         b.y + (heading + b.h + layout.style.gap - panelHeight) / 2;
-    const float width = (b.w - 36) / 2;
-    panel_ = {b.x + width - 12, top, width + 48, panelHeight};
-    grade = {b.x + (width - 48) / 2 - 270, top - 75, 540, 540};
+    const auto [left, right] = Split{.5f, 36}.columns(b);
+    panel_ = {right.x - 48, top, right.w + 48, panelHeight};
+    grade = {left.x + (left.w - 48) / 2 - 270, top - 75, 540, 540};
+    name_.arrange(layout, {b.x, b.y, b.w - 438, 60});
+    score_.arrange(layout, {panel_.x + 45, top + 57, b.w - 930, 120});
     const float size = std::max(57.f, layout.style.minTouch);
     stages.arrange(layout, labels.stages.empty()
                                ? Rect{}
@@ -88,7 +68,7 @@ private:
   void onDraw(render::Canvas &canvas, const Style &style) const override {
     const auto b = bounds();
     const auto p = panel_;
-    style.drawCard(canvas, p, style.resultPanel);
+    Card{style.resultPanel}.draw(canvas, p);
     const float dividerY = p.y + 369;
     canvas.fillRect({p.x + 48, dividerY, p.w - 96, 1},
                     opacity(style.divider, .78f));
@@ -96,39 +76,32 @@ private:
     const auto muted = style.muted;
     const auto caption = style.titleFont(TextSize::Caption);
     const auto count = style.titleFont(TextSize::Title);
-    const auto name = fittedName_.view().valid()
-                          ? fittedName_.view()
-                          : style.font(TextSize::Display);
-    line(canvas, {b.x, b.y + 30}, labels.name, name, primary);
-    line(canvas, {b.x + 3, b.y + 84}, detail.subtitle,
-         style.font(TextSize::Caption), muted);
-    line(canvas, {b.x + b.w, b.y + 36}, labels.difficulty.text,
-         style.titleFont(TextSize::Body), labels.difficulty.color, Align::End);
-    line(canvas, {grade.x + grade.w / 2, p.y + 423}, detail.status.text,
-         style.titleFont(detail.statusSize), detail.status.color,
-         Align::Center);
+    drawLine(canvas, {b.x + 3, b.y + 84}, detail.subtitle,
+             style.font(TextSize::Caption), muted);
+    drawLine(canvas, {b.x + b.w, b.y + 36}, labels.difficulty.text,
+             style.titleFont(TextSize::Body), labels.difficulty.color,
+             Align::End);
+    drawLine(canvas, {grade.x + grade.w / 2, p.y + 423}, detail.status.text,
+             style.titleFont(detail.statusSize), detail.status.color,
+             Align::Center);
 
     const float left = p.x + 48;
-    line(canvas, {left, p.y + 39}, labels.score, caption, primary);
-    const auto score = fittedScore_.view().valid()
-                           ? fittedScore_.view()
-                           : style.titleFont(TextSize::Score);
-    const auto height = score.inkBounds(detail.score).h;
+    drawLine(canvas, {left, p.y + 39}, labels.score, caption, primary);
+    const auto height = score_.inkHeight();
     canvas.fillRect({p.x, p.y + 117 - height / 2, 6, height}, style.accent);
-    line(canvas, {left - 3, p.y + 117}, detail.score, score, primary);
     const std::array colors{style.gold, style.success, style.warning};
-    for (std::size_t i = 0; i < detail.counts.size(); ++i) {
-      const float x = left + i * (p.w - 66) / 3;
-      line(canvas, {x, p.y + 240}, labels.judgments[i], caption, colors[i]);
-      line(canvas, {x, p.y + 276}, detail.counts[i], count, primary);
-    }
+    std::array<Stat, 3> stats;
+    for (std::size_t i = 0; i < stats.size(); ++i)
+      stats[i] = {labels.judgments[i], detail.counts[i], colors[i], primary};
+    StatGroup{TextSize::Title}.draw(canvas, style, {left, p.y + 258}, p.w - 66,
+                                    stats);
     const float comboCenter = std::midpoint(dividerY, p.y + p.h);
-    line(canvas, {left, comboCenter}, labels.combo, caption, muted);
+    drawLine(canvas, {left, comboCenter}, labels.combo, caption, muted);
     const float comboX = p.x + 270;
     const float width =
-        line(canvas, {comboX, comboCenter}, detail.combo, count, primary);
-    line(canvas, {comboX + width + 18, comboCenter}, detail.total, caption,
-         muted);
+        drawLine(canvas, {comboX, comboCenter}, detail.combo, count, primary);
+    drawLine(canvas, {comboX + width + 18, comboCenter}, detail.total, caption,
+             muted);
   }
 };
 } // namespace
@@ -136,7 +109,8 @@ private:
 struct ResultsPage::Impl {
   ScorePanel body;
   Row footer;
-  ModeLabels modes;
+  ModeLabels modes{Align::Start, Typeface::Title,
+                   Style::size(TextSize::Caption)};
   ActionButton retry{ActionButton::Kind::Secondary, {282, 93}};
   ActionButton next{ActionButton::Kind::Primary, {294, 93}};
   ActionQueue<ResultEvent> events;
@@ -151,10 +125,8 @@ ResultsPage::ResultsPage() : data_(std::make_unique<Impl>()) {
   d.footer.add(d.next);
   d.retry.onClick = [&d] { d.events.push({ResultAction::Retry}); };
   d.next.onClick = [&d] { d.events.push({ResultAction::Continue}); };
-  d.body.stages.onChange = [&d](const std::string &key) {
-    std::size_t index = 0;
-    std::from_chars(key.data(), key.data() + key.size(), index);
-    d.body.stages.setSelectedKey(key);
+  d.body.stageMenu.onChoose = [&d](std::size_t index) {
+    d.body.selectedStage = index;
     d.events.push({ResultAction::Stage, index});
   };
 }
@@ -165,14 +137,10 @@ void ResultsPage::setLabels(ResultsLabels labels) {
   auto &d = *data_;
   d.events.take();
   setTitle(labels.title);
-  d.modes.modes = std::move(labels.modes);
+  d.modes.setModes(std::move(labels.modes));
   d.retry.setText(labels.retry);
   d.next.setText(labels.next);
-  std::vector<Option> options;
-  for (std::size_t i = 0; i < labels.stages.size(); ++i)
-    options.push_back({std::to_string(i), labels.stages[i]});
-  d.body.stages.setOptions(options);
-  d.body.stages.setSelectedKey("0");
+  d.body.selectedStage = 0;
   d.body.labels = std::move(labels);
   d.body.refresh();
 }
@@ -181,7 +149,7 @@ void ResultsPage::setIcons(render::TextureView retry, render::TextureView next,
                            render::TextureView stages) {
   data_->retry.setIcon(retry);
   data_->next.setIcon(next);
-  data_->body.stages.setIcon(stages, true);
+  data_->body.stages.setIcon(stages);
 }
 void ResultsPage::setDetail(ResultDetail detail) {
   data_->body.detail = std::move(detail);

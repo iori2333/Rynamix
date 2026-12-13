@@ -18,7 +18,7 @@ private:
 };
 
 // Fixed-height rows are recycled in a ring. Binding never runs during paint.
-class VirtualList final : public Component {
+class VirtualList : public Component {
 public:
   class Item : public Component {
   public:
@@ -26,7 +26,8 @@ public:
     void recycleRow() { recycle(); }
   };
   using Factory = std::function<std::unique_ptr<Item>()>;
-  VirtualList(float rowHeight, float gap, Factory factory);
+  // An unspecified row height follows the active style's control height.
+  VirtualList(std::optional<float> rowHeight, float gap, Factory factory);
   ~VirtualList() override;
   void reload(std::size_t count);
   void center(std::size_t index);
@@ -39,8 +40,7 @@ public:
 private:
   class Rows;
   std::unique_ptr<Rows> rows_;
-  ScrollBar bar_;
-  float barWidth_ = 0;
+  ScrollView viewport_;
   std::optional<float> heightLimit_;
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;

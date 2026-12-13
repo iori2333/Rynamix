@@ -29,6 +29,7 @@ struct Layout {
   Rect snap(Rect rect) const;
 };
 
+enum class Align { Start, Center, End, Stretch };
 enum class Axis { Horizontal, Vertical };
 enum class Drag { Begin, Move, End, Cancel };
 class Context;

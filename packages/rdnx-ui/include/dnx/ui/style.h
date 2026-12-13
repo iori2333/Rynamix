@@ -16,6 +16,11 @@ enum class TextSize {
   Count
 };
 
+inline render::Color opacity(render::Color color, float factor) {
+  color.a *= factor;
+  return color;
+}
+
 struct ButtonState {
   bool enabled, pressed, selected, hovered, iconOnly;
 };
@@ -26,8 +31,6 @@ struct ButtonVisual {
 struct Style {
   ButtonVisual buttonVisual(ButtonState state) const;
   void drawUnderline(render::Canvas &canvas, render::Rect bounds) const;
-  void drawCard(render::Canvas &canvas, render::Rect bounds, render::Color fill,
-                render::Color border = {}, float thickness = 0) const;
   // The application supplies a face at each design size and owns the fonts.
   static constexpr std::array<float, static_cast<std::size_t>(TextSize::Count)>
       sizes{18, 24, 30, 36, 48, 60, 120};

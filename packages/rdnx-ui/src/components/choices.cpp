@@ -48,6 +48,7 @@ void Options::setOptions(std::span<const Option> options) {
       host_.add(button);
     }
     buttons_[i]->update(options_[i]);
+    buttons_[i]->setEnabled(options_[i].enabled);
     buttons_[i]->setSelected(false);
   }
   index_ = buttons_.size();
@@ -71,26 +72,79 @@ std::string_view Options::label() const {
   return selected() ? std::string_view(options_[index_].label)
                     : std::string_view{};
 }
+
+class Select::Slot final : public VirtualList::Item {
+public:
+  Slot(Select &owner, std::unique_ptr<OptionRow> row)
+      : owner_(owner), row_(std::move(row)) {
+    if (!row_)
+      throw std::logic_error("Missing menu row");
+    attach(*row_);
+    row_->onClick = [this] { owner_.menu_.choose(index_); };
+  }
+
+  void bindRow(std::size_t index) override {
+    index_ = index;
+    const auto &option = owner_.options_.at(index);
+    row_->update(option);
+    row_->setEnabled(option.enabled);
+    row_->setSelected(owner_.menu_.selected(index));
+  }
+
+private:
+  SizeHint onMeasure(const Layout &layout, Extent area) override {
+    return row_->measure(layout, area);
+  }
+  void onArrange(const Layout &layout, Rect area) override {
+    row_->arrange(layout, area);
+  }
+  bool hasContent() const override { return false; }
+  Select &owner_;
+  std::unique_ptr<OptionRow> row_;
+  std::size_t index_ = 0;
+};
+
 Select::Select(Align rowAlign) : Select(textRows(rowAlign)) {}
 Select::Select(RowFactory factory)
-    : Button(Align::Start), options_(menu_.content(), std::move(factory)) {
-  menu_.content().setGap(4);
+    : Button(Align::Start), menu_([this, factory = std::move(factory)] {
+        return std::make_unique<Slot>(*this, factory());
+      }) {
   onClick = [this] {
-    context()->openPopup(*this, menu_, options_.selected(), popupWidth_);
+    menu_.open(*context(), *this, options_.size(), popupWidth_, selected_);
   };
-  options_.onChange = [this](std::string key) {
-    context()->closePopup();
+  menu_.onChoose = [this](std::size_t index) {
     if (onChange)
-      onChange(std::move(key));
+      onChange(options_.at(index).key);
   };
 }
+
 void Select::setOptions(std::span<const Option> options) {
-  options_.setOptions(options);
   setEnabled(!options.empty());
-  setText(options_.label());
+  if (std::ranges::equal(options_, options))
+    return;
+  if (menu_.isOpen())
+    context()->closePopup();
+  options_.assign(options.begin(), options.end());
+  updateSelection();
+  setText(selected_ ? options_[*selected_].label : std::string_view{});
 }
+
+void Select::updateSelection() {
+  const auto it = std::ranges::find(options_, key_, &Option::key);
+  selected_.reset();
+  if (it != options_.end())
+    selected_ = it - options_.begin();
+  if (menu_.isOpen())
+    menu_.setSelected(selected_);
+}
+
 void Select::setSelectedKey(std::string_view key, std::string_view preview) {
-  options_.select(key);
-  setText(preview.empty() ? options_.label() : preview);
+  if (key_ != key) {
+    key_ = key;
+    updateSelection();
+  }
+  if (preview.empty() && selected_)
+    preview = options_[*selected_].label;
+  setText(preview);
 }
 } // namespace dnx::ui

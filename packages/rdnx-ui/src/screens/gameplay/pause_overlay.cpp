@@ -5,31 +5,24 @@ PauseOverlay::PauseOverlay() {
   attach(back_);
   attach(retry_);
   attach(toggle_);
-  back_.action = HudAction::Exit;
-  retry_.action = HudAction::Retry;
-  toggle_.size = 69;
+  back_.onClick = [this] { emit(HudAction::Exit); };
+  retry_.onClick = [this] { emit(HudAction::Retry); };
+  toggle_.onClick = [this] { emit(toggleAction_); };
   reset();
 }
-void PauseOverlay::Control::activate() {
-  if (output_ == HudAction::None)
-    output_ = action;
+void PauseOverlay::emit(HudAction action) {
+  if (action_ == HudAction::None)
+    action_ = action;
 }
-void PauseOverlay::Control::onDraw(render::Canvas &canvas,
-                                   const Style &) const {
-  if (tint.a <= 0 || !icon.valid())
-    return;
-  const auto b = bounds();
-  const float scale = size / std::max(icon.w, icon.h);
-  const float w = icon.w * scale, h = icon.h * scale;
-  canvas.image(icon, {0, 0, float(icon.w), float(icon.h)},
-               {b.x + (b.w - w) / 2, b.y + (b.h - h) / 2, w, h}, tint);
-}
+
 void PauseOverlay::setStyle(const HudStyle &style) {
   pause_ = style.pause;
   play_ = style.play;
-  back_.icon = style.back;
-  retry_.icon = style.retry;
-  toggle_.tint = style.icon;
+  back_.setIcon(style.back);
+  retry_.setIcon(style.retry);
+  tint_ = style.icon;
+  toggle_.setTint(tint_);
+  toggleAction_ = HudAction::None;
   shade_ = style.pauseOverlay;
   reset();
 }
@@ -46,13 +39,16 @@ void PauseOverlay::update(HudMode mode, float seconds) {
   toggle_.setEnabled(interactive);
   back_.setEnabled(paused);
   retry_.setEnabled(paused);
-  toggle_.action = paused ? HudAction::Resume : HudAction::Pause;
-  toggle_.icon = paused ? play_ : pause_;
+  const auto action = paused ? HudAction::Resume : HudAction::Pause;
+  if (action != toggleAction_) {
+    toggleAction_ = action;
+    toggle_.setIcon(paused ? play_ : pause_);
+  }
   if (!interactive)
     fade_.reset();
-  const float opacity = fade_.advance(paused, seconds, Fade::pause);
-  back_.tint = retry_.tint = toggle_.tint;
-  back_.tint.a = retry_.tint.a = toggle_.tint.a * opacity;
+  const auto tint = opacity(tint_, fade_.advance(paused, seconds, Fade::pause));
+  back_.setTint(tint);
+  retry_.setTint(tint);
 }
 SizeHint PauseOverlay::onMeasure(const Layout &l, Extent available) {
   for (auto *control : {&toggle_, &back_, &retry_})
@@ -70,11 +66,8 @@ void PauseOverlay::onArrange(const Layout &l, Rect area) {
   retry_.arrange(l, {center + spacing - side / 2, area.y + 12, side, h});
 }
 void PauseOverlay::drawShade(render::Canvas &canvas) const {
-  if (!fade_.hidden()) {
-    auto color = shade_;
-    color.a *= fade_.opacity();
-    canvas.fillRect(bounds(), color);
-  }
+  if (!fade_.hidden())
+    canvas.fillRect(bounds(), opacity(shade_, fade_.opacity()));
 }
 
 } // namespace dnx::ui

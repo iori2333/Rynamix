@@ -58,7 +58,7 @@ void SettingsPage::addLevel(Level key, Slider &control) {
 }
 void SettingsPage::setIcons(render::TextureView close,
                             render::TextureView arrow) {
-  close_.setIcon(close, true);
+  close_.setIcon(close);
   theme_.setIcon(arrow);
   renderer_.setIcon(arrow);
 }

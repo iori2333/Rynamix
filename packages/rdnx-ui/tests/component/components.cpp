@@ -1,5 +1,7 @@
 #include "dnx/render/device.h"
 #include "dnx/tests/test.h"
+#include "dnx/ui/card.h"
+#include "dnx/ui/image.h"
 #include "dnx/ui/layout.h"
 #include <array>
 #include <cmath>
@@ -152,14 +154,29 @@ void scaledEdges() {
   }
 }
 
+void iconFit() {
+  auto device = Device::offscreen(view.logical, view.logical);
+  auto &canvas = device->canvas();
+  auto texture =
+      device->upload({2, 1}, std::array<std::uint8_t, 8>{255, 255, 255, 255,
+                                                         255, 255, 255, 255});
+  canvas.clear({0, 0, 0, 1});
+  dnx::ui::Image{texture.view(), {1, 0, 0, 1}}.draw(
+      canvas, {40, 20, 80, 80}, dnx::ui::Image::Fit::Contain);
+  expect(
+      device->readPixel(40, 40).r == 1 && device->readPixel(119, 79).r == 1 &&
+          device->readPixel(80, 60).g == 0 &&
+          device->readPixel(80, 39).r == 0 && device->readPixel(80, 80).r == 0,
+      "contained icon keeps its aspect, center and tint");
+}
+
 void squareCards() {
   auto device = Device::offscreen(view.logical, view.logical);
   auto &canvas = device->canvas();
-  const Style style;
   const Rect card{20, 30, 80, 40};
   for (float thickness : {0.f, 2.25f}) {
     canvas.clear({0, 0, 0, 1});
-    style.drawCard(canvas, card, {0, 1, 0, 1}, {1, 0, 0, .5f}, thickness);
+    Card{{0, 1, 0, 1}, {1, 0, 0, .5f}, thickness}.draw(canvas, card);
     const auto edge = device->readPixel(60, 30);
     for (int x : {20, 99})
       for (int y : {30, 69})
@@ -249,5 +266,6 @@ int testMain() {
   clipAndPaint();
   scaledEdges();
   squareCards();
+  iconFit();
   return 0;
 }

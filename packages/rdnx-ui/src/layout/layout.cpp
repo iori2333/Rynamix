@@ -200,13 +200,20 @@ void Linear::reveal(const Component &child) {
   }
 }
 
-namespace {
-Rect inset(Rect area, const Style &style) {
+std::pair<Rect, Rect> Split::columns(Rect area) const {
+  const float space = std::clamp(gap, 0.f, std::max(0.f, area.w));
+  const float available = std::max(0.f, area.w - space);
+  const float left = std::clamp(available * fraction + offset, 0.f, available);
+  return {{area.x, area.y, left, area.h},
+          {area.x + left + space, area.y, available - left, area.h}};
+}
+
+Rect Page::inset(Rect area, const Style &style) {
   const float x = area.w * style.horizontalInset,
               y = area.h * style.verticalInset;
   return {area.x + x, area.y + y, area.w - 2 * x, area.h - 2 * y};
 }
-} // namespace
+
 Page::Page() {
   attach(title_);
   attach(body_);
