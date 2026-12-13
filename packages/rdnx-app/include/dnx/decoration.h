@@ -10,6 +10,10 @@ enum class DecorationSlot { Character, Background, Foreground, Title };
 inline constexpr std::array decorationSlots{
     DecorationSlot::Character, DecorationSlot::Background,
     DecorationSlot::Foreground, DecorationSlot::Title};
+inline constexpr std::array decorationKeys{"characters", "backgrounds",
+                                           "foregrounds", "titles"};
+
+static_assert(decorationKeys.size() == decorationSlots.size());
 constexpr std::size_t slotIndex(DecorationSlot slot) {
   return static_cast<std::size_t>(slot);
 }

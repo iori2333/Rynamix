@@ -1,15 +1,13 @@
-#include "dnx/gameplay_ending.h"
+#include "dnx/ending_assets.h"
 #include "dnx/theme.h"
-#include <stdexcept>
 
 namespace dnx {
-void GameplayEnding::load(Renderer &r, const Theme &theme) {
+void EndingAssets::load(Renderer &r, const Theme &theme) {
   AnimationScene::Cache cache;
   AnimationLoader loader(r);
   const auto load = [&](const ResourceId &file) {
     auto scene = AnimationScene::read(loader.load(file), cache);
-    if (scene.clip().timeline.loops() || scene.clip().timeline.duration() > 15)
-      throw std::invalid_argument("invalid ending duration");
+    game::EndingClips::validate(scene.clip());
     return scene;
   };
   ap_ = theme.load("animations.ending.ap", load);

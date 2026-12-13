@@ -1,5 +1,4 @@
 #include "dnx/ui/controls.h"
-#include "dnx/ui/image.h"
 #include "dnx/ui/typography.h"
 #include <algorithm>
 
@@ -89,14 +88,16 @@ void ButtonBase::setSelected(bool selected) {
   selected_ = selected;
   invalidatePaint();
 }
-void ButtonBase::setIcon(render::TextureView icon) {
+void ButtonBase::setIcon(IconId icon) {
+  if (icon_ == icon)
+    return;
   icon_ = icon;
   invalidate();
 }
 SizeHint ButtonBase::onMeasure(const Layout &layout, Extent available) {
   const auto &style = layout.style;
   const float padding = std::min(style.buttonPadding, available.width / 4);
-  const float icon = icon_.valid() ? style.iconSize : 0;
+  const float icon = icon_ != IconId::None ? style.iconSize : 0;
   const auto content = children().front().node->measure(
       layout,
       {std::max(0.f, available.width - 2 * padding - icon), available.height});
@@ -110,10 +111,11 @@ void ButtonBase::onArrange(const Layout &layout, Rect area) {
   const float padding = std::min(layout.style.buttonPadding, area.w / 4);
   // Clip at the button edges so descenders can extend past the line box.
   children().front().node->arrange(
-      layout, {area.x + padding, area.y,
-               std::max(0.f, area.w - 2 * padding -
-                                 (icon_.valid() ? layout.style.iconSize : 0)),
-               area.h});
+      layout,
+      {area.x + padding, area.y,
+       std::max(0.f, area.w - 2 * padding -
+                         (icon_ != IconId::None ? layout.style.iconSize : 0)),
+       area.h});
 }
 void ButtonBase::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto b = bounds();
@@ -124,12 +126,15 @@ void ButtonBase::onDraw(render::Canvas &canvas, const Style &style) const {
   if (visual.underline)
     style.drawUnderline(canvas, b);
   const float size = style.iconSize * .5f;
-  Image{icon_, visual.icon}.draw(canvas,
-                                 {b.x + b.w - style.buttonPadding - size,
-                                  b.y + (b.h - size) / 2, size, size});
+  Icon::draw(canvas, style, icon_,
+             {b.x + b.w - style.buttonPadding - size, b.y + (b.h - size) / 2,
+              size, size},
+             visual.icon);
 }
 
-void IconButton::setIcon(render::TextureView icon) {
+void IconButton::setIcon(IconId icon) {
+  if (icon_ == icon)
+    return;
   icon_ = icon;
   invalidatePaint();
 }
@@ -154,8 +159,7 @@ void IconButton::onDraw(render::Canvas &canvas, const Style &style) const {
     canvas.fillRect(b, visual.background);
   const float side = size_ > 0 ? size_ : style.iconSize;
   const Rect box{b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side};
-  Image{icon_, tint_.value_or(visual.icon)}.draw(canvas, box,
-                                                 Image::Fit::Contain);
+  Icon::draw(canvas, style, icon_, box, tint_.value_or(visual.icon));
 }
 
 void ActionButton::setText(std::string_view text) {
@@ -165,7 +169,9 @@ void ActionButton::setText(std::string_view text) {
   invalidate();
 }
 
-void ActionButton::setIcon(render::TextureView icon) {
+void ActionButton::setIcon(IconId icon) {
+  if (icon_ == icon)
+    return;
   icon_ = icon;
   invalidate();
 }
@@ -174,7 +180,7 @@ SizeHint ActionButton::onMeasure(const Layout &layout, Extent available) {
   const auto role = kind_ == Kind::Primary ? TextSize::Heading : TextSize::Body;
   const float width = std::min(available.width, size_.width);
   const float height = std::max(layout.style.minTouch, size_.height);
-  const float inset = 36 + (icon_.valid() ? 48 : 0);
+  const float inset = 36 + (icon_ != IconId::None ? 48 : 0);
   const auto face = layout.style.font(role);
   const auto metrics =
       fitText(layout, text_, role, width - inset, face, fitted_);
@@ -200,11 +206,11 @@ void ActionButton::onDraw(render::Canvas &canvas, const Style &style) const {
   }
   canvas.fillRect(b, visual.background);
   const float center = b.y + b.h / 2;
-  const float x = b.x + (b.w - width_ + (icon_.valid() ? 48 : 0)) / 2;
-  if (icon_.valid()) {
+  const float x = b.x + (b.w - width_ + (icon_ != IconId::None ? 48 : 0)) / 2;
+  if (icon_ != IconId::None) {
     const float size = primary ? 30.f : 24.f;
-    Image{icon_, visual.icon}.draw(canvas,
-                                   {x - 46, center - size / 2, size, size});
+    Icon::draw(canvas, style, icon_, {x - 46, center - size / 2, size, size},
+               visual.icon);
   }
   const auto role = primary ? TextSize::Heading : TextSize::Body;
   const auto font = fitted_.view().valid() ? fitted_.view() : style.font(role);

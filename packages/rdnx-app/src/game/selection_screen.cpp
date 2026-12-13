@@ -1,6 +1,5 @@
 #include "dnx/selection_screen.h"
 #include "dnx/app_state.h"
-#include "dnx/interface.h"
 #include "dnx/platform.h"
 #include <algorithm>
 #include <cmath>
@@ -51,56 +50,28 @@ std::string timestamp(const ReplaySummary &replay, Texts tr) {
 } // namespace
 
 SelectionScreen::SelectionScreen(ui::SelectionMode mode,
-                                 DecorationMotion &motion)
+                                 ui::DecorationMotion &motion)
     : page(mode), mode_(mode), motion_(motion) {}
 
 bool SelectionScreen::processDecorationInput(const PointerFrame::Event &event,
                                              bool popupOpen) {
-  const bool canGrab = !popupOpen &&
-                       !page.navigationContains({event.x, event.y}) &&
-                       !decoration_.empty();
-  return motion_.process(event, canGrab);
+  return decoration_.process(motion_, event,
+                             !popupOpen &&
+                                 !page.navigationContains({event.x, event.y}));
 }
 
-void SelectionScreen::drawDecoration(AppState &state, float seconds,
-                                     float characterRate, float opacity) {
+void SelectionScreen::prepare(AppState &state, float seconds,
+                              float characterRate) {
+  page.prepare(state.render.device(), seconds);
   motion_.update(seconds);
-  decoration_.select(state.library.decorations, state.settings.decorations,
-                     seconds);
-  const auto origin = motion_.origin();
-  decoration_.draw(state.render, {origin.x, origin.y},
-                   DecorationMotion::displayScale, seconds, characterRate,
-                   motion_.moving(), motion_.takeCollision(), opacity);
-}
-
-bool SelectionScreen::configure(AppState &state, Interface &interface,
-                                ui::Context &context) {
-  const auto viewport = state.render.viewport();
-  const float scale = viewport.bounds.w / viewport.logical.width;
-  if (scale_ == scale && interface_ &&
-      context.style().font(ui::TextSize::Body).valid())
-    return false;
-
-  interface_ = &interface;
-  scale_ = scale;
-  context.setStyle(interface.selectionStyle());
-  auto icon = [&](ui::Icon type) {
-    return interface.menuIcon(type, int(std::ceil(scale * 48)));
-  };
-  page.setIcons({.songs = icon(ui::Icon::Songs),
-                 .ranks = icon(ui::Icon::Rank),
-                 .decorations = icon(ui::Icon::Background),
-                 .settings = icon(ui::Icon::Settings),
-                 .sort = icon(ui::Icon::Sort),
-                 .expand = icon(ui::Icon::ChevronDown),
-                 .play = icon(ui::Icon::Play),
-                 .replay = icon(ui::Icon::Replay)});
-  return true;
+  decoration_.prepare(state.render, state.library.decorations,
+                      state.settings.decorations, motion_, seconds,
+                      characterRate, page.decoration());
 }
 
 void SelectionScreen::options(ui::SelectionDetail &detail,
                               const GameOptions &value, bool hasBga, Texts tr) {
-  using Icon = ui::Icon;
+  using Icon = ui::IconId;
   const ui::Style palette;
   const bool rank = mode_ == ui::SelectionMode::Ranks;
   detail.optionsTitle = tr(TextId::GameOptions);
@@ -111,11 +82,9 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
     const bool enabled = !rank || key == Option::Background;
     if (active && !color)
       color = palette.accent;
-    const auto texture =
-        interface_->menuIcon(icon, int(std::ceil(scale_ * 30)));
     options_.push_back(key);
     detail.options.push_back(
-        {tr(name), tr(label), {}, enabled, color, texture});
+        {tr(name), tr(label), {}, enabled, color, {}, icon});
   };
   auto toggle = [](bool on) {
     return on ? TextId::OptionOn : TextId::OptionOff;
@@ -204,13 +173,11 @@ void SelectionScreen::cycle(GameOptions &value, std::size_t index) const {
 
 void SelectionScreen::score(ui::SelectionDetail &detail, AppState &state,
                             const ReplayScore *score, JudgeMode mode) {
-  showBadge_ = score != nullptr;
   if (!score)
     return;
-  badge_.load(state.render, state.theme(), score->grade);
-  const auto color = badge_.textColor();
-  detail.scoreColor = {color.r / 255.f, color.g / 255.f, color.b / 255.f,
-                       color.a / 255.f};
+  grade_.load(state.render, state.theme(), score->grade);
+  detail.grade = &grade_.badge();
+  detail.scoreColor = detail.grade->textColor();
   detail.score = std::format("{:07d}", score->score);
   const auto tr = state.settings.texts();
   const ui::Style style;
@@ -256,12 +223,4 @@ std::size_t SelectionScreen::replayIndex(std::size_t row) const {
   return row - replayStart_;
 }
 
-void SelectionScreen::drawBadge(Renderer &renderer, float opacity,
-                                float seconds) {
-  if (!showBadge_)
-    return;
-  elapsed_ += seconds;
-  const auto b = page.badge();
-  badge_.draw(renderer, {b.x + b.w / 2, b.y + b.h / 2}, b.w, elapsed_, opacity);
-}
 } // namespace dnx

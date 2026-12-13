@@ -14,7 +14,7 @@ void GameplayStage::loadVisuals(AppState &st, const Theme &theme) {
   assets.loadField(st.render, theme);
   assets.loadNotes(st.render, theme, playfield_.needsChordTextures());
   assets.loadHits(st.render, theme);
-  GameplayEnding ending;
+  EndingAssets ending;
   ending.load(st.render, theme);
   assets_ = std::move(assets);
   ending_ = std::move(ending);

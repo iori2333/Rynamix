@@ -18,7 +18,7 @@ void ListItem::show(const ListItemData &item, bool selected) {
   selected_ = selected;
   suffix_ = item.suffix;
   color_ = item.color;
-  cover_ = item.icon;
+  cover_ = item.cover;
   setEnabled(item.enabled);
   title_.setText(item.title);
   subtitle_.setText(item.subtitle);

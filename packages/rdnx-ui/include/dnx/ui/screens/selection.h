@@ -4,6 +4,8 @@
 #include <optional>
 
 namespace dnx::ui {
+class DecorationView;
+class GradeBadge;
 enum class SelectionMode { Songs, Ranks };
 enum class SelectionAction {
   Songs,
@@ -38,17 +40,12 @@ struct SelectionDetail {
   std::string start, optionsTitle, score, error;
   render::Color scoreColor;
   bool available = true;
+  const GradeBadge *grade = nullptr;
 };
-struct SelectionIcons {
-  render::TextureView songs, ranks, decorations, settings, sort, expand, play,
-      replay;
-};
-
 class SelectionPage final : public Component {
 public:
   explicit SelectionPage(SelectionMode mode);
   ~SelectionPage() override;
-  void setIcons(const SelectionIcons &icons);
   void setList(SelectionList list);
   void select(std::size_t index, bool center = false);
   void setSubtitle(std::size_t index, std::string subtitle);
@@ -62,10 +59,11 @@ public:
   void prepare(render::Device &, float seconds);
   void invalidateHeading();
   render::TextureView headingTexture() const;
-  Rect badge() const;
+  DecorationView &decoration();
   float scrollOffset() const;
 
 private:
+  void onDrawOverlay(render::Canvas &, float opacity) const override;
   struct Impl;
   std::unique_ptr<Impl> data_;
   SizeHint onMeasure(const Layout &, Extent) override;

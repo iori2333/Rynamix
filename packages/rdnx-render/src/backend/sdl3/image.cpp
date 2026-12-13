@@ -117,6 +117,11 @@ void Image::overlay(const Image &foreground) {
   }
 }
 
+Texture Device::uploadOverlay(Image background, const Image &foreground) {
+  background.overlay(foreground);
+  return upload(background);
+}
+
 Texture Device::upload(const Image &image) {
   if (!image)
     throw std::invalid_argument("Empty image");

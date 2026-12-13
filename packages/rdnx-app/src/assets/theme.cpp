@@ -1,4 +1,5 @@
 #include "dnx/theme.h"
+#include "dnx/image_assets.h"
 #include "dnx/json.h"
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
@@ -174,16 +175,6 @@ ThemeCatalog loadThemes(const std::filesystem::path &directory) {
   }
   return catalog;
 }
-
-namespace {
-render::Image readPng(const ResourceId &file) {
-  try {
-    return render::Image::png(resources().read(file), 4096);
-  } catch (const std::exception &error) {
-    throw std::runtime_error(file.uri() + ": " + error.what());
-  }
-}
-} // namespace
 
 AnimationAssets AnimationLoader::load(const ResourceId &file) {
   AnimationAssets assets;

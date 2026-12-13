@@ -1,7 +1,7 @@
 #pragma once
+#include "dnx/ending_assets.h"
 #include "dnx/game/playfield_renderer.h"
 #include "dnx/game/session.h"
-#include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
 #include "dnx/playfield_assets.h"
 #include "dnx/replay.h"
@@ -29,7 +29,7 @@ private:
   game::PlayfieldRenderer playfield_;
   PlayfieldAssets assets_;
   HudPresenter hud_;
-  GameplayEnding ending_;
+  EndingAssets ending_;
   std::optional<std::string> loadedTheme_;
   std::optional<Replay> recording_;
 };

@@ -1,4 +1,5 @@
 #include "dnx/library_selection.h"
+#include "dnx/chart.h"
 #include <algorithm>
 #include <array>
 #include <stdexcept>
@@ -28,5 +29,26 @@ void from_json(const nlohmann::json &input, LibrarySelection &selection) {
   data.at("package").get_to(selection.packageId);
   data.at("song").get_to(selection.songKey);
   data.at("chart").get_to(selection.chartId);
+}
+
+bool matchesMusicFilter(const SongEntry &song, const Library &library,
+                        MusicFilter filter, std::string_view packageId) {
+  switch (filter) {
+  case MusicFilter::All:
+    return true;
+  case MusicFilter::BuiltIn:
+    return song.packageIndex && library.packages.at(*song.packageIndex).builtIn;
+  case MusicFilter::External:
+    return !song.packageIndex ||
+           !library.packages.at(*song.packageIndex).builtIn;
+  case MusicFilter::Package:
+    return song.packageIndex &&
+           library.packages.at(*song.packageIndex).id == packageId;
+  case MusicFilter::Singles:
+    return !song.packageIndex;
+  case MusicFilter::Bga:
+    return song.hasBga;
+  }
+  std::unreachable();
 }
 } // namespace dnx

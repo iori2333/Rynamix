@@ -1,46 +1,45 @@
 find_package(Threads REQUIRED)
 
 add_library(rdnx-app STATIC
-  src/assets/icons.cpp
+  src/assets/animation_reader.cpp
+  src/assets/animation_scene.cpp
+  src/assets/chart.cpp
+  src/assets/decoration.cpp
+  src/assets/decoration_animation.cpp
+  src/assets/decoration_assets.cpp
+  src/assets/ending_assets.cpp
+  src/assets/grade_assets.cpp
+  src/assets/image_assets.cpp
+  src/assets/json.cpp
+  src/assets/music_package.cpp
+  src/assets/particles.cpp
   src/assets/playfield_assets.cpp
+  src/assets/text.cpp
+  src/assets/theme.cpp
+  src/assets/ui_assets.cpp
   src/audio/audio.cpp
   src/audio/hit_sound.cpp
-  src/data/animation_reader.cpp
-  src/data/chart.cpp
   src/data/chart_modifiers.cpp
-  src/data/decoration.cpp
-  src/data/decoration_animation.cpp
+  src/data/decoration_selection.cpp
   src/data/game_options.cpp
-  src/data/theme.cpp
-  src/data/json.cpp
   src/data/library_selection.cpp
-  src/data/music_package.cpp
   src/data/replay.cpp
   src/data/settings.cpp
-  src/data/text.cpp
   src/game/app.cpp
-  src/game/decoration_motion.cpp
-  src/game/input.cpp
-  src/game/gameplay_ending.cpp
   src/game/gameplay_hud.cpp
-  src/game/interface.cpp
+  src/game/input.cpp
   src/game/menu_input.cpp
+  src/game/rank_rewards.cpp
   src/game/selection_screen.cpp
-  src/game/ui_assets.cpp
   src/game/song_order.cpp
   src/game/stage_decorations.cpp
   src/game/stage_gameplay.cpp
+  src/game/stage_rankselect.cpp
   src/game/stage_results.cpp
   src/game/stage_settings.cpp
-  src/game/stage_startup.cpp
   src/game/stage_songselect.cpp
-  src/game/stage_rankselect.cpp
-  src/render/animation_scene.cpp
+  src/game/stage_startup.cpp
   src/render/bga_video.cpp
-  src/render/decoration_view.cpp
-  src/render/grade_badge.cpp
-  src/render/hud_strips.cpp
-  src/render/particles.cpp
   src/render/render.cpp
   src/render/scene_presentation.cpp
 )

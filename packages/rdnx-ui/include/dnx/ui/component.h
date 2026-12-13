@@ -68,6 +68,9 @@ protected:
   virtual bool hasContent() const { return true; }
   virtual bool clipToOwnHeight() const { return true; }
   virtual void onDraw(render::Canvas &, const Style &) const {}
+  // ScreenHost draws these only on the mounted root, outside its cached layer.
+  virtual void onDrawUnderlay(render::Canvas &, float) const {}
+  virtual void onDrawOverlay(render::Canvas &, float) const {}
   // A transparent overlay can let lower siblings receive the pointer.
   virtual bool acceptsPoint(Point) const { return true; }
   virtual bool interactive() const { return false; }
@@ -85,6 +88,7 @@ protected:
 
 private:
   friend class Context;
+  friend class ScreenHost;
   enum class Dirty { Clean, Placement, Measure };
   void markDirty(Dirty level);
   void resetLayout(Dirty level);
@@ -116,6 +120,7 @@ public:
   void mount(Component &root);
   void unmount();
   void setStyle(Style style);
+  void setMinimumTouch(float minimum);
   const Style &style() const { return style_; }
   bool needsLayout() const {
     return (root_ && root_->dirty_ != Component::Dirty::Clean) ||

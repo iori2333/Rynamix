@@ -1,5 +1,6 @@
 #include "dnx/ui/screens/results.h"
 #include "dnx/ui/card.h"
+#include "dnx/ui/grade_badge.h"
 #include "dnx/ui/list_item.h"
 #include "dnx/ui/menu.h"
 #include "dnx/ui/stat_group.h"
@@ -13,7 +14,7 @@ class ScorePanel final : public Component {
 public:
   ResultsLabels labels;
   ResultDetail detail;
-  IconButton stages;
+  IconButton stages{IconId::Sort};
   std::size_t selectedStage = 0;
   Menu stageMenu{[this] {
     auto row = std::make_unique<ListItem>(
@@ -121,6 +122,8 @@ ResultsPage::ResultsPage() : data_(std::make_unique<Impl>()) {
   setBody(d.body);
   setFooter(d.footer);
   d.footer.add(d.modes, 1);
+  d.retry.setIcon(IconId::Retry);
+  d.next.setIcon(IconId::Forward);
   d.footer.add(d.retry);
   d.footer.add(d.next);
   d.retry.onClick = [&d] { d.events.push({ResultAction::Retry}); };
@@ -145,15 +148,14 @@ void ResultsPage::setLabels(ResultsLabels labels) {
   d.body.refresh();
 }
 
-void ResultsPage::setIcons(render::TextureView retry, render::TextureView next,
-                           render::TextureView stages) {
-  data_->retry.setIcon(retry);
-  data_->next.setIcon(next);
-  data_->body.stages.setIcon(stages);
-}
 void ResultsPage::setDetail(ResultDetail detail) {
+  elapsed_ = 0;
   data_->body.detail = std::move(detail);
   data_->body.refresh();
+}
+void ResultsPage::onDrawUnderlay(render::Canvas &canvas, float opacity) const {
+  if (const auto *grade = data_->body.detail.grade)
+    grade->draw(canvas, gradeBounds(), elapsed_, opacity);
 }
 Rect ResultsPage::gradeBounds() const { return data_->body.grade; }
 std::vector<ResultEvent> ResultsPage::takeEvents() {

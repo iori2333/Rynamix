@@ -1,27 +1,32 @@
 #pragma once
-#include "dnx/icons.h"
 #include "dnx/render.h"
-#include <array>
-#include <optional>
+#include "dnx/resources.h"
+#include "dnx/ui/fonts.h"
+#include "dnx/ui/icon.h"
+#include "dnx/ui/screens/gameplay.h"
+#include <memory>
 
 namespace dnx {
-// Owns the active theme's shared font data and lazily rasterized icons.
+struct Theme;
 class UiAssets {
 public:
-  bool load(Renderer &renderer, const Theme &theme);
+  void load(Renderer &renderer, const Theme &theme);
   void clear();
-  ui::IconCache &icons() { return *icons_; }
-  const auto &text() const { return fonts_[0].data; }
-  const auto &title() const { return fonts_[1].data; }
+  void invalidateIcons() { icons_->invalidate(); }
+  ui::Style menuStyle() { return bind(fonts_.menu()); }
+  ui::Style selectionStyle() { return bind(fonts_.selection()); }
+  ui::Style resultsStyle() { return bind(fonts_.results()); }
+  ui::Style gameplayStyle() { return bind(fonts_.gameplay()); }
+  render::FontView digits() const { return fonts_.digits(); }
+  const ui::ProgressStrip &progress(Renderer &, const Theme &);
   static float minimumTouch(SDL_Window *window);
 
 private:
-  struct LoadedFont {
-    std::shared_ptr<ResourceBytes> data;
-    render::Font face;
-  };
-  std::array<LoadedFont, 2> fonts_;
-  std::optional<ui::IconCache> icons_;
+  ui::Style bind(ui::Style style);
+  ui::ProgressStrip progress_;
+  ui::Fonts fonts_;
+  std::shared_ptr<ui::IconCache> icons_;
   std::array<ResourceId, 2> fontPaths_;
+  SDL_Window *window_ = nullptr;
 };
 } // namespace dnx

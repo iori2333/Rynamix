@@ -22,7 +22,6 @@ void catalog(Device &device, Style style) {
   auto &context = host.context();
   context.mount(page);
   context.setStyle(style);
-  page.setIcons({}, {}, {});
   DecorationLabels labels;
   labels.title = "Decorations";
   labels.preview = "Preview";
@@ -82,7 +81,6 @@ void results(Device &device, Style style) {
   labels.retry = "Retry";
   labels.next = "Continue";
   page.setLabels(std::move(labels));
-  page.setIcons({}, {}, {});
   ResultDetail detail;
   detail.score = "10000000";
   detail.combo = "888";

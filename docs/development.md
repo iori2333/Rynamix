@@ -52,6 +52,15 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 | Android | `Context.getFilesDir()`，主用户通常为 `/data/user/0/dev.rynamix/files/` |
 | HarmonyOS | 应用沙箱的 `files/rynamix/` |
 
+## 应用目录
+
+`packages/rdnx-app/src/` 按职责组织。判断一段 JSON 解析代码放在哪里，先看它读写的是哪一类内容。
+
+- `assets/` 读取主题、字体、图像、动画、曲包、谱面和教程，维护内置文案、封面和缩略图缓存。装扮目录解析还在这里，负责把资源声明转成可选项目。
+- `data/` 管理用户设置、游玩选项、曲库筛选与选择、装扮选择和回放存储。设置文件直接读写用户目录，资源清单使用虚拟资源路径。
+- `game/` 负责导航、输入、选曲、奖励解锁和页面数据绑定。装扮页根据可见项目请求缩略图，缓存负责异步解码和每帧限量上传。
+- `render/` 负责窗口与设备、BGA 调度和场景协调。`audio/` 负责音乐与音效的预载和播放。
+
 ## 单局模拟
 
 `rdnx-game` 是一个静态库。应用先读取谱面并调用 `prepareChart`，使用变换后的谱面验证回放签名。会话持有 `PreparedChart`，重试时复用谱面和判定窗口。角色修正、段位初始血量、场地宽度、播放速率及结束动画时长在 `Session::start` 时传入。
@@ -61,7 +70,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 - `src/rules/` 负责手动及自动判定、Hold、Mixer、计分与血量。模拟只读取传入的数据，可以在没有窗口、音频设备和资源包的环境下运行。
 - `src/render/` 中的 `PlayfieldRenderer` 在切换谱面时准备和弦标记、小节辅助线和各轨道的音符索引。按原谱面顺序分块，每块的时间范围覆盖 Hold 尾，跳转后仍能绘制跨过当前位置的长音符。绘制时依次提交场地、辅助线、Hold、普通音符、闪光、滑块边框、粒子、滑块本体和结束演出。
 - `rdnx-app/src/assets/` 中的 `PlayfieldAssets` 解析主题和动画、处理资源组回退、保有贴图。游戏按帧借用 `PlayfieldVisuals` 和结束演出数据。游戏包直接计算节拍光晕、侧轨提示和音符透明度，Hold 命中时切换填充贴图。应用最后绘制 HUD，失败演出期间隐藏 HUD。
-- `Session::backgroundTime()` 提供歌曲时间，进入结束演出时返回空值以冻结视频。`rdnx-app` 从歌曲声明解析循环区间，准备视频源、处理首帧等待和转场资源。`rdnx-render` 的 `VideoPlayer` 管理工作线程、帧缓冲、循环和跳转。平台解码器由应用传入，游戏和渲染层均不读取曲包。`rdnx-game` 根据 `BackgroundFrame` 选择视频帧或封面，完成居中裁剪、转场混合与遮罩绘制。
+- `Session::backgroundTime()` 提供歌曲时间，进入结束演出时返回空值以冻结视频。`rdnx-app` 从歌曲声明解析循环区间，准备视频源、处理首帧等待和转场资源。`rdnx-render` 的 `VideoPlayer` 管理工作线程、帧缓冲、循环和跳转。平台解码器由应用传入，游戏和渲染层均不读取曲包。应用根据实际显示的封面或视频判断背景是否相同。`ui::Background` 优先绘制就绪的视频帧，负责居中裁剪、背景混合和遮罩。切换时保留上一帧，连续选曲打断淡入时只保存一张当前混合画面。
 
 ## 界面组件与布局
 
@@ -73,7 +82,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 
 文字排版统一使用逻辑单位。按钮、滚动文字和滑块数值按字体的单行高度居中。多行标签仅在相邻行之间使用基线步长，空行保留步长，末行下方不添加行距。上下两行组成一组时，使用 `dnx/ui/typography.h` 中的 `TextLine` 和 `textPairY`。首行基线到次行字形顶部的常规间距为 16，紧凑按钮用 `TextSpacing::Compact` 取 12。两行整体按首行字形顶部和末行基线居中，单行不留额外间距。字母下伸部分可以进入间距，绘制时保留完整字形。缩小长标题后，按实际绘制字号重新测量基线。新组件用 `H` 和 `Hgy` 对照，检查基线、相邻行位置和裁剪。
 
-游玩时，应用的 `HudPresenter` 绑定主题字体、图标和进度贴图，用 `HudInfo` 传入本局的曲名、难度、模式摘要和场地锚点。每帧的 `HudView` 只携带计分、连击、血量、进度、教学提示和交互模式。数值变化不触发布局。载入曲目时测量字形，长标题等比缩小。进度条直接叠绘在画布顶端，暂停遮罩覆盖场地和文字，进度条与暂停控件保持可见。失败演出隐藏 HUD，其余演出显示只读 HUD。
+游玩时，`ui::ProgressStrip` 和 `game::JudgmentLine` 各自确定贴图拼接方式，加载时通过 `render::Device::uploadOverlay` 一次合成本体和光晕。应用的 `HudPresenter` 绑定样式和进度贴图，用 `HudInfo` 传入本局的曲名、难度、模式摘要和场地锚点。每帧的 `HudView` 只携带计分、连击、血量、进度、教学提示和交互模式。数值变化不触发布局。载入曲目时测量字形，长标题等比缩小。进度条直接叠绘在画布顶端，暂停遮罩覆盖场地和文字，进度条与暂停控件保持可见。失败演出隐藏 HUD，其余演出显示只读 HUD。
 
 应用在构建判定和录制共用的指针帧之前分发控件事件。游玩时仅捕获暂停按钮的指针，暂停时拦下所有指针。恢复、重试、切页、失焦和挂起会取消捕获。回放触点由会话按原时序处理。
 
@@ -112,7 +121,7 @@ private:
 } // namespace dnx::ui
 ```
 
-- 应用按 `Style::sizes` 设置各档 `FontView`，持有对应的字体。首次加载和字体、样式或度量方式改变时调用 `context.setStyle(style)`，使整树重新测量。避免每帧重复设置。字体换代和页面切换在帧边界进行。
+- 应用加载主题字体字节并提供平台最小触控尺寸。`ui::Fonts` 按 `Style::sizes` 缓存各档字体，按菜单、选曲、结算和游玩场景生成样式。标题字缺字时回退到对应正文字体。首次加载和字体、样式或度量方式改变时调用 `context.setStyle(style)`，使整树重新测量。避免每帧重复设置。字体换代和页面切换在帧边界进行。
 - 调用 `context.mount(page)` 挂载根组件。每个组件只能拥有一个父节点，挂载时获得实例 ID。父容器借用子组件，组件不可复制或移动。离开页面时调用 `context.unmount()` 解除指针捕获。组件或上下文先析构也会自动解除挂载关系。
 - 首次输入前调用 `context.layout(canvas)`。后续以逻辑坐标分发 `press`、`move`、`release`、`hover` 和 `scroll`。指针时间戳和 `context.advance(dt)` 的时间都以秒为单位。失焦时取消捕获并关闭弹层。应用在事件分发结束后取走动作，更新业务数据，再同步页面、布局和绘制。相同文本不触发重新测量，滚动只更新位置与裁剪。
 - `Row` 和 `Column` 先按内容测量，`add(child, weight)` 的正权重分配剩余空间。`Justify::Between` 使两端对齐，`Justify::Equal` 等分可用空间。约束不足时先压缩间距，再按最小尺寸分配。`Scroll::Enabled` 让行或列沿主轴滚动，要求有限视口，末项后不留间距。需要独立滚动条时，将容器的 `scrollController()` 传给 `ScrollBar`。竖向表单可直接使用 `ScrollView`，将内容添加到 `content()`。内容始终按全宽测量和放置。溢出时，滚动条叠绘在右侧，滑块以外的轨道区域将指针事件传给下层控件。
@@ -122,8 +131,9 @@ private:
 - `Page::inset` 按样式计算内容区。`Split{fraction, gap, offset}.columns(area)` 先扣除栏间距，再按比例划分，偏移量从右栏转给左栏。页面决定是否预留标题、预览区和底栏。
 - `ScrollView` 默认拥有可滚动的列，也可以借用外部滚动列。后者必须在视口存活期间保持有效。`VirtualList` 和装扮目录都由视口叠绘滚动条。前者复用定高行，后者维护分组高度、吸顶标题和折叠状态。
 - `Menu` 可锚定到任意已挂载组件。打开时提供行数、最小宽度和可选的选中索引。菜单通过工厂创建可见行，行激活时调用 `choose(index)`，菜单关闭后触发 `onChoose`。每次绑定都要更新内容、启用和选中状态，回收行时不能用首次创建的索引。`ListItem` 支持封面、主副标题和尾部内容，尺寸与字体由 `ListItemStyle` 指定。
+- 控件使用 `IconId` 声明图标。`Icon` 按逻辑边长和当前画布输出倍率选择向上取整的二次幂尺寸，等比居中绘制。应用根据主题键读取 SVG 并处理回退。`IconCache` 按图标和像素尺寸缓存纹理，换色复用纹理，设备重置时保留 SVG 数据，切换主题时更换缓存。
 - `IconButton` 管理图标按钮的点击与悬停。暂停层自行提供图标颜色和透明度，保留独立的触控范围。`ActionButton` 用于开始、重试和继续。`Card`、`SelectableCard`、`Image` 和 `StatGroup` 提供无状态绘制，页面持有交互状态。图片可拉伸、等比居中或按宽度缩放。
-- 选曲与段位共用的导航、难度卡、选项和曲目信息放在 `src/screens/selection/`。游玩数字、进度条与暂停时序放在 `src/screens/gameplay/`。应用继续持有评级和装扮动画，UI 提供绘制区域。
+- 选曲与段位共用的导航、难度卡、选项和曲目信息放在 `src/screens/selection/`。游玩数字、进度条与暂停时序放在 `src/screens/gameplay/`。应用解析等级与装扮资源，按需上传当前帧贴图。`GradeBadge` 绘制徽章和光效，`decoration::Animation` 推进装扮动画，`DecorationMotion` 处理拖动、惯性和碰撞，`DecorationView` 按锚点和深度合成图层。
 
 ### 设置页
 
@@ -145,11 +155,11 @@ private:
 
 `ui::ScreenHost` 管理整页的组件上下文、前景纹理和转场时钟。应用发起转场时清空触点并结束搜索框的文本输入，转场期间忽略新的指针事件。`begin(timing)` 会取消指针捕获并关闭弹层。每帧调用 `advance(dt, readyToSwitch)`，淡出结束且允许切换时卸载旧组件，仅返回一次 `true`。此时应用切换场景，组件页通过 `host.context().mount(page)` 挂载。新画面就绪后开始淡入，淡入结束时恢复输入。游玩界面通过 `drawImmediate` 绘制，前景不透明时直接绘制到输出并释放全屏转场纹理。
 
-组件页调用 `host.draw(device, frameReady)`。宿主检查 `context.needsRedraw()` 和输出尺寸，内容未变时只合成前景与背景。设备重置时调用 `host.invalidate()`。动态游玩使用 `host.drawImmediate(device, frameReady, paint)`，前景完全可见时直接绘制。应用仍负责音频准备、背景选择、BGA 首帧等待和整帧提交。独立使用 `Context` 在动态背景上绘制时，仍需每帧调用 `context.draw(canvas)`。
+组件页调用 `host.draw(device, frameReady)`。宿主检查 `context.needsRedraw()` 和输出尺寸，内容未变时复用前景纹理。设备重置时调用 `host.invalidate()`。动态游玩使用 `host.drawImmediate(device, frameReady, paint)`，前景完全可见时直接绘制。应用仍负责音频准备、背景选择、BGA 首帧等待和整帧提交。独立使用 `Context` 在动态背景上绘制时，仍需每帧调用 `context.draw(canvas)`。
 
 页内变化使用 `dnx/ui/fade.h`。可逆的显隐或展开进度由 `ui::Fade` 提供。`ui::ContentSwitch<Key>` 只保留正在展示的键，调用方每帧传入最新的选择和经过时间，按返回的键绘制详情并应用 `opacity()`。键在整个淡出期间必须有效。业务操作、音频和查询均使用当前选择，避免交互跟着显示延迟。
 
-`ScreenHost` 将弹层与页面分开合成。仅在弹层可见时持有额外纹理，关闭时立即解绑组件，淡出后释放纹理。段位结算使用 `IconButton` 打开分曲菜单，切换时成绩和评级立即更新，只有背景混合。成绩面板和装扮目录单独缓存，等级动画与装扮预览在前景下方按帧绘制，预览裁剪和布局由组件页提供。
+`ScreenHost` 将弹层与页面分开合成。仅在弹层可见时持有额外纹理，关闭时立即解绑组件，淡出后释放纹理。段位结算使用 `IconButton` 打开分曲菜单，切换时成绩和评级立即更新，只有背景混合。宿主每帧只对根组件调用 `onDrawUnderlay` 和 `onDrawOverlay`。结算等级动画和装扮预览在缓存前景下方绘制。选曲与段位的装扮和评级在前景上方、弹层下方绘制。动态层使用当前转场透明度，播放时无需使整页缓存失效。
 
 单独构建和验证组件可运行以下命令。
 

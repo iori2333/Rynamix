@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/render/image.h"
 #include "dnx/ui/component.h"
 #include "dnx/ui/fade.h"
 #include "dnx/ui/mode_summary.h"
@@ -10,10 +11,15 @@
 namespace dnx::ui {
 enum class HudAction { None, Pause, Resume, Retry, Exit };
 enum class HudMode { ReadOnly, Playing, Paused };
+struct ProgressStrip {
+  render::Texture body, head;
+  static ProgressStrip compose(render::Device &,
+                               const std::array<render::Image, 4> &);
+};
 struct HudStyle {
   static constexpr float digitSize = 94, captionSize = 20;
   render::FontView digits;
-  render::TextureView body, head, pause, play, back, retry;
+  render::TextureView body, head;
   render::Color score, combo, subtitle, icon, topGradient, healthGradient,
       pauseOverlay;
 };
@@ -48,9 +54,9 @@ private:
   bool hasContent() const override { return false; }
   HudAction action_ = HudAction::None;
   HudAction toggleAction_ = HudAction::Pause;
-  IconButton toggle_{69}, back_{60}, retry_{60};
+  IconButton toggle_{IconId::Pause, 69}, back_{IconId::Back, 60},
+      retry_{IconId::Retry, 60};
   render::Color tint_;
-  render::TextureView pause_, play_;
   render::Color shade_;
   Fade fade_;
 };

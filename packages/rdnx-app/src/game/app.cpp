@@ -77,7 +77,7 @@ bool App::init(const ResourceId &libraryIndex,
   }
 
   lifecycle_ = std::make_unique<platform::LifecycleMonitor>();
-  // The interface consumes SDL finger events directly, including cancellation.
+  // Menu input consumes SDL finger events directly, including cancellation.
   SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
   state_.audio.init();
   settingsPath_ =
@@ -145,7 +145,7 @@ bool App::init(const ResourceId &libraryIndex,
     startup_->begin(theme.image(state_.render, "startup.logo"),
                     state_.settings.texts(), libraryIndex, directory);
     screens_.context().mount(startup_->page());
-    screens_.context().setStyle(interface_.menuStyle());
+    screens_.context().setStyle(uiAssets_.menuStyle());
   } else {
     try {
       initializeReplayDatabase(replayDatabase());
@@ -561,11 +561,11 @@ void App::applyStage(Stage target) {
   }
   stage_ = target;
   if (target == Stage::Settings) {
-    settings_->enter(*this, interface_);
+    settings_->enter(*this, uiAssets_);
     return;
   }
   if (target == Stage::Decorations) {
-    decorations_->enter(state_, screens_.context(), interface_);
+    decorations_->enter(state_, screens_.context(), uiAssets_);
     return;
   }
   if (stage_ == Stage::SongSelect) {
@@ -594,7 +594,7 @@ void App::applyStage(Stage target) {
     }
     enterSelection();
   } else if (stage_ == Stage::Results) {
-    results_->mount(screens_.context(), interface_);
+    results_->mount(screens_.context(), uiAssets_);
     if (state_.rankOptions) {
       results_->enterRank(state_, state_.library.ranks.at(selectedRank_),
                           rankScores_, rankFailed_);
@@ -615,7 +615,7 @@ void App::applyStage(Stage target) {
                     result ? result->failed : judgments().failed());
   } else if (stage_ == Stage::Gameplay) {
     syncTheme();
-    gameplay_->enter(state_, interface_.assets());
+    gameplay_->enter(state_, uiAssets_);
   }
 }
 
@@ -711,7 +711,7 @@ void App::enterSelection() {
   libraryStage_ = stage_;
   selection_ = std::make_unique<SelectionScreen>(mode, selectionMotion_);
   screens_.context().mount(selection_->page);
-  selection_->configure(state_, interface_, screens_.context());
+  screens_.context().setStyle(uiAssets_.selectionStyle());
   refreshSelection();
 }
 
@@ -771,13 +771,21 @@ void App::syncTheme() {
     return;
   const auto &theme = state_.theme();
   state_.audio.loadEffects(theme);
-  interface_.useTheme(state_.render, theme);
+  uiAssets_.load(state_.render, theme);
   activeTheme_ = theme.id;
+  if (selection_) {
+    screens_.context().setStyle(uiAssets_.selectionStyle());
+    selection_->page.invalidateHeading();
+    refreshSelection();
+  }
 }
 
 void App::drawFrame(float seconds) {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
                                                     : Color::rgb(0, 0, 0));
+  if (stage_ != Stage::Gameplay)
+    screens_.context().setMinimumTouch(
+        UiAssets::minimumTouch(state_.render.window()));
   if (stage_ == Stage::Startup) {
     startup_->update(state_.libraryLoaded, seconds);
     screens_.draw(state_.render.device());
@@ -837,38 +845,18 @@ void App::drawFrame(float seconds) {
           ? std::lerp(pageShade(pendingStage_, state_.settings), shade, opacity)
           : shade,
       seconds);
-  if (startupReveal_) {
-    state_.render.fillRect(
-        0, 0, canvas::width, canvas::height,
-        {255, 255, 255, static_cast<std::uint8_t>((1 - opacity) * 255)});
-  }
-  if (stage_ == Stage::Settings) {
-    settings_->prepare(*this, interface_);
-    screens_.draw(state_.render.device(), backgroundReady);
-    return;
-  }
-  if (selection_) {
-    auto &screen = *selection_;
-    if (screen.configure(state_, interface_, screens_.context()))
-      refreshSelection();
-    screen.page.prepare(state_.render.device(), seconds);
-    if (stage_ == Stage::RankSelect)
-      prepareRankCovers();
-    screens_.draw(state_.render.device(), backgroundReady, [&](float alpha) {
-      screen.drawDecoration(state_, seconds, decorationRate, alpha);
-      if (!songSelection || songIndex >= 0)
-        screen.drawBadge(state_.render, alpha, seconds);
-    });
-    return;
-  }
-  if (stage_ == Stage::Results) {
-    screens_.context().layout(state_.render.canvas());
-    results_->drawGrade(state_, opacity);
-    screens_.draw(state_.render.device(), backgroundReady);
-    return;
-  }
-  if (stage_ == Stage::Decorations) {
-    decorations_->prepare(state_, screens_.context(), decorationRate, opacity);
+  if (startupReveal_)
+    transition.drawReveal(state_.render.canvas(), {1, 1, 1, 1});
+  if (stage_ != Stage::Gameplay) {
+    if (stage_ == Stage::Settings) {
+      settings_->prepare(*this, uiAssets_);
+    } else if (selection_) {
+      selection_->prepare(state_, seconds, decorationRate);
+      if (stage_ == Stage::RankSelect)
+        prepareRankCovers();
+    } else if (stage_ == Stage::Decorations) {
+      decorations_->prepare(state_, screens_.context(), decorationRate);
+    }
     screens_.draw(state_.render.device(), backgroundReady);
     return;
   }
@@ -926,6 +914,8 @@ void App::processEvents() {
     if (event.type == SDL_EVENT_RENDER_TARGETS_RESET ||
         event.type == SDL_EVENT_RENDER_DEVICE_RESET) {
       screens_.invalidate();
+      if (event.type == SDL_EVENT_RENDER_DEVICE_RESET)
+        uiAssets_.invalidateIcons();
       if (selection_)
         selection_->page.invalidateHeading();
     }
@@ -1036,7 +1026,7 @@ void App::shutdown() {
   if (selection_)
     cancelMenuInput();
   screens_.reset();
-  interface_.shutdown();
+  uiAssets_.clear();
   activeTheme_.clear();
   selection_.reset();
   results_.reset();

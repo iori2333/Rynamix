@@ -1,5 +1,4 @@
 #include "dnx/settings.h"
-#include "dnx/json.h"
 #include "dnx/platform.h"
 #include <stdexcept>
 #include <utility>
@@ -75,7 +74,9 @@ ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {
   if (!std::filesystem::exists(file)) {
     return {};
   }
-  return readJson(file).get<ViewerSettings>();
+  const auto bytes = platform::readFile(file);
+  return nlohmann::json::parse(bytes.begin(), bytes.end())
+      .get<ViewerSettings>();
 }
 void ViewerSettings::save(const std::filesystem::path &file) const {
   const auto text = nlohmann::json(*this).dump(2) + '\n';

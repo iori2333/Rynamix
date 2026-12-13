@@ -4,6 +4,7 @@
 #include <memory>
 
 namespace dnx::ui {
+class GradeBadge;
 struct ResultsLabels {
   std::string title, name, score, combo, retry, next;
   std::array<std::string, 3> judgments;
@@ -16,6 +17,7 @@ struct ResultDetail {
   std::string subtitle, score, combo, total;
   std::array<std::string, 3> counts;
   HudLabel status;
+  const GradeBadge *grade = nullptr;
   TextSize statusSize = TextSize::Heading;
 };
 
@@ -30,13 +32,14 @@ public:
   ResultsPage();
   ~ResultsPage() override;
   void setLabels(ResultsLabels labels);
-  void setIcons(render::TextureView retry, render::TextureView next,
-                render::TextureView stages);
   void setDetail(ResultDetail detail);
+  void advance(double seconds) { elapsed_ += seconds; }
   Rect gradeBounds() const;
   std::vector<ResultEvent> takeEvents();
 
 private:
+  void onDrawUnderlay(render::Canvas &, float opacity) const override;
+  double elapsed_ = 0;
   struct Impl;
   std::unique_ptr<Impl> data_;
 };

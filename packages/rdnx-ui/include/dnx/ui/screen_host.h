@@ -20,6 +20,7 @@ public:
     return phase_ == Phase::Requested || phase_ == Phase::Out;
   }
   float opacity() const;
+  void drawReveal(render::Canvas &canvas, render::Color from) const;
 
 private:
   enum class Phase { Idle, Requested, Out, Preparing, Ready, In };
@@ -104,8 +105,7 @@ public:
     foreground_ = {};
     popup_ = {};
   }
-  void draw(render::Device &device, bool ready = true,
-            const std::function<void(float)> &overlay = {});
+  void draw(render::Device &device, bool ready = true);
   template <class Paint>
   void drawImmediate(render::Device &device, bool ready, Paint paint) {
     const float opacity = transition_.opacity();

@@ -13,6 +13,13 @@ struct Menu final : Component {
   }
 };
 struct Screen final : Component {
+  mutable int underlays = 0, overlays = 0;
+  void onDrawUnderlay(dnx::render::Canvas &, float) const override {
+    ++underlays;
+  }
+  void onDrawOverlay(dnx::render::Canvas &, float) const override {
+    ++overlays;
+  }
   mutable int paints = 0;
   Button control;
   Screen() { attach(control); }
@@ -61,6 +68,10 @@ int testMain() {
     return device->readPixel(98, 12);
   };
   frame();
+  frame();
+  expect(outgoing.paints == 1 && outgoing.underlays == 2 &&
+             outgoing.overlays == 2,
+         "animated layers draw each frame without repainting static content");
   int sampleY;
   {
     Menu menu;
@@ -114,6 +125,10 @@ int testMain() {
          "loading and painting the first ready frame cannot skip fade-in");
   host.advance(Transition::scene.fadeIn / 2);
   near(frame().r, .5, .01, "fade begins only after the new frame is ready");
+  device->canvas().clear({0, 0, 0, 1});
+  host.transition().drawReveal(device->canvas(), {1, 1, 1, 1});
+  near(device->readPixel(127, 71).g, .5, .01,
+       "startup reveal covers the logical viewport at transition opacity");
   host.advance(Transition::scene.fadeIn / 2);
   expect(!host.active() && frame().r > .99f && incoming.paints == 1 &&
              context.press({20, 20}),

@@ -1,8 +1,10 @@
 #pragma once
 #include "dnx/bga_video.h"
 #include "dnx/game_options.h"
+#include "dnx/image_assets.h"
 #include "dnx/render.h"
-#include "dnx/ui/fade.h"
+#include "dnx/resources.h"
+#include "dnx/ui/background.h"
 
 namespace dnx {
 struct Library;
@@ -22,6 +24,7 @@ struct SceneBackground {
 
 class ScenePresentation {
 public:
+  CoverCache covers;
   void captureBackground();
   void resetBackgroundTransition();
   bool background(Renderer &renderer, const SceneBackground &source,
@@ -31,15 +34,8 @@ public:
 
 private:
   SceneBackground current_, previous_;
-  Texture cover_, previousBackground_;
+  ui::Background background_;
   bool previousVideo_ = false;
-  bool initialized_ = false;
-  struct CoverFade {
-    ui::Fade fade;
-    bool prepared = false;
-  };
-  std::optional<CoverFade> coverFade_;
-  void changeCover(Renderer &renderer);
   BgaVideo video_;
 };
 } // namespace dnx

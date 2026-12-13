@@ -1,9 +1,13 @@
 #pragma once
 #include "dnx/game/geometry.h"
 #include "dnx/render/animation.h"
+#include "dnx/render/image.h"
 #include "dnx/render/particles.h"
 #include <array>
 
+namespace dnx::render {
+class Device;
+}
 namespace dnx {
 enum class ParticleDetail { Off = 0, More = 1, Less = 3 };
 
@@ -25,6 +29,14 @@ struct NoteVisuals {
   NoteStyle style;
 };
 
+struct JudgmentLine {
+  render::Texture image;
+  float edge;
+  // Core and glow each have two fixed caps and a stretchable body.
+  static JudgmentLine compose(render::Device &,
+                              const std::array<render::Image, 6> &,
+                              float length, float center);
+};
 struct FieldVisuals {
   render::TextureView pianoLine, sideLine, sliderBody, sliderFrame;
   LineEdges edges{};

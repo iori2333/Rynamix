@@ -1,7 +1,7 @@
 #include "dnx/stage_songselect.h"
 #include "dnx/app.h"
 #include "dnx/gameplay_hud.h"
-#include "dnx/music_package.h"
+#include "dnx/library_selection.h"
 #include "dnx/print.h"
 #include "dnx/selection_screen.h"
 #include <algorithm>

@@ -1,7 +1,7 @@
 #include "dnx/stage_results.h"
 #include "dnx/app_state.h"
 #include "dnx/gameplay_hud.h"
-#include "dnx/interface.h"
+#include "dnx/ui_assets.h"
 #include <algorithm>
 #include <format>
 
@@ -38,7 +38,6 @@ void ResultsStage::enterRank(AppState &st, const RankEntry &rank,
 }
 
 void ResultsStage::prepare(AppState &st, Grade grade) {
-  elapsed_ = 0;
   const auto tr = st.settings.texts();
   ui::ResultsLabels labels;
   labels.title = tr(TextId::Results);
@@ -111,12 +110,9 @@ ResourceId ResultsStage::rankCover(const AppState &st) const {
   return rank_->cover;
 }
 
-void ResultsStage::mount(ui::Context &context, Interface &interface) {
+void ResultsStage::mount(ui::Context &context, UiAssets &assets) {
   context.mount(page_);
-  context.setStyle(interface.resultsStyle());
-  page_.setIcons(interface.menuIcon(ui::Icon::Retry, 60),
-                 interface.menuIcon(ui::Icon::Forward, 60),
-                 interface.menuIcon(ui::Icon::Sort, 80));
+  context.setStyle(assets.resultsStyle());
 }
 
 void ResultsStage::selectStage(AppState &state, std::size_t index) {
@@ -127,7 +123,6 @@ void ResultsStage::selectStage(AppState &state, std::size_t index) {
     return;
   selectedStage_ = next;
   updateDetail(state);
-  elapsed_ = 0;
 }
 
 void ResultsStage::updateDetail(AppState &st) {
@@ -146,13 +141,13 @@ void ResultsStage::updateDetail(AppState &st) {
     view.subtitle +=
         " · " + (song ? song->name : rank_->stages[*selectedStage_].songId);
   }
-  hasGrade_ = score != nullptr;
   if (!score) {
     view.score = view.combo = "—";
     view.counts.fill("—");
   } else {
     grade_.load(st.render, st.theme(),
                 rank_ && overall ? overallGrade_ : score->grade());
+    view.grade = &grade_.badge();
     view.score = std::to_string(overall ? points_ : score->value());
     view.counts = {std::to_string(score->perfect), std::to_string(score->good),
                    std::to_string(score->miss)};
@@ -174,11 +169,4 @@ void ResultsStage::updateDetail(AppState &st) {
   page_.setDetail(std::move(view));
 }
 
-void ResultsStage::drawGrade(AppState &state, float opacity) const {
-  if (!hasGrade_)
-    return;
-  const auto box = page_.gradeBounds();
-  grade_.draw(state.render, {box.x + box.w / 2, box.y + box.h / 2}, box.w,
-              elapsed_, opacity);
-}
 } // namespace dnx

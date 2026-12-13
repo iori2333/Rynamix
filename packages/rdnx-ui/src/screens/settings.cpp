@@ -3,6 +3,8 @@
 namespace dnx::ui {
 SettingsPage::SettingsPage() {
   setNavigation(close_);
+  theme_.setIcon(IconId::ChevronDown);
+  renderer_.setIcon(IconId::ChevronDown);
   setBody(form_);
   setFooter(footer_);
   footer_.add(tutorial_);
@@ -55,12 +57,6 @@ void SettingsPage::addLevel(Level key, Slider &control) {
   control.onEdit = [this, key](Edit edit) {
     actions_.push(EditLevel{key, edit});
   };
-}
-void SettingsPage::setIcons(render::TextureView close,
-                            render::TextureView arrow) {
-  close_.setIcon(close);
-  theme_.setIcon(arrow);
-  renderer_.setIcon(arrow);
 }
 void SettingsPage::setLabels(const SettingsLabels &labels) {
   setTitle(labels.title);

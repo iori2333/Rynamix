@@ -113,7 +113,7 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
     x = b.x + 63;
   }
   Card{fill}.draw(canvas, b);
-  Image{item_.icon, title}.draw(canvas, {x - 46, center - 15, 30, 30});
+  Icon::draw(canvas, style, item_.icon, {x - 46, center - 15, 30, 30}, title);
 
   const auto y = textPairY(first_, second_, center, TextSpacing::Compact);
   const auto first =
@@ -212,7 +212,7 @@ void Information::onDraw(render::Canvas &canvas, const Style &) const {
 Navigation::Navigation(SelectionMode mode, ActionQueue<SelectionEvent> &events)
     : Linear(Axis::Horizontal, Justify::Start, Align::Stretch,
              Scroll::Disabled),
-      mode_(mode) {
+      first_(mode == SelectionMode::Songs ? IconId::Rank : IconId::Songs) {
   setGap(12);
   add(first_);
   add(decorations_);
@@ -228,13 +228,8 @@ Navigation::Navigation(SelectionMode mode, ActionQueue<SelectionEvent> &events)
   settings_.onClick = [&events] { events.push({SelectionAction::Settings}); };
 }
 
-void Navigation::setIcons(const SelectionIcons &icons) {
-  first_.setIcon(mode_ == SelectionMode::Songs ? icons.ranks : icons.songs);
-  decorations_.setIcon(icons.decorations);
-  settings_.setIcon(icons.settings);
-}
-
 PlayActions::PlayActions() {
+  play.setIcon(IconId::Play);
   attach(score);
   attach(replay);
   attach(play);

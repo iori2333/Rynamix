@@ -66,11 +66,10 @@ private:
 class Navigation final : public Linear {
 public:
   Navigation(SelectionMode, ActionQueue<SelectionEvent> &);
-  void setIcons(const SelectionIcons &);
 
 private:
-  SelectionMode mode_;
-  IconButton first_, decorations_, settings_;
+  IconButton first_, decorations_{IconId::Background},
+      settings_{IconId::Settings};
 };
 
 class PlayActions final : public Component {
@@ -78,7 +77,7 @@ public:
   PlayActions();
   Tile score{TileKind::Score};
   ActionButton play{ActionButton::Kind::Primary, {360, 90}};
-  IconButton replay;
+  IconButton replay{IconId::Replay};
   Rect badge() const;
 
 private:

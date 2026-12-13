@@ -7,14 +7,13 @@
 #include <vector>
 
 #include "dnx/app_state.h"
-#include "dnx/decoration_motion.h"
 #include "dnx/game/judgment.h"
-#include "dnx/grade_badge.h"
 #include "dnx/input.h"
-#include "dnx/interface.h"
 #include "dnx/platform.h"
 #include "dnx/scene_presentation.h"
+#include "dnx/ui/decoration_view.h"
 #include "dnx/ui/screen_host.h"
+#include "dnx/ui_assets.h"
 
 namespace dnx {
 
@@ -135,7 +134,7 @@ private:
   std::string activeTheme_;
   std::unique_ptr<SongSelectStage> select_;
   Stage libraryStage_ = Stage::SongSelect;
-  DecorationMotion selectionMotion_{{1434, 180}};
+  ui::DecorationMotion selectionMotion_;
   std::unique_ptr<SelectionScreen> selection_;
   std::optional<PointerFrame::Id> menuPointer_;
   std::unique_ptr<GameplayStage> gameplay_;
@@ -171,7 +170,7 @@ private:
   std::optional<RankReplayScore> rankBest_;
   std::size_t rankStage_ = 0;
   bool rankFailed_ = false;
-  Interface interface_;
+  UiAssets uiAssets_;
   PointerFrame input_;
   std::filesystem::path settingsPath_;
   Stage stage_ = Stage::SongSelect;

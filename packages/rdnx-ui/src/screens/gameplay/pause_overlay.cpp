@@ -16,10 +16,6 @@ void PauseOverlay::emit(HudAction action) {
 }
 
 void PauseOverlay::setStyle(const HudStyle &style) {
-  pause_ = style.pause;
-  play_ = style.play;
-  back_.setIcon(style.back);
-  retry_.setIcon(style.retry);
   tint_ = style.icon;
   toggle_.setTint(tint_);
   toggleAction_ = HudAction::None;
@@ -42,7 +38,7 @@ void PauseOverlay::update(HudMode mode, float seconds) {
   const auto action = paused ? HudAction::Resume : HudAction::Pause;
   if (action != toggleAction_) {
     toggleAction_ = action;
-    toggle_.setIcon(paused ? play_ : pause_);
+    toggle_.setIcon(paused ? IconId::Play : IconId::Pause);
   }
   if (!interactive)
     fade_.reset();

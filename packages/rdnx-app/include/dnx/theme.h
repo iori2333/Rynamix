@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/resources.h"
 
 #include "dnx/game/playfield_visuals.h"
 #include "dnx/render.h"

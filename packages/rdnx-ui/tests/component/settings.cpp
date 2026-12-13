@@ -445,11 +445,14 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
     checkControlText(*device, style);
     checkMenuEdges(*device, style);
     auto &canvas = device->canvas();
-    auto icon =
-        device->upload({1, 1}, std::array<std::uint8_t, 4>{255, 255, 255, 255});
+    auto icons = std::make_shared<IconCache>(*device);
+    constexpr std::string_view svg =
+        R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>)";
+    for (auto id : {IconId::Close, IconId::ChevronDown})
+      icons->set(id, {svg.begin(), svg.end()});
+    style.icons = icons;
     // Restore the model after editing the slider.
     page.update(data);
-    page.setIcons(icon.view(), icon.view());
     context.setStyle(style);
     context.layout(canvas);
     canvas.clear({0, 0, 0, 1});
@@ -471,7 +474,6 @@ void page() {
   Context context;
   SettingsPage page;
   context.mount(page);
-  page.setIcons({}, {});
   SettingsLabels labels;
   SettingsView viewData{};
   labels.title = "Settings";

@@ -1,7 +1,6 @@
 #include "dnx/playfield_assets.h"
 #include "assets/animation_values.h"
 #include "dnx/animation_reader.h"
-#include "dnx/hud_strips.h"
 #include "dnx/particles.h"
 #include "dnx/theme.h"
 #include <algorithm>
@@ -16,11 +15,23 @@ render::TextureView PlayfieldAssets::keep(render::Texture image) {
 
 void PlayfieldAssets::loadField(Renderer &renderer, const Theme &theme) {
   auto &field = visuals_.field;
-  auto piano = loadJudgmentLine(renderer, theme, false, canvas::width);
-  field.edges.pianoTop =
-      std::max(0.f, game::field::pianoY - piano.halfThickness);
-  auto side = loadJudgmentLine(renderer, theme, true, field.edges.pianoTop);
-  field.edges.sideInnerX = game::field::sideX - side.halfThickness;
+  auto piano = theme.buildGroup<6>("layout.piano",
+                                   {"core.left", "core.body", "core.right",
+                                    "glow.left", "glow.body", "glow.right"},
+                                   [&](const auto &images) {
+                                     return game::JudgmentLine::compose(
+                                         renderer.device(), images,
+                                         canvas::width, game::field::pianoY);
+                                   });
+  auto side = theme.buildGroup<6>("layout.side",
+                                  {"core.bottom", "core.body", "core.top",
+                                   "glow.bottom", "glow.body", "glow.top"},
+                                  [&](const auto &images) {
+                                    return game::JudgmentLine::compose(
+                                        renderer.device(), images, piano.edge,
+                                        game::field::sideX);
+                                  });
+  field.edges = {.pianoTop = piano.edge, .sideInnerX = side.edge};
   field.pianoLine = keep(std::move(piano.image));
   field.sideLine = keep(std::move(side.image));
   auto [body, frame] =

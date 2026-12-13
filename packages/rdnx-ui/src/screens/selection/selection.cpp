@@ -1,3 +1,5 @@
+#include "dnx/ui/decoration_view.h"
+#include "dnx/ui/grade_badge.h"
 #include "dnx/ui/menu.h"
 #include "selection_parts.h"
 #include <algorithm>
@@ -103,9 +105,11 @@ struct SelectionPage::Impl {
   ActionQueue<SelectionEvent> events;
   SelectionList list;
   SelectionDetail detail;
+  DecorationView decoration;
+  double gradeTime = 0;
   Navigation navigation;
   TextField search;
-  IconButton sort;
+  IconButton sort{IconId::Sort};
   PackageFilter filter;
   VirtualList collection;
   Label empty;
@@ -222,6 +226,7 @@ SelectionPage::SelectionPage(SelectionMode mode)
   attach(d.empty);
   attach(d.navigation);
 
+  d.filter.setIcon(IconId::ChevronDown);
   d.sort.onClick = [this] {
     auto &d = *data_;
     d.open(*context(), d.sort, SelectionAction::Sort, d.list.sorting, 330,
@@ -244,16 +249,6 @@ SelectionPage::SelectionPage(SelectionMode mode)
 }
 
 SelectionPage::~SelectionPage() = default;
-
-void SelectionPage::setIcons(const SelectionIcons &icons) {
-  auto &d = *data_;
-  d.footer.play.setIcon(icons.play);
-  d.navigation.setIcons(icons);
-  d.sort.setIcon(icons.sort);
-  d.filter.setIcon(icons.expand);
-  d.footer.replay.setIcon(icons.replay);
-  d.information.clear();
-}
 
 void SelectionPage::setList(SelectionList list) {
   auto &d = *data_;
@@ -295,9 +290,9 @@ std::pair<std::size_t, std::size_t> SelectionPage::visibleRows() const {
 
 void SelectionPage::setCover(std::size_t index, render::TextureView cover) {
   auto &d = *data_;
-  if (d.list.rows.at(index).icon.valid() || !cover.valid())
+  if (d.list.rows.at(index).cover.valid() || !cover.valid())
     return;
-  d.list.rows[index].icon = cover;
+  d.list.rows[index].cover = cover;
   if (auto *row = d.collection.visible(index))
     static_cast<ListItem *>(row)->setCover(cover);
 }
@@ -349,8 +344,11 @@ std::vector<SelectionEvent> SelectionPage::takeEvents() {
 void SelectionPage::prepare(render::Device &device, float seconds) {
   auto &d = *data_;
   context()->layout(device.canvas());
-  if (!d.list.rows.empty())
+  if (!d.list.rows.empty()) {
     d.information.prepare(device, seconds);
+    if (d.detail.grade)
+      d.gradeTime += seconds;
+  }
 }
 
 void SelectionPage::invalidateHeading() { data_->information.clear(); }
@@ -359,7 +357,13 @@ render::TextureView SelectionPage::headingTexture() const {
   return data_->information.texture();
 }
 
-Rect SelectionPage::badge() const { return data_->footer.badge(); }
+DecorationView &SelectionPage::decoration() { return data_->decoration; }
+void SelectionPage::onDrawOverlay(render::Canvas &canvas, float opacity) const {
+  auto &d = *data_;
+  d.decoration.draw(canvas, opacity);
+  if (!d.list.rows.empty() && d.detail.grade)
+    d.detail.grade->draw(canvas, d.footer.badge(), d.gradeTime, opacity);
+}
 
 float SelectionPage::scrollOffset() const {
   return data_->collection.scroll().offset();

@@ -1,7 +1,9 @@
 #pragma once
+#include "dnx/resources.h"
 
 #include "dnx/render.h"
 #include "dnx/render/layered_clip.h"
+#include <map>
 #include <memory>
 
 namespace dnx {

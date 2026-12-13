@@ -28,6 +28,7 @@ public:
   Size outputSize() const;
   Texture upload(Size size, std::span<const std::uint8_t> rgba);
   Texture upload(const Image &image);
+  Texture uploadOverlay(Image background, const Image &foreground);
   VideoFrame createVideoFrame();
   // Reuse the current texture when possible. A discarded frame keeps it intact.
   bool uploadVideo(Texture &current, const VideoFrame &frame);

@@ -168,31 +168,6 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
     readDecorationCatalog(library.decorations, root, manifest);
   }
 }
-bool applyRankRewards(DecorationCatalog &catalog, const RankEntry &rank,
-                      std::optional<Grade> grade,
-                      std::vector<std::string> &unlocked) {
-  bool changed = false;
-  for (const auto &reward : rank.rewards) {
-    for (std::size_t slot = 0; slot < catalog.size(); ++slot) {
-      for (const auto &decoration : reward.decorations[slot]) {
-        const auto path = decoration.descriptor.path();
-        const bool owned = std::ranges::find(unlocked, path) != unlocked.end();
-        if (!owned && !(grade && (!reward.grade ||
-                                  gradeAtLeast(*grade, *reward.grade)))) {
-          continue;
-        }
-        if (!owned) {
-          unlocked.push_back(path);
-          changed = true;
-        }
-        if (!selectedDecoration(catalog[slot], path)) {
-          catalog[slot].push_back(decoration);
-        }
-      }
-    }
-  }
-  return changed;
-}
 void loadMusicPackages(Library &library,
                        std::span<const std::filesystem::path> sources) {
   for (const auto &source : sources) {
@@ -213,25 +188,5 @@ void loadMusicPackages(Library &library,
       readDecorationCatalog(library.decorations, root, manifest);
     }
   }
-}
-bool matchesMusicFilter(const SongEntry &song, const Library &library,
-                        MusicFilter filter, std::string_view packageId) {
-  switch (filter) {
-  case MusicFilter::All:
-    return true;
-  case MusicFilter::BuiltIn:
-    return song.packageIndex && library.packages.at(*song.packageIndex).builtIn;
-  case MusicFilter::External:
-    return !song.packageIndex ||
-           !library.packages.at(*song.packageIndex).builtIn;
-  case MusicFilter::Package:
-    return song.packageIndex &&
-           library.packages.at(*song.packageIndex).id == packageId;
-  case MusicFilter::Singles:
-    return !song.packageIndex;
-  case MusicFilter::Bga:
-    return song.hasBga;
-  }
-  std::unreachable();
 }
 } // namespace dnx

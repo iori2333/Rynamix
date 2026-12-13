@@ -55,7 +55,6 @@ class SettingsPage final : public Page {
 public:
   SettingsPage();
   void setLabels(const SettingsLabels &);
-  void setIcons(render::TextureView close, render::TextureView arrow);
   void update(const SettingsView &);
   auto takeActions() { return actions_.take(); }
 
@@ -66,7 +65,7 @@ private:
   ActionQueue<SettingsAction> actions_;
   ScrollView form_;
   Row footer_{Justify::Between};
-  IconButton close_;
+  IconButton close_{IconId::Close};
   Button tutorial_, reset_;
   Label display_, audio_, fps_{TextSize::Caption}, hint_{TextSize::Caption};
   Fields<Setting, Label> choiceLabels_;

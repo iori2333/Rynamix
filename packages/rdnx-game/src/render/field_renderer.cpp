@@ -1,9 +1,33 @@
 #include "dnx/game/playfield_renderer.h"
+#include "dnx/render/device.h"
 #include "strip.h"
 #include <algorithm>
 #include <cmath>
 
 namespace dnx::game {
+JudgmentLine JudgmentLine::compose(render::Device &device,
+                                   const std::array<render::Image, 6> &images,
+                                   float length, float center) {
+  const int width = std::max(1, static_cast<int>(std::round(length)));
+  const auto &[start, body, end, glowStart, glowBody, glowEnd] = images;
+  const int height = std::max(body.height(), glowBody.height());
+  const auto layer = [&](const render::Image &first,
+                         const render::Image &middle,
+                         const render::Image &last) {
+    auto surface = render::Image::blank({width, height});
+    const int y = (height - middle.height()) / 2;
+    const int left = std::min(first.width(), width / 2);
+    const int right = std::min(last.width(), width / 2);
+    surface.blit(first, 0, y, left);
+    surface.blit(middle, left, y, width - left - right);
+    surface.blit(last, width - right, y, right);
+    return surface;
+  };
+  auto image = device.uploadOverlay(layer(glowStart, glowBody, glowEnd),
+                                    layer(start, body, end));
+  return {std::move(image), std::max(0.f, center - body.height() * .5f)};
+}
+
 namespace {
 void drawLine(render::Canvas &renderer, const render::TextureView &image,
               NoteSide side, float length, float brightness = 1) {

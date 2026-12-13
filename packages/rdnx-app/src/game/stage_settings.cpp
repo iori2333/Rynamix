@@ -239,19 +239,13 @@ void SettingsStage::apply(App &app, AppState &state) {
       }
   }
 }
-void SettingsStage::prepare(App &app, Interface &interface) {
+void SettingsStage::prepare(App &app, UiAssets &assets) {
   auto &state = app.state();
   auto &s = state.settings;
-  const auto viewport = state.render.viewport();
-  const float scale = viewport.bounds.w / viewport.logical.width;
-  if (theme_ != s.gameplayTheme || scale_ != scale ||
+  if (theme_ != s.gameplayTheme ||
       !context_.style().font(ui::TextSize::Body).valid()) {
-    context_.setStyle(interface.menuStyle());
-    page_.setIcons(
-        interface.menuIcon(ui::Icon::Close, int(std::ceil(48 * scale))),
-        interface.menuIcon(ui::Icon::ChevronDown, int(std::ceil(24 * scale))));
+    context_.setStyle(assets.menuStyle());
     theme_ = s.gameplayTheme;
-    scale_ = scale;
   }
   if (language_ != s.language) {
     page_.setLabels(labelsFor(state));
@@ -265,11 +259,11 @@ void SettingsStage::prepare(App &app, Interface &interface) {
   }
   page_.update(viewOf(s, fps_));
 }
-void SettingsStage::enter(App &app, Interface &interface) {
+void SettingsStage::enter(App &app, UiAssets &assets) {
   context_.mount(page_);
   theme_.clear();
   language_.reset();
-  prepare(app, interface);
+  prepare(app, assets);
 }
 void SettingsStage::cancel(App &app, AppState &state) {
   context_.cancel();

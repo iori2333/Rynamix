@@ -1,6 +1,7 @@
 #pragma once
 #include "dnx/game/model.h"
-#include "dnx/grade_badge.h"
+#include "dnx/grade_assets.h"
+#include "dnx/resources.h"
 #include "dnx/ui/screens/results.h"
 #include <optional>
 #include <span>
@@ -10,15 +11,14 @@ namespace dnx {
 struct AppState;
 struct RankEntry;
 struct SongEntry;
-class Interface;
+class UiAssets;
 class ResultsStage {
 public:
   void enter(AppState &state, const Score &score, bool failed);
   void enterRank(AppState &state, const RankEntry &rank,
                  std::span<const Score> stages, bool failed);
-  void mount(ui::Context &context, Interface &interface);
-  void update(double dt) { elapsed_ += dt; }
-  void drawGrade(AppState &state, float opacity) const;
+  void mount(ui::Context &context, UiAssets &assets);
+  void update(double dt) { page_.advance(dt); }
   std::vector<ui::ResultEvent> takeEvents() { return page_.takeEvents(); }
   void selectStage(AppState &state, std::size_t index);
   ResourceId rankCover(const AppState &state) const;
@@ -29,7 +29,6 @@ private:
   void prepare(AppState &state, Grade grade);
   void updateDetail(AppState &state);
   ui::ResultsPage page_;
-  bool hasGrade_ = false;
   const SongEntry *rankStageSong(const AppState &state,
                                  std::size_t index) const;
   Score score_;
@@ -39,7 +38,6 @@ private:
   std::optional<std::size_t> selectedStage_;
   Grade overallGrade_ = Grade::F;
   bool failed_ = false;
-  GradeBadge grade_;
-  double elapsed_ = 0;
+  GradeAssets grade_;
 };
 } // namespace dnx

@@ -1,10 +1,10 @@
-#include "dnx/decoration_motion.h"
+#include "dnx/ui/decoration_view.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <utility>
 
-namespace dnx {
+namespace dnx::ui {
 namespace {
 // The level2 Avator collider at the shared display scale.
 constexpr float halfBody = 150 * DecorationMotion::displayScale;
@@ -14,7 +14,7 @@ constexpr float movingSpeed = 1000 * DecorationMotion::displayScale;
 
 bool moveAxis(float &position, float &velocity, float travel, float low,
               float high) {
-  if (travel <= 0 || velocity == 0) {
+  if (low >= high || travel <= 0 || velocity == 0) {
     return false;
   }
   bool continuingContact = position == (velocity < 0 ? low : high);
@@ -32,41 +32,45 @@ bool moveAxis(float &position, float &velocity, float travel, float low,
 }
 } // namespace
 
-DecorationMotion::DecorationMotion(Point origin, Point topLeft,
-                                   Point bottomRight)
-    : origin_(origin),
-      minimum_{topLeft.x + halfBody, topLeft.y + halfBody - bodyOffset},
-      maximum_{bottomRight.x - halfBody,
-               bottomRight.y - halfBody - bodyOffset} {}
+DecorationMotion::DecorationMotion() : DecorationMotion({0, 0, 1920, 1080}) {
+  origin_ = {1434, 180};
+}
+DecorationMotion::DecorationMotion(Rect bounds)
+    : origin_{bounds.x + bounds.w / 2, bounds.y + bounds.h / 2} {
+  const float dx = std::max(0.f, bounds.w / 2 - halfBody);
+  const float dy = std::max(0.f, bounds.h / 2 - halfBody);
+  const float offset = std::min(dy, bodyOffset);
+  minimum_ = {origin_.x - dx, origin_.y - dy - offset};
+  maximum_ = {origin_.x + dx, origin_.y + dy - offset};
+}
 
-bool DecorationMotion::process(const PointerFrame::Event &event, bool canGrab) {
-  using enum PointerFrame::Phase;
+bool DecorationMotion::process(Drag phase, Point point,
+                               std::uint64_t timestamp) {
+  using enum Drag;
+  if (grabbed_ && phase == Begin)
+    return false;
   if (!grabbed_) {
-    if (!canGrab || event.phase != Down ||
-        std::abs(event.x - origin_.x) > halfBody ||
-        std::abs(event.y - (origin_.y + bodyOffset)) > halfBody) {
+    if (phase != Begin || std::abs(point.x - origin_.x) > halfBody ||
+        std::abs(point.y - (origin_.y + bodyOffset)) > halfBody) {
       return false;
     }
     stop();
-    grabbed_ = event.id;
-    pointer_ = {event.x, event.y};
-    sampleTime_ = event.timestamp;
+    grabbed_ = true;
+    pointer_ = {point.x, point.y};
+    sampleTime_ = timestamp;
     return true;
   }
-  if (grabbed_ != event.id) {
-    return false;
-  }
-  if (event.phase == Cancel) {
+  if (phase == Cancel) {
     stop();
-  } else if (event.phase == Move || event.phase == Up) {
-    drag(event);
-    if (event.phase == Up) {
-      grabbed_.reset();
+  } else if (phase == Move || phase == End) {
+    drag(point, timestamp);
+    if (phase == End) {
+      grabbed_ = false;
       Point sum{};
       int count = 0;
       for (const auto &sample : samples_) {
-        if (sample.time && sample.time <= event.timestamp &&
-            std::chrono::nanoseconds(event.timestamp - sample.time) <=
+        if (sample.time && sample.time <= timestamp &&
+            std::chrono::nanoseconds(timestamp - sample.time) <=
                 std::chrono::milliseconds(120)) {
           sum.x += sample.velocity.x;
           sum.y += sample.velocity.y;
@@ -82,11 +86,10 @@ bool DecorationMotion::process(const PointerFrame::Event &event, bool canGrab) {
   return true;
 }
 
-void DecorationMotion::drag(const PointerFrame::Event &event) {
-  const Point delta{event.x - pointer_.x, event.y - pointer_.y};
-  if (event.timestamp > sampleTime_) {
-    const auto elapsed =
-        std::chrono::nanoseconds(event.timestamp - sampleTime_);
+void DecorationMotion::drag(Point point, std::uint64_t timestamp) {
+  const Point delta{point.x - pointer_.x, point.y - pointer_.y};
+  if (timestamp > sampleTime_) {
+    const auto elapsed = std::chrono::nanoseconds(timestamp - sampleTime_);
     const float seconds =
         std::max(.001f, std::chrono::duration<float>(elapsed).count());
     // Match the three most recent drag samples in CFP_Avator.
@@ -94,11 +97,11 @@ void DecorationMotion::drag(const PointerFrame::Event &event) {
     samples_[nextSample_] = {
         {std::clamp(delta.x / seconds, -speedLimit, speedLimit),
          std::clamp(delta.y / seconds, -speedLimit, speedLimit)},
-        event.timestamp};
+        timestamp};
     nextSample_ = (nextSample_ + 1) % samples_.size();
   }
-  pointer_ = {event.x, event.y};
-  sampleTime_ = event.timestamp;
+  pointer_ = {point.x, point.y};
+  sampleTime_ = timestamp;
   const Point target{origin_.x + delta.x, origin_.y + delta.y};
   const Point next{std::clamp(target.x, minimum_.x, maximum_.x),
                    std::clamp(target.y, minimum_.y, maximum_.y)};
@@ -130,7 +133,7 @@ void DecorationMotion::update(double seconds) {
 }
 
 void DecorationMotion::stop() {
-  grabbed_.reset();
+  grabbed_ = false;
   velocity_ = {};
   samples_ = {};
   nextSample_ = 0;
@@ -141,4 +144,4 @@ void DecorationMotion::stop() {
 bool DecorationMotion::takeCollision() {
   return std::exchange(collision_, false);
 }
-} // namespace dnx
+} // namespace dnx::ui

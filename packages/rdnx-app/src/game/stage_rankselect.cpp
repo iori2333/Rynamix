@@ -125,7 +125,8 @@ void App::prepareRankCovers() {
     rankCoversLoaded_[i] = true;
     const auto &cover = state_.library.ranks[rankRows_[i]].cover;
     if (!cover.empty() && resources().exists(cover))
-      page.setCover(i, state_.render.loadImage(cover).view());
+      page.setCover(
+          i, presentation_.covers.load(state_.render.device(), cover).view());
   }
 }
 

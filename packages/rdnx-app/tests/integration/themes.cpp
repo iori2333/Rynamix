@@ -1,15 +1,15 @@
 #include "app.h"
-#include "dnx/decoration_animation.h"
+#include "dnx/decoration_assets.h"
+#include "dnx/ending_assets.h"
 #include "dnx/game/playfield_renderer.h"
-#include "dnx/gameplay_ending.h"
 #include "dnx/gameplay_hud.h"
+#include "dnx/grade_assets.h"
 #include "dnx/json.h"
 #include "dnx/platform.h"
 #include "dnx/playfield_assets.h"
 #include "dnx/stage_gameplay.h"
 #include "dnx/tests/fixtures.h"
 #include "dnx/ui_assets.h"
-#include "dnx/grade_badge.h"
 #include <algorithm>
 
 namespace {
@@ -39,12 +39,11 @@ void checkThemeMedia(dnx::App &app) {
   expect(invalid.file("icons.back") == builtin.file("icons.back"),
          "theme icons cannot escape the package");
   const auto rankPixel = [&] {
-    ui::IconCache cache(state.render.device(), state.theme());
-    const auto &icon = cache.get(ui::Icon::Rank, 24);
-    expect(&icon == &cache.get(ui::Icon::Rank, 32),
-           "icon sizes in the same raster bucket reuse one texture");
+    UiAssets assets;
+    assets.load(state.render, state.theme());
     state.render.beginFrame(Color::rgb(0, 0, 0));
-    state.render.drawTexture(icon, 0, 0, 128, 128);
+    ui::Icon::draw(state.render.canvas(), assets.menuStyle(), ui::IconId::Rank,
+                   {0, 0, 128, 128}, {1, 1, 1, 1});
     return samplePixel(Frame(state.render), 64, 64);
   };
   state.settings.gameplayTheme = "archive";
@@ -248,23 +247,26 @@ void checkHudColors(dnx::AppState &state) {
 
 void checkGradeStyles(dnx::AppState &state) {
   using namespace dnx;
-  GradeBadge badge;
+  GradeAssets grades;
   auto &renderer = state.render;
   const auto draw = [&](Grade grade, float size) {
-    badge.load(renderer, state.themes.selected("effects"), grade);
+    grades.load(renderer, state.themes.selected("effects"), grade);
     renderer.beginFrame(Color::rgb(0, 0, 0));
-    badge.draw(renderer, {canvas::width / 2.f, canvas::height / 2.f}, size, 0);
+    grades.badge().draw(
+        renderer.canvas(),
+        {(canvas::width - size) / 2, (canvas::height - size) / 2, size, size},
+        0);
     return Frame(renderer);
   };
   const auto a = draw(Grade::A, 120);
   const int warm = samplePixel(a, 980, 480) & 255;
-  expect(warm > 0 && badge.textColor().r == 15 &&
+  expect(warm > 0 && grades.badge().textColor().r == 15.f / 255 &&
              (samplePixel(a, 994, 480) & 255) == warm &&
              !samplePixel(a, 1004, 480),
          "badge glow has independent placement, scale and tint");
   const auto b = draw(Grade::B, 60);
   const int cold = samplePixel(b, 970, 510) & 255;
-  expect(cold > 0 && warm == cold * 4 && badge.textColor().r == 255 &&
+  expect(cold > 0 && warm == cold * 4 && grades.badge().textColor().r == 1 &&
              !samplePixel(b, 980, 480),
          "grade overrides prewarm and text color, inherits scaled offset");
   expect((samplePixel(draw(Grade::C, 120), 980, 480) & 255) == cold,
@@ -356,12 +358,12 @@ int testMain() {
   expect(gradeA.at("textures").at("particle") == "textures/light.png" &&
              gradeA.at("textures").at("badge") == "textures/A.png",
          "a grade owns its badge and inherits the particle texture");
-  DecorationAnimation anim;
-  anim.load(
+  auto decoration = readDecoration(
       DecorationEntry{ResourceId("themes/folder/sprite.json"), {}, "Test", {}});
+  auto &anim = *decoration.animation;
   const auto spriteIs = [&](std::string_view path) {
     return anim.sprites().size() == 1 &&
-           anim.sprites().front().image->path() == path;
+           decoration.images.at(anim.sprites().front().image).path() == path;
   };
   expect(spriteIs("themes/folder/art/west.png"), "sprite starts at frame zero");
   anim.update(.25);
@@ -477,7 +479,7 @@ int testMain() {
            "the themed flash follows its declared duration");
     expect(effect(game::HitEffectLayer::Particles, .1) != clear,
            "shortening the flash leaves the particle lifetime intact");
-    GameplayEnding ending;
+    EndingAssets ending;
     game::EndingRenderer endingRenderer;
     ending.load(state.render, state.theme());
     near(ending.durations().failed, .5, 1e-6, "themed failure clip duration");
@@ -520,11 +522,11 @@ int testMain() {
            "timing");
     expect(renderEnding(EndingKind::Cleared, 0) == clear,
            "ordinary clears have no overlay");
-    GradeBadge badge;
+    GradeAssets grades;
     for (auto grade : {Grade::O, Grade::Y, Grade::X, Grade::S, Grade::A,
                        Grade::B, Grade::C, Grade::D, Grade::E, Grade::F}) {
-      badge.load(state.render, state.theme(), grade);
-      badge.load(state.render, builtin, grade);
+      grades.load(state.render, state.theme(), grade);
+      grades.load(state.render, builtin, grade);
     }
     const auto custom = frame("folder");
     expect(custom != original, "directory overrides Tap textures");

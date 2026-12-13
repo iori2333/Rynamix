@@ -7,8 +7,6 @@
 
 namespace dnx {
 namespace {
-constexpr std::array keys{"characters", "backgrounds", "foregrounds", "titles"};
-
 bool validId(std::string_view id) {
   return !id.empty() && std::ranges::all_of(id, [](char c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' ||
@@ -81,21 +79,6 @@ ResourceId decorationImage(const ResourceId &root, std::string_view path) {
   return root / path;
 }
 
-void to_json(nlohmann::json &data, const DecorationSelection &selection) {
-  data = nlohmann::json::object();
-  for (std::size_t i = 0; i < keys.size(); ++i) {
-    data[keys[i]] = selection.paths[i];
-  }
-}
-
-void from_json(const nlohmann::json &input, DecorationSelection &selection) {
-  nlohmann::json data = DecorationSelection{};
-  data.update(input);
-  for (std::size_t i = 0; i < keys.size(); ++i) {
-    data.at(keys[i]).get_to(selection.paths[i]);
-  }
-}
-
 const DecorationEntry *
 selectedDecoration(const std::vector<DecorationEntry> &entries,
                    std::string_view path) {
@@ -111,8 +94,8 @@ void readDecorationCatalog(DecorationCatalog &catalog, const ResourceId &root,
   if (declarations == manifest.end() || !declarations->is_object()) {
     return;
   }
-  for (std::size_t i = 0; i < keys.size(); ++i) {
-    const auto items = declarations->find(keys[i]);
+  for (std::size_t i = 0; i < decorationKeys.size(); ++i) {
+    const auto items = declarations->find(decorationKeys[i]);
     if (items == declarations->end() || !items->is_array()) {
       continue;
     }
@@ -122,7 +105,7 @@ void readDecorationCatalog(DecorationCatalog &catalog, const ResourceId &root,
       if (!id || !validId(*id)) {
         continue;
       }
-      const auto directory = root / "decorations" / keys[i] / *id;
+      const auto directory = root / "decorations" / decorationKeys[i] / *id;
       const auto descriptor = directory / "decoration.json";
       if (selectedDecoration(entries, descriptor.path())) {
         continue;

@@ -52,6 +52,13 @@ float Transition::opacity() const {
   std::unreachable();
 }
 
+void Transition::drawReveal(render::Canvas &canvas, render::Color from) const {
+  const auto size = canvas.viewport().logical;
+  from.a *= 1 - opacity();
+  if (from.a > 0)
+    canvas.fillRect({0, 0, float(size.width), float(size.height)}, from);
+}
+
 bool ScreenHost::begin(Transition::Timing timing) {
   if (active())
     return false;
@@ -80,14 +87,17 @@ void ScreenHost::reset() {
   transition_ = {};
   invalidate();
 }
-void ScreenHost::draw(render::Device &device, bool ready,
-                      const std::function<void(float)> &overlay) {
+void ScreenHost::draw(render::Device &device, bool ready) {
   context_.layout(device.canvas());
+  const float opacity = transition_.opacity();
+  auto *root = context_.root();
+  if (root)
+    root->onDrawUnderlay(device.canvas(), opacity);
   const bool dirty = context_.needsRedraw();
   foreground_.paint(device, dirty, [&] { context_.drawPage(device.canvas()); });
-  foreground_.draw(device, transition_.opacity());
-  if (overlay)
-    overlay(transition_.opacity());
+  foreground_.draw(device, opacity);
+  if (root)
+    root->onDrawOverlay(device.canvas(), opacity);
   popup_.draw(device, std::exchange(seconds_, 0.f),
               context_.popup_ ? context_.popup_->id() : 0, dirty,
               [&] { context_.drawPopup(device.canvas()); });

@@ -1,5 +1,6 @@
 #pragma once
 #include "dnx/ui/component.h"
+#include "dnx/ui/icon.h"
 #include <optional>
 #include <string>
 #include <string_view>
@@ -101,7 +102,7 @@ private:
 class ButtonBase : public Component {
 public:
   void setSelected(bool selected);
-  void setIcon(render::TextureView image);
+  void setIcon(IconId icon);
   std::function<void()> onClick;
 
 protected:
@@ -118,7 +119,7 @@ private:
     if (onClick)
       onClick();
   }
-  render::TextureView icon_;
+  IconId icon_ = IconId::None;
   bool selected_ = false;
 };
 
@@ -136,8 +137,8 @@ private:
 
 class IconButton final : public Component {
 public:
-  explicit IconButton(float size = 0) : size_(size) {}
-  void setIcon(render::TextureView icon);
+  explicit IconButton(IconId id, float size = 0) : size_(size), icon_(id) {}
+  void setIcon(IconId icon);
   // Overlay controls supply their own tint, including transition opacity.
   void setTint(render::Color tint);
   std::function<void()> onClick;
@@ -151,7 +152,7 @@ private:
       onClick();
   }
   float size_;
-  render::TextureView icon_;
+  IconId icon_ = IconId::None;
   std::optional<render::Color> tint_;
 };
 
@@ -161,7 +162,7 @@ public:
 
   ActionButton(Kind kind, Extent size) : kind_(kind), size_(size) {}
   void setText(std::string_view text);
-  void setIcon(render::TextureView icon);
+  void setIcon(IconId icon);
   std::function<void()> onClick;
 
 private:
@@ -176,7 +177,7 @@ private:
   Kind kind_;
   Extent size_;
   std::string text_;
-  render::TextureView icon_;
+  IconId icon_ = IconId::None;
   render::Font fitted_;
   float width_ = 0, originY_ = 0;
 };

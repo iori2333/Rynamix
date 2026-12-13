@@ -1,5 +1,6 @@
 #include "dnx/ui/screens/decorations.h"
 #include "dnx/ui/card.h"
+#include "dnx/ui/decoration_view.h"
 #include "dnx/ui/fade.h"
 #include "dnx/ui/image.h"
 #include "dnx/ui/stat_group.h"
@@ -16,7 +17,6 @@ class Catalog final : public Column {
 public:
   explicit Catalog(ActionQueue<DecorationEvent> &events)
       : Column(Scroll::Enabled), events_(events) {}
-  render::TextureView up, down;
   std::vector<DecorationItem> visible;
 
   void reset(std::vector<DecorationGroup> groups, std::string empty) {
@@ -97,8 +97,9 @@ private:
         drawLine(canvas, {b.x + 18, center}, group.title,
                  style.font(TextSize::Body), style.primary);
         if (section.expandable())
-          Image{section.expanded ? owner_.up : owner_.down, style.muted}.draw(
-              canvas, {b.x + b.w - 49.5f, center - 13.5f, 27, 27});
+          Icon::draw(canvas, style,
+                     section.expanded ? IconId::ChevronUp : IconId::ChevronDown,
+                     {b.x + b.w - 49.5f, center - 13.5f, 27, 27}, style.muted);
         return;
       }
       const bool selected = group.selected == key_.item;
@@ -244,6 +245,8 @@ public:
   }
   Catalog catalog;
   Rect preview;
+  DecorationMotion motion;
+  DecorationView view;
   DecorationLabels labels;
   void setEffects(std::array<int, 4> effects) {
     if (effects == effects_)
@@ -266,8 +269,12 @@ private:
   }
   void onArrange(const Layout &layout, Rect b) override {
     auto [left, right] = split.columns(b);
-    preview = left;
-    preview.h -= 171;
+    left.h -= 171;
+    if (left.x != preview.x || left.y != preview.y || left.w != preview.w ||
+        left.h != preview.h) {
+      preview = left;
+      motion = DecorationMotion(preview);
+    }
     viewport_.arrange(layout, right);
   }
   void onDraw(render::Canvas &canvas, const Style &style) const override {
@@ -300,7 +307,7 @@ private:
 struct DecorationsPage::Impl {
   ActionQueue<DecorationEvent> events;
   DecorationBody body{events};
-  IconButton close;
+  IconButton close{IconId::Close};
 };
 
 DecorationsPage::DecorationsPage() : data_(std::make_unique<Impl>()) {
@@ -313,16 +320,11 @@ DecorationsPage::DecorationsPage() : data_(std::make_unique<Impl>()) {
 DecorationsPage::~DecorationsPage() = default;
 void DecorationsPage::setContent(DecorationLabels labels) {
   data_->events.take();
+  data_->body.preview = {};
+  data_->body.view = {};
   setTitle(labels.title);
   data_->body.catalog.reset(std::move(labels.groups), std::move(labels.empty));
   data_->body.labels = std::move(labels);
-}
-void DecorationsPage::setIcons(render::TextureView close,
-                               render::TextureView up,
-                               render::TextureView down) {
-  data_->close.setIcon(close);
-  data_->body.catalog.up = up;
-  data_->body.catalog.down = down;
 }
 void DecorationsPage::setEffects(std::array<int, 4> effects) {
   data_->body.setEffects(effects);
@@ -335,14 +337,16 @@ void DecorationsPage::setThumbnail(DecorationItem key,
   data_->body.catalog.setThumbnail(key, image);
 }
 Rect DecorationsPage::previewBounds() const { return data_->body.preview; }
-void DecorationsPage::drawPreview(render::Canvas &canvas, float opacity,
-                                  const std::function<void()> &paint) const {
+DecorationView &DecorationsPage::preview() { return data_->body.view; }
+DecorationMotion &DecorationsPage::motion() { return data_->body.motion; }
+void DecorationsPage::onDrawUnderlay(render::Canvas &canvas,
+                                     float opacity) const {
   const auto area = previewBounds();
   if (opacity <= 0 || area.w <= 0 || area.h <= 0)
     return;
   canvas.fillRect(area, ui::opacity(context()->style().previewPanel, opacity));
   const auto clip = canvas.clip(area);
-  paint();
+  data_->body.view.draw(canvas, opacity);
 }
 
 std::vector<DecorationEvent> DecorationsPage::takeEvents() {

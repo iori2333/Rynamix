@@ -1,12 +1,12 @@
 #pragma once
 #include "dnx/game/input.h"
-#include "dnx/hud_strips.h"
 #include "dnx/ui/screens/gameplay.h"
 
 namespace dnx {
 struct AppState;
 struct Theme;
 class UiAssets;
+class Renderer;
 
 ui::ModeSummary gameModeSummary(const AppState &state);
 render::Color difficultyTint(std::string_view difficulty);
@@ -28,9 +28,5 @@ private:
   ui::GameplayHud hud_;
   ui::Context context_;
   std::optional<PointerFrame::Id> owner_;
-  ProgressStrip progress_;
-  render::Font title_, caption_, digits_;
-  std::string theme_;
-  render::TextureView pause_;
 };
 } // namespace dnx

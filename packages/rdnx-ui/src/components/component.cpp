@@ -242,6 +242,13 @@ void Context::setStyle(Style style) {
     redraw_ = true;
   }
 }
+void Context::setMinimumTouch(float minimum) {
+  if (style_.minTouch == minimum)
+    return;
+  auto updated = style_;
+  updated.minTouch = minimum;
+  setStyle(std::move(updated));
+}
 void Context::layout(Viewport viewport, const MeasureText &measure) {
   if (!root_ || (!needsLayout() && same(viewport_, viewport)))
     return;

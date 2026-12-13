@@ -5,7 +5,7 @@ rdnx_test(rdnx-test-judgment-input unit/judgment_input.cpp rdnx-game rdnx_judgme
 rdnx_test(rdnx-test-judgments unit/judgment.cpp rdnx-game viewer_judgments judgment smoke)
 rdnx_test(rdnx-test-chart-rules unit/chart_rules.cpp rdnx-game rdnx_chart_rules judgment smoke)
 rdnx_test(rdnx-test-playfield component/playfield.cpp rdnx-game rdnx_playfield render smoke)
-rdnx_test(rdnx-test-game-background component/game_background.cpp rdnx-game rdnx_game_background render smoke)
+rdnx_test(rdnx-test-ending component/ending.cpp rdnx-game rdnx_game_ending render smoke)
 rdnx_test(rdnx-test-timing unit/timing.cpp rdnx-game rdnx_timing timing smoke)
 rdnx_test(rdnx-test-session unit/session.cpp rdnx-game rdnx_game_session judgment smoke)
 

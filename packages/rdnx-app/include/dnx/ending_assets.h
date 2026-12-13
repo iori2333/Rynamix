@@ -5,7 +5,7 @@
 
 namespace dnx {
 struct Theme;
-class GameplayEnding {
+class EndingAssets {
 public:
   void load(Renderer &renderer, const Theme &theme);
   game::EndingClips clips() const {

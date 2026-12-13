@@ -16,8 +16,6 @@ void exercise(Size size,
     auto p = canvas.viewport().toPixels(point);
     return device->readPixel(int(p.x), int(p.y));
   };
-  const auto white =
-      device->upload({1, 1}, std::array<std::uint8_t, 4>{255, 255, 255, 255});
   std::vector<std::uint8_t> strip(16 * 16 * 4, 255);
   auto body = device->upload({16, 16}, strip);
   for (std::size_t i = 0; i < strip.size(); i += 4)
@@ -29,14 +27,16 @@ void exercise(Size size,
              digits = Font::load(bytes, HudStyle::digitSize);
   style.fonts[std::size_t(TextSize::Caption)] = caption.view();
   style.fonts[std::size_t(TextSize::Title)] = title.view();
-  auto icon = white.view();
+  auto icons = std::make_shared<IconCache>(*device);
+  constexpr std::string_view svg =
+      R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>)";
+  for (auto id : {IconId::Pause, IconId::Play, IconId::Back, IconId::Retry})
+    icons->set(id, {svg.begin(), svg.end()});
+  style.icons = icons;
+
   HudStyle skin{.digits = digits.view(),
                 .body = body.view(),
                 .head = head.view(),
-                .pause = icon,
-                .play = icon,
-                .back = icon,
-                .retry = icon,
                 .score = {},
                 .combo = {},
                 .subtitle = {},

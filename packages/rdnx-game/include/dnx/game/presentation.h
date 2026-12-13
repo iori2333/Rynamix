@@ -5,16 +5,11 @@ namespace dnx::game {
 struct EndingState;
 struct EndingDurations;
 
-struct BackgroundFrame {
-  render::TextureView previous, cover, video;
-};
-void drawBackground(render::Canvas &canvas, const BackgroundFrame &frame,
-                    float blend, float shade);
-
 struct EndingClips {
   const render::LayeredClip &allPerfect;
   const render::LayeredClip &fullCombo;
   const render::LayeredClip &failed;
+  static void validate(const render::LayeredClip &clip);
   EndingDurations durations() const;
 };
 

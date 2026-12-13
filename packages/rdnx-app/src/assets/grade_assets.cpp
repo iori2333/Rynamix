@@ -1,0 +1,37 @@
+#include "dnx/grade_assets.h"
+#include "assets/animation_values.h"
+#include "dnx/particles.h"
+#include "dnx/theme.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <utility>
+
+namespace dnx {
+void GradeAssets::load(Renderer &renderer, const Theme &theme, Grade grade) {
+  if (themeId_ == theme.id && grade == grade_ && badge_.image.valid())
+    return;
+  const auto symbol = std::string(1, std::to_underlying(grade));
+  AnimationLoader loader(renderer);
+  badge_ =
+      theme.load("animations.grade." + symbol, [&](const ResourceId &file) {
+        const auto assets = loader.load(file);
+        const auto &data = assets.definition;
+        ui::GradeBadge badge;
+        auto particles = readParticles(assets);
+        badge.glow = std::move(particles.texture);
+        badge.profile = std::move(particles.profile);
+        badge.image = *assets.textures.at("badge");
+        badge.referenceSize = animation::number(data.at("referenceSize"), 1);
+        const auto offset = animation::point(data.at("glowOffset"));
+        badge.glowOffset = {offset.x, offset.y};
+        badge.glowScale = animation::number(data.at("glowScale"), 0);
+        badge.prewarm = data.at("prewarm").get<bool>();
+        badge.blend = animation::blend(data);
+        badge.textWhiteMix = animation::number(data.at("textWhiteMix"), 0, 1);
+        return badge;
+      });
+  themeId_ = theme.id;
+  grade_ = grade;
+}
+} // namespace dnx

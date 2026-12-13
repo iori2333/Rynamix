@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <memory>
 
 namespace dnx::ui {
 enum class TextSize {
@@ -28,10 +29,12 @@ struct ButtonVisual {
   render::Color background, icon;
   bool underline;
 };
+class IconCache;
 struct Style {
+  std::weak_ptr<IconCache> icons;
   ButtonVisual buttonVisual(ButtonState state) const;
   void drawUnderline(render::Canvas &canvas, render::Rect bounds) const;
-  // The application supplies a face at each design size and owns the fonts.
+  // Fonts owns the faces. Styles only borrow the selected sizes.
   static constexpr std::array<float, static_cast<std::size_t>(TextSize::Count)>
       sizes{18, 24, 30, 36, 48, 60, 120};
   std::array<render::FontView, sizes.size()> fonts, titleFonts;

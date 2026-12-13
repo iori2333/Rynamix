@@ -6,7 +6,8 @@ struct ListItemData {
   std::string title, subtitle{}, suffix{};
   bool enabled = true;
   std::optional<render::Color> color{};
-  render::TextureView icon{};
+  render::TextureView cover{};
+  IconId icon = IconId::None;
 };
 
 struct ListItemStyle {

@@ -33,7 +33,7 @@ void App::cancelMenuInput() {
     settings_->cancel(*this, state_);
   } else {
     if (selection_) {
-      selectionMotion_.stop();
+      selection_->stopMotion();
       selection_->page.search().blur();
       syncSearchInput();
     }
@@ -120,8 +120,6 @@ void App::processMenuInput(const SDL_Event &event,
   if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.windowID == window &&
       event.motion.which != SDL_TOUCH_MOUSEID && !menuPointer_)
     context.hover(logical(event.motion.x, event.motion.y));
-  if (event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED)
-    settings_->invalidateScale();
   if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
     context.hover({-1, -1});
   if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.windowID == window &&

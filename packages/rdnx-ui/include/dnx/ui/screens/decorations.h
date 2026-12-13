@@ -6,6 +6,8 @@
 #include <string>
 
 namespace dnx::ui {
+class DecorationView;
+class DecorationMotion;
 struct DecorationGroup {
   std::string title;
   std::vector<std::string> names;
@@ -32,17 +34,16 @@ public:
   DecorationsPage();
   ~DecorationsPage() override;
   void setContent(DecorationLabels labels);
-  void setIcons(render::TextureView close, render::TextureView up,
-                render::TextureView down);
   void setEffects(std::array<int, 4> effects);
   std::span<const DecorationItem> visibleItems() const;
   void setThumbnail(DecorationItem key, render::TextureView image);
   Rect previewBounds() const;
-  void drawPreview(render::Canvas &canvas, float opacity,
-                   const std::function<void()> &paint) const;
+  DecorationView &preview();
+  DecorationMotion &motion();
   std::vector<DecorationEvent> takeEvents();
 
 private:
+  void onDrawUnderlay(render::Canvas &, float opacity) const override;
   struct Impl;
   std::unique_ptr<Impl> data_;
 };

@@ -97,33 +97,15 @@ ui::HudView hudView(const AppState &st) {
 HudPresenter::HudPresenter() { context_.mount(hud_); }
 void HudPresenter::load(Renderer &renderer, const Theme &theme,
                         UiAssets &assets) {
-  if (theme_ == theme.id && pause_.valid())
-    return;
-  progress_ = loadProgressStrip(renderer, theme);
-  ui::Style style;
-  title_ = render::Font::load(assets.text(), style.size(ui::TextSize::Title));
-  const auto captionSize = style.size(ui::TextSize::Caption);
-  const auto fallback = render::Font::load(assets.text(), captionSize);
-  caption_ = render::Font::load(assets.title(), ui::HudStyle::captionSize,
-                                fallback.view());
-  digits_ = render::Font::load(assets.title(), ui::HudStyle::digitSize);
-  style.fonts[static_cast<std::size_t>(ui::TextSize::Title)] = title_.view();
-  style.fonts[static_cast<std::size_t>(ui::TextSize::Caption)] =
-      caption_.view();
-  style.minTouch = UiAssets::minimumTouch(renderer.window());
+  const auto &progress = assets.progress(renderer, theme);
+  auto style = assets.gameplayStyle();
   const auto &colors = theme.hudColors;
   style.primary = tint(colors.title);
   context_.setStyle(std::move(style));
-  auto &icons = assets.icons();
-  pause_ = icons.get(ui::Icon::Pause, 69).view();
-  hud_.setStyle({digits_.view(), progress_.body.view(), progress_.head.view(),
-                 pause_, icons.get(ui::Icon::Play, 69).view(),
-                 icons.get(ui::Icon::Back, 60).view(),
-                 icons.get(ui::Icon::Retry, 60).view(), tint(colors.score),
-                 tint(colors.combo), tint(colors.subtitle), tint(colors.icon),
-                 tint(colors.topGradient), tint(colors.healthGradient),
-                 tint(colors.pauseOverlay)});
-  theme_ = theme.id;
+  hud_.setStyle({assets.digits(), progress.body.view(), progress.head.view(),
+                 tint(colors.score), tint(colors.combo), tint(colors.subtitle),
+                 tint(colors.icon), tint(colors.topGradient),
+                 tint(colors.healthGradient), tint(colors.pauseOverlay)});
 }
 void HudPresenter::enter(const AppState &st) {
   const auto &chart = st.session.chart();
@@ -174,12 +156,7 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
 }
 void HudPresenter::prepare(Renderer &r, const ui::HudView &view,
                            float seconds) {
-  const float minimum = UiAssets::minimumTouch(r.window());
-  if (context_.style().minTouch != minimum) {
-    auto style = context_.style();
-    style.minTouch = minimum;
-    context_.setStyle(std::move(style));
-  }
+  context_.setMinimumTouch(UiAssets::minimumTouch(r.window()));
   hud_.update(view, seconds);
   context_.layout(r.canvas());
 }

@@ -1,6 +1,5 @@
 #include "dnx/render.h"
 #include "dnx/print.h"
-#include <stdexcept>
 
 namespace dnx {
 namespace {
@@ -26,7 +25,6 @@ std::string Renderer::driverName() const {
   return device_ ? device_->driverName() : std::string{};
 }
 void Renderer::shutdown() {
-  cache_.clear();
   device_.reset();
   if (win_) {
     SDL_DestroyWindow(win_);
@@ -35,26 +33,4 @@ void Renderer::shutdown() {
 }
 void Renderer::beginFrame(Color c) { device_->beginFrame(tint(c)); }
 void Renderer::endFrame() { device_->present(); }
-void Renderer::drawTexture(const Texture &t, float x, float y, float w, float h,
-                           Color color) {
-  canvas().image(t.view(), {0, 0, float(t.w), float(t.h)}, {x, y, w, h},
-                 tint(color));
-}
-void Renderer::fillRect(float x, float y, float w, float h, Color c) {
-  canvas().fillRect({x, y, w, h}, tint(c));
-}
-Texture Renderer::loadImage(const ResourceId &file) {
-  const std::string key = file.uri();
-  if (auto it = cache_.find(key); it != cache_.end())
-    return it->second;
-  return cache_.emplace(key, createImage(file)).first->second;
-}
-
-Texture Renderer::createImage(const ResourceId &file) {
-  try {
-    return device_->upload(render::Image::decode(resources().read(file)));
-  } catch (const std::exception &error) {
-    throw std::runtime_error(file.uri() + ": " + error.what());
-  }
-}
 } // namespace dnx
