@@ -32,7 +32,7 @@ struct NoteVisuals {
 struct JudgmentLine {
   render::Texture image;
   float edge;
-  // Core and glow each have two fixed caps and a stretchable body.
+  // Core followed by optional glow. Each has two caps and a stretchable body.
   static JudgmentLine compose(render::Device &,
                               const std::array<render::Image, 6> &,
                               float length, float center);
@@ -40,6 +40,7 @@ struct JudgmentLine {
 struct FieldVisuals {
   render::TextureView pianoLine, sideLine, sliderBody, sliderFrame;
   LineEdges edges{};
+  render::Color apGlow, fcGlow, missGlow;
 };
 
 struct FlashSprite {

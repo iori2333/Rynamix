@@ -93,7 +93,7 @@ grades = {
     "C": {"_base": "A.json", "blend": "alpha"},
 }
 folder("effects", {**tap,
-    "theme.json": manifest("effects", layout={
+    "theme.json": manifest("effects", hud={"colors": {"apGlow": "#FF600080"}}, layout={
         "progress": {"core": {"body": "bar.png", "head": "tip.png"},
                      "glow": {"body": "trail.png", "head": "flare.png"}},
         "piano": {"core": {"left": "start.png", "body": "floor.png", "right": "end.png"},
@@ -133,7 +133,8 @@ folder("corrupt", {**tap, "art/east.png": b"invalid", "broken.bin": b"123",
 folder("unlisted", {"theme.json": manifest("unlisted", background={"video": "unlisted.mp4"}),
                     **{f"notes/tap/note-tap-{part}.png": pixel for part in ("left", "body", "right")}})
 folder("invalid", {**tap, "theme.json": manifest("invalid",
-    hud={"colors": {"title": "#1234567z", "icon": 15, "score": "#abcdef00"}},
+    hud={"colors": {"title": "#1234567z", "icon": 15, "score": "#abcdef00",
+                    "fcGlow": "bad", "missGlow": "#00000000"}},
     layout={"slider": {"body": "../folder/art/west.png", "frame": "art/west.png"},
             "progress": {"core": {"body": "art/west.png", "head": "art/east.png"},
                          "glow": {"body": "art/middle.png", "head": "art/emblem.png"}},

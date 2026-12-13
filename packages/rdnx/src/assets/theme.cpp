@@ -19,6 +19,24 @@ const Theme &ThemeCatalog::selected(std::string_view id) const {
 namespace {
 ResourceId themeRoot(std::string_view id) { return ResourceId("themes") / id; }
 
+bool isLayeredStrip(std::string_view key) {
+  return key == "layout.piano" || key == "layout.side" ||
+         key == "layout.progress";
+}
+
+bool knownResource(const Theme::Slots &defaults, const std::string &key) {
+  if (defaults.contains(key))
+    return true;
+  // Optional glow parts follow the core's schema even in a core-only theme.
+  constexpr std::string_view glow = ".glow.";
+  const auto layer = key.find(glow);
+  if (layer == std::string::npos ||
+      !isLayeredStrip(std::string_view(key).substr(0, layer)))
+    return false;
+  return defaults.contains(key.substr(0, layer) + ".core." +
+                           key.substr(layer + glow.size()));
+}
+
 bool readNoteStyle(game::NoteStyle &style, std::string_view key,
                    const nlohmann::json &value) {
   const auto number = [](const nlohmann::json &item, float min, float max) {
@@ -81,6 +99,9 @@ void readHudColors(Theme &theme, const nlohmann::json &hud, bool builtin) {
   read("icon", c.icon);
   read("topGradient", c.topGradient);
   read("healthGradient", c.healthGradient);
+  read("apGlow", c.apGlow);
+  read("fcGlow", c.fcGlow);
+  read("missGlow", c.missGlow);
   read("pauseOverlay", c.pauseOverlay);
 }
 
@@ -125,7 +146,7 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
           self(self, value, key, depth + 1);
           continue;
         }
-        if (base && !base->defaults->contains(key))
+        if (base && !knownResource(*base->defaults, key))
           throw std::invalid_argument("unknown theme resource");
         slots.emplace(key, relativeFile(root, value.get<std::string>()));
       } catch (const std::exception &error) {
@@ -185,12 +206,28 @@ ThemeBatch ThemeBatch::gameplay(const Theme &theme) {
         key.starts_with("animations.ending.")) {
       theme.load(key,
                  [&](const ResourceId &file) { batch.prepareAnimation(file); });
-    } else if (key.starts_with("notes.") || key.starts_with("layout.piano.") ||
-               key.starts_with("layout.side.") ||
-               key.starts_with("layout.slider.")) {
+    } else if (key.starts_with("notes.") || key.starts_with("layout.slider.")) {
       theme.load(key,
                  [&](const ResourceId &file) { batch.prepareImage(file); });
     }
+  }
+  // Select one source per line. A theme may add or omit the entire glow.
+  for (const std::string_view prefix : {"layout.piano.", "layout.side."}) {
+    const auto prepare = [&](const Theme::Slots &slots) {
+      auto it = slots.lower_bound(prefix);
+      if (it == slots.end() || !it->first.starts_with(prefix))
+        return false;
+      for (; it != slots.end() && it->first.starts_with(prefix); ++it)
+        batch.prepareImage(it->second);
+      return true;
+    };
+    try {
+      if (prepare(theme.overrides))
+        continue;
+    } catch (const std::exception &) {
+      // The loader will report the failing part and fall back as a unit.
+    }
+    prepare(*theme.defaults);
   }
   return batch;
 }
@@ -271,9 +308,16 @@ bool ThemeLoader::readGroup(const Theme::Slots &slots, std::string_view key,
                             std::span<const std::string_view> parts,
                             std::span<render::Image> result) {
   const auto prefix = std::string(key) + ".";
-  if (!std::ranges::all_of(parts, [&](auto part) {
-        return slots.contains(prefix + std::string(part));
-      }))
+  const auto present = [&](auto part) {
+    return slots.contains(prefix + std::string(part));
+  };
+  const bool layered = isLayeredStrip(key);
+  const auto layerSize = layered ? parts.size() / 2 : parts.size();
+  if (layered && !std::ranges::any_of(parts.last(layerSize), present)) {
+    parts = parts.first(layerSize);
+    result = result.first(layerSize);
+  }
+  if (!std::ranges::all_of(parts, present))
     return false;
   for (std::size_t i = 0; i < parts.size(); ++i)
     result[i] = batch_.takeImage(slots.at(prefix + std::string(parts[i])));
@@ -285,13 +329,10 @@ bool ThemeLoader::readGroup(const Theme::Slots &slots, std::string_view key,
   };
   if (key.starts_with("notes.") && parts.size() == 3)
     checkStrip(result);
-  if ((key == "layout.piano" || key == "layout.side") && parts.size() == 6) {
-    checkStrip(result.first<3>());
-    checkStrip(result.last<3>());
-  }
-  if (key == "layout.progress" && parts.size() == 4) {
-    checkStrip(result.first<2>());
-    checkStrip(result.last<2>());
+  if (layered) {
+    checkStrip(result.first(layerSize));
+    if (result.size() > layerSize)
+      checkStrip(result.last(layerSize));
   }
   if (key == "layout.slider" && parts.size() == 2 &&
       (result[0].width() != result[1].width() ||

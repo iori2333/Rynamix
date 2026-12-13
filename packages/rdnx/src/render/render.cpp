@@ -2,11 +2,6 @@
 #include "dnx/print.h"
 
 namespace dnx {
-namespace {
-render::Color tint(Color c) {
-  return {c.r / 255.f, c.g / 255.f, c.b / 255.f, c.a / 255.f};
-}
-} // namespace
 bool Renderer::init(SDL_Window *win, const std::string &requestedDriver) {
   win_ = win;
   if (win)

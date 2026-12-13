@@ -92,12 +92,12 @@ def default_theme(archive, themes, font):
     theme["hud"] = {"colors": {"score": "#FFFFFFFF", "combo": "#FFFFFFFF",
                                 "title": "#EFF7FBFF", "subtitle": "#A3BCC9FF", "icon": "#EFF7FBFF",
                                 "topGradient": "#00000090", "healthGradient": "#D2182660",
+                                "apGlow": "#00FFFFFF", "fcGlow": "#00FF00FF", "missGlow": "#000000FF",
                                 "pauseOverlay": "#00000091"}}
     for name, height in (("piano", 7), ("side", 5), ("progress", 8)):
-        for layer, size in (("core", height), ("glow", 32)):
-            strip = theme["layout"][name][layer]
-            image = asset(f"{name}-{layer}.png", solid(8, size, white))
-            theme["layout"][name][layer] = dict.fromkeys(strip, image)
+        parts = theme["layout"][name]["core"]
+        image = asset(f"{name}-core.png", solid(8, height, white))
+        theme["layout"][name] = {"core": dict.fromkeys(parts, image)}
 
     animations = theme["animations"]
     grade = json.loads((effects / "A.json").read_text())

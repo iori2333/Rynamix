@@ -79,9 +79,13 @@ int testMain() {
              blue(x + 60, 540) == blue(canvas::mirrorX(x) - 60, 540),
          "three flashes end after 42 reference frames even across a long step");
 
+  game::FieldVisuals palette;
+  palette.apGlow = {0, 1, 1, 1};
+  palette.fcGlow = {0, 1, 0, 1};
+  palette.missGlow = {0, 0, 0, 1};
   const auto glow = [&](double bars, Judgment result, bool indicator = true) {
     canvasOut.clear({1, 1, 1, 1});
-    field.draw(canvasOut, {}, Chart{}, bars, result, indicator);
+    field.draw(canvasOut, palette, Chart{}, bars, result, indicator);
     return scene.pixel(960, 938);
   };
   const int peak = glow(0, Judgment::Perfect);
@@ -101,6 +105,15 @@ int testMain() {
              (glow(0, Judgment::Miss) & 0xffff) < 0xc800 &&
              glow(0, Judgment::Miss, false) == peak,
          "Good uses green, Miss uses black, disabling indicators keeps cyan");
+  palette.apGlow = {1, 0, 0, .5f};
+  palette.fcGlow = {0, 0, 1, 1};
+  palette.missGlow = {1, 0, 0, 0};
+  const int halfRed = glow(0, Judgment::Perfect);
+  near(halfRed & 255, 217, 2, "theme alpha multiplies the beat envelope");
+  expect((halfRed >> 16) == 255 && glow(0, Judgment::Miss, false) == halfRed &&
+             glow(0, Judgment::Miss) == 0xffffff &&
+             (glow(0, Judgment::Good) & 0xffff) < 0xc800,
+         "each indicator state uses its own themed glow");
 
   game::NoteRenderer notes;
   chart.notes.push_back({NoteId{1}, NoteType::Bar, .25f, 0, 0});

@@ -9,27 +9,27 @@
     "good": "textures/good.png",
     "miss": "textures/miss.png"
   },
-  "referenceWidth": 310,
-  "pivot": [0.5, 1],
-  "padYOffset": -148.1469,
+  "referenceWidth": 256,
+  "pivot": [0.5, 0.875],
+  "padYOffset": -128,
   "judgments": {
-    "perfect": {"size": [538, 881], "pianoYOffset": 101.0942, "padXOffset": 99.8942},
-    "good": {"size": [542, 810], "pianoYOffset": 101.3239, "padXOffset": 101.8822},
-    "miss": {"size": [470, 326], "pianoYOffset": 103.1969, "padXOffset": 100.6553}
+    "perfect": {"size": [384, 480], "pianoYOffset": 0, "padXOffset": 0},
+    "good": {"size": [384, 360], "pianoYOffset": 0, "padXOffset": 0},
+    "miss": {"size": [384, 184], "pianoYOffset": 0, "padXOffset": 0}
   },
-  "duration": 0.4,
+  "duration": 0.26,
   "tracks": {
-    "scaleX": 1,
-    "opacity": {"interpolation": "easeInQuad", "keys": [[0, 1], [0.4, 0]]}
+    "scaleX": {"interpolation": "smoothStep", "keys": [[0, 1], [0.045, 1.09], [0.26, 0.76]]},
+    "opacity": {"keys": [[0, 1], [0.028, 1], [0.085, 0.66], [0.16, 0.19], [0.26, 0]]}
   }
 }
 ```
 
-示例的宽度在动画期间保持不变，0.2 秒时仍有 75% 的不透明度，0.4 秒时结束。闪光时长不影响粒子寿命。
+示例在命中时立即亮起，45 毫秒时展开到原宽的 109%，随后收窄并淡出，260 毫秒时结束。闪光时长不影响粒子寿命。
 
 - 普通闪光按判定选择贴图和 `judgments` 中的同名参数。宽度为 `size[0] × 音符实际宽度 / referenceWidth × scaleX`，高度为 `size[1]`。锚点 `pivot` 从贴图左上角算起，两项范围都是 0 到 1。
 - 底轨锚点对准音符中心，纵向相对判定线偏移 `pianoYOffset`。右轨相对判定线横向偏移 `padXOffset`，纵向从音符下端偏移 `padYOffset × 音符实际宽度 / referenceWidth`。左轨镜像。偏移使用游玩坐标，向右、向下为正。
-- `animations.flash.mixer` 使用自己的 `textures.mixer`、`size` 和 `pivot`，以及同样的两条轨道。默认尺寸为 `[385, 448]`，锚点为 `[0.5, 0.8]`。它对准 Mixer 音符中心，宽度只随 `scaleX` 变化，Miss 时不显示。
+- `animations.flash.mixer` 使用自己的 `textures.mixer`、`size` 和 `pivot`，以及同样的两条轨道。默认尺寸为 `[384, 400]`，锚点为 `[0.5, 0.875]`。闪光跟随 Mixer 滑块中心移动，宽度只随 `scaleX` 变化，Miss 时不显示。
 
 ## 继承与覆盖
 

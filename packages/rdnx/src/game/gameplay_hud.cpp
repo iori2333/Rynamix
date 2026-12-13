@@ -6,11 +6,6 @@
 #include <format>
 
 namespace dnx {
-namespace {
-render::Color tint(Color c) {
-  return {c.r / 255.f, c.g / 255.f, c.b / 255.f, c.a / 255.f};
-}
-} // namespace
 render::Color difficultyTint(std::string_view name) {
   if (name == "BASIC") {
     return tint(Color::rgb(102, 222, 156));

@@ -15,6 +15,10 @@ render::TextureView PlayfieldAssets::keep(render::Texture image) {
 
 void PlayfieldAssets::loadField(ThemeLoader &loader) {
   auto &field = visuals_.field;
+  const auto &colors = loader.theme().hudColors;
+  field.apGlow = tint(colors.apGlow);
+  field.fcGlow = tint(colors.fcGlow);
+  field.missGlow = tint(colors.missGlow);
   auto piano = loader.buildGroup<6>("layout.piano",
                                     {"core.left", "core.body", "core.right",
                                      "glow.left", "glow.body", "glow.right"},

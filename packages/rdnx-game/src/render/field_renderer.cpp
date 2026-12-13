@@ -10,7 +10,8 @@ JudgmentLine JudgmentLine::compose(render::Device &device,
                                    float length, float center) {
   const int width = std::max(1, static_cast<int>(std::round(length)));
   const auto &[start, body, end, glowStart, glowBody, glowEnd] = images;
-  const int height = std::max(body.height(), glowBody.height());
+  const int height =
+      glowBody ? std::max(body.height(), glowBody.height()) : body.height();
   const auto layer = [&](const render::Image &first,
                          const render::Image &middle,
                          const render::Image &last) {
@@ -23,8 +24,10 @@ JudgmentLine JudgmentLine::compose(render::Device &device,
     surface.blit(last, width - right, y, right);
     return surface;
   };
-  auto image = device.uploadOverlay(layer(glowStart, glowBody, glowEnd),
-                                    layer(start, body, end));
+  auto core = layer(start, body, end);
+  auto image =
+      glowBody ? device.uploadOverlay(layer(glowStart, glowBody, glowEnd), core)
+               : device.upload(core);
   return {std::move(image), std::max(0.f, center - body.height() * .5f)};
 }
 
@@ -110,15 +113,17 @@ void FieldRenderer::seek(const Chart &chart, double now, float scrollSpeed) {
 void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
                          const Chart &chart, double now, Judgment judgment,
                          bool apFcIndicator) const {
-  if (!apFcIndicator) {
-    judgment = Judgment::Perfect;
+  auto glow = visuals.apGlow;
+  if (apFcIndicator) {
+    if (judgment == Judgment::Good)
+      glow = visuals.fcGlow;
+    else if (judgment == Judgment::Miss)
+      glow = visuals.missGlow;
   }
   const double phase = now - std::floor(now);
   const float pulse = static_cast<float>(.5 + std::abs(phase - .5));
-  const auto color = [judgment, pulse](float alpha) {
-    return render::Color{0, judgment == Judgment::Miss ? 0.f : 1.f,
-                         judgment == Judgment::Perfect ? 1.f : 0.f,
-                         alpha * pulse};
+  const auto color = [glow, pulse](float alpha) {
+    return render::Color{glow.r, glow.g, glow.b, glow.a * alpha * pulse};
   };
   // The glow meets the bottom shade one pixel above the judgment line.
   constexpr float shadeTop = field::pianoY - 1;

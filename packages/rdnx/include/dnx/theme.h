@@ -50,6 +50,7 @@ struct HudColors {
   Color score = Color::white(), combo = Color::white();
   Color title{239, 247, 251}, subtitle{163, 188, 201}, icon{239, 247, 251};
   Color topGradient{0, 0, 0, 144}, healthGradient{210, 24, 38, 96};
+  Color apGlow{255, 221, 153}, fcGlow{143, 237, 172}, missGlow{180, 92, 117};
   Color pauseOverlay{0, 0, 0, 145};
 };
 
@@ -102,13 +103,14 @@ public:
   template <std::size_t N, class Build>
   auto buildGroup(std::string_view key,
                   const std::array<std::string_view, N> &parts, Build build) {
-    std::array<render::Image, N> images;
     try {
+      std::array<render::Image, N> images;
       if (readGroup(theme_.overrides, key, parts, images))
         return build(images);
     } catch (const std::exception &error) {
       theme_.report(key, error);
     }
+    std::array<render::Image, N> images;
     if (!readGroup(*theme_.defaults, key, parts, images))
       throw std::invalid_argument("incomplete default theme group: " +
                                   std::string(key));

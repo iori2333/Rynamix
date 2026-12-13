@@ -6,6 +6,9 @@ ProgressStrip
 ProgressStrip::compose(render::Device &device,
                        const std::array<render::Image, 4> &images) {
   const auto &[body, head, glowBody, glowHead] = images;
+  if (!glowBody)
+    return {device.upload(body), device.upload(head)};
+
   const int height = std::max(body.height(), glowBody.height());
   const int bodyWidth = std::max(body.width(), glowBody.width());
   const int headWidth = std::max(head.width(), glowHead.width());

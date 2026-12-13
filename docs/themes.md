@@ -1,6 +1,6 @@
 # 游戏主题包
 
-主题格式 v1 在 `theme.json` 顶层分为 `audio`、`icons`、`startup`、`notes`、`layout`、`hud`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看完整键名。
+主题格式 v1 在 `theme.json` 顶层分为 `audio`、`icons`、`startup`、`notes`、`layout`、`hud`、`fonts` 和 `animations`。只需填写要替换的分组和资源。文件名与目录可自定，游戏只加载已声明的资源。准备好资源后，可在 `assets/v1/themes/default/theme.json` 查看默认主题的声明。
 
 **场地布局**由 `rdnx-game` 在 1920 × 1080 逻辑画布上固定。主题的 `layout` 分组指定贴图，判定线本体的厚度决定侧线、遮罩和辅助线的截止位置。节拍光晕、侧轨提示和[音符状态切换](animations.md#音符状态)由系统控制。歌曲 BGA 由曲目提供，主题不参与视频选项和播放。普通闪光和 Mixer 闪光仍由主题提供。
 
@@ -65,11 +65,11 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 | `notes.tap` | `normal`、`chord` 各含 `left`、`body`、`right` |
 | `notes.chain` | `normal` 含 `left`、`body`、`right`，`emblem` 指向单张贴图 |
 | `notes.hold` | `head`、`headChord`、`tail` 各含 `left`、`body`、`right`。两组边轨 `rails`、`railsChord` 各含 `left`、`right`。`pattern` 含 `normal`、`holding` 两张填充贴图。`chordFill` 指向多押高亮贴图 |
-| `layout.piano` | 底轨判定线的 `core` 和 `glow` 各含 `left`、`body`、`right` |
-| `layout.side` | 侧轨判定线的 `core` 和 `glow` 各含 `bottom`、`body`、`top`，其中 `bottom` 靠近底轨 |
-| `layout.progress` | 进度条的 `core` 和 `glow` 各含 `body`、`head` |
+| `layout.piano` | 底轨判定线的 `core` 和可选的 `glow` 各含 `left`、`body`、`right` |
+| `layout.side` | 侧轨判定线的 `core` 和可选的 `glow` 各含 `bottom`、`body`、`top`，其中 `bottom` 靠近底轨 |
+| `layout.progress` | 进度条的 `core` 和可选的 `glow` 各含 `body`、`head` |
 | `layout.slider` | Mixer 滑块的 `body` 和 `frame` |
-| [`hud.colors`](#hud-配色) | 游玩界面专属的八项颜色，按字段覆盖 |
+| [`hud.colors`](#hud-配色) | 游玩界面的文字、图标、遮罩和底部节拍光配色，按字段覆盖 |
 | `fonts` | `text`、`title` 分别为正文和标题字体 |
 | `animations.flash` | `normal`、`mixer` |
 | [`animations.hit`](animations.md#打击粒子) | `perfect`、`good`、`hold`、`mixer` |
@@ -112,7 +112,10 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
       "icon": "#EFF7FBFF",
       "topGradient": "#00000090",
       "healthGradient": "#D2182660",
-      "pauseOverlay": "#00000091"
+      "pauseOverlay": "#00000091",
+      "apGlow": "#FFDD99FF",
+      "fcGlow": "#8FEDACFF",
+      "missGlow": "#B45C75FF"
     }
   }
 }
@@ -122,24 +125,25 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
 - `title` 用于曲名或教学标题。`subtitle` 只用于教学提示，普通谱面的难度仍采用系统难度色。
 - `icon` 用于暂停、继续、返回和重试图标。`pauseOverlay` 控制暂停遮罩。遮罩、返回和重试图标的不透明度会乘以当前暂停淡入进度。
 - `topGradient` 和 `healthGradient` 分别指定顶部底色和血量渐变的起始颜色，向下渐隐。
+- `apGlow`、`fcGlow`、`missGlow` 控制底部判定线上方的节拍光。开局和全 Perfect 时用 `apGlow`，有 Good 且没有 Miss 时用 `fcGlow`，出现 Miss 后用 `missGlow`。关闭 AP/FC 提示时始终用 `apGlow`。不透明度与系统节拍渐变相乘，`00` 可隐藏对应状态的节拍光。判定线本身的光晕仍由 `layout.piano.glow` 提供。
 
 底部模式摘要使用系统颜色。文字排版、渐变尺寸、小节辅助线、暂停时序和按钮触控范围均由系统控制。
 
 ## 判定线和 Mixer 滑块
 
-每条判定线由本体 `core` 和光晕 `glow` 组成。两层共用判定中心，每层各用三张等高的水平 PNG。每个像素对应一个游玩设计单位。默认底轨本体高 7，光晕高 41。侧轨本体高 5，光晕高 39。两侧共用贴图，运行时旋转和镜像。
+底轨、侧轨和进度条各自整组加载。替换其中任意一组时须提供完整本体 `core`。省略 `glow` 就只画本体，无需透明占位图。若声明光晕，则须提供该层全部部件。缺件、图片损坏或同层高度不一致时，该组整体回退到默认主题，其他组不受影响。
+
+默认判定线只有白色本体，底轨高 7，侧轨高 5。每个像素对应一个游玩设计单位。两侧共用贴图，运行时旋转和镜像。可选光晕和本体共用判定中心，每层各用三张等高的水平 PNG。
 
 本体的高度包含透明留边，制作时应裁到希望遮罩截止的位置。侧轨判定线、侧边遮罩和纵向小节辅助线止于底轨本体上缘，横向辅助线止于侧轨本体内缘。光晕尺寸不影响这些交界。建议让光晕的内侧颜色延伸到本体下方，避免缩放时露出背景。加载主题时先将光晕与本体拼接合成为完整判定线，左右侧轨共用一张纹理。绘制时先画两侧再画底轨。
-
-替换一条判定线时需同时声明两层。任一部件缺失、损坏或同层图片高度不一致，整条线回退到默认主题。无需光晕时，`glow` 的三个字段可以指向同一张全透明 PNG。
 
 `layout.slider.frame` 和 `layout.slider.body` 指向两张等大的透明 PNG。两层都按完整画布绘制在同一个滑块范围内，可自由安排图案。绘制顺序为打击闪光、外框、打击粒子、本体。左侧自动镜像。切分两层时可保留透明像素的原始 RGB，减轻线性过滤造成的暗边。缺图、损坏或画布尺寸不一致时两层一起回退。以上设置不改变判定位置、触摸范围或滑块行程。
 
 ## 顶部进度条
 
-`layout.progress` 的本体和光晕均贴齐画面顶端，先画光晕再画本体。进度条与判定线共用 1920 × 1080 画布，每个 PNG 像素对应一个设计单位。默认本体高 5，光晕画布高 21，头部宽 45。每层的 `body` 和 `head` 必须等高，四张贴图整组回退。
+`layout.progress` 默认只有白色本体，高 5，头部宽 45，在进度点处直角收尾。进度条和判定线使用相同的[整组加载规则](#判定线和-mixer-滑块)。若提供光晕，两层均贴齐画面顶端，先画光晕再画本体。每层的 `body` 和 `head` 必须等高。
 
-两层的 `head` 可用不同宽度，均以水平中心对准实际进度。`body` 从左边缘拉伸到同层头部左缘。超出画面的部分在两端裁切。加载主题时分别合成中段与头部两张纹理。两个头部宽度不同时，较窄一层的中段末列延伸至其头部左缘。默认头部通过贴图内的透明度渐变保留不对称的淡出效果。
+两层的 `head` 可用不同宽度，均以水平中心对准实际进度。`body` 从左边缘拉伸到同层头部左缘。超出画面的部分在两端裁切。两个头部宽度不同时，较窄一层的中段末列延伸至其头部左缘。
 
 ## 音符尺寸和 Hold 样式
 
@@ -160,4 +164,4 @@ Hold 头部命中时，内部填充从 `notes.hold.pattern.normal` 切换到 `no
 
 ## 更新本地资源
 
-修改判定线或进度条生成代码后，先运行 `python -m tools.assets.generate_hud_strips`。然后从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`。使用 `resources.rpak` 的构建需要重新打包。
+修改判定线或进度条生成代码后，先运行 `python -m tools.assets.generate_hud_strips`。然后从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅重绘现有默认主题的音符可用 `python tools/assets/prepare.py --notes-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`。使用 `resources.rpak` 的构建需要重新打包。

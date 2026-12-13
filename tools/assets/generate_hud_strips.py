@@ -26,68 +26,32 @@ def save_hud_image(output, name, image):
     return path.as_posix()
 
 
-def sample(stops, at):
-    for (start, first), (end, last) in zip(stops, stops[1:]):
-        if at <= end:
-            t = (at - start) / (end - start)
-            return tuple(a + (b - a) * t for a, b in zip(first, last))
-    return stops[-1][1]
-
-
-def color(glow_alpha):
-    return .12, .92, 1, glow_alpha
-
-
-def line_glow(core_height, opacity, height):
-    edge = .5 - core_height / (2 * height)
-    stops = ((0, color(0)), (.16, color(opacity * .2)),
-             (edge - .025, color(opacity)), (edge, (1, 1, 1, 1)))
-    # The two layers can land on different pixel boundaries after scaling.
-    # Extend the innermost glow color behind the opaque core.
-    glow = Image.new("RGBA", (1, height))
-    for y in range((height + 1) // 2):
-        at = min((y + .5) / height, edge - .5 / height)
-        rgba = sample(stops, at)
-        pixel = tuple(round(channel * 255) for channel in rgba)
-        glow.putpixel((0, y), pixel)
-        glow.putpixel((0, height - 1 - y), pixel)
-    return glow
-
-
 def write_progress(output):
-    # Both heads pivot at the progress point. The solid lead-in preserves the
-    # original asymmetric fade without an asset-specific offset in the HUD.
-    horizontal = ((-22.5, (1,)), (-12, (1,)), (-6, (235 / 255,)), (0, (158 / 255,)),
-                  (9, (65 / 255,)), (18, (14 / 255,)), (22.5, (0,)))
-    fade = [sample(horizontal, x)[0] for x in range(-22, 23)]
-    core = (229 / 255, 249 / 255, 1, 1)
-    vertical = ((4.5, core), (5.52, color(.43)), (15, color(.43 * .2)), (21, color(0)))
-    halo = [sample(vertical, y + .5) for y in range(5, 21)]
-    glow = [(0, 0, 0, 0)] * 4 + [halo[0]] + halo
-    for layer, rows in (("core", [core] * 5), ("glow", glow)):
-        directory = output / "layout/progress" / layer
-        directory.mkdir(parents=True, exist_ok=True)
-        for part, weights in (("body", [1]), ("head", fade)):
-            image = Image.new("RGBA", (len(weights), len(rows)))
-            image.putdata([(round(r * 255), round(g * 255), round(b * 255), round(a * weight * 255))
-                           for r, g, b, a in rows for weight in weights])
-            image.save(directory / f"{part}.png")
+    # Keep the square tip on the completed side of the progress point.
+    width = 45
+    center = width // 2
+    body = Image.new("RGBA", (1, 5), "white")
+    head = Image.new("RGBA", (width, body.height))
+    head.paste("white", (0, 0, center + 1, body.height))
+
+    directory = output / "layout/progress/core"
+    directory.mkdir(parents=True, exist_ok=True)
+    body.save(directory / "body.png")
+    head.save(directory / "head.png")
 
 
 def write_hud_strips(output):
-    for name, ends, thickness, opacity, height in (
-        ("piano", ("left", "right"), 7, .43, 41),
-        ("side", ("bottom", "top"), 5, .33, 39),
+    for name, ends, thickness in (
+        ("piano", ("left", "right"), 7),
+        ("side", ("bottom", "top"), 5),
     ):
-        core = Image.new("RGBA", (1, thickness), "white")
-        glow = line_glow(thickness, opacity, height)
-        for layer, body in (("core", core), ("glow", glow)):
-            directory = output / "layout" / name / layer
-            directory.mkdir(parents=True, exist_ok=True)
-            body.save(directory / "body.png")
-            cap = body.resize((16, body.height), Image.Resampling.NEAREST)
-            for part in ends:
-                cap.save(directory / f"{part}.png")
+        directory = output / "layout" / name / "core"
+        directory.mkdir(parents=True, exist_ok=True)
+        body = Image.new("RGBA", (1, thickness), "white")
+        body.save(directory / "body.png")
+        cap = Image.new("RGBA", (16, thickness), "white")
+        for part in ends:
+            cap.save(directory / f"{part}.png")
     write_progress(output)
 
 

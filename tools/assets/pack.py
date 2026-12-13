@@ -76,7 +76,8 @@ def animation_files(root, path):
             break
 
 
-HUD_COLORS = {"score", "combo", "title", "subtitle", "icon", "topGradient", "healthGradient", "pauseOverlay"}
+HUD_COLORS = {"score", "combo", "title", "subtitle", "icon", "topGradient", "healthGradient",
+              "apGlow", "fcGlow", "missGlow", "pauseOverlay"}
 
 NOTE_STYLE_RANGES = {
     "notes.hold.tailPivot": (0, 1),

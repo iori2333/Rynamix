@@ -22,6 +22,10 @@ struct Color {
   Color withAlpha(uint8_t a_) const { return {r, g, b, a_}; }
 };
 
+constexpr render::Color tint(Color c) {
+  return {c.r / 255.f, c.g / 255.f, c.b / 255.f, c.a / 255.f};
+}
+
 using render::Texture;
 
 class Renderer {

@@ -106,17 +106,19 @@ void checkField(dnx::AppState &state) {
   expect(fieldVisuals.edges.pianoTop == floorY - 3.5f &&
              fieldVisuals.edges.sideInnerX == x - 2.5f,
          "a malformed glow also restores the default core");
+  expect(fieldVisuals.apGlow == tint({0, 255, 255}) &&
+             fieldVisuals.fcGlow == tint({0, 255, 0}) &&
+             fieldVisuals.missGlow.a == 0,
+         "beat colors override independently of the line textures");
   Chart chart;
   chart.leftRegion = chart.rightRegion = RegionType::Mixer;
   state.render.beginFrame(Color::rgb(0, 0, 0));
   field.draw(state.render.canvas(), fieldVisuals, chart, 0, Judgment::Miss);
   Frame image(state.render);
-  for (int offset = -7; offset <= 7; ++offset) {
-    expect(samplePixel(image, 960, floorY + offset) &&
-               samplePixel(image, x + offset, 540) &&
-               samplePixel(image, canvas::mirrorX(x) + offset, 540),
-           "no exposed background between the default line cores and glows");
-  }
+  expect(fieldVisuals.pianoLine.h == 7 && fieldVisuals.sideLine.h == 5 &&
+             samplePixel(image, 960, floorY - 7) == 0 &&
+             samplePixel(image, x - 7, 540) == 0,
+         "a failed override leaves no glow on the default cores");
 
   // Scan across both joins between the piano caps and its middle.
   for (float xPos = 4; xPos <= 1916; xPos += .5f)
@@ -124,10 +126,35 @@ void checkField(dnx::AppState &state) {
 
   assets = {};
   {
-    dnx::ThemeLoader loader(state.render, theme);
+    auto bare = theme;
+    std::erase_if(bare.overrides, [](const auto &slot) {
+      return slot.first.starts_with("layout.piano.glow.") ||
+             slot.first.starts_with("layout.side.glow.");
+    });
+    ThemeLoader loader(state.render, bare, ThemeBatch::gameplay(bare));
+    assets.loadField(loader);
+    expect(fieldVisuals.pianoLine.h == 24 && fieldVisuals.sideLine.h == 16,
+           "custom line cores work without glow declarations");
+  }
+  assets = {};
+  {
+    auto broken = theme;
+    broken.overrides.erase("layout.piano.glow.left");
+    broken.overrides.erase("layout.side.core.body");
+    ThemeLoader loader(state.render, broken, ThemeBatch::gameplay(broken));
+    assets.loadField(loader);
+    expect(fieldVisuals.pianoLine.h == 7 && fieldVisuals.sideLine.h == 5,
+           "incomplete layers revert entire lines");
+  }
+  assets = {};
+  {
+    ThemeLoader loader(state.render, theme, ThemeBatch::gameplay(theme));
     assets.loadField(loader);
   }
   const auto edges = fieldVisuals.edges;
+  expect(fieldVisuals.apGlow == tint({255, 96, 0, 128}) &&
+             fieldVisuals.missGlow == tint({0, 0, 0}),
+         "loading a new field replaces the beat palette");
   expect(edges.sideInnerX == x - 8 && edges.pianoTop == floorY - 12,
          "only the core strip determines judgment line edges");
   state.render.beginFrame(Color::rgb(0, 0, 0));
@@ -191,11 +218,21 @@ void checkProgress(dnx::AppState &state) {
   const auto fallback = draw(.5);
   load("default");
   const auto original = draw(.5);
-  for (int y = 1; y <= 12; ++y)
-    expect(samplePixel(original, 840, y) != 0,
-           "the default progress glow meets the core");
+  expect(samplePixel(original, 840, 2) == 0xffffff &&
+             samplePixel(original, 840, 12) == 0,
+         "default progress draws just the core");
   expect(samplePixel(fallback, 840, 2) == samplePixel(original, 840, 2),
          "mismatched glow heights revert both progress layers");
+  auto bare = state.themes.selected("effects");
+  bare.overrides.erase("layout.progress.glow.body");
+  assets.load(state.render, bare);
+  expect(assets.progress(state.render, bare).body.h == 8,
+         "a partial progress glow reverts the whole strip");
+  bare.overrides.erase("layout.progress.glow.head");
+  assets.load(state.render, bare);
+  const auto &strip = assets.progress(state.render, bare);
+  expect(strip.body.h == 18 && strip.head.h == 18 && strip.head.w == 60,
+         "a custom progress bar can omit both glow images");
   state.session.seek(saved);
 }
 
@@ -452,7 +489,7 @@ int testMain() {
         frame("invalid") == original,
         "inconsistent strip heights and invalid animations use built-in data");
     expect(frame("visual") == original,
-           "a theme cannot change the global beat glow");
+           "animation overrides cannot replace the system beat pulse");
     for (const auto key : {"animations.background", "animations.layout",
                            "animations.sideCue", "background.video"}) {
       expect(!builtin.defaults->contains(key) &&

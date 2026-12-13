@@ -48,19 +48,19 @@ bundles/
 | --- | --- |
 | `notes/tap/`、`notes/chain/`、`notes/hold/` | 各类音符部件及同类多押变体 |
 | `animations/*/textures/` | 由各动画定义引用的闪光、粒子、评级和结算贴图 |
-| `layout/piano/`、`layout/side/` | 底轨和侧轨的判定线本体与光晕 |
+| `layout/piano/`、`layout/side/` | 底轨和侧轨的判定线本体 |
 | `layout/slider/` | Mixer 滑块本体和外框 |
-| `layout/progress/` | 进度条本体与光晕 |
+| `layout/progress/` | 进度条本体 |
 
 ### 判定线与进度条贴图
 
 | 子目录 | 文件名 | 绘制规则 |
 | --- | --- | --- |
-| `layout/piano/{core,glow}/` | `left.png`、`body.png`、`right.png` | 端部使用 PNG 原始尺寸，中段沿水平方向拉伸。 |
-| `layout/side/{core,glow}/` | `bottom.png`、`body.png`、`top.png` | 以水平 PNG 制作，运行时旋转为侧轨。`bottom` 位于靠近底轨的一端，PNG 上侧朝向游玩区域。两侧共用贴图并镜像。 |
-| `layout/progress/{core,glow}/` | `body.png`、`head.png` | [进度条](themes.md#顶部进度条)的中段拉伸到头部左缘，头部中心随进度移动。本体和光晕均顶端对齐。 |
+| `layout/piano/core/` | `left.png`、`body.png`、`right.png` | 端部使用 PNG 原始尺寸，中段沿水平方向拉伸。 |
+| `layout/side/core/` | `bottom.png`、`body.png`、`top.png` | 以水平 PNG 制作，运行时旋转为侧轨。`bottom` 位于靠近底轨的一端，PNG 上侧朝向游玩区域。两侧共用贴图并镜像。 |
+| `layout/progress/core/` | `body.png`、`head.png` | [进度条](themes.md#顶部进度条)贴齐画面顶端，中段拉伸到头部左缘，头部中心随进度移动。 |
 
-判定线和进度条的 `body` 可用窄截面贴图。[判定线本体](themes.md#判定线和-mixer-滑块)的 PNG 高度决定遮罩和小节辅助线的边界。光晕单独提供，与本体在加载主题时合成。判定线和进度条的合成结果仅保存在内存中，切换主题时重建。
+判定线和进度条的 `body` 可用窄截面贴图。[判定线本体](themes.md#判定线和-mixer-滑块)的 PNG 高度决定遮罩和小节辅助线的边界。默认主题只提供 `core`。其他主题可按相同的部件名声明完整的 `glow` 层，加载时与本体合成。合成结果仅保存在内存中，切换主题时重建。
 
 ### 音符与 Mixer 滑块贴图
 
