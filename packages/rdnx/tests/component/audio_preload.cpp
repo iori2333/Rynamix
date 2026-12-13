@@ -38,14 +38,38 @@ int testMain() {
                   "background song preparation completes");
   expect(audio.songReady() && audio.isPlaying() && audio.isLooping(),
          "song decoding finishes in the background while the cue plays");
+  const auto waitForPreview = [&] {
+    test::waitUntil(
+        [&] {
+          audio.updatePreview();
+          return audio.isPlaying();
+        },
+        std::chrono::seconds(2), "the most recent preview starts");
+  };
+  audio.playPreview(songs / "missing.wav", 0);
+  audio.playPreview(song, 0);
+  waitForPreview();
   expect(std::filesystem::remove(file), "remove the decoded source file");
+  audio.playPreview(test::cue, 0);
+  waitForPreview();
+  audio.playPreview(song, 0);
+  expect(audio.duration() > 0 && audio.isPlaying() && audio.isLooping(),
+         "switching between two previews reuses the encoded audio");
   audio.loadEffects(dnx::loadThemes(directory).entries.front());
   expect(audio.isPlaying() && audio.isLooping(),
          "loading theme effects preserves preview playback");
-  audio.loadSong(song);
+  audio.loadSong(song, .35);
+  expect(audio.isFading() && !audio.isPlaying() && audio.position() == 0,
+         "preview fades independently of the stopped song clock");
+  audio.seek(.01);
+  expect(audio.isFading(), "positioning the song preserves the preview fade");
+  audio.pause();
+  expect(!audio.isFading(), "suspending playback also silences the preview");
+  audio.playPreview(song, 0);
+  audio.loadSong(song, .35);
   audio.play();
-  expect(audio.isPlaying() && !audio.isLooping(),
-         "play the prepared song from its decoded data");
+  expect(audio.isPlaying() && !audio.isLooping() && !audio.isFading(),
+         "starting the song never overlaps a remaining preview");
   audio.load(resultCue);
   audio.play(true);
   audio.prepareSong(song);

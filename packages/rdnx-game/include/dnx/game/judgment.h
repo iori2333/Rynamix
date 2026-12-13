@@ -58,6 +58,14 @@ public:
 
 private:
   struct InputFrame;
+  struct TouchSample {
+    PointerFrame::Id id;
+    Point point;
+    bool began;
+    std::uint64_t timestamp;
+  };
+  void collectTouches(const PointerFrame &, std::uint64_t frameTime);
+  std::vector<TouchSample> touches_;
   struct HoldState {
     NoteSide side;
     std::size_t headIndex;

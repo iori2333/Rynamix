@@ -1,4 +1,5 @@
 #include "dnx/ui/screens/startup.h"
+#include "dnx/ui/icon.h"
 #include "dnx/ui/image.h"
 #include "dnx/ui/typography.h"
 #include <cmath>
@@ -18,6 +19,28 @@ void StartupPage::update(bool loaded, bool activated, float seconds) {
     invalidatePaint();
   loaded_ = loaded;
   activated_ = activated;
+}
+
+void StartupPage::onDrawOverlay(render::Canvas &canvas, float) const {
+  // Use the library scan to warm native font atlases in small batches.
+  // The SDL text engine and device textures belong to the render thread.
+  if (loaded_ || dialog_.open())
+    return;
+  const auto &style = context()->style();
+  constexpr std::array roles{TextSize::Caption, TextSize::Body, TextSize::Small,
+                             TextSize::Display, TextSize::Title};
+  constexpr std::array<std::string_view, 3> batches{
+      "0123456789:./-() ", "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "abcdefghijklmnopqrstuvwxyz"};
+  constexpr auto glyphSteps = roles.size() * batches.size();
+  if (warmup_ < glyphSteps) {
+    const auto step = warmup_++;
+    auto face = style.font(roles[step / batches.size()]);
+    if (face.valid())
+      canvas.prepareText({batches[step % batches.size()], face});
+  } else if (auto icons = style.icons.lock()) {
+    icons->warm(canvas.viewport(), style.iconSize);
+  }
 }
 
 void StartupPage::onDraw(render::Canvas &canvas, const Style &style) const {

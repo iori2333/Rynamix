@@ -1,5 +1,6 @@
 #pragma once
 #include "dnx/render/device.h"
+#include "dnx/task.h"
 #include "dnx/ui/component.h"
 #include <unordered_map>
 
@@ -33,6 +34,7 @@ class IconCache {
 public:
   explicit IconCache(render::Device &device) : device_(device) {}
   void invalidate();
+  void warm(render::Viewport viewport, float side);
   void set(IconId id, std::vector<std::uint8_t> svg);
   const render::Texture &get(IconId id, float side, render::Viewport viewport);
 
@@ -42,6 +44,9 @@ private:
     std::unordered_map<int, render::Texture> sizes;
   };
   render::Device &device_;
+  Task<render::Image> raster_;
+  std::size_t next_ = 0;
+  int pendingSize_ = 0;
   std::array<Source, static_cast<std::size_t>(IconId::None)> sources_;
 };
 

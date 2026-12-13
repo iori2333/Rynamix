@@ -35,18 +35,7 @@ void App::playRankPreview() {
     return;
   }
   rankPreview_ = path;
-  if (path.empty()) {
-    state_.audio.unload();
-    return;
-  }
-  try {
-    state_.audio.load(path);
-    state_.audio.setRate(1);
-    state_.audio.play(true, ui::Transition::scene.fadeIn);
-  } catch (const std::exception &error) {
-    dnx::println(stderr, "load rank preview {}: {}", path.uri(), error.what());
-    state_.audio.unload();
-  }
+  state_.audio.playPreview(path, ui::Transition::scene.fadeIn);
 }
 
 std::string App::rankKey() const {
@@ -102,7 +91,8 @@ void App::refreshRanks() {
       list.selected = rankRows_.size();
     rankRows_.push_back(i);
     const auto level = rank.level < 0 ? "" : std::format("Lv. {}", rank.level);
-    list.rows.push_back({rank.name, level});
+    list.rows.push_back(
+        {.title = rank.name, .subtitle = level, .cover = rank.cover.path()});
   }
   for (auto index : rankPackages_) {
     if (rankPackage_ == index)
@@ -111,23 +101,8 @@ void App::refreshRanks() {
   }
   list.filter = list.filters[list.filterIndex].title;
   list.count = tr.format(TextId::RankCount, rankRows_.size());
-  rankCoversLoaded_.assign(rankRows_.size(), false);
   selection_->page.setList(std::move(list));
   updateRankDetail();
-}
-
-void App::prepareRankCovers() {
-  auto &page = selection_->page;
-  const auto [first, end] = page.visibleRows();
-  for (auto i = first; i < end; ++i) {
-    if (rankCoversLoaded_[i])
-      continue;
-    rankCoversLoaded_[i] = true;
-    const auto &cover = state_.library.ranks[rankRows_[i]].cover;
-    if (!cover.empty() && resources().exists(cover))
-      page.setCover(
-          i, presentation_.covers.load(state_.render.device(), cover).view());
-  }
 }
 
 void App::updateRankDetail() {

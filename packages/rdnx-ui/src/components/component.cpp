@@ -292,7 +292,15 @@ void Context::draw(render::Canvas &canvas) {
   if (popup_)
     drawPopup(canvas);
 }
+render::TextureView Context::image(const std::string &id, int maxSide) {
+  if (auto texture = images_.request(id, maxSide))
+    return texture->view();
+  waitingForImage_ = true;
+  return {};
+}
+
 void Context::drawPage(render::Canvas &canvas) {
+  waitingForImage_ = false;
   if (root_) {
     if (needsLayout() || !same(viewport_, canvas.viewport()))
       throw std::logic_error("Layout required before drawing");

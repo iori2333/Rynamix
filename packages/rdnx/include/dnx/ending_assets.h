@@ -4,10 +4,10 @@
 #include "dnx/game/session.h"
 
 namespace dnx {
-struct Theme;
+class ThemeLoader;
 class EndingAssets {
 public:
-  void load(Renderer &renderer, const Theme &theme);
+  void load(ThemeLoader &loader);
   game::EndingClips clips() const {
     return {ap_.clip(), fc_.clip(), failed_.clip()};
   }

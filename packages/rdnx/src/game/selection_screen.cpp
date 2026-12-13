@@ -50,8 +50,9 @@ std::string timestamp(const ReplaySummary &replay, Texts tr) {
 } // namespace
 
 SelectionScreen::SelectionScreen(ui::SelectionMode mode,
-                                 ui::DecorationMotion &motion)
-    : page(mode), mode_(mode), motion_(motion) {}
+                                 ui::DecorationMotion &motion,
+                                 DecorationAssets &decoration)
+    : page(mode), mode_(mode), motion_(motion), decoration_(decoration) {}
 
 bool SelectionScreen::processDecorationInput(const PointerFrame::Event &event,
                                              bool popupOpen) {
@@ -60,11 +61,11 @@ bool SelectionScreen::processDecorationInput(const PointerFrame::Event &event,
                                  !page.navigationContains({event.x, event.y}));
 }
 
-void SelectionScreen::prepare(AppState &state, float seconds,
-                              float characterRate) {
+void SelectionScreen::prepare(AppState &state, ui::ImageCache &images,
+                              float seconds, float characterRate) {
   page.prepare(state.render.device(), seconds);
   motion_.update(seconds);
-  decoration_.prepare(state.render, state.library.decorations,
+  decoration_.prepare(images, state.library.decorations,
                       state.settings.decorations, motion_, seconds,
                       characterRate, page.decoration());
 }
@@ -204,7 +205,6 @@ void SelectionScreen::replays(ui::SelectionDetail &detail, Texts tr,
     header(detail.error.empty() ? tr(empty) : detail.error);
     return;
   }
-  header(tr.format(TextId::ReplayHighScore, entries.front().result.score));
   replayStart_ = detail.replays.size();
   for (const auto &entry : entries) {
     const auto title =

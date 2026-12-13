@@ -74,6 +74,8 @@ private:
 enum class HitEffectLayer { Flash, Particles };
 class HitEffects {
 public:
+  void prepare(render::Canvas &, const Chart &, const HitVisuals &,
+               ParticleDetail);
   void draw(render::Canvas &renderer, const HitVisuals &visuals,
             std::span<const Note> notes, NoteSide side,
             std::optional<float> mixerY, double now, double barTime,
@@ -98,6 +100,10 @@ class PlayfieldRenderer {
 public:
   void prepare(const Chart &chart, bool chordCue);
   bool needsChordTextures() const;
+  void prepareHits(render::Canvas &canvas, const Chart &chart,
+                   const HitVisuals &hits, ParticleDetail detail) {
+    effects_.prepare(canvas, chart, hits, detail);
+  }
   void seek(const Session &session, float scrollSpeed);
   void update(const Session &session, double dt, float scrollSpeed);
   void draw(render::Canvas &canvas, const Session &session,

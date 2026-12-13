@@ -19,6 +19,8 @@ private:
     dialog_.arrange(layout, area);
   }
   void onDraw(render::Canvas &, const Style &) const override;
+  void onDrawOverlay(render::Canvas &, float) const override;
+  mutable std::size_t warmup_ = 0;
   Dialog dialog_;
   render::TextureView logo_;
   std::string loading_, prompt_;

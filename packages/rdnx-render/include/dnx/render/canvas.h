@@ -26,6 +26,8 @@ public:
   void gradient(Rect rect, Color topLeft, Color topRight, Color bottomRight,
                 Color bottomLeft);
   TextMetrics measure(const TextRun &run) const;
+  // Populate the native glyph atlas without drawing or changing layout.
+  void prepareText(const TextRun &run);
   TextMetrics text(Point topLeft, const TextRun &run);
   void image(const TextureView &texture, Rect source, Rect target,
              Color tint = {});

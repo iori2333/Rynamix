@@ -30,24 +30,15 @@ public:
     visible.clear();
     invalidate();
   }
-  void setThumbnail(DecorationItem key, render::TextureView image) {
-    auto &stored = sections_[key.group].images[key.item - 1];
-    if (!stored.valid() && image.valid()) {
-      stored = image;
-      invalidatePaint();
-    }
-  }
 
 private:
   struct Group {
-    explicit Group(DecorationGroup data)
-        : group(std::move(data)), images(group.names.size()) {}
+    explicit Group(DecorationGroup data) : group(std::move(data)) {}
     DecorationGroup group;
-    std::vector<render::TextureView> images;
     Fade expansion;
     bool expanded = false;
     float top = 0, height = 0;
-    bool expandable() const { return group.names.size() >= columns; }
+    bool expandable() const { return group.items.size() >= columns; }
   };
 
   class Cell final : public Component {
@@ -62,7 +53,7 @@ private:
       full_ = full;
       const auto &group = owner_.sections_[key.group].group;
       const bool item = !header && key.item != 0;
-      label_.setText(item ? std::string_view(group.names[key.item - 1])
+      label_.setText(item ? std::string_view(group.items[key.item - 1].name)
                           : std::string_view{});
       selected_ = item && group.selected == key.item;
       label_.setColor(selected_ ? l.style.accent : l.style.muted);
@@ -112,7 +103,7 @@ private:
         return;
       }
       const float side = std::min(b.w - 12, b.h - 39);
-      Image{section.images[key_.item - 1]}.draw(
+      Image{context()->image(group.items[key_.item - 1].thumbnail, 256)}.draw(
           canvas, {x - side / 2, b.y + 3, side, side}, Image::Fit::Contain);
       if (selected || hovered()) {
         const float left = x - side / 2, top = b.y + 3;
@@ -173,7 +164,7 @@ private:
     float height = 0;
     for (auto &section : sections_) {
       section.top = height;
-      const auto extraRows = section.group.names.size() / columns;
+      const auto extraRows = section.group.items.size() / columns;
       section.height = stride * (1 + extraRows * section.expansion.opacity());
       height += header + section.height + layout.style.gap;
     }
@@ -203,7 +194,7 @@ private:
       const float low = pinned + header, high = std::min(end, bottom);
       const auto first = std::size_t(std::max(0.f, (low - firstY) / stride));
       const auto &group = section.group;
-      for (auto row = first; row * columns <= group.names.size(); ++row) {
+      for (auto row = first; row * columns <= group.items.size(); ++row) {
         const float y = firstY + row * stride;
         if (y >= high)
           break;
@@ -213,7 +204,7 @@ private:
           continue;
         for (std::size_t col = 0; col < columns; ++col) {
           auto index = row * columns + col;
-          if (index > group.names.size())
+          if (index > group.items.size())
             break;
           if (section.expansion.hidden() && col + 1 == columns &&
               group.selected >= columns)
@@ -331,10 +322,6 @@ void DecorationsPage::setEffects(std::array<int, 4> effects) {
 }
 std::span<const DecorationItem> DecorationsPage::visibleItems() const {
   return data_->body.catalog.visible;
-}
-void DecorationsPage::setThumbnail(DecorationItem key,
-                                   render::TextureView image) {
-  data_->body.catalog.setThumbnail(key, image);
 }
 Rect DecorationsPage::previewBounds() const { return data_->body.preview; }
 DecorationView &DecorationsPage::preview() { return data_->body.view; }

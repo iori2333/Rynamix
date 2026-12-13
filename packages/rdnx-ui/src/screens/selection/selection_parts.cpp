@@ -114,7 +114,8 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
     }
     x = b.x + 63;
   }
-  Card{fill}.draw(canvas, b);
+  if (kind_ == TileKind::Option)
+    Card{fill}.draw(canvas, b);
   Icon::draw(canvas, style, item_.icon, {x - 46, center - 15, 30, 30}, title);
 
   const auto y = textPairY(first_, second_, center, TextSpacing::Compact);

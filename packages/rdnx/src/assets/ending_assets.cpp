@@ -2,16 +2,15 @@
 #include "dnx/theme.h"
 
 namespace dnx {
-void EndingAssets::load(Renderer &r, const Theme &theme) {
+void EndingAssets::load(ThemeLoader &loader) {
   AnimationScene::Cache cache;
-  AnimationLoader loader(r);
   const auto load = [&](const ResourceId &file) {
-    auto scene = AnimationScene::read(loader.load(file), cache);
+    auto scene = AnimationScene::read(loader.animation(file), cache);
     game::EndingClips::validate(scene.clip());
     return scene;
   };
-  ap_ = theme.load("animations.ending.ap", load);
-  fc_ = theme.load("animations.ending.fc", load);
-  failed_ = theme.load("animations.ending.failed", load);
+  ap_ = loader.theme().load("animations.ending.ap", load);
+  fc_ = loader.theme().load("animations.ending.fc", load);
+  failed_ = loader.theme().load("animations.ending.failed", load);
 }
 } // namespace dnx

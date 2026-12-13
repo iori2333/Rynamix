@@ -314,15 +314,6 @@ std::pair<std::size_t, std::size_t> SelectionPage::visibleRows() const {
   return data_->collection.range();
 }
 
-void SelectionPage::setCover(std::size_t index, render::TextureView cover) {
-  auto &d = *data_;
-  if (d.list.rows.at(index).cover.valid() || !cover.valid())
-    return;
-  d.list.rows[index].cover = cover;
-  if (auto *row = d.collection.visible(index))
-    static_cast<ListItem *>(row)->setCover(cover);
-}
-
 void SelectionPage::setDetail(SelectionDetail detail) {
   auto &d = *data_;
   if (context())
@@ -386,6 +377,14 @@ render::TextureView SelectionPage::headingTexture() const {
 DecorationView &SelectionPage::decoration() { return data_->decoration; }
 void SelectionPage::onDrawOverlay(render::Canvas &canvas, float opacity) const {
   auto &d = *data_;
+  // Covers arrive independently of the retained labels and selection cards.
+  if (d.mode == SelectionMode::Ranks) {
+    const auto [first, last] = d.collection.range();
+    for (auto i = first; i < last; ++i) {
+      if (auto *row = d.collection.visible(i))
+        static_cast<ListItem *>(row)->drawCover(canvas, opacity);
+    }
+  }
   d.decoration.draw(canvas, opacity);
   if (!d.list.rows.empty() && d.detail.grade)
     d.detail.grade->draw(canvas, d.footer.badge(), d.gradeTime, opacity);

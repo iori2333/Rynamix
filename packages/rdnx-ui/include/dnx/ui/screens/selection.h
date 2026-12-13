@@ -55,7 +55,6 @@ public:
   void select(std::size_t index, bool center = false);
   void setSubtitle(std::size_t index, std::string subtitle);
   std::pair<std::size_t, std::size_t> visibleRows() const;
-  void setCover(std::size_t index, render::TextureView cover);
   void setDetail(SelectionDetail detail);
   void setSearch(std::string_view hint, std::string_view text);
   TextField &search();

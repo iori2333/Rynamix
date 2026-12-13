@@ -31,9 +31,9 @@ void DecorationStage::enter(AppState &state, ui::Context &context,
     group.title = tr(sectionNames[index]);
     const auto *selected = selectedDecoration(entries, path);
     for (const auto &entry : entries) {
-      group.names.push_back(entry.name);
+      group.items.push_back({entry.name, entry.thumbnail.path()});
       if (&entry == selected)
-        group.selected = group.names.size();
+        group.selected = group.items.size();
     }
     labels.groups.push_back(std::move(group));
   }
@@ -65,10 +65,7 @@ void DecorationStage::apply(App &app, AppState &state) {
   }
 }
 
-void DecorationStage::leave() {
-  preview_.clear();
-  thumbnails_.clear();
-}
+void DecorationStage::leave() { preview_.clear(); }
 
 void DecorationStage::update(double dt) {
   frameTime_ = dt;
@@ -83,18 +80,7 @@ void DecorationStage::prepare(AppState &state, ui::Context &context,
                               float characterRate) {
   auto &canvas = state.render.canvas();
   context.layout(canvas);
-  thumbnails_.beginFrame();
-  for (auto key : page_.visibleItems()) {
-    const auto &image =
-        state.library.decorations[key.group][key.item - 1].thumbnail;
-    if (image.empty())
-      continue;
-    if (auto texture = thumbnails_.request(image); texture.valid())
-      page_.setThumbnail(key, texture);
-  }
-  thumbnails_.upload(state.render.device());
-
-  preview_.prepare(state.render, state.library.decorations,
+  preview_.prepare(context.images(), state.library.decorations,
                    state.settings.decorations, page_.motion(), frameTime_,
                    characterRate, page_.preview());
 }

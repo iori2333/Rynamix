@@ -3,8 +3,11 @@
 #include "dnx/game/playfield_renderer.h"
 #include "dnx/game/session.h"
 #include "dnx/gameplay_hud.h"
+#include "dnx/gameplay_timing.h"
 #include "dnx/playfield_assets.h"
 #include "dnx/replay.h"
+#include "dnx/task.h"
+#include "dnx/theme.h"
 #include <array>
 #include <optional>
 #include <string>
@@ -13,6 +16,11 @@ namespace dnx {
 struct AppState;
 class GameplayStage {
 public:
+  GameplayTiming timing;
+  void prepareVisuals(const Theme &theme);
+  bool visualsReady() const {
+    return !visualsTask_.valid() || visualsTask_.ready();
+  }
   void enter(AppState &state, UiAssets &assets);
   bool consume(AppState &state, const PointerFrame::Event &event);
   void cancelInput() { hud_.cancel(); }
@@ -31,6 +39,8 @@ private:
   HudPresenter hud_;
   EndingAssets ending_;
   std::optional<std::string> loadedTheme_;
+  std::string pendingTheme_;
+  Task<ThemeBatch> visualsTask_;
   std::optional<Replay> recording_;
 };
 } // namespace dnx

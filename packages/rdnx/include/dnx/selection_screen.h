@@ -11,10 +11,12 @@ struct AppState;
 // Presentation data shared by the song and rank controllers.
 class SelectionScreen {
 public:
-  SelectionScreen(ui::SelectionMode mode, ui::DecorationMotion &motion);
+  SelectionScreen(ui::SelectionMode mode, ui::DecorationMotion &motion,
+                  DecorationAssets &decoration);
   void stopMotion() { decoration_.stop(motion_); }
   bool processDecorationInput(const PointerFrame::Event &event, bool popupOpen);
-  void prepare(AppState &, float seconds, float characterRate);
+  void prepare(AppState &, ui::ImageCache &, float seconds,
+               float characterRate);
   void options(ui::SelectionDetail &, const GameOptions &, bool hasBga, Texts);
   void cycle(GameOptions &, std::size_t index) const;
   void score(ui::SelectionDetail &, AppState &, const ReplayScore *, JudgeMode);
@@ -35,7 +37,7 @@ private:
   };
   ui::SelectionMode mode_;
   ui::DecorationMotion &motion_;
-  DecorationAssets decoration_;
+  DecorationAssets &decoration_;
   std::vector<Option> options_;
   bool hasBga_ = false;
   GradeAssets grade_;

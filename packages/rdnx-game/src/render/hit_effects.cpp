@@ -4,6 +4,52 @@
 #include <cstdint>
 
 namespace dnx::game {
+namespace {
+void burst(std::vector<render::Sprite> &particles,
+           const render::ParticleProfile &profile, const Note &note, int step,
+           float age, render::Point emitter, render::Point scale) {
+  const int count = profile.burstCount(note.width);
+  const auto seed = static_cast<unsigned>(note.id) * 7919u;
+  particles.clear();
+  for (int i = 0; i < count; i += step)
+    profile.append(particles, age, seed + i, emitter, scale);
+}
+} // namespace
+
+void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
+                         const HitVisuals &visuals, ParticleDetail detail) {
+  if (detail == ParticleDetail::Off)
+    return;
+
+  // Prime both possible grades without simulating input or touching the score.
+  // Build the same seed cache and sprite buffers used by the first real burst.
+  const auto warm = [&](const HitParticles &effect, const Note &note) {
+    burst(particles_, effect.profile, note, static_cast<int>(detail), 0, {},
+          {1, 1});
+    // Submit the additive blend state on the actual output before gameplay.
+    // Zero source contribution leaves every destination channel unchanged.
+    for (auto &particle : particles_) {
+      particle = {.origin = {0, 0}, .size = {1, 1}, .tint = {0, 0, 0, 0}};
+    }
+    canvas.sprites(effect.texture, particles_, render::BlendMode::Add);
+  };
+  for (const auto side : noteSides) {
+    const auto notes = notesFor(chart, side);
+    if (notes.empty())
+      continue;
+    const auto region =
+        side == NoteSide::Left ? chart.leftRegion : chart.rightRegion;
+    if (side != NoteSide::Center && region == RegionType::Mixer) {
+      warm(visuals.mixer, notes.front());
+    } else {
+      const auto index = side == NoteSide::Center ? 0 : 1;
+      warm(visuals.perfect[index], notes.front());
+      warm(visuals.good[index], notes.front());
+    }
+  }
+  particles_.clear();
+}
+
 void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
                       std::span<const Note> notes, NoteSide side,
                       std::optional<float> mixerY, double now, double barTime,
@@ -119,13 +165,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     const render::Point scale =
         center ? render::Point{rootScale, 1}
                : render::Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
-    const int count = profile.burstCount(note.width);
-    particles_.clear();
-    for (int i = 0; i < count; i += particleStep) {
-      profile.append(particles_, age,
-                     static_cast<unsigned>(note.id) * 7919u + i, emitter,
-                     scale);
-    }
+    burst(particles_, profile, note, particleStep, age, emitter, scale);
     renderer.sprites(effect.texture, particles_, render::BlendMode::Add);
   }
   if (layer != HitEffectLayer::Particles || mixer) {

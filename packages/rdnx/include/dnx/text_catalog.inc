@@ -83,8 +83,6 @@ LOCALIZED(Replays, "Replays", "演奏回放", "演奏重播", "リプレイ")
 LOCALIZED(NoReplays, "No manual clear replays on this difficulty",
           "该难度还没有手动通关回放", "此難度還沒有手動通關重播",
           "この難易度の手動クリアリプレイはありません")
-LOCALIZED(ReplayHighScore, "Best score {:07d}", "最高分 {:07d}",
-          "最高分 {:07d}", "ハイスコア {:07d}")
 LOCALIZED(UnknownTime, "Unknown time", "未知时间", "未知時間", "日時不明")
 LOCALIZED(ReplayUnavailable, "This replay is no longer available",
           "此回放已不可用", "此重播已無法使用", "このリプレイは利用できません")

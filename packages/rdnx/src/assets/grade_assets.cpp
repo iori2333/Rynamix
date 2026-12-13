@@ -12,10 +12,10 @@ void GradeAssets::load(Renderer &renderer, const Theme &theme, Grade grade) {
   if (themeId_ == theme.id && grade == grade_ && badge_.image.valid())
     return;
   const auto symbol = std::string(1, std::to_underlying(grade));
-  AnimationLoader loader(renderer);
+  ThemeLoader loader(renderer, theme);
   badge_ =
       theme.load("animations.grade." + symbol, [&](const ResourceId &file) {
-        const auto assets = loader.load(file);
+        const auto assets = loader.animation(file);
         const auto &data = assets.definition;
         ui::GradeBadge badge;
         auto particles = readParticles(assets);

@@ -2,7 +2,6 @@
 #include "dnx/music_package.h"
 #include "dnx/platform.h"
 #include "dnx/print.h"
-#include <chrono>
 #include <utility>
 
 namespace dnx {
@@ -35,8 +34,9 @@ void StartupStage::begin(Texture logo, Texts tr, const ResourceId &index,
 
 void StartupStage::load() {
   pending_.reset();
-  loading_ =
-      std::async(std::launch::async, loadStartupContent, index_, packages_);
+  loading_.start([index = index_, packages = packages_] {
+    return loadStartupContent(index, packages);
+  });
 }
 
 std::optional<StartupContent> StartupStage::poll() {
@@ -49,8 +49,7 @@ std::optional<StartupContent> StartupStage::poll() {
     activated_ = true;
     return std::exchange(pending_, std::nullopt);
   }
-  if (!loading_.valid() ||
-      loading_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+  if (!loading_.ready())
     return {};
 
   try {

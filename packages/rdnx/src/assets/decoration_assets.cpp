@@ -1,22 +1,7 @@
 #include "dnx/decoration_assets.h"
-#include "dnx/image_assets.h"
 #include "dnx/print.h"
 #include <algorithm>
 namespace dnx {
-namespace {
-Texture loadDecorationTexture(Renderer &renderer, const ResourceId &image) {
-  if (!image.empty()) {
-    try {
-      return renderer.device().upload(readImage(image));
-    } catch (const std::exception &error) {
-      dnx::println(stderr, "装扮图片 {}: {}", image.uri(), error.what());
-    }
-  }
-  return {};
-}
-
-} // namespace
-
 bool DecorationAssets::process(ui::DecorationMotion &motion,
                                const PointerFrame::Event &event,
                                bool allowGrab) {
@@ -55,22 +40,26 @@ void DecorationAssets::Part::select(const DecorationEntry *next) {
   }
 }
 
-void DecorationAssets::Part::prepare(Renderer &renderer,
+void DecorationAssets::Part::prepare(ui::ImageCache &images,
                                      ui::DecorationView::Part &out,
                                      double seconds, bool moving, bool edge) {
-  out.sprites.clear();
-  if (!entry)
+  if (!entry) {
+    out.sprites.clear();
     return;
+  }
+  pendingSprites.clear();
+  bool ready = true;
   const auto append = [&](const ui::decoration::Sprite &sprite) {
     if (sprite.opacity <= 0 || out.opacity <= 0)
       return;
-    auto [it, inserted] = textures.try_emplace(sprite.image);
-    if (inserted)
-      it->second =
-          loadDecorationTexture(renderer, clip.images.at(sprite.image));
+    auto texture = images.request(clip.images.at(sprite.image).path());
+    if (!texture) {
+      ready = false;
+      return;
+    }
     const auto quad = clip.quads.find(sprite.image);
-    out.sprites.push_back(
-        {it->second.view(),
+    pendingSprites.push_back(
+        {texture->view(),
          quad == clip.quads.end() ? std::nullopt : std::optional(quad->second),
          sprite.opacity, sprite.additive});
   };
@@ -81,9 +70,11 @@ void DecorationAssets::Part::prepare(Renderer &renderer,
   } else {
     append({0, 1, false});
   }
+  if (ready)
+    out.sprites.swap(pendingSprites);
 }
 
-void DecorationAssets::prepare(Renderer &renderer,
+void DecorationAssets::prepare(ui::ImageCache &images,
                                const DecorationCatalog &catalog,
                                const DecorationSelection &selection,
                                ui::DecorationMotion &motion, double seconds,
@@ -94,11 +85,14 @@ void DecorationAssets::prepare(Renderer &renderer,
     const auto index = slotIndex(slot);
     auto &change = switches_[index];
     auto &part = parts_[index];
-    part.select(change.update(
-        selectedDecoration(catalog[index], selection.paths[index]), seconds));
+    const auto *entry = change.update(
+        selectedDecoration(catalog[index], selection.paths[index]), seconds);
+    if (part.entry != entry)
+      out.sprites.clear();
+    part.select(entry);
     out.opacity = change.opacity();
     const bool body = slot == DecorationSlot::Character;
-    part.prepare(renderer, out, seconds * (body ? characterRate : 1),
+    part.prepare(images, out, seconds * (body ? characterRate : 1),
                  body && motion.moving(), body && edge);
   };
   preparePart(DecorationSlot::Character, view.character);

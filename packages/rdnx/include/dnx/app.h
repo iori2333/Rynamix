@@ -7,10 +7,12 @@
 #include <vector>
 
 #include "dnx/app_state.h"
+#include "dnx/decoration_assets.h"
 #include "dnx/game/judgment.h"
 #include "dnx/input.h"
 #include "dnx/platform.h"
 #include "dnx/scene_presentation.h"
+#include "dnx/task.h"
 #include "dnx/ui/decoration_view.h"
 #include "dnx/ui/screen_host.h"
 #include "dnx/ui_assets.h"
@@ -106,7 +108,6 @@ private:
   void refreshRanks();
   void updateRankDetail();
   void handleRank(ui::SelectionEvent);
-  void prepareRankCovers();
   void playRankPreview();
   void startRank(bool replay = false);
   std::string rankKey() const;
@@ -114,7 +115,15 @@ private:
   resolveRankStage(const RankStageRef &ref) const;
   void commitTutorial();
   void leaveTutorial();
+  struct LoadedChart {
+    ResourceBytes bytes;
+    PreparedChart prepared;
+  };
+  auto chartLoader(const SongEntry &, const ChartRef &) const;
+  bool activateChart(int songIndex, int chartIndex,
+                     std::optional<ReplayId> replayId, LoadedChart loaded);
   void attachChartAudio();
+  bool deferPreviewFade() const;
   void requestStage(Stage target, Entry entry = Entry::Current);
   void applyStage(Stage target);
   void commitStage();
@@ -135,6 +144,7 @@ private:
   std::unique_ptr<SongSelectStage> select_;
   Stage libraryStage_ = Stage::SongSelect;
   ui::DecorationMotion selectionMotion_;
+  DecorationAssets selectionDecorations_;
   std::unique_ptr<SelectionScreen> selection_;
   std::optional<PointerFrame::Id> menuPointer_;
   std::unique_ptr<GameplayStage> gameplay_;
@@ -146,6 +156,7 @@ private:
   bool keepPreview_ = false;
   ScenePresentation presentation_;
   ResourceId chartAudio_;
+  Task<LoadedChart> chartTask_;
   ResourceBytes chartBytes_;
   Stage pendingStage_ = Stage::SongSelect;
   Entry pendingEntry_ = Entry::Current;
@@ -156,7 +167,6 @@ private:
   std::size_t selectedRank_ = 0;
   std::vector<std::size_t> rankRows_;
   std::vector<std::size_t> rankPackages_;
-  std::vector<bool> rankCoversLoaded_;
   std::vector<std::optional<std::pair<int, int>>> rankCharts_;
   std::optional<std::size_t> selectedRankStage_;
   std::optional<std::size_t> rankPackage_;

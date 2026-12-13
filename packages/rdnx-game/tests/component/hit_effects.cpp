@@ -100,6 +100,13 @@ void particles(test::Scene &scene) {
   hits.hold[1] = emitter;
   std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2, NoteId{2}},
                    Note{NoteId{2}, NoteType::Sub, 2, 1.5f, 2}};
+  Chart chart;
+  chart.notes.assign(notes.begin(), notes.end());
+  scene.device->canvas().clear({.25f, .5f, .75f, 1});
+  const auto before = scene.pixel(0, 0);
+  effects.prepare(scene.device->canvas(), chart, hits, ParticleDetail::More);
+  expect(scene.pixel(0, 0) == before && scene.pixel(1, 1) == before,
+         "warming particle buffers leaves the output unchanged");
   std::array<NoteJudgment, 2> judgments{NoteJudgment{Judgment::Perfect, 0},
                                         NoteJudgment{}};
   const auto draw = [&](NoteSide side, double age,

@@ -1,6 +1,8 @@
 #include "dnx/ui/list_item.h"
 #include "dnx/ui/card.h"
 #include "dnx/ui/image.h"
+#include <bit>
+#include <cmath>
 
 namespace dnx::ui {
 ListItem::ListItem(ListItemStyle style, Bind bind)
@@ -24,11 +26,6 @@ void ListItem::show(const ListItemData &item, bool selected) {
   subtitle_.setText(item.subtitle);
   interactionChanged();
   invalidate();
-}
-
-void ListItem::setCover(render::TextureView cover) {
-  cover_ = cover;
-  invalidatePaint();
 }
 
 void ListItem::interactionChanged() {
@@ -75,6 +72,20 @@ void ListItem::onArrange(const Layout &layout, Rect area) {
                              subtitleHeight_});
 }
 
+void ListItem::drawCover(render::Canvas &canvas, float opacity) const {
+  if (cover_.empty())
+    return;
+  const auto b = bounds();
+  const Rect box{b.x + 12, b.y + (b.h - 75) / 2, 132, 75};
+  const auto pixels = canvas.viewport().pixelBounds(box);
+  const int size = std::bit_ceil(static_cast<unsigned>(std::ceil(pixels.w)));
+  const auto texture = context()->images().preview(cover_, size);
+  if (!texture.valid() || opacity <= 0)
+    return;
+  auto clip = canvas.clip(visibleBounds());
+  Image{texture, {1, 1, 1, opacity}}.draw(canvas, box);
+}
+
 void ListItem::onDraw(render::Canvas &canvas, const Style &style) const {
   auto b = bounds();
   if (style_.framed) {
@@ -88,7 +99,6 @@ void ListItem::onDraw(render::Canvas &canvas, const Style &style) const {
     if (selected_)
       style.drawUnderline(canvas, b);
   }
-  Image{cover_}.draw(canvas, {b.x + 12, b.y + (b.h - 75) / 2, 132, 75});
   if (!suffix_.empty()) {
     const render::TextRun text{suffix_, suffixFont_,
                                color_.value_or(style.accent)};

@@ -90,6 +90,7 @@ private:
   std::optional<float> health_;
   std::optional<std::string> hint_;
   std::array<Rect, 10> digits_{};
+  mutable bool prepareDigits_ = true;
   ModeLabels modes_{Align::End, Typeface::Body, HudStyle::captionSize};
   TextLine title_, difficulty_, hintLine_;
   float captionBaseline_ = 0, footerWidth_ = 0;

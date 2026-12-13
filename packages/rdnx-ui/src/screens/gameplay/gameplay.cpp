@@ -111,6 +111,7 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
   return {available, {}};
 }
 void GameplayHud::onArrange(const Layout &l, Rect area) {
+  prepareDigits_ = true;
   pause_.arrange(l, area);
 }
 void GameplayHud::number(render::Canvas &canvas, const Counter &counter,
@@ -126,6 +127,11 @@ void GameplayHud::number(render::Canvas &canvas, const Counter &counter,
   }
 }
 void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
+  if (prepareDigits_) {
+    const auto fitted = fittedDigits_.view();
+    canvas.prepareText({digits, fitted.valid() ? fitted : style_.digits});
+    prepareDigits_ = false;
+  }
   const auto area = bounds();
   canvas.gradient({0, 0, area.w, 144}, style_.topGradient,
                   opacity(style_.topGradient, 0));

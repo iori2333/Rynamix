@@ -46,13 +46,25 @@ void ScenePresentation::resetBackgroundTransition() {
 bool ScenePresentation::background(Renderer &renderer,
                                    const SceneBackground &source,
                                    std::optional<double> seconds, float blend,
-                                   float shade, float dt) {
+                                   float shade, float dt,
+                                   ui::ImageCache *images) {
   if (source.cover != current_.cover) {
+    Texture cover;
+    if (!source.cover.empty()) {
+      if (images) {
+        auto loaded = images->request(source.cover.path());
+        if (!loaded) {
+          background_.draw(renderer.canvas(), {}, false, blend, shade / 255.f,
+                           dt);
+          return false;
+        }
+        cover = *loaded;
+      } else {
+        cover = renderer.device().upload(readImage(source.cover));
+      }
+    }
     const bool animate =
         blend >= 1 && source.bga.path.empty() && current_.bga.path.empty();
-    auto cover = source.cover.empty()
-                     ? Texture{}
-                     : covers.load(renderer.device(), source.cover);
     background_.setCover(renderer.device(), std::move(cover), animate);
     current_.cover = source.cover;
   }
@@ -75,7 +87,6 @@ bool ScenePresentation::background(Renderer &renderer,
 void ScenePresentation::clear() {
   resetBackgroundTransition();
   background_ = {};
-  covers = {};
   current_ = {};
 }
 } // namespace dnx

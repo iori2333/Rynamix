@@ -77,14 +77,16 @@ void AudioDevice::mix(std::span<float> samples) {
 void AudioDevice::setVolume(float volume) {
   require(MIX_SetMixerGain(impl_->mixer.get(), volume));
 }
-AudioClip AudioDevice::decode(std::span<const std::uint8_t> encoded) const {
+AudioClip AudioDevice::decode(std::span<const std::uint8_t> encoded,
+                              AudioDecode mode) const {
   if (encoded.empty())
     throw std::invalid_argument("Empty audio data");
   auto data = std::make_shared<AudioClip::Data>();
   data->runtime = impl_->runtime;
   auto *stream = SDL_IOFromConstMem(encoded.data(), encoded.size());
   require(stream != nullptr);
-  data->audio.reset(MIX_LoadAudio_IO(impl_->mixer.get(), stream, true, true));
+  data->audio.reset(MIX_LoadAudio_IO(impl_->mixer.get(), stream,
+                                     mode == AudioDecode::Preload, true));
   require(data->audio != nullptr);
   SDL_AudioSpec source{};
   require(MIX_GetAudioFormat(data->audio.get(), &source));

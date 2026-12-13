@@ -23,7 +23,6 @@ private:
   void updateEffects(const AppState &state);
   ui::DecorationsPage page_;
   DecorationAssets preview_;
-  ThumbnailCache thumbnails_;
   double frameTime_ = 0;
 };
 } // namespace dnx

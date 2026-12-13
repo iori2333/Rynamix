@@ -1,9 +1,11 @@
 #include "dnx/tests/test.h"
+#include "dnx/tests/wait.h"
 #include "dnx/ui/screen_host.h"
 #include "dnx/ui/screens/decorations.h"
 #include "dnx/ui/screens/results.h"
 #include "dnx/ui/screens/startup.h"
 #include <algorithm>
+#include <atomic>
 #include <fstream>
 #include <iterator>
 
@@ -14,6 +16,46 @@ using namespace dnx::render;
 void click(Context &context, Point point) {
   context.press(point);
   context.release(point);
+}
+
+void imageCache(Device &device) {
+  std::atomic<int> reads = 0;
+  ScreenHost host;
+  auto &cache = host.context().images();
+  cache.setLoader([&](const std::string &id) {
+    ++reads;
+    if (id == "missing")
+      throw std::runtime_error("missing fixture");
+    return dnx::render::Image::blank({64, 32});
+  });
+  expect(!cache.request("cover") && !cache.request("cover"),
+         "duplicate requests wait for the same upload");
+  auto load = [&](const std::string &id, int size = 0) {
+    std::optional<Texture> result;
+    test::waitUntil(
+        [&] {
+          host.draw(device);
+          result = cache.request(id, size);
+          return result.has_value();
+        },
+        std::chrono::seconds(2), "image upload completes");
+    return *result;
+  };
+  const auto full = load("cover");
+  expect(full.w == 64 && reads == 1, "one decode for a shared cover");
+  host.reset();
+  expect(cache.request("cover")->valid(),
+         "screen changes retain shared textures");
+  expect(cache.preview("cover", 16).w == 64 && reads == 1,
+         "a visible cover reuses its loaded background");
+  const auto small = load("cover", 16);
+  expect(small.w == 16 && small.h == 8 && reads == 2,
+         "thumbnails preserve aspect ratio and do not replace the original");
+  expect(!load("missing").valid() && !load("missing").valid() && reads == 3,
+         "broken images do not retry every frame");
+  cache.clear();
+  expect(load("cover").valid() && reads == 4,
+         "clearing invalidates cache entries");
 }
 
 void catalog(Device &device, Style style) {
@@ -29,7 +71,7 @@ void catalog(Device &device, Style style) {
   labels.groups.resize(4);
   auto &group = labels.groups.front();
   group.title = "Characters";
-  group.names.resize(500, "A very long character name");
+  group.items.resize(500, {"A very long character name", {}});
   group.selected = 100;
   page.setContent(std::move(labels));
   const auto frame = [&] {
@@ -216,6 +258,7 @@ int testMain() {
   for (Size size : {Size{1920, 1080}, Size{1366, 768}}) {
     auto device = Device::offscreen(size, {1920, 1080});
     style.minTouch = size.width == 1920 ? 0 : 96;
+    imageCache(*device);
     startup(*device, style);
     catalog(*device, style);
     results(*device, style);

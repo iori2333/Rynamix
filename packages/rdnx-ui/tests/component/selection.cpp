@@ -1,5 +1,7 @@
 #include "dnx/ui/screens/selection.h"
 #include "dnx/tests/test.h"
+#include "dnx/tests/wait.h"
+#include "dnx/ui/screen_host.h"
 #include <algorithm>
 #include <fstream>
 #include <iterator>
@@ -209,10 +211,19 @@ void checkImmediateDetails(Device &device, const Style &style,
 
 void checkRankRows(Device &device, Style style) {
   SelectionPage page(SelectionMode::Ranks);
-  Context context;
+  ScreenHost host;
+  auto &context = host.context();
+  context.images().setLoader([](const std::string &) {
+    constexpr std::string_view svg =
+        R"(<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="white"/></svg>)";
+    return dnx::render::Image::svg(
+        {reinterpret_cast<const std::uint8_t *>(svg.data()), svg.size()},
+        {64, 32});
+  });
   context.mount(page);
   SelectionList list;
   list.rows = {{"First", "Lv. 1"}, {"Second", "Lv. 2"}};
+  list.rows.front().cover = "fixture";
   page.setList(std::move(list));
   SelectionDetail detail;
   detail.charts = {{"01   Song", {}, "Hard 8"}};
@@ -223,12 +234,20 @@ void checkRankRows(Device &device, Style style) {
     page.prepare(device, 0);
     auto &canvas = device.canvas();
     canvas.clear({0, 0, 0, 1});
-    context.draw(canvas);
+    host.draw(device);
   };
   draw();
   expect(
       device.readPixel(660, 151).g > .6f && device.readPixel(98, 315).g < .01f,
       "rank list shares the song selection marker and transparent idle rows");
+  test::waitUntil(
+      [&] {
+        device.canvas().clear({0, 0, 0, 1});
+        host.draw(device);
+        return device.readPixel(140, 201).g > .9f;
+      },
+      std::chrono::seconds(2),
+      "a delayed cover appears on the retained rank list");
   const auto before = strip(device, 1690, 420, 115, 240);
   // Use a differently sized fixture face to make the font choice observable.
   style.titleFonts[static_cast<std::size_t>(TextSize::Body)] =
@@ -258,6 +277,11 @@ void checkScore(Device &device, Style style, SelectionMode mode) {
   };
   context.setStyle(style);
   draw();
+  expect(device.readPixel(740, 961).g < .01f, "score has no tile background");
+  context.hover({900, 965});
+  draw();
+  expect(device.readPixel(740, 961).g < .01f,
+         "score stays transparent on hover");
   const auto normal = strip(device, 816, 930, 210, 80);
   style.titleFonts[static_cast<std::size_t>(TextSize::Title)] =
       style.font(TextSize::Heading);

@@ -3,15 +3,14 @@
 #include <vector>
 
 namespace dnx {
-class Renderer;
-struct Theme;
+class ThemeLoader;
 
 // Own the textures behind a single theme's non-owning visual data.
 class PlayfieldAssets {
 public:
-  void loadField(Renderer &renderer, const Theme &theme);
-  void loadNotes(Renderer &renderer, const Theme &theme, bool chordCue = false);
-  void loadHits(Renderer &renderer, const Theme &theme);
+  void loadField(ThemeLoader &loader);
+  void loadNotes(ThemeLoader &loader, bool chordCue = false);
+  void loadHits(ThemeLoader &loader);
   const game::PlayfieldVisuals &visuals() const { return visuals_; }
 
 private:

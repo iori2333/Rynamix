@@ -176,23 +176,79 @@ ThemeCatalog loadThemes(const std::filesystem::path &directory) {
   return catalog;
 }
 
-AnimationAssets AnimationLoader::load(const ResourceId &file) {
-  AnimationAssets assets;
-  assets.definition = readAnimationJson(file);
-  const auto &textures = assets.definition.at("textures");
+ThemeBatch ThemeBatch::gameplay(const Theme &theme) {
+  ThemeBatch batch;
+  for (const auto &slot : *theme.defaults) {
+    const auto &key = slot.first;
+    if (key.starts_with("animations.hit.") ||
+        key.starts_with("animations.flash.") ||
+        key.starts_with("animations.ending.")) {
+      theme.load(key,
+                 [&](const ResourceId &file) { batch.prepareAnimation(file); });
+    } else if (key.starts_with("notes.") || key.starts_with("layout.piano.") ||
+               key.starts_with("layout.side.") ||
+               key.starts_with("layout.slider.")) {
+      theme.load(key,
+                 [&](const ResourceId &file) { batch.prepareImage(file); });
+    }
+  }
+  return batch;
+}
+
+void ThemeBatch::prepareImage(const ResourceId &file) {
+  // Bound staging memory for themes with unusually large artwork.
+  constexpr std::uint64_t maxPixels = 16 * 1024 * 1024;
+  if (pixels_ >= maxPixels || images_.contains(file))
+    return;
+  auto image = readPng(file);
+  const auto area = std::uint64_t(image.width()) * image.height();
+  if (area > maxPixels - pixels_)
+    return;
+  pixels_ += area;
+  images_.emplace(file, std::move(image));
+}
+
+render::Image ThemeBatch::takeImage(const ResourceId &file) {
+  auto image = images_.extract(file);
+  if (!image)
+    return readPng(file);
+  pixels_ -= std::uint64_t(image.mapped().width()) * image.mapped().height();
+  return std::move(image.mapped());
+}
+
+void ThemeBatch::prepareAnimation(const ResourceId &file) {
+  if (sources_.contains(file))
+    return;
+  Source source;
+  source.definition = readAnimationJson(file);
+  const auto &textures = source.definition.at("textures");
   if (!textures.is_object() || textures.empty() || textures.size() > 64)
     throw std::invalid_argument("invalid animation textures");
   for (const auto &[key, value] : textures.items()) {
-    const auto path = relativeFile(file.parent(), value.get<std::string>());
+    auto path = relativeFile(file.parent(), value.get<std::string>());
+    prepareImage(path);
+    source.textures.emplace(key, std::move(path));
+  }
+  if (const auto vertices = source.definition.find("vertices");
+      vertices != source.definition.end())
+    source.vertices = relativeFile(file.parent(), vertices->get<std::string>());
+  sources_.emplace(file, std::move(source));
+}
+
+AnimationAssets ThemeLoader::animation(const ResourceId &file) {
+  batch_.prepareAnimation(file);
+  auto source = batch_.sources_.extract(file);
+  AnimationAssets assets;
+  assets.definition = std::move(source.mapped().definition);
+  assets.vertices = std::move(source.mapped().vertices);
+  for (const auto &[key, path] : source.mapped().textures) {
     auto &texture = textures_[path];
-    if (!texture)
+    if (!texture) {
       texture =
-          std::make_shared<Texture>(renderer_.device().upload(readPng(path)));
+          std::make_shared<Texture>(device_.upload(batch_.takeImage(path)));
+    }
     assets.textures.emplace(key, texture);
   }
-  if (const auto vertices = assets.definition.find("vertices");
-      vertices != assets.definition.end())
-    assets.vertices = relativeFile(file.parent(), vertices->get<std::string>());
   return assets;
 }
 
@@ -205,22 +261,22 @@ const ResourceId &Theme::file(std::string_view key) const {
   return it == overrides.end() ? defaults->at(std::string(key)) : it->second;
 }
 
-Texture Theme::image(Renderer &renderer, std::string_view key) const {
-  return load(key, [&](const ResourceId &file) {
-    return renderer.device().upload(readPng(file));
+Texture ThemeLoader::image(std::string_view key) {
+  return theme_.load(key, [&](const ResourceId &file) {
+    return device_.upload(batch_.takeImage(file));
   });
 }
 
-bool Theme::readGroup(const Slots &slots, std::string_view key,
-                      std::span<const std::string_view> parts,
-                      std::span<render::Image> result) {
+bool ThemeLoader::readGroup(const Theme::Slots &slots, std::string_view key,
+                            std::span<const std::string_view> parts,
+                            std::span<render::Image> result) {
   const auto prefix = std::string(key) + ".";
   if (!std::ranges::all_of(parts, [&](auto part) {
         return slots.contains(prefix + std::string(part));
       }))
     return false;
   for (std::size_t i = 0; i < parts.size(); ++i)
-    result[i] = readPng(slots.at(prefix + std::string(parts[i])));
+    result[i] = batch_.takeImage(slots.at(prefix + std::string(parts[i])));
   const auto checkStrip = [](std::span<const render::Image> strip) {
     if (!std::ranges::all_of(strip, [&](const render::Image &part) {
           return part.height() == strip.front().height();

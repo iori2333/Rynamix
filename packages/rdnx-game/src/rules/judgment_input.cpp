@@ -6,24 +6,14 @@
 #include <utility>
 
 namespace dnx {
-namespace {
-
-struct TouchSample {
-  PointerFrame::Id id;
-  Point point;
-  bool began;
-  std::uint64_t timestamp;
-};
-
-std::vector<TouchSample> frameTouches(const PointerFrame &input,
-                                      std::uint64_t frameTime) {
-  std::vector<TouchSample> touches;
-  touches.reserve(input.active().size() + input.events().size());
+void JudgmentRun::collectTouches(const PointerFrame &input,
+                                 std::uint64_t frameTime) {
+  touches_.clear();
   for (const auto &event : input.events()) {
     if ((event.phase == PointerFrame::Phase::Down ||
          event.phase == PointerFrame::Phase::Move) &&
         canvas::contains(event.x, event.y)) {
-      touches.push_back(
+      touches_.push_back(
           {event.id,
            {event.x, event.y},
            event.phase == PointerFrame::Phase::Down,
@@ -32,12 +22,15 @@ std::vector<TouchSample> frameTouches(const PointerFrame &input,
   }
   for (const auto &pointer : input.active()) {
     if (canvas::contains(pointer.x, pointer.y)) {
-      touches.push_back({pointer.id, {pointer.x, pointer.y}, false, frameTime});
+      touches_.push_back(
+          {pointer.id, {pointer.x, pointer.y}, false, frameTime});
     }
   }
-  std::ranges::stable_sort(touches, {}, &TouchSample::timestamp);
-  return touches;
+  if (!std::ranges::is_sorted(touches_, {}, &TouchSample::timestamp))
+    std::ranges::stable_sort(touches_, {}, &TouchSample::timestamp);
 }
+
+namespace {
 
 // Mixer and a fresh press share the full early window. Sliding across
 // piano Chains only catches the first half of it and skips recent late hits.
@@ -395,8 +388,8 @@ struct JudgmentRun::InputFrame {
 
 void JudgmentRun::judge(const JudgmentInput &input, double bars) {
   InputFrame frame{*this, input};
-  const auto touches = frameTouches(input.pointers, input.timestampNs);
-  frame.judgeSamples(touches, bars);
+  collectTouches(input.pointers, input.timestampNs);
+  frame.judgeSamples(touches_, bars);
   frame.releaseMixers();
   sustainHolds(input, bars);
 }

@@ -51,8 +51,10 @@ void checkThemeMedia(dnx::App &app) {
   app.runFor(0);
   expect(rankPixel() == 0xff0000,
          "rank uses the SVG declared in the ZIP theme");
-  expect(state.theme().image(state.render, "startup.logo").w == 60,
-         "startup uses the logo declared in the ZIP theme");
+  expect(
+      dnx::ThemeLoader(state.render, state.theme()).image("startup.logo").w ==
+          60,
+      "startup uses the logo declared in the ZIP theme");
   state.audio.loadMusic(state.theme(), "audio.music.result");
   near(state.audio.duration(), .5, .01, "result music uses the ZIP override");
   state.audio.play(true);
@@ -66,7 +68,8 @@ void checkThemeMedia(dnx::App &app) {
   near(state.audio.duration(), .5, .01,
        "theme switch does not replace current music");
   expect(rankPixel() == 0xffffff &&
-             invalid.image(state.render, "startup.logo").w == 16,
+             dnx::ThemeLoader(state.render, invalid).image("startup.logo").w ==
+                 16,
          "invalid SVG and PNG fall back independently after a cache reset");
   state.audio.loadMusic(invalid, "audio.music.result");
   near(state.audio.duration(), 3, .01,
@@ -84,7 +87,8 @@ void checkField(dnx::AppState &state) {
   const auto &theme = state.themes.selected("effects");
   const auto &builtin = state.themes.selected("default");
   const auto slider = [&](const Theme &source) {
-    return source.group<2>(state.render, "layout.slider", {"body", "frame"});
+    return ThemeLoader(state.render, source)
+        .group<2>("layout.slider", {"body", "frame"});
   };
   const auto fallback = slider(state.themes.selected("corrupt"));
   const auto original = slider(builtin);
@@ -95,7 +99,10 @@ void checkField(dnx::AppState &state) {
   const auto &fieldVisuals = assets.visuals().field;
   const float x = game::field::sideX;
   const float floorY = game::field::pianoY;
-  assets.loadField(state.render, state.themes.selected("invalid"));
+  {
+    dnx::ThemeLoader loader(state.render, state.themes.selected("invalid"));
+    assets.loadField(loader);
+  }
   expect(fieldVisuals.edges.pianoTop == floorY - 3.5f &&
              fieldVisuals.edges.sideInnerX == x - 2.5f,
          "a malformed glow also restores the default core");
@@ -116,7 +123,10 @@ void checkField(dnx::AppState &state) {
     expect(samplePixel(image, xPos, floorY) != 0, "continuous piano strip");
 
   assets = {};
-  assets.loadField(state.render, theme);
+  {
+    dnx::ThemeLoader loader(state.render, theme);
+    assets.loadField(loader);
+  }
   const auto edges = fieldVisuals.edges;
   expect(edges.sideInnerX == x - 8 && edges.pianoTop == floorY - 12,
          "only the core strip determines judgment line edges");
@@ -276,7 +286,10 @@ void checkGradeStyles(dnx::AppState &state) {
 
 void checkHitAssets(dnx::AppState &state) {
   dnx::PlayfieldAssets assets;
-  assets.loadHits(state.render, state.themes.selected("effects"));
+  {
+    dnx::ThemeLoader loader(state.render, state.themes.selected("effects"));
+    assets.loadHits(loader);
+  }
   const auto &hits = assets.visuals().hits;
   expect(hits.flash.sprites[2].padXOffset == -120 &&
              hits.flash.referenceWidth == 300 &&
@@ -305,7 +318,10 @@ void checkNoteAssets(dnx::AppState &state) {
          "Hold style values are not paths");
 
   PlayfieldAssets assets;
-  assets.loadNotes(state.render, theme, true);
+  {
+    dnx::ThemeLoader loader(state.render, theme, ThemeBatch::gameplay(theme));
+    assets.loadNotes(loader, true);
+  }
   const auto &notes = assets.visuals().notes;
   expect(notes.tap.left.w == 18 && notes.tap.right.w == 30 &&
              notes.tap.body.h == 36 && notes.chainEmblem.w == 60 &&
@@ -316,12 +332,19 @@ void checkNoteAssets(dnx::AppState &state) {
   auto partial = theme;
   partial.overrides.erase("notes.hold.pattern.holding");
   PlayfieldAssets fallback;
-  fallback.loadNotes(state.render, partial);
+  {
+    dnx::ThemeLoader loader(state.render, partial,
+                            ThemeBatch::gameplay(partial));
+    fallback.loadNotes(loader);
+  }
   expect(fallback.visuals().notes.holdPattern.w == 8 &&
              fallback.visuals().notes.holdingPattern.w == 30,
          "a missing held fill falls back to both default textures");
   PlayfieldAssets oversized;
-  oversized.loadNotes(state.render, state.themes.selected("oversized"), true);
+  {
+    dnx::ThemeLoader loader(state.render, state.themes.selected("oversized"));
+    oversized.loadNotes(loader, true);
+  }
   expect(oversized.visuals().notes.tap.left.w == 180,
          "large artwork loads without resizing");
 }
@@ -465,7 +488,10 @@ int testMain() {
     }
     game::HitEffects effects;
     PlayfieldAssets assets;
-    assets.loadHits(state.render, state.theme());
+    {
+      dnx::ThemeLoader loader(state.render, state.theme());
+      assets.loadHits(loader);
+    }
     const std::array judgments{NoteJudgment{Judgment::Perfect, .1}};
     const auto effect = [&](game::HitEffectLayer layer, double age) {
       state.render.beginFrame(Color::rgb(10, 20, 30));
@@ -482,7 +508,10 @@ int testMain() {
            "shortening the flash leaves the particle lifetime intact");
     EndingAssets ending;
     game::EndingRenderer endingRenderer;
-    ending.load(state.render, state.theme());
+    {
+      dnx::ThemeLoader loader(state.render, state.theme());
+      ending.load(loader);
+    }
     near(ending.durations().failed, .5, 1e-6, "themed failure clip duration");
     near(ending.durations().fullCombo, 1, 1e-6, "themed combo clip duration");
     const auto renderEnding = [&](EndingKind kind, double elapsed) {
@@ -495,7 +524,10 @@ int testMain() {
            "no residual ending layer at the end of a clip");
     const auto inheritedAP = renderEnding(EndingKind::AllPerfect, 1.2);
     const auto customEnding = renderEnding(EndingKind::FullCombo, .5);
-    ending.load(state.render, builtin);
+    {
+      dnx::ThemeLoader loader(state.render, builtin);
+      ending.load(loader);
+    }
     const auto defaultFade = ending.durations().failed;
     near(defaultFade,
          readAnimationJson(builtin.file("animations.ending.failed"))
@@ -511,10 +543,16 @@ int testMain() {
     expect(renderEnding(EndingKind::AllPerfect, .42) != ap &&
                renderEnding(EndingKind::Failed, .45) != failed,
            "mesh and sprite layers change over time");
-    ending.load(state.render, state.themes.selected("invalid"));
+    {
+      dnx::ThemeLoader loader(state.render, state.themes.selected("invalid"));
+      ending.load(loader);
+    }
     expect(renderEnding(EndingKind::AllPerfect, 1.2) == ap,
            "broken ending definitions fall back to the built-in scene");
-    ending.load(state.render, state.themes.selected("corrupt"));
+    {
+      dnx::ThemeLoader loader(state.render, state.themes.selected("corrupt"));
+      ending.load(loader);
+    }
     expect(renderEnding(EndingKind::FullCombo, 1.2) == fc,
            "truncated vertex data falls back to the built-in geometry");
     expect(ending.durations().failed == defaultFade &&

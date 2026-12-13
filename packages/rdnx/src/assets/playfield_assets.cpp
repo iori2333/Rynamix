@@ -13,54 +13,51 @@ render::TextureView PlayfieldAssets::keep(render::Texture image) {
   return textures_.back().view();
 }
 
-void PlayfieldAssets::loadField(Renderer &renderer, const Theme &theme) {
+void PlayfieldAssets::loadField(ThemeLoader &loader) {
   auto &field = visuals_.field;
-  auto piano = theme.buildGroup<6>("layout.piano",
-                                   {"core.left", "core.body", "core.right",
-                                    "glow.left", "glow.body", "glow.right"},
+  auto piano = loader.buildGroup<6>("layout.piano",
+                                    {"core.left", "core.body", "core.right",
+                                     "glow.left", "glow.body", "glow.right"},
+                                    [&](const auto &images) {
+                                      return game::JudgmentLine::compose(
+                                          loader.device(), images,
+                                          canvas::width, game::field::pianoY);
+                                    });
+  auto side = loader.buildGroup<6>("layout.side",
+                                   {"core.bottom", "core.body", "core.top",
+                                    "glow.bottom", "glow.body", "glow.top"},
                                    [&](const auto &images) {
                                      return game::JudgmentLine::compose(
-                                         renderer.device(), images,
-                                         canvas::width, game::field::pianoY);
+                                         loader.device(), images, piano.edge,
+                                         game::field::sideX);
                                    });
-  auto side = theme.buildGroup<6>("layout.side",
-                                  {"core.bottom", "core.body", "core.top",
-                                   "glow.bottom", "glow.body", "glow.top"},
-                                  [&](const auto &images) {
-                                    return game::JudgmentLine::compose(
-                                        renderer.device(), images, piano.edge,
-                                        game::field::sideX);
-                                  });
   field.edges = {.pianoTop = piano.edge, .sideInnerX = side.edge};
   field.pianoLine = keep(std::move(piano.image));
   field.sideLine = keep(std::move(side.image));
-  auto [body, frame] =
-      theme.group<2>(renderer, "layout.slider", {"body", "frame"});
+  auto [body, frame] = loader.group<2>("layout.slider", {"body", "frame"});
   field.sliderBody = keep(std::move(body));
   field.sliderFrame = keep(std::move(frame));
 }
-void PlayfieldAssets::loadNotes(Renderer &renderer, const Theme &theme,
-                                bool chordCue) {
+void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
   auto &notes = visuals_.notes;
-  notes.style = theme.notes;
+  notes.style = loader.theme().notes;
   const auto strip = [&](std::string_view key) {
-    auto [left, body, right] =
-        theme.group<3>(renderer, key, {"left", "body", "right"});
+    auto [left, body, right] = loader.group<3>(key, {"left", "body", "right"});
     return game::NoteStrip{keep(std::move(left)), keep(std::move(body)),
                            keep(std::move(right))};
   };
   const auto rails = [&](std::string_view key) {
-    auto [left, right] = theme.group<2>(renderer, key, {"left", "right"});
+    auto [left, right] = loader.group<2>(key, {"left", "right"});
     return std::array{keep(std::move(left)), keep(std::move(right))};
   };
   if (!notes.holdPattern.valid()) {
     auto [normal, holding] =
-        theme.group<2>(renderer, "notes.hold.pattern", {"normal", "holding"});
+        loader.group<2>("notes.hold.pattern", {"normal", "holding"});
     notes.holdPattern = keep(std::move(normal));
     notes.holdingPattern = keep(std::move(holding));
     notes.tap = strip("notes.tap.normal");
     notes.chain = strip("notes.chain.normal");
-    notes.chainEmblem = keep(theme.image(renderer, "notes.chain.emblem"));
+    notes.chainEmblem = keep(loader.image("notes.chain.emblem"));
     notes.holdHead = strip("notes.hold.head");
     notes.holdTail = strip("notes.hold.tail");
     notes.holdRails = rails("notes.hold.rails");
@@ -69,18 +66,17 @@ void PlayfieldAssets::loadNotes(Renderer &renderer, const Theme &theme,
     notes.tapChord = strip("notes.tap.chord");
     notes.holdChordHead = strip("notes.hold.headChord");
     notes.holdChordRails = rails("notes.hold.railsChord");
-    notes.holdChordFill = keep(theme.image(renderer, "notes.hold.chordFill"));
+    notes.holdChordFill = keep(loader.image("notes.hold.chordFill"));
   }
 }
-void PlayfieldAssets::loadHits(Renderer &renderer, const Theme &theme) {
+void PlayfieldAssets::loadHits(ThemeLoader &loader) {
   auto &hits = visuals_.hits;
   const auto particles = [&](ParticleAsset asset) {
     return game::HitParticles{keep(std::move(asset.texture)),
                               std::move(asset.profile)};
   };
-  AnimationLoader loader(renderer);
   const auto readFlash = [&](const ResourceId &file, bool mixer) {
-    const auto assets = loader.load(file);
+    const auto assets = loader.animation(file);
     game::Flash flash;
     flash.clip = readAnimationClip(assets.definition);
     if (flash.clip.loops() || flash.clip.duration() > 5)
@@ -107,16 +103,15 @@ void PlayfieldAssets::loadHits(Renderer &renderer, const Theme &theme) {
     }
     return flash;
   };
-  hits.flash =
-      theme.load("animations.flash.normal", [&](const ResourceId &file) {
-        return readFlash(file, false);
-      });
-  hits.mixerFlash =
-      theme.load("animations.flash.mixer",
-                 [&](const ResourceId &file) { return readFlash(file, true); });
+  hits.flash = loader.theme().load(
+      "animations.flash.normal",
+      [&](const ResourceId &file) { return readFlash(file, false); });
+  hits.mixerFlash = loader.theme().load(
+      "animations.flash.mixer",
+      [&](const ResourceId &file) { return readFlash(file, true); });
   const auto loadPair = [&](std::string_view key, ParticleMode mode) {
-    return theme.load(key, [&](const ResourceId &file) {
-      const auto assets = loader.load(file);
+    return loader.theme().load(key, [&](const ResourceId &file) {
+      const auto assets = loader.animation(file);
       auto piano = particles(readParticles(assets, mode));
       auto pad = piano;
       const auto &side = assets.definition.at("pad");
@@ -127,9 +122,11 @@ void PlayfieldAssets::loadHits(Renderer &renderer, const Theme &theme) {
   hits.perfect = loadPair("animations.hit.perfect", ParticleMode::Burst);
   hits.good = loadPair("animations.hit.good", ParticleMode::Burst);
   hits.hold = loadPair("animations.hit.hold", ParticleMode::Continuous);
-  hits.mixer = theme.load("animations.hit.mixer", [&](const ResourceId &file) {
-    return particles(readParticles(loader.load(file), ParticleMode::Burst));
-  });
+  hits.mixer =
+      loader.theme().load("animations.hit.mixer", [&](const ResourceId &file) {
+        return particles(
+            readParticles(loader.animation(file), ParticleMode::Burst));
+      });
 }
 
 } // namespace dnx

@@ -93,7 +93,9 @@ void ScreenHost::draw(render::Device &device, bool ready) {
   auto *root = context_.root();
   if (root)
     root->onDrawUnderlay(device.canvas(), opacity);
-  const bool dirty = context_.needsRedraw();
+  const bool uploaded = context_.images().upload(device);
+  const bool dirty =
+      context_.needsRedraw() || (uploaded && context_.waitingForImage_);
   foreground_.paint(device, dirty, [&] { context_.drawPage(device.canvas()); });
   foreground_.draw(device, opacity);
   if (root)

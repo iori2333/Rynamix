@@ -24,14 +24,26 @@ struct AnimationAssets {
   ResourceId vertices;
 };
 
-class AnimationLoader {
+struct Theme;
+// Only CPU data travels through the worker pool. Device resources are
+// created and retained by the loader on the rendering thread.
+class ThemeBatch {
 public:
-  explicit AnimationLoader(Renderer &renderer) : renderer_(renderer) {}
-  AnimationAssets load(const ResourceId &file);
+  static ThemeBatch gameplay(const Theme &theme);
 
 private:
-  Renderer &renderer_;
-  std::map<ResourceId, std::shared_ptr<Texture>> textures_;
+  friend class ThemeLoader;
+  void prepareAnimation(const ResourceId &file);
+  void prepareImage(const ResourceId &file);
+  render::Image takeImage(const ResourceId &file);
+  std::uint64_t pixels_ = 0;
+  struct Source {
+    nlohmann::json definition;
+    std::map<std::string, ResourceId> textures;
+    ResourceId vertices;
+  };
+  std::map<ResourceId, Source> sources_;
+  std::map<ResourceId, render::Image> images_;
 };
 
 struct HudColors {
@@ -61,15 +73,27 @@ struct Theme {
     }
     return loader(defaults->at(std::string(key)));
   }
-  Texture image(Renderer &renderer, std::string_view key) const;
+
+private:
+  friend class ThemeLoader;
+  void report(std::string_view key, const std::exception &error) const;
+};
+
+class ThemeLoader {
+public:
+  ThemeLoader(Renderer &renderer, const Theme &theme, ThemeBatch batch = {})
+      : device_(renderer.device()), theme_(theme), batch_(std::move(batch)) {}
+  render::Device &device() const { return device_; }
+  const Theme &theme() const { return theme_; }
+  AnimationAssets animation(const ResourceId &file);
+  Texture image(std::string_view key);
   template <std::size_t N>
-  std::array<Texture, N>
-  group(Renderer &renderer, std::string_view key,
-        const std::array<std::string_view, N> &parts) const {
+  std::array<Texture, N> group(std::string_view key,
+                               const std::array<std::string_view, N> &parts) {
     return buildGroup(key, parts, [&](const auto &images) {
       std::array<Texture, N> result;
       for (std::size_t i = 0; i < N; ++i)
-        result[i] = renderer.device().upload(images[i]);
+        result[i] = device_.upload(images[i]);
       return result;
     });
   }
@@ -77,26 +101,28 @@ struct Theme {
   // Include composition and upload in the same all-or-nothing fallback.
   template <std::size_t N, class Build>
   auto buildGroup(std::string_view key,
-                  const std::array<std::string_view, N> &parts,
-                  Build build) const {
+                  const std::array<std::string_view, N> &parts, Build build) {
     std::array<render::Image, N> images;
     try {
-      if (readGroup(overrides, key, parts, images))
+      if (readGroup(theme_.overrides, key, parts, images))
         return build(images);
     } catch (const std::exception &error) {
-      report(key, error);
+      theme_.report(key, error);
     }
-    if (!readGroup(*defaults, key, parts, images))
+    if (!readGroup(*theme_.defaults, key, parts, images))
       throw std::invalid_argument("incomplete default theme group: " +
                                   std::string(key));
     return build(images);
   }
 
 private:
-  void report(std::string_view key, const std::exception &error) const;
-  static bool readGroup(const Slots &slots, std::string_view key,
-                        std::span<const std::string_view> parts,
-                        std::span<render::Image> result);
+  render::Device &device_;
+  const Theme &theme_;
+  ThemeBatch batch_;
+  std::map<ResourceId, std::shared_ptr<Texture>> textures_;
+  bool readGroup(const Theme::Slots &slots, std::string_view key,
+                 std::span<const std::string_view> parts,
+                 std::span<render::Image> result);
 };
 
 struct ThemeCatalog {

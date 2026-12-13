@@ -10,6 +10,11 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
   autoplay_ = options;
   windows_ = windows;
   scheduled_.clear();
+  // Keep enough scratch space for simultaneous presses and active fingers.
+  if (options.mode != AutoMode::FullAuto)
+    touches_.reserve(20);
+  holds_.reserve(10);
+  frameEvents_.reserve(10);
   for (const auto side : noteSides) {
     const auto notes = notesFor(chart, side);
     tracks_[static_cast<std::size_t>(side)].resize(notes.size());

@@ -5,17 +5,29 @@
 #include <utility>
 
 namespace dnx {
+void GameplayStage::prepareVisuals(const Theme &theme) {
+  if (loadedTheme_ == theme.id ||
+      (visualsTask_.valid() && pendingTheme_ == theme.id))
+    return;
+  pendingTheme_ = theme.id;
+  visualsTask_.start([theme] { return ThemeBatch::gameplay(theme); });
+}
+
 void GameplayStage::loadVisuals(AppState &st, const Theme &theme) {
+  ThemeLoader loader(st.render, theme,
+                     visualsTask_.valid() && pendingTheme_ == theme.id
+                         ? visualsTask_.get()
+                         : ThemeBatch{});
   if (loadedTheme_ == theme.id) {
-    assets_.loadNotes(st.render, theme, playfield_.needsChordTextures());
+    assets_.loadNotes(loader, playfield_.needsChordTextures());
     return;
   }
   PlayfieldAssets assets;
-  assets.loadField(st.render, theme);
-  assets.loadNotes(st.render, theme, playfield_.needsChordTextures());
-  assets.loadHits(st.render, theme);
+  assets.loadField(loader);
+  assets.loadNotes(loader, playfield_.needsChordTextures());
+  assets.loadHits(loader);
   EndingAssets ending;
-  ending.load(st.render, theme);
+  ending.load(loader);
   assets_ = std::move(assets);
   ending_ = std::move(ending);
   loadedTheme_ = theme.id;
@@ -25,6 +37,8 @@ void GameplayStage::enter(AppState &st, UiAssets &assets) {
   playfield_.prepare(st.session.chart(),
                      st.settings.chordHighlight && !st.tutorial);
   loadVisuals(st, theme);
+  playfield_.prepareHits(st.render.canvas(), st.session.chart(),
+                         assets_.visuals().hits, st.settings.particleDetail);
   hud_.load(st.render, theme, assets);
   hud_.enter(st);
   const auto &options = st.gameOptions();
@@ -54,15 +68,16 @@ void GameplayStage::enter(AppState &st, UiAssets &assets) {
   SDL_SetWindowTitle(st.render.window(), title.c_str());
 }
 void GameplayStage::restart(AppState &st) {
+  st.audio.stop();
   st.session.restart();
   resetPresentation(st);
 }
 
 void GameplayStage::resetPresentation(AppState &st) {
+  timing.reset();
   const auto &chart = st.session.chart();
   hud_.reset();
   recording_.reset();
-  st.audio.stop();
   if (st.audio.isLoaded())
     st.audio.seek(audioSeconds(st.session.nowBars(), chart));
   playfield_.seek(st.session, st.settings.scrollSpeed);
@@ -110,7 +125,9 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
   if (st.replay)
     frame.playback = st.replay->frames;
   const bool advancing = session.playing() || session.ending().active();
+  timing.frame.setup = timing.checkpoint();
   const auto output = session.step(frame);
+  timing.frame.session = timing.checkpoint();
   if (advancing)
     playfield_.update(session, dt, st.settings.scrollSpeed);
   for (auto hit : output.hits)
@@ -119,6 +136,7 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
     st.audio.fadeOut(*output.fadeOut);
   if (output.playFailure)
     st.audio.playFailureSound();
+  timing.frame.effects = timing.checkpoint();
   return output.finished;
 }
 
@@ -132,6 +150,7 @@ ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
   if (!st.chartLoaded)
     return ui::HudAction::None;
   const auto &session = st.session;
+  timing.frame.target = timing.checkpoint();
   playfield_.draw(r.canvas(), session, assets_.visuals(), ending_.clips(),
                   {.scrollSpeed = st.settings.scrollSpeed,
                    .accel = !st.tutorial && st.gameOptions().accel,
@@ -139,6 +158,7 @@ ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
                    .showMeasureGuides = st.settings.showMeasureGuides,
                    .chainCenterPattern = st.settings.chainCenterPattern,
                    .particleDetail = st.settings.particleDetail});
+  timing.frame.field = timing.checkpoint();
   if (session.ending().active())
     hud_.cancel();
   if (session.ending().failed())

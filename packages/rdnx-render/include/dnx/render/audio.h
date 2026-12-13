@@ -7,7 +7,9 @@
 
 namespace dnx::render {
 
-// Immutable, fully decoded audio shared by tracks and the application cache.
+enum class AudioDecode { Preload, OnDemand };
+
+// Immutable audio shared by tracks and the application cache.
 class AudioClip {
 public:
   AudioClip() = default;
@@ -32,7 +34,8 @@ public:
   static AudioDevice offline(int sampleRate, int channels);
   void mix(std::span<float> samples);
   // May run on a worker. The input is borrowed only for this call.
-  AudioClip decode(std::span<const std::uint8_t> encoded) const;
+  AudioClip decode(std::span<const std::uint8_t> encoded,
+                   AudioDecode mode = AudioDecode::Preload) const;
   void setVolume(float volume);
 
 private:

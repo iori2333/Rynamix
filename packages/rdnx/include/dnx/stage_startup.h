@@ -2,9 +2,9 @@
 
 #include "dnx/chart.h"
 #include "dnx/render.h"
+#include "dnx/task.h"
 #include "dnx/ui/screens/startup.h"
 #include <filesystem>
-#include <future>
 
 namespace dnx {
 
@@ -32,7 +32,7 @@ private:
   ResourceId index_;
   std::filesystem::path packages_;
   Texts tr_{defaultLanguage};
-  std::future<StartupContent> loading_;
+  Task<StartupContent> loading_;
   std::optional<StartupContent> pending_;
   Texture logo_;
   bool activated_ = false;

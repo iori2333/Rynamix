@@ -23,7 +23,7 @@ public:
     owner_.reset();
     motion.stop();
   }
-  void prepare(Renderer &, const DecorationCatalog &,
+  void prepare(ui::ImageCache &, const DecorationCatalog &,
                const DecorationSelection &, ui::DecorationMotion &,
                double seconds, float characterRate, ui::DecorationView &view);
   void clear() { *this = {}; }
@@ -32,9 +32,9 @@ private:
   struct Part {
     const DecorationEntry *entry = nullptr;
     DecorationClip clip;
-    std::unordered_map<std::size_t, Texture> textures;
+    std::vector<ui::DecorationView::Sprite> pendingSprites;
     void select(const DecorationEntry *);
-    void prepare(Renderer &, ui::DecorationView::Part &, double seconds,
+    void prepare(ui::ImageCache &, ui::DecorationView::Part &, double seconds,
                  bool moving, bool edge);
   };
   std::array<Part, decorationSlots.size()> parts_;

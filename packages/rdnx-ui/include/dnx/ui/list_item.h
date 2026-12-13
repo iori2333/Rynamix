@@ -6,7 +6,7 @@ struct ListItemData {
   std::string title, subtitle{}, suffix{};
   bool enabled = true;
   std::optional<render::Color> color{};
-  render::TextureView cover{};
+  std::string cover{};
   IconId icon = IconId::None;
 };
 
@@ -27,7 +27,7 @@ public:
   ListItem(ListItemStyle style, Bind bind);
   void bindRow(std::size_t index) override;
   void show(const ListItemData &item, bool selected);
-  void setCover(render::TextureView cover);
+  void drawCover(render::Canvas &, float opacity) const;
   std::function<void(std::size_t)> onSelect;
 
 private:
@@ -44,7 +44,7 @@ private:
   bool selected_ = false;
   MarqueeLabel title_, subtitle_{TextSize::Caption};
   std::string suffix_;
-  render::TextureView cover_;
+  std::string cover_;
   render::FontView suffixFont_;
   std::optional<render::Color> color_;
   float suffixWidth_ = 0;

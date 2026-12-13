@@ -131,13 +131,12 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
   if (preview != previewPath_) {
     if (preview.empty()) {
       st.audio.unload();
-    } else {
-      if (visible_.empty())
-        st.audio.loadMusic(st.theme(), emptyMusic);
-      else
-        st.audio.load(preview);
+    } else if (visible_.empty()) {
+      st.audio.loadMusic(st.theme(), emptyMusic);
       st.audio.setRate(1);
       st.audio.play(true, fadeIn);
+    } else {
+      st.audio.playPreview(preview, fadeIn);
     }
     previewPath_ = preview;
   }

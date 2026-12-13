@@ -1,5 +1,6 @@
 #include "dnx/game/session.h"
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace dnx::game {
@@ -42,8 +43,19 @@ void Session::restart() {
   if (options_.initialHealth)
     judgments_.carryHealth(*options_.initialHealth);
   if (options_.record && !options_.tutorial &&
-      options_.autoplay.mode == AutoMode::Off)
+      options_.autoplay.mode == AutoMode::Off) {
     recording_.emplace();
+    // Avoid relocating thousands of input frames during a live performance.
+    // This is a capacity estimate only, independent of the recording limit.
+    constexpr double framesPerSecond = 120;
+    constexpr double maxReserveSeconds = 10 * 60;
+    const double seconds = (lastNoteBars_ - chart().timeOffset) *
+                           chart().barDurationSeconds() / options_.rate;
+    if (std::isfinite(seconds) && seconds > 0) {
+      const auto duration = std::min(seconds + 2, maxReserveSeconds);
+      recording_->reserve(static_cast<std::size_t>(duration * framesPerSecond));
+    }
+  }
 }
 
 void Session::seek(double bars) {

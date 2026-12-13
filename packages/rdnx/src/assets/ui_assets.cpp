@@ -53,11 +53,14 @@ void UiAssets::load(Renderer &renderer, const Theme &theme) {
 const ui::ProgressStrip &UiAssets::progress(Renderer &renderer,
                                             const Theme &theme) {
   if (!progress_.body.valid()) {
-    progress_ = theme.buildGroup<4>(
-        "layout.progress", {"core.body", "core.head", "glow.body", "glow.head"},
-        [&](const auto &images) {
-          return ui::ProgressStrip::compose(renderer.device(), images);
-        });
+    progress_ =
+        ThemeLoader(renderer, theme)
+            .buildGroup<4>("layout.progress",
+                           {"core.body", "core.head", "glow.body", "glow.head"},
+                           [&](const auto &images) {
+                             return ui::ProgressStrip::compose(
+                                 renderer.device(), images);
+                           });
   }
   return progress_;
 }

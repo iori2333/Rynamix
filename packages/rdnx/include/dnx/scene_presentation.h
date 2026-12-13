@@ -5,6 +5,7 @@
 #include "dnx/render.h"
 #include "dnx/resources.h"
 #include "dnx/ui/background.h"
+#include "dnx/ui/image_cache.h"
 
 namespace dnx {
 struct Library;
@@ -24,12 +25,11 @@ struct SceneBackground {
 
 class ScenePresentation {
 public:
-  CoverCache covers;
   void captureBackground();
   void resetBackgroundTransition();
   bool background(Renderer &renderer, const SceneBackground &source,
                   std::optional<double> seconds, float blend, float shade,
-                  float dt);
+                  float dt, ui::ImageCache *images = nullptr);
   void clear();
 
 private:

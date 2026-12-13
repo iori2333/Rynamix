@@ -10,7 +10,10 @@ class DecorationView;
 class DecorationMotion;
 struct DecorationGroup {
   std::string title;
-  std::vector<std::string> names;
+  struct Choice {
+    std::string name, thumbnail;
+  };
+  std::vector<Choice> items;
   // Zero denotes the empty choice. Real entries start at one.
   std::size_t selected = 0;
 };
@@ -36,7 +39,6 @@ public:
   void setContent(DecorationLabels labels);
   void setEffects(std::array<int, 4> effects);
   std::span<const DecorationItem> visibleItems() const;
-  void setThumbnail(DecorationItem key, render::TextureView image);
   Rect previewBounds() const;
   DecorationView &preview();
   DecorationMotion &motion();

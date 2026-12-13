@@ -185,6 +185,24 @@ TextMetrics Canvas::measure(const TextRun &run) const {
   return face->metrics(w, h);
 }
 
+void Canvas::prepareText(const TextRun &run) {
+  const auto view = viewport();
+  if (run.text.empty() || !view.valid())
+    return;
+  const auto face = run.font.face_.lock();
+  if (!face)
+    throw std::invalid_argument("Expired font");
+  if (!text_)
+    text_ = std::make_unique<detail::TextEngine>(backend_.renderer);
+  auto *font = face->atScale(view.bounds.h / view.logical.height);
+  std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text(
+      TTF_CreateText(text_->engine.get(), font, run.text.data(),
+                     run.text.size()),
+      TTF_DestroyText);
+  if (!text || !TTF_UpdateText(text.get()))
+    throw std::runtime_error(SDL_GetError());
+}
+
 TextMetrics Canvas::text(Point topLeft, const TextRun &run) {
   if (run.text.empty())
     return measure(run);

@@ -1,5 +1,6 @@
 #pragma once
 #include "dnx/render/canvas.h"
+#include "dnx/ui/image_cache.h"
 #include "dnx/ui/style.h"
 #include <cstdint>
 #include <functional>
@@ -114,6 +115,8 @@ private:
 class Context {
 public:
   Context() = default;
+  ImageCache &images() { return images_; }
+  render::TextureView image(const std::string &id, int maxSide = 0);
   ~Context();
   Context(const Context &) = delete;
   Context &operator=(const Context &) = delete;
@@ -171,6 +174,8 @@ private:
   Viewport viewport_{};
   Component *root_ = nullptr, *capture_ = nullptr;
   std::uint64_t nextId_ = 1;
+  ImageCache images_;
+  bool waitingForImage_ = false;
   bool redraw_ = false, inputEnabled_ = true;
 };
 

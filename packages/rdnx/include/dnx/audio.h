@@ -27,9 +27,11 @@ public:
   bool isFailureSoundPlaying() const;
 
   void load(const ResourceId &file);
+  void playPreview(const ResourceId &file, double fadeInSeconds);
+  void updatePreview();
   void prepareSong(const ResourceId &file);
   bool songReady() const;
-  void loadSong(const ResourceId &file);
+  void loadSong(const ResourceId &file, double previewFadeOut = 0);
   void play(bool loop = false, double fadeInSeconds = 0);
   void fadeOut(double seconds);
   bool isFading() const;
