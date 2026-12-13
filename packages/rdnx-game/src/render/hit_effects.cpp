@@ -6,7 +6,7 @@
 namespace dnx::game {
 void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
                       std::span<const Note> notes, NoteSide side,
-                      RegionType region, double now, double barTime,
+                      std::optional<float> mixerY, double now, double barTime,
                       double rate, std::span<const NoteJudgment> judgments,
                       HitEffectLayer layer, ParticleDetail detail) const {
   if (layer == HitEffectLayer::Particles && detail == ParticleDetail::Off) {
@@ -14,7 +14,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   }
   const int particleStep = static_cast<int>(detail);
   const bool center = side == NoteSide::Center;
-  const bool mixer = !center && region == RegionType::Mixer;
+  const bool mixer = mixerY.has_value();
   const auto &effect = mixer ? visuals.mixerFlash : visuals.flash;
   const auto &animation = effect.clip;
   const std::size_t profileIndex = center ? 0 : 1;
@@ -83,7 +83,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       const float rootScale = mixer ? 1.f : width / effect.referenceWidth;
       Point origin;
       if (mixer)
-        origin = {sideX, mixerNoteCenter(note)};
+        origin = {sideX, *mixerY};
       else if (center)
         origin = {start + width / 2, pianoY + sprite.pianoYOffset};
       else
@@ -115,7 +115,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
         center ? render::Point{start + width / 2, pianoY}
                : render::Point{side == NoteSide::Left ? canvas::mirrorX(sideX)
                                                       : sideX,
-                               mixer ? mixerNoteCenter(note) : start};
+                               mixerY.value_or(start)};
     const render::Point scale =
         center ? render::Point{rootScale, 1}
                : render::Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};

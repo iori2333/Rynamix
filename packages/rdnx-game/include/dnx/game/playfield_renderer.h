@@ -2,6 +2,7 @@
 #include "dnx/game/playfield_visuals.h"
 #include "dnx/game/presentation.h"
 #include <array>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -74,9 +75,10 @@ enum class HitEffectLayer { Flash, Particles };
 class HitEffects {
 public:
   void draw(render::Canvas &renderer, const HitVisuals &visuals,
-            std::span<const Note> notes, NoteSide side, RegionType region,
-            double now, double barTime, double rate,
-            std::span<const NoteJudgment> judgments, HitEffectLayer layer,
+            std::span<const Note> notes, NoteSide side,
+            std::optional<float> mixerY, double now, double barTime,
+            double rate, std::span<const NoteJudgment> judgments,
+            HitEffectLayer layer,
             ParticleDetail detail = ParticleDetail::More) const;
 
 private:

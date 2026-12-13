@@ -26,10 +26,11 @@ void flashes(test::Scene &scene) {
   const float x = game::field::sideX;
   const float y = game::field::pianoY;
   const auto draw = [&](NoteSide side, Judgment judgment,
-                        RegionType region = RegionType::None, double age = .1) {
+                        std::optional<float> mixerY = std::nullopt,
+                        double age = .1) {
     const std::array judgments{NoteJudgment{judgment, 0}};
     scene.clear();
-    effects.draw(scene.device->canvas(), hits, notes, side, region, age, 1, 1,
+    effects.draw(scene.device->canvas(), hits, notes, side, mixerY, age, 1, 1,
                  judgments, game::HitEffectLayer::Flash, ParticleDetail::Off);
   };
   for (auto result : {Judgment::Perfect, Judgment::Good, Judgment::Miss}) {
@@ -46,15 +47,19 @@ void flashes(test::Scene &scene) {
     expect(scene.pixel(canvas::mirrorX(x) + offset, 540) == color,
            "left pad mirrors flash offsets");
   }
-  draw(NoteSide::Center, Judgment::Perfect, RegionType::None, .15);
+  draw(NoteSide::Center, Judgment::Perfect, std::nullopt, .15);
   expect(scene.pixel(994, y - 50) == 0, "expired flash is removed");
   for (auto side : {NoteSide::Left, NoteSide::Right}) {
-    draw(side, Judgment::Perfect, RegionType::Mixer);
     const float wall = side == NoteSide::Left ? canvas::mirrorX(x) : x;
-    expect(scene.pixel(wall, 510) == 0xffffff && !scene.pixel(wall, 570),
-           "Mixer flash uses its own pivot");
-    draw(side, Judgment::Miss, RegionType::Mixer);
-    expect(!scene.pixel(wall, 510), "Mixer skips misses");
+    draw(side, Judgment::Perfect, 450, 0);
+    expect(scene.pixel(wall, 420) == 0xffffff && !scene.pixel(wall, 480) &&
+               !scene.pixel(wall, 540),
+           "Mixer flash uses the slider pivot from the first frame");
+    draw(side, Judgment::Perfect, 630, .1);
+    expect(scene.pixel(wall, 600) == 0xffffff && !scene.pixel(wall, 420),
+           "an active flash moves with the Mixer");
+    draw(side, Judgment::Miss, 630);
+    expect(!scene.pixel(wall, 600), "Mixer skips misses");
   }
 }
 
@@ -99,18 +104,25 @@ void particles(test::Scene &scene) {
                                         NoteJudgment{}};
   const auto draw = [&](NoteSide side, double age,
                         ParticleDetail detail = ParticleDetail::More,
-                        RegionType region = RegionType::None) {
+                        std::optional<float> mixerY = std::nullopt) {
     scene.clear();
-    effects.draw(scene.device->canvas(), hits, notes, side, region, age, 1, 1,
+    effects.draw(scene.device->canvas(), hits, notes, side, mixerY, age, 1, 1,
                  judgments, game::HitEffectLayer::Particles, detail);
   };
   const float x = game::field::sideX, y = game::field::pianoY;
   const auto brightness = [&](float px, float py) {
     return scene.pixel(px, py) & 255;
   };
-  draw(NoteSide::Right, .1, ParticleDetail::More, RegionType::Mixer);
-  const int one = brightness(x, 540);
-  expect(one > 0 && one < 20, "a fixed Mixer burst ignores width");
+  draw(NoteSide::Right, .1, ParticleDetail::More, 630);
+  const int one = brightness(x, 630);
+  expect(one > 0 && one < 20 && !brightness(x, 540),
+         "a fixed Mixer burst ignores note width and position");
+  draw(NoteSide::Right, .2, ParticleDetail::More, 450);
+  expect(brightness(x, 450) == one && !brightness(x, 630),
+         "live particles follow the moving Mixer");
+  draw(NoteSide::Left, .2, ParticleDetail::More, 630);
+  expect(brightness(canvas::mirrorX(x), 630) == one,
+         "the left Mixer mirrors the emitter horizontally");
   draw(NoteSide::Center, .1);
   expect(brightness(1000, y) == 6 * one && brightness(980, y) == 0,
          "burst position uses its own reference width, count uses chart width");

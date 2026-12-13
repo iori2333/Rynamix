@@ -470,8 +470,8 @@ int testMain() {
     const auto effect = [&](game::HitEffectLayer layer, double age) {
       state.render.beginFrame(Color::rgb(10, 20, 30));
       effects.draw(state.render.canvas(), assets.visuals().hits,
-                   state.session.chart().notes, NoteSide::Center,
-                   RegionType::None, .1 + age, 1, 1, judgments, layer);
+                   state.session.chart().notes, NoteSide::Center, std::nullopt,
+                   .1 + age, 1, 1, judgments, layer);
       return pixels();
     };
     const auto clear = effect(game::HitEffectLayer::Flash, 1);

@@ -51,11 +51,15 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
                   highlights_[static_cast<std::size_t>(side)]);
     });
   }
+  const auto &positions = session.mixer().positions;
   const auto effects = [&](HitEffectLayer layer) {
     if (session.preparing())
       return;
     eachLane([&](NoteSide side, RegionType region) {
-      effects_.draw(canvas, visuals.hits, notesFor(chart, side), side, region,
+      std::optional<float> mixerY;
+      if (region == RegionType::Mixer)
+        mixerY = positions[side == NoteSide::Left ? 0 : 1];
+      effects_.draw(canvas, visuals.hits, notesFor(chart, side), side, mixerY,
                     session.nowBars(), chart.barDurationSeconds(),
                     session.rate(), judgments.track(side), layer,
                     options.particleDetail);
@@ -63,10 +67,10 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   };
   effects(HitEffectLayer::Flash);
   field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Frame,
-                     session.mixer().positions);
+                     positions);
   effects(HitEffectLayer::Particles);
   field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Body,
-                     session.mixer().positions);
+                     positions);
   if (session.ending().active())
     ending_.draw(canvas, endings, session.ending());
 }
