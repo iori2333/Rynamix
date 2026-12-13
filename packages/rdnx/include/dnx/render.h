@@ -1,14 +1,15 @@
 // Application window and rendering device.
 #pragma once
 
-#include "dnx/game/canvas.h"
-#include "dnx/render/device.h"
-#include "dnx/render/image.h"
 #include <memory>
 #include <string>
 #include <vector>
 
 #include <SDL3/SDL.h>
+
+#include <dnx/game/canvas.h>
+#include <dnx/render/device.h>
+#include <dnx/render/image.h>
 
 namespace dnx {
 

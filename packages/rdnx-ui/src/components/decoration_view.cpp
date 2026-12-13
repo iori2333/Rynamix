@@ -1,5 +1,7 @@
-#include "dnx/ui/decoration_view.h"
 #include <algorithm>
+
+#include <dnx/ui/decoration_view.h>
+
 namespace dnx::ui {
 namespace {
 std::array<render::Vertex, 4> vertices(const render::TextureView &texture,

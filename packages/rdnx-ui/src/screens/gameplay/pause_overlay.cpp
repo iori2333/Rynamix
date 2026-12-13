@@ -1,5 +1,7 @@
-#include "dnx/ui/screens/gameplay.h"
 #include <algorithm>
+
+#include <dnx/ui/screens/gameplay.h>
+
 namespace dnx::ui {
 PauseOverlay::PauseOverlay() {
   attach(back_);

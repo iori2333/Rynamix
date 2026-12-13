@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/render/frame_mode.h"
+
 #include <array>
 #include <string_view>
+
+#include <dnx/render/frame_mode.h>
 
 namespace dnx {
 inline constexpr std::array frameModes{FrameMode::Unlimited, FrameMode::Fps120,

@@ -1,11 +1,12 @@
 #pragma once
-#include "dnx/bga_video.h"
-#include "dnx/game_options.h"
-#include "dnx/image_assets.h"
-#include "dnx/render.h"
-#include "dnx/resources.h"
-#include "dnx/ui/background.h"
-#include "dnx/ui/image_cache.h"
+
+#include <dnx/bga_video.h>
+#include <dnx/game_options.h>
+#include <dnx/image_assets.h>
+#include <dnx/render.h>
+#include <dnx/resources.h>
+#include <dnx/ui/background.h>
+#include <dnx/ui/image_cache.h>
 
 namespace dnx {
 struct Library;

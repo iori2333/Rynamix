@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/game/chart_rules.h"
-#include "dnx/text.h"
+
 #include <string_view>
+
+#include <dnx/game/chart_rules.h>
+#include <dnx/text.h>
 
 namespace dnx {
 NarrowMode nextNarrow(NarrowMode mode);

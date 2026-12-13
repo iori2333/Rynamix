@@ -1,13 +1,14 @@
-#include "dnx/audio.h"
-#include "dnx/hit_sound.h"
-#include "dnx/print.h"
-#include "dnx/render/audio.h"
-#include "dnx/task.h"
-#include "dnx/theme.h"
 #include <array>
 #include <optional>
 #include <stdexcept>
 #include <utility>
+
+#include <dnx/audio.h>
+#include <dnx/hit_sound.h>
+#include <dnx/print.h>
+#include <dnx/render/audio.h>
+#include <dnx/task.h>
+#include <dnx/theme.h>
 
 namespace dnx {
 namespace {

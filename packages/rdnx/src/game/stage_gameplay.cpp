@@ -1,9 +1,10 @@
-#include "dnx/stage_gameplay.h"
-#include "diagnostics/trace.h"
-#include "dnx/app_state.h"
-#include "dnx/platform.h"
 #include <format>
 #include <utility>
+
+#include <dnx/app_state.h>
+#include <dnx/platform.h>
+#include <dnx/stage_gameplay.h>
+#include "diagnostics/trace.h"
 
 namespace dnx {
 void GameplayStage::prepareVisuals(const Theme &theme) {

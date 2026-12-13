@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/game/canvas.h"
-#include "dnx/game/chart_rules.h"
+
+#include <dnx/game/canvas.h>
+#include <dnx/game/chart_rules.h>
 
 namespace dnx {
 struct ScrollTiming {

@@ -1,13 +1,14 @@
 #pragma once
 
-#include "dnx/audio.h"
-#include "dnx/chart.h"
-#include "dnx/game/session.h"
-#include "dnx/render.h"
-#include "dnx/replay.h"
-#include "dnx/settings.h"
-#include "dnx/theme.h"
 #include <optional>
+
+#include <dnx/audio.h>
+#include <dnx/chart.h>
+#include <dnx/game/session.h>
+#include <dnx/render.h>
+#include <dnx/replay.h>
+#include <dnx/settings.h>
+#include <dnx/theme.h>
 
 namespace dnx {
 

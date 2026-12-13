@@ -1,6 +1,6 @@
-#include "dnx/tests/test.h"
-#include "dnx/ui/decoration_view.h"
-#include "dnx/ui/icon.h"
+#include <dnx/tests/test.h>
+#include <dnx/ui/decoration_view.h>
+#include <dnx/ui/icon.h>
 
 namespace {
 using namespace dnx::ui;

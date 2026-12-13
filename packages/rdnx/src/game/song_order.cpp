@@ -1,7 +1,8 @@
-#include "dnx/song_order.h"
-#include "dnx/platform.h"
 #include <algorithm>
 #include <utility>
+
+#include <dnx/platform.h>
+#include <dnx/song_order.h>
 
 namespace dnx {
 TextId songOrderText(SongOrder order) {

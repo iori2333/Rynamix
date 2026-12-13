@@ -1,10 +1,11 @@
-#include "dnx/chart_modifiers.h"
-#include "dnx/song_order.h"
-#include "dnx/tests/test.h"
 #include <array>
 #include <cmath>
 #include <print>
 #include <stdexcept>
+
+#include <dnx/chart_modifiers.h>
+#include <dnx/song_order.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;

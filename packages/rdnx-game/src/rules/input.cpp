@@ -1,5 +1,6 @@
-#include "dnx/game/input.h"
 #include <algorithm>
+
+#include <dnx/game/input.h>
 
 namespace dnx {
 bool PointerFrame::push(Event pointerEvent) {

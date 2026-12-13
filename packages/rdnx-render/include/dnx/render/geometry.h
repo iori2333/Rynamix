@@ -1,5 +1,6 @@
 #pragma once
-#include "dnx/render/color.h"
+
+#include <dnx/render/color.h>
 
 namespace dnx::render {
 struct Point {

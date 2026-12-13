@@ -1,11 +1,12 @@
-#include "dnx/animation_scene.h"
-#include "assets/animation_values.h"
-#include "dnx/animation_reader.h"
-#include "dnx/theme.h"
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <stdexcept>
+
+#include <dnx/animation_reader.h>
+#include <dnx/animation_scene.h>
+#include <dnx/theme.h>
+#include "assets/animation_values.h"
 
 namespace dnx {
 namespace {

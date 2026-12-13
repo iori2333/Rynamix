@@ -1,7 +1,8 @@
-#include "dnx/task.h"
-#include "dnx/tests/test.h"
 #include <atomic>
 #include <stdexcept>
+
+#include <dnx/task.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   std::promise<void> started, release;

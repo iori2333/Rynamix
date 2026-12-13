@@ -1,5 +1,6 @@
-#include "dnx/ui/controls.h"
 #include <algorithm>
+
+#include <dnx/ui/controls.h>
 
 namespace dnx::ui {
 void TextField::setHint(std::string_view hint) {

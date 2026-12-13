@@ -1,7 +1,8 @@
-#include "dnx/ui/screens/gameplay.h"
-#include "dnx/ui/image.h"
 #include <algorithm>
 #include <cmath>
+
+#include <dnx/ui/image.h>
+#include <dnx/ui/screens/gameplay.h>
 
 namespace dnx::ui {
 namespace {

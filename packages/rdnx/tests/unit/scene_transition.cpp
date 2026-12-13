@@ -1,6 +1,6 @@
-#include "dnx/chart.h"
-#include "dnx/scene_presentation.h"
-#include "dnx/tests/test.h"
+#include <dnx/chart.h>
+#include <dnx/scene_presentation.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;

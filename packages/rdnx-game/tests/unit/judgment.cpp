@@ -1,10 +1,11 @@
-#include "dnx/game/judgment.h"
-#include "dnx/game/geometry.h"
-#include "dnx/tests/test.h"
 #include <cmath>
 #include <print>
 #include <stdexcept>
 #include <tuple>
+
+#include <dnx/game/geometry.h>
+#include <dnx/game/judgment.h>
+#include <dnx/tests/test.h>
 
 void sameRun(const dnx::JudgmentRun &a, const dnx::JudgmentRun &b) {
   const auto &x = a.score();

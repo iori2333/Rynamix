@@ -1,5 +1,5 @@
 #pragma once
-#include "dnx/render/animation.h"
+
 #include <array>
 #include <memory>
 #include <optional>
@@ -7,6 +7,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include <dnx/render/animation.h>
 
 namespace dnx::ui::decoration {
 struct SpriteClip {

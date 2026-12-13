@@ -1,5 +1,6 @@
-#include "dnx/image_assets.h"
 #include <stdexcept>
+
+#include <dnx/image_assets.h>
 
 namespace dnx {
 render::Image readImage(const ResourceId &file) {

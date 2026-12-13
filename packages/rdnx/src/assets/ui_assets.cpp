@@ -1,6 +1,7 @@
-#include "dnx/ui_assets.h"
-#include "dnx/theme.h"
 #include <algorithm>
+
+#include <dnx/theme.h>
+#include <dnx/ui_assets.h>
 
 namespace dnx {
 namespace {

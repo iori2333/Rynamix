@@ -1,5 +1,6 @@
 #pragma once
-#include "dnx/render/layered_clip.h"
+
+#include <dnx/render/layered_clip.h>
 
 namespace dnx::game {
 struct EndingState;

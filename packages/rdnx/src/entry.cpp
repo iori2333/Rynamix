@@ -1,8 +1,10 @@
-#include "dnx/app.h"
-#include "dnx/platform.h"
-#include "dnx/print.h"
-#include <SDL3/SDL_main.h>
 #include <exception>
+
+#include <SDL3/SDL_main.h>
+
+#include <dnx/app.h>
+#include <dnx/platform.h>
+#include <dnx/print.h>
 
 int SDLCALL SDL_main(int, char **) try {
   dnx::platform::initialize();

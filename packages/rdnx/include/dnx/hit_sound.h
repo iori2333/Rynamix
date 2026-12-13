@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/game/model.h"
-#include "dnx/render/audio.h"
+
+#include <dnx/game/model.h>
+#include <dnx/render/audio.h>
 
 namespace dnx {
 class HitSound {

@@ -1,8 +1,11 @@
 #pragma once
-#include "dnx/render.h"
+
 #include <cmath>
-#include <nlohmann/json.hpp>
 #include <stdexcept>
+
+#include <nlohmann/json.hpp>
+
+#include <dnx/render.h>
 
 namespace dnx::animation {
 inline float number(const nlohmann::json &value, float low = -65536,

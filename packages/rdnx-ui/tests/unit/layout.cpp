@@ -1,9 +1,10 @@
-#include "dnx/ui/layout.h"
-#include "dnx/tests/test.h"
-#include "dnx/ui/typography.h"
 #include <cmath>
 #include <limits>
 #include <type_traits>
+
+#include <dnx/tests/test.h>
+#include <dnx/ui/layout.h>
+#include <dnx/ui/typography.h>
 
 namespace {
 using namespace dnx::ui;

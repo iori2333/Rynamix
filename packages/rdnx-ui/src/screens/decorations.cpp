@@ -1,12 +1,13 @@
-#include "dnx/ui/screens/decorations.h"
-#include "dnx/ui/card.h"
-#include "dnx/ui/decoration_view.h"
-#include "dnx/ui/fade.h"
-#include "dnx/ui/image.h"
-#include "dnx/ui/stat_group.h"
-#include "dnx/ui/typography.h"
 #include <cmath>
 #include <format>
+
+#include <dnx/ui/card.h>
+#include <dnx/ui/decoration_view.h>
+#include <dnx/ui/fade.h>
+#include <dnx/ui/image.h>
+#include <dnx/ui/screens/decorations.h>
+#include <dnx/ui/stat_group.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 namespace {

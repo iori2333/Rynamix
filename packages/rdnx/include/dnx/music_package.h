@@ -1,7 +1,10 @@
 #pragma once
-#include "dnx/chart.h"
-#include <nlohmann/json.hpp>
+
 #include <span>
+
+#include <nlohmann/json.hpp>
+
+#include <dnx/chart.h>
 
 namespace dnx {
 SongEntry readSongEntry(const nlohmann::json &data,

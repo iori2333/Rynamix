@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/render/frame_mode.h"
+
 #include <cstdint>
+
+#include <dnx/render/frame_mode.h>
 
 namespace dnx::render::detail {
 class FramePacer {

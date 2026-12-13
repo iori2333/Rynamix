@@ -1,9 +1,10 @@
 #pragma once
 
-#include "dnx/video_decoder.h"
 #include <cstring>
 #include <span>
 #include <stdexcept>
+
+#include <dnx/video_decoder.h>
 
 namespace dnx::platform {
 inline void copyVideoPlanes(VideoFrame &frame,

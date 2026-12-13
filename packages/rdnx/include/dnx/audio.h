@@ -1,8 +1,9 @@
 #pragma once
 
-#include "dnx/resources.h"
 #include <memory>
 #include <string_view>
+
+#include <dnx/resources.h>
 
 namespace dnx {
 

@@ -1,8 +1,9 @@
-#include "backend.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <numbers>
+
+#include "backend.h"
 
 namespace dnx::render {
 namespace {

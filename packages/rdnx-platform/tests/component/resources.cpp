@@ -1,10 +1,11 @@
-#include "dnx/resources.h"
-#include "dnx/pathutil.h"
-#include "dnx/platform.h"
-#include "dnx/tests/test.h"
 #include <array>
 #include <print>
 #include <stdexcept>
+
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include <dnx/resources.h>
+#include <dnx/tests/test.h>
 
 namespace {
 void checkStreams(const dnx::ResourceId &id) {

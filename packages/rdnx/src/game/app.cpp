@@ -1,27 +1,26 @@
-#include "dnx/app.h"
-#include "diagnostics/trace.h"
-#include "dnx/music_package.h"
-#include "dnx/pathutil.h"
-#include "dnx/platform.h"
-#include "dnx/print.h"
-#include "dnx/resources.h"
-#include "dnx/window.h"
-
-#include <SDL3/SDL.h>
-#include <cstdint>
-
 #include <algorithm>
+#include <cstdint>
 #include <stdexcept>
 #include <string_view>
 #include <tuple>
 
-#include "dnx/selection_screen.h"
-#include "dnx/stage_decorations.h"
-#include "dnx/stage_gameplay.h"
-#include "dnx/stage_results.h"
-#include "dnx/stage_settings.h"
-#include "dnx/stage_songselect.h"
-#include "dnx/stage_startup.h"
+#include <SDL3/SDL.h>
+
+#include <dnx/app.h>
+#include <dnx/music_package.h>
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include <dnx/print.h>
+#include <dnx/resources.h>
+#include <dnx/selection_screen.h>
+#include <dnx/stage_decorations.h>
+#include <dnx/stage_gameplay.h>
+#include <dnx/stage_results.h>
+#include <dnx/stage_settings.h>
+#include <dnx/stage_songselect.h>
+#include <dnx/stage_startup.h>
+#include <dnx/window.h>
+#include "diagnostics/trace.h"
 
 namespace dnx {
 

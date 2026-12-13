@@ -1,7 +1,8 @@
-#include "dnx/settings.h"
-#include "dnx/platform.h"
 #include <stdexcept>
 #include <utility>
+
+#include <dnx/platform.h>
+#include <dnx/settings.h>
 
 namespace dnx {
 std::string_view frameModeName(FrameMode mode) {

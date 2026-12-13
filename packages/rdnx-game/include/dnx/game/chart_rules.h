@@ -1,9 +1,11 @@
 #pragma once
-#include "dnx/game/model.h"
+
 #include <array>
 #include <cstdint>
 #include <span>
 #include <utility>
+
+#include <dnx/game/model.h>
 
 namespace dnx {
 enum class NoteSide { Center, Left, Right };

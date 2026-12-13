@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/ui/component.h"
+
 #include <algorithm>
 #include <array>
+
+#include <dnx/ui/component.h>
 
 namespace dnx::ui {
 // Both offsets are relative to the drawing origin. Descenders can occupy

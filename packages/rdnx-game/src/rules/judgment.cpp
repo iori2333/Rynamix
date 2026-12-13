@@ -1,5 +1,6 @@
-#include "dnx/game/judgment.h"
 #include <algorithm>
+
+#include <dnx/game/judgment.h>
 
 namespace dnx {
 void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,

@@ -1,13 +1,14 @@
-#include "app.h"
-#include "dnx/app.h"
-#include "dnx/game/chart_rules.h"
-#include "dnx/platform.h"
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <format>
 #include <print>
 #include <stdexcept>
+
+#include <dnx/app.h>
+#include <dnx/game/chart_rules.h>
+#include <dnx/platform.h>
+#include "app.h"
 
 int testMain() {
   dnx::platform::initialize();

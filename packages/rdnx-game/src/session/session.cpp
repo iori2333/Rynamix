@@ -1,7 +1,8 @@
-#include "dnx/game/session.h"
 #include <algorithm>
 #include <cmath>
 #include <utility>
+
+#include <dnx/game/session.h>
 
 namespace dnx::game {
 namespace {

@@ -1,6 +1,7 @@
-#include "dnx/ui/collection.h"
 #include <cmath>
 #include <stdexcept>
+
+#include <dnx/ui/collection.h>
 
 namespace dnx::ui {
 Grid::Grid(std::size_t columns, float height, float columnGap, float rowGap)

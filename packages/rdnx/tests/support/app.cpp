@@ -1,5 +1,7 @@
-#include "app.h"
 #include <algorithm>
+
+#include "app.h"
+
 bool test::initApp(dnx::App &app, const std::filesystem::path &settings,
                    dnx::StartupMode mode, const std::filesystem::path &music,
                    const std::filesystem::path &themes) {

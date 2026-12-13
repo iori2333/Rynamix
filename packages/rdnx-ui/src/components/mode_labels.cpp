@@ -1,4 +1,4 @@
-#include "dnx/ui/mode_summary.h"
+#include <dnx/ui/mode_summary.h>
 
 namespace dnx::ui {
 namespace {

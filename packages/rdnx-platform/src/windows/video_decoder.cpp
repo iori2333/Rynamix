@@ -1,15 +1,16 @@
-#include "dnx/video_decoder.h"
-
 #include <algorithm>
 #include <cstring>
-#include <d3d11_4.h>
 #include <format>
+#include <stdexcept>
+#include <utility>
+
+#include <d3d11_4.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
-#include <stdexcept>
-#include <utility>
 #include <wrl/client.h>
+
+#include <dnx/video_decoder.h>
 
 namespace dnx::platform {
 namespace {

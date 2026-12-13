@@ -1,14 +1,16 @@
-#include "mobile/mobile.h"
-#include "platform_internal.h"
 #include <algorithm>
 #include <atomic>
 #include <ctime>
 #include <iterator>
+
 #include <napi/native_api.h>
 #include <physfs.h>
 #ifdef RDNX_HARMONY_GAME_PERFORMANCE
 #include <GameServiceKit/game_performance.h>
 #endif
+
+#include "mobile/mobile.h"
+#include "platform_internal.h"
 
 namespace dnx::platform {
 namespace {

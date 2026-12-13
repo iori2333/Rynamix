@@ -1,12 +1,14 @@
 #pragma once
-#include "dnx/render/canvas.h"
-#include "dnx/ui/image_cache.h"
-#include "dnx/ui/style.h"
+
 #include <cstdint>
 #include <functional>
 #include <span>
 #include <utility>
 #include <vector>
+
+#include <dnx/render/canvas.h>
+#include <dnx/ui/image_cache.h>
+#include <dnx/ui/style.h>
 
 namespace dnx::ui {
 using render::Point;

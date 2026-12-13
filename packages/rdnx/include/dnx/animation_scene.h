@@ -1,10 +1,11 @@
 #pragma once
-#include "dnx/resources.h"
 
-#include "dnx/render.h"
-#include "dnx/render/layered_clip.h"
 #include <map>
 #include <memory>
+
+#include <dnx/render.h>
+#include <dnx/render/layered_clip.h>
+#include <dnx/resources.h>
 
 namespace dnx {
 struct AnimationAssets;

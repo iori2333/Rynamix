@@ -1,4 +1,4 @@
-#include "dnx/ui/screens/settings.h"
+#include <dnx/ui/screens/settings.h>
 
 namespace dnx::ui {
 SettingsPage::SettingsPage() {

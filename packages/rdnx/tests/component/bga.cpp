@@ -1,9 +1,10 @@
-#include "dnx/bga_video.h"
-#include "dnx/platform.h"
-#include "dnx/tests/wait.h"
-#include "test_assets.h"
 #include <algorithm>
 #include <atomic>
+
+#include <dnx/bga_video.h>
+#include <dnx/platform.h>
+#include <dnx/tests/wait.h>
+#include "test_assets.h"
 
 namespace {
 using namespace dnx;

@@ -1,9 +1,10 @@
-#include "dnx/decoration.h"
-#include "dnx/json.h"
-#include "dnx/print.h"
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+
+#include <dnx/decoration.h>
+#include <dnx/json.h>
+#include <dnx/print.h>
 
 namespace dnx {
 namespace {

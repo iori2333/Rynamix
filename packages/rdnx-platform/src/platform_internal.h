@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/platform.h"
-#include "dnx/window.h"
+
+#include <dnx/platform.h>
+#include <dnx/window.h>
 
 namespace dnx {
 class Vfs;

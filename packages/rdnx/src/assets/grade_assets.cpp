@@ -1,11 +1,12 @@
-#include "dnx/grade_assets.h"
-#include "assets/animation_values.h"
-#include "dnx/particles.h"
-#include "dnx/theme.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <utility>
+
+#include <dnx/grade_assets.h>
+#include <dnx/particles.h>
+#include <dnx/theme.h>
+#include "assets/animation_values.h"
 
 namespace dnx {
 const ui::GradeBadge &GradeAssets::badge(ThemeLoader &loader, Grade grade) {

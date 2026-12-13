@@ -1,8 +1,10 @@
 #pragma once
-#include "dnx/game/model.h"
-#include "dnx/ui/grade_badge.h"
+
 #include <map>
 #include <string>
+
+#include <dnx/game/model.h>
+#include <dnx/ui/grade_badge.h>
 
 namespace dnx {
 class ThemeLoader;

@@ -1,13 +1,14 @@
-#include "dnx/tests/test.h"
-#include "dnx/tests/wait.h"
-#include "dnx/ui/screen_host.h"
-#include "dnx/ui/screens/decorations.h"
-#include "dnx/ui/screens/results.h"
-#include "dnx/ui/screens/startup.h"
 #include <algorithm>
 #include <atomic>
 #include <fstream>
 #include <iterator>
+
+#include <dnx/tests/test.h>
+#include <dnx/tests/wait.h>
+#include <dnx/ui/screen_host.h>
+#include <dnx/ui/screens/decorations.h>
+#include <dnx/ui/screens/results.h>
+#include <dnx/ui/screens/startup.h>
 
 namespace {
 using namespace dnx::ui;

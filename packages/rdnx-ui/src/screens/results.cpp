@@ -1,11 +1,12 @@
-#include "dnx/ui/screens/results.h"
-#include "dnx/ui/card.h"
-#include "dnx/ui/grade_badge.h"
-#include "dnx/ui/list_item.h"
-#include "dnx/ui/menu.h"
-#include "dnx/ui/stat_group.h"
-#include "dnx/ui/typography.h"
 #include <numeric>
+
+#include <dnx/ui/card.h>
+#include <dnx/ui/grade_badge.h>
+#include <dnx/ui/list_item.h>
+#include <dnx/ui/menu.h>
+#include <dnx/ui/screens/results.h>
+#include <dnx/ui/stat_group.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 namespace {

@@ -1,6 +1,7 @@
-#include "backend/sdl3/backend.h"
-#include "dnx/tests/test.h"
 #include <array>
+
+#include <dnx/tests/test.h>
+#include "backend/sdl3/backend.h"
 
 int testMain() {
   using namespace dnx::render;

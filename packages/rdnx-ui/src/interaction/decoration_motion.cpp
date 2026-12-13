@@ -1,8 +1,9 @@
-#include "dnx/ui/decoration_view.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <utility>
+
+#include <dnx/ui/decoration_view.h>
 
 namespace dnx::ui {
 namespace {

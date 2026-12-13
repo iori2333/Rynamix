@@ -1,22 +1,24 @@
-#include "dnx/video_decoder.h"
-#include "common/video_planes.h"
 #include <chrono>
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <mutex>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+
 #include <fcntl.h>
 #include <multimedia/player_framework/native_avbuffer.h>
 #include <multimedia/player_framework/native_avcapability.h>
 #include <multimedia/player_framework/native_avcodec_videodecoder.h>
 #include <multimedia/player_framework/native_avdemuxer.h>
 #include <multimedia/player_framework/native_avsource.h>
-#include <mutex>
 #include <native_buffer/buffer_common.h>
-#include <optional>
-#include <stdexcept>
-#include <string_view>
 #include <unistd.h>
-#include <utility>
+
+#include <dnx/video_decoder.h>
+#include "common/video_planes.h"
 
 namespace dnx::platform {
 namespace {

@@ -1,11 +1,12 @@
-#include "dnx/render/device.h"
-#include "dnx/tests/test.h"
-#include "dnx/ui/card.h"
-#include "dnx/ui/image.h"
-#include "dnx/ui/layout.h"
 #include <array>
 #include <cmath>
 #include <optional>
+
+#include <dnx/render/device.h>
+#include <dnx/tests/test.h>
+#include <dnx/ui/card.h>
+#include <dnx/ui/image.h>
+#include <dnx/ui/layout.h>
 
 namespace {
 using namespace dnx::ui;

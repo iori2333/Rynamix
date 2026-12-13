@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/game/geometry.h"
-#include "dnx/game/judgment.h"
+
+#include <dnx/game/geometry.h>
+#include <dnx/game/judgment.h>
 
 namespace dnx {
 enum class EndingKind { None, AllPerfect, FullCombo, Cleared, Failed };

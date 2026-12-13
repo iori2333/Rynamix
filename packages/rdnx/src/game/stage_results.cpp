@@ -1,9 +1,10 @@
-#include "dnx/stage_results.h"
-#include "dnx/app_state.h"
-#include "dnx/gameplay_hud.h"
-#include "dnx/ui_assets.h"
 #include <algorithm>
 #include <format>
+
+#include <dnx/app_state.h>
+#include <dnx/gameplay_hud.h>
+#include <dnx/stage_results.h>
+#include <dnx/ui_assets.h>
 
 namespace dnx {
 void ResultsStage::enter(AppState &st, const Score &score, bool failed) {

@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/ui/layout.h"
-#include "dnx/ui/mode_summary.h"
+
 #include <memory>
+
+#include <dnx/ui/layout.h>
+#include <dnx/ui/mode_summary.h>
 
 namespace dnx::ui {
 class GradeBadge;

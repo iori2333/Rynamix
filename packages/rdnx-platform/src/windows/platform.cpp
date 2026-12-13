@@ -1,9 +1,11 @@
-#include "platform_internal.h"
 #include <cstdlib>
+
 #if defined(_MSC_VER) && defined(_DEBUG)
 #include <crtdbg.h>
 #endif
 #include <windows.h>
+
+#include "platform_internal.h"
 
 namespace dnx::platform {
 void initializeNativeProcess() {

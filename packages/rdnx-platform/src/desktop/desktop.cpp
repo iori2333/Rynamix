@@ -1,7 +1,8 @@
-#include "dnx/pathutil.h"
-#include "dnx/resources.h"
-#include "platform_internal.h"
 #include <physfs.h>
+
+#include <dnx/pathutil.h>
+#include <dnx/resources.h>
+#include "platform_internal.h"
 
 namespace dnx::platform {
 namespace {

@@ -1,9 +1,11 @@
-#include "dnx/game_options.h"
 #include <algorithm>
-#include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include <nlohmann/json.hpp>
+
+#include <dnx/game_options.h>
 
 namespace dnx {
 namespace {

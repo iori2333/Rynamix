@@ -1,9 +1,11 @@
 #pragma once
-#include "dnx/render/canvas.h"
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <memory>
+
+#include <dnx/render/canvas.h>
 
 namespace dnx::ui {
 enum class TextSize {

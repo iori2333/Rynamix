@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/render/particles.h"
+
 #include <nlohmann/json.hpp>
+
+#include <dnx/render/particles.h>
 
 namespace dnx {
 struct AnimationAssets;

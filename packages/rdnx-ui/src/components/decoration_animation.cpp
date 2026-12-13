@@ -1,9 +1,10 @@
-#include "dnx/ui/decoration_animation.h"
 #include <algorithm>
 #include <cmath>
 #include <random>
 #include <stdexcept>
 #include <utility>
+
+#include <dnx/ui/decoration_animation.h>
 
 namespace dnx::ui::decoration {
 namespace {

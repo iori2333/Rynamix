@@ -1,18 +1,20 @@
 #pragma once
-#include "dnx/resources.h"
 
-#include "dnx/game/playfield_visuals.h"
-#include "dnx/render.h"
 #include <array>
 #include <filesystem>
 #include <map>
 #include <memory>
-#include <nlohmann/json.hpp>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include <dnx/game/playfield_visuals.h>
+#include <dnx/render.h>
+#include <dnx/resources.h>
 
 namespace dnx {
 inline constexpr char defaultThemeId[] = "default";

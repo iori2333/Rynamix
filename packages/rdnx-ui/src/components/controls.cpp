@@ -1,6 +1,7 @@
-#include "dnx/ui/controls.h"
-#include "dnx/ui/typography.h"
 #include <algorithm>
+
+#include <dnx/ui/controls.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 void Label::setText(std::string_view value) {

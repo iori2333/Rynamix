@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/game/input.h"
-#include "dnx/ui/screens/gameplay.h"
+
+#include <dnx/game/input.h>
+#include <dnx/ui/screens/gameplay.h>
 
 namespace dnx {
 struct AppState;

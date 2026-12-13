@@ -1,12 +1,13 @@
-#include "dnx/platform.h"
-#include "dnx/pathutil.h"
-#include "dnx/tests/fixtures.h"
-#include "dnx/tests/runtime.h"
-#include "dnx/window.h"
 #include <array>
 #include <format>
 #include <print>
 #include <stdexcept>
+
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include <dnx/tests/fixtures.h>
+#include <dnx/tests/runtime.h>
+#include <dnx/window.h>
 
 int testMain() {
   dnx::platform::initialize();

@@ -1,9 +1,10 @@
-#include "dnx/render/video_player.h"
-#include "dnx/render/device.h"
-#include "dnx/tests/wait.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
+
+#include <dnx/render/device.h>
+#include <dnx/render/video_player.h>
+#include <dnx/tests/wait.h>
 
 namespace {
 using namespace dnx::render;

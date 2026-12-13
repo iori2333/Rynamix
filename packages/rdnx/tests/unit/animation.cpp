@@ -1,6 +1,7 @@
-#include "dnx/animation_reader.h"
-#include "dnx/tests/test.h"
 #include <nlohmann/json.hpp>
+
+#include <dnx/animation_reader.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;

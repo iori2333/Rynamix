@@ -1,6 +1,7 @@
-#include "dnx/game/geometry.h"
 #include <algorithm>
 #include <cmath>
+
+#include <dnx/game/geometry.h>
 
 namespace dnx {
 namespace {

@@ -1,9 +1,11 @@
 #pragma once
-#include "dnx/game/geometry.h"
-#include "dnx/render/animation.h"
-#include "dnx/render/image.h"
-#include "dnx/render/particles.h"
+
 #include <array>
+
+#include <dnx/game/geometry.h>
+#include <dnx/render/animation.h>
+#include <dnx/render/image.h>
+#include <dnx/render/particles.h>
 
 namespace dnx::render {
 class Device;

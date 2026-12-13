@@ -1,7 +1,8 @@
-#include "dnx/game/geometry.h"
-#include "dnx/game/judgment.h"
 #include <algorithm>
 #include <cmath>
+
+#include <dnx/game/geometry.h>
+#include <dnx/game/judgment.h>
 
 namespace dnx::game {
 namespace {

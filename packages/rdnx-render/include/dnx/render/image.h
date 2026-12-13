@@ -1,8 +1,10 @@
 #pragma once
-#include "dnx/render/geometry.h"
+
 #include <cstdint>
 #include <memory>
 #include <span>
+
+#include <dnx/render/geometry.h>
 
 namespace dnx::render {
 // Decoding and scaling may run on a worker. Upload on the device thread.

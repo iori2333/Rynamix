@@ -1,7 +1,9 @@
-#include "dnx/ui/layout.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+
+#include <dnx/ui/layout.h>
+
 namespace dnx::ui {
 ScrollController::~ScrollController() {
   if (bar_)

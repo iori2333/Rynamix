@@ -1,14 +1,15 @@
-#include "dnx/audio.h"
-#include "dnx/platform.h"
-#include "dnx/tests/fixtures.h"
-#include "dnx/tests/wait.h"
-#include "dnx/theme.h"
-#include "test_assets.h"
 #include <filesystem>
 #include <format>
 #include <fstream>
 #include <print>
 #include <stdexcept>
+
+#include <dnx/audio.h>
+#include <dnx/platform.h>
+#include <dnx/tests/fixtures.h>
+#include <dnx/tests/wait.h>
+#include <dnx/theme.h>
+#include "test_assets.h"
 
 int testMain() {
   dnx::platform::initialize();

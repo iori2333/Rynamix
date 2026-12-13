@@ -1,10 +1,11 @@
-#include "dnx/ui/screens/selection.h"
-#include "dnx/tests/test.h"
-#include "dnx/tests/wait.h"
-#include "dnx/ui/screen_host.h"
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+
+#include <dnx/tests/test.h>
+#include <dnx/tests/wait.h>
+#include <dnx/ui/screen_host.h>
+#include <dnx/ui/screens/selection.h>
 
 namespace {
 using namespace dnx::ui;

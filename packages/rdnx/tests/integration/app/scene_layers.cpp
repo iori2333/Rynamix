@@ -1,6 +1,7 @@
-#include "app.h"
-#include "dnx/platform.h"
 #include <format>
+
+#include <dnx/platform.h>
+#include "app.h"
 
 int testMain() {
   using namespace dnx;

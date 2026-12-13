@@ -1,6 +1,8 @@
-#include "dnx/chart.h"
-#include "dnx/tests/test.h"
 #include <nlohmann/json.hpp>
+
+#include <dnx/chart.h>
+#include <dnx/tests/test.h>
+
 namespace {
 void checkTutorialHints() {
   using namespace dnx;

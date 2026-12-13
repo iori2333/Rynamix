@@ -1,7 +1,8 @@
-#include "dnx/game/playfield_renderer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+
+#include <dnx/game/playfield_renderer.h>
 
 namespace dnx::game {
 namespace {

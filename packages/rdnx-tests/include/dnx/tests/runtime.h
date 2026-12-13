@@ -1,6 +1,9 @@
 #pragma once
-#include "dnx/tests/test.h"
+
 #include <SDL3/SDL.h>
+
+#include <dnx/tests/test.h>
+
 namespace test {
 class SdlRuntime {
 public:

@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/text.h"
-#include "dnx/ui/screens/settings.h"
+
 #include <optional>
+
+#include <dnx/text.h>
+#include <dnx/ui/screens/settings.h>
 
 namespace dnx {
 class App;

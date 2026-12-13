@@ -1,10 +1,12 @@
-#include "dnx/resources.h"
-#include "dnx/pathutil.h"
-#include "platform_internal.h"
-#include <SDL3/SDL_iostream.h>
-#include <physfs.h>
 #include <stdexcept>
 #include <utility>
+
+#include <SDL3/SDL_iostream.h>
+#include <physfs.h>
+
+#include <dnx/pathutil.h>
+#include <dnx/resources.h>
+#include "platform_internal.h"
 
 namespace dnx {
 namespace {

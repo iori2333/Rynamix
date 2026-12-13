@@ -1,6 +1,7 @@
-#include "dnx/render/geometry.h"
 #include <cmath>
 #include <stdexcept>
+
+#include <dnx/render/geometry.h>
 
 namespace dnx::render {
 bool Viewport::valid() const {

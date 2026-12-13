@@ -1,10 +1,12 @@
 #pragma once
-#include "dnx/game/playfield_visuals.h"
-#include "dnx/game/presentation.h"
+
 #include <array>
 #include <optional>
 #include <span>
 #include <vector>
+
+#include <dnx/game/playfield_visuals.h>
+#include <dnx/game/presentation.h>
 
 namespace dnx::game {
 class Session;

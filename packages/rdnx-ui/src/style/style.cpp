@@ -1,6 +1,7 @@
-#include "dnx/ui/style.h"
 #include <algorithm>
 #include <cmath>
+
+#include <dnx/ui/style.h>
 
 namespace dnx::ui {
 ButtonVisual Style::buttonVisual(ButtonState state) const {

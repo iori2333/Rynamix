@@ -1,5 +1,6 @@
 #pragma once
-#include "dnx/resources.h"
+
+#include <dnx/resources.h>
 
 namespace test {
 inline const dnx::ResourceId catalog("catalog.json");

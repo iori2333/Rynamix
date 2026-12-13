@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/tests/test.h"
+
 #include <chrono>
 #include <thread>
+
+#include <dnx/tests/test.h>
 
 namespace test {
 // Use a caller-supplied pump: native audio sleeps; application waits process

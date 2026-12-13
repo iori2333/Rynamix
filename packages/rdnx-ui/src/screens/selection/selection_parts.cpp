@@ -1,8 +1,9 @@
-#include "selection_parts.h"
-#include "dnx/ui/card.h"
-#include "dnx/ui/image.h"
 #include <algorithm>
 #include <cmath>
+
+#include <dnx/ui/card.h>
+#include <dnx/ui/image.h>
+#include "selection_parts.h"
 
 namespace dnx::ui::selection {
 void DifficultyCard::set(ListItemData item, bool selected) {

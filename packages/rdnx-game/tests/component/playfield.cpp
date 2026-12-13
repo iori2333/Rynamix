@@ -1,9 +1,10 @@
-#include "dnx/game/playfield_renderer.h"
-#include "dnx/game/session.h"
-#include "dnx/render/device.h"
-#include "dnx/tests/test.h"
 #include <array>
 #include <utility>
+
+#include <dnx/game/playfield_renderer.h>
+#include <dnx/game/session.h>
+#include <dnx/render/device.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;

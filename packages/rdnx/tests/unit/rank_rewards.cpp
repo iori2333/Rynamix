@@ -1,6 +1,7 @@
-#include "dnx/chart.h"
-#include "dnx/tests/test.h"
 #include <array>
+
+#include <dnx/chart.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;

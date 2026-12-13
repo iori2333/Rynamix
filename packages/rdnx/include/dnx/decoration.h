@@ -1,9 +1,11 @@
 #pragma once
 
-#include "dnx/game/model.h"
-#include "dnx/resources.h"
 #include <array>
+
 #include <nlohmann/json.hpp>
+
+#include <dnx/game/model.h>
+#include <dnx/resources.h>
 
 namespace dnx {
 enum class DecorationSlot { Character, Background, Foreground, Title };

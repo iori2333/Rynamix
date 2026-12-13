@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/ui/controls.h"
+
 #include <memory>
 #include <optional>
+
+#include <dnx/ui/controls.h>
 
 namespace dnx::ui {
 struct Split {

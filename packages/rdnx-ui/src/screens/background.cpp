@@ -1,6 +1,8 @@
-#include "dnx/ui/background.h"
 #include <algorithm>
 #include <utility>
+
+#include <dnx/ui/background.h>
+
 namespace dnx::ui {
 namespace {
 void drawCover(render::Canvas &renderer, const render::TextureView &texture,

@@ -1,5 +1,6 @@
-#include "dnx/ui/image.h"
 #include <algorithm>
+
+#include <dnx/ui/image.h>
 
 namespace dnx::ui {
 void Image::draw(render::Canvas &canvas, render::Rect box, Fit fit) const {

@@ -1,5 +1,5 @@
-#include "dnx/ending_assets.h"
-#include "dnx/theme.h"
+#include <dnx/ending_assets.h>
+#include <dnx/theme.h>
 
 namespace dnx {
 void EndingAssets::load(ThemeLoader &loader) {

@@ -1,4 +1,4 @@
-#include "dnx/hit_sound.h"
+#include <dnx/hit_sound.h>
 
 namespace dnx {
 HitSound::HitSound(render::AudioDevice &device, const render::AudioClip &tap,

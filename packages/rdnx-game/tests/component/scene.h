@@ -1,9 +1,11 @@
 #pragma once
-#include "dnx/game/playfield_visuals.h"
-#include "dnx/render/device.h"
-#include "dnx/tests/test.h"
+
 #include <cmath>
 #include <vector>
+
+#include <dnx/game/playfield_visuals.h>
+#include <dnx/render/device.h>
+#include <dnx/tests/test.h>
 
 namespace test {
 inline dnx::render::AnimationTrack constant(float value) {

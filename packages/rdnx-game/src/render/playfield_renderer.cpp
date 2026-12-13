@@ -1,6 +1,7 @@
-#include "dnx/game/playfield_renderer.h"
-#include "dnx/game/session.h"
 #include <algorithm>
+
+#include <dnx/game/playfield_renderer.h>
+#include <dnx/game/session.h>
 
 namespace dnx::game {
 void PlayfieldRenderer::prepare(const Chart &chart, bool chordCue) {

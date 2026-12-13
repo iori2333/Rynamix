@@ -1,8 +1,9 @@
-#include "dnx/game/playfield_renderer.h"
-#include "dnx/render/device.h"
-#include "strip.h"
 #include <algorithm>
 #include <cmath>
+
+#include <dnx/game/playfield_renderer.h>
+#include <dnx/render/device.h>
+#include "strip.h"
 
 namespace dnx::game {
 JudgmentLine JudgmentLine::compose(render::Device &device,

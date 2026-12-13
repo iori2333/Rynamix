@@ -1,8 +1,9 @@
-#include "dnx/ui/list_item.h"
-#include "dnx/ui/card.h"
-#include "dnx/ui/image.h"
 #include <bit>
 #include <cmath>
+
+#include <dnx/ui/card.h>
+#include <dnx/ui/image.h>
+#include <dnx/ui/list_item.h>
 
 namespace dnx::ui {
 ListItem::ListItem(ListItemStyle style, Bind bind)

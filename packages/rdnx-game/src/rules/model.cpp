@@ -1,7 +1,8 @@
-#include "dnx/game/model.h"
 #include <algorithm>
 #include <cstdint>
 #include <limits>
+
+#include <dnx/game/model.h>
 
 namespace dnx {
 float Chart::lastNoteTime() const {

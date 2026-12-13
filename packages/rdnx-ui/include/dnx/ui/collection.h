@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/ui/layout.h"
+
 #include <memory>
+
+#include <dnx/ui/layout.h>
 
 namespace dnx::ui {
 class Grid final : public Component {

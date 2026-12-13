@@ -1,5 +1,6 @@
-#include "dnx/render/audio.h"
 #include <stdexcept>
+
+#include <dnx/render/audio.h>
 
 namespace dnx::render {
 VoicePool::VoicePool(AudioDevice &device, const AudioClip &clip,

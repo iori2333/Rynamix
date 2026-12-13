@@ -1,11 +1,12 @@
-#include "dnx/animation_reader.h"
-#include "dnx/decoration_assets.h"
-#include "dnx/json.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
 #include <unordered_map>
+
+#include <dnx/animation_reader.h>
+#include <dnx/decoration_assets.h>
+#include <dnx/json.h>
 
 namespace dnx {
 namespace {

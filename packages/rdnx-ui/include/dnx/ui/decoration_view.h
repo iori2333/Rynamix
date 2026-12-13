@@ -1,7 +1,10 @@
 #pragma once
-#include "dnx/ui/component.h"
+
 #include <array>
 #include <optional>
+
+#include <dnx/ui/component.h>
+
 namespace dnx::ui {
 using DecorationQuad = std::array<float, 6>;
 struct DecorationAnchors {

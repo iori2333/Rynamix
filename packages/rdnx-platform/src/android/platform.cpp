@@ -1,8 +1,10 @@
-#include "mobile/mobile.h"
-#include "platform_internal.h"
 #include <algorithm>
+
 #include <jni.h>
 #include <physfs.h>
+
+#include "mobile/mobile.h"
+#include "platform_internal.h"
 
 namespace {
 thread_local Uint64 touchTime = 0;

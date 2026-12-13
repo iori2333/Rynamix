@@ -1,9 +1,10 @@
-#include "dnx/ui/decoration_view.h"
-#include "dnx/ui/grade_badge.h"
-#include "dnx/ui/image.h"
-#include "dnx/ui/menu.h"
-#include "selection_parts.h"
 #include <algorithm>
+
+#include <dnx/ui/decoration_view.h>
+#include <dnx/ui/grade_badge.h>
+#include <dnx/ui/image.h>
+#include <dnx/ui/menu.h>
+#include "selection_parts.h"
 
 namespace dnx::ui {
 using namespace selection;

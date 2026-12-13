@@ -1,8 +1,10 @@
 #pragma once
-#include "dnx/tests/test.h"
+
 #include <atomic>
 #include <chrono>
 #include <filesystem>
+
+#include <dnx/tests/test.h>
 
 namespace test {
 // Own a newly-created directory only. App databases must live beside settings

@@ -1,10 +1,11 @@
-#include "dnx/ui/background.h"
-#include "dnx/render/device.h"
-#include "dnx/tests/test.h"
 #include <array>
 #include <cmath>
 #include <memory>
 #include <utility>
+
+#include <dnx/render/device.h>
+#include <dnx/tests/test.h>
+#include <dnx/ui/background.h>
 
 int testMain() {
   auto device = dnx::render::Device::offscreen({1920, 1080}, {1920, 1080});

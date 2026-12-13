@@ -1,6 +1,7 @@
-#include "app.h"
-#include "dnx/platform.h"
 #include <algorithm>
+
+#include <dnx/platform.h>
+#include "app.h"
 
 int testMain() {
   dnx::platform::initialize();

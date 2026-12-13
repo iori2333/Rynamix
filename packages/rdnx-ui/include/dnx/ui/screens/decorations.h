@@ -1,9 +1,11 @@
 #pragma once
-#include "dnx/ui/layout.h"
+
 #include <array>
 #include <memory>
 #include <optional>
 #include <string>
+
+#include <dnx/ui/layout.h>
 
 namespace dnx::ui {
 class DecorationView;

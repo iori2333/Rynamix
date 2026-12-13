@@ -1,10 +1,11 @@
-#include "dnx/ui/image_cache.h"
-#include "dnx/render/device.h"
-#include "dnx/task.h"
 #include <algorithm>
 #include <array>
 #include <cstdio>
 #include <map>
+
+#include <dnx/render/device.h>
+#include <dnx/task.h>
+#include <dnx/ui/image_cache.h>
 
 namespace dnx::ui {
 namespace {

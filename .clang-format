@@ -1,1 +1,23 @@
 BasedOnStyle: LLVM
+# Enforce the project include convention: standard library, then third-party /
+# platform SDK headers, then project-internal headers, with one blank line
+# between the blocks.
+IncludeBlocks: Regroup
+# Do not special-case the translation unit's own header: keep the strict
+# standard -> third-party -> project order.
+IncludeIsMainRegex: '$^'
+IncludeCategories:
+  # Project-internal dnx/ headers come first inside the project block.
+  - Regex: '^<dnx/'
+    Priority: 3
+    SortPriority: 3
+  # Local quoted includes follow the dnx/ headers in the same block.
+  - Regex: '^"'
+    Priority: 3
+    SortPriority: 4
+  # Standard library headers without a path or extension: <algorithm>, <print>.
+  - Regex: '^<[A-Za-z_][A-Za-z0-9_]*>$'
+    Priority: 1
+  # Third-party libraries and platform SDK headers: <SDL3/SDL.h>, <windows.h>.
+  - Regex: '^<.*>'
+    Priority: 2

@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/ui/screens/selection.h"
-#include "dnx/ui/typography.h"
+
+#include <dnx/ui/screens/selection.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui::selection {
 

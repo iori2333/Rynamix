@@ -1,8 +1,9 @@
-#include "dnx/ui/screens/startup.h"
-#include "dnx/ui/icon.h"
-#include "dnx/ui/image.h"
-#include "dnx/ui/typography.h"
 #include <cmath>
+
+#include <dnx/ui/icon.h>
+#include <dnx/ui/image.h>
+#include <dnx/ui/screens/startup.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 void StartupPage::setContent(render::TextureView logo, std::string loading,

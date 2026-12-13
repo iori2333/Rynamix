@@ -1,11 +1,13 @@
 #pragma once
-#include "dnx/game/model.h"
-#include "dnx/grade_assets.h"
-#include "dnx/resources.h"
-#include "dnx/ui/screens/results.h"
+
 #include <optional>
 #include <span>
 #include <vector>
+
+#include <dnx/game/model.h>
+#include <dnx/grade_assets.h>
+#include <dnx/resources.h>
+#include <dnx/ui/screens/results.h>
 
 namespace dnx {
 struct AppState;

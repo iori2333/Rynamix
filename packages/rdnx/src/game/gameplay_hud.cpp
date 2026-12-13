@@ -1,9 +1,10 @@
-#include "dnx/gameplay_hud.h"
-#include "dnx/app_state.h"
-#include "dnx/chart_modifiers.h"
-#include "dnx/game/geometry.h"
-#include "dnx/ui_assets.h"
 #include <format>
+
+#include <dnx/app_state.h>
+#include <dnx/chart_modifiers.h>
+#include <dnx/game/geometry.h>
+#include <dnx/gameplay_hud.h>
+#include <dnx/ui_assets.h>
 
 namespace dnx {
 render::Color difficultyTint(std::string_view name) {

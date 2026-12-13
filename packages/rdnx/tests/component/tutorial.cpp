@@ -1,9 +1,10 @@
-#include "dnx/chart.h"
-#include "dnx/json.h"
-#include "dnx/platform.h"
-#include "dnx/tests/test.h"
-#include "test_assets.h"
 #include <nlohmann/json.hpp>
+
+#include <dnx/chart.h>
+#include <dnx/json.h>
+#include <dnx/platform.h>
+#include <dnx/tests/test.h>
+#include "test_assets.h"
 
 int testMain() {
   dnx::platform::initialize();

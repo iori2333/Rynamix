@@ -1,11 +1,12 @@
-#include "dnx/audio.h"
-#include "dnx/platform.h"
-#include "dnx/resources.h"
-#include "dnx/tests/fixtures.h"
-#include "dnx/tests/test.h"
-#include "dnx/theme.h"
-#include "test_assets.h"
 #include <print>
+
+#include <dnx/audio.h>
+#include <dnx/platform.h>
+#include <dnx/resources.h>
+#include <dnx/tests/fixtures.h>
+#include <dnx/tests/test.h>
+#include <dnx/theme.h>
+#include "test_assets.h"
 
 void previewAudio() {
   dnx::Audio audio;

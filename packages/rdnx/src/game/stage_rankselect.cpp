@@ -1,10 +1,11 @@
-#include "dnx/app.h"
-#include "dnx/gameplay_hud.h"
-#include "dnx/print.h"
-#include "dnx/resources.h"
-#include "dnx/selection_screen.h"
 #include <algorithm>
 #include <format>
+
+#include <dnx/app.h>
+#include <dnx/gameplay_hud.h>
+#include <dnx/print.h>
+#include <dnx/resources.h>
+#include <dnx/selection_screen.h>
 
 namespace dnx {
 std::optional<std::pair<int, int>>

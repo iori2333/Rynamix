@@ -1,8 +1,10 @@
 #pragma once
-#include "dnx/render/font.h"
-#include "dnx/render/geometry.h"
-#include "dnx/render/texture.h"
+
 #include <span>
+
+#include <dnx/render/font.h>
+#include <dnx/render/geometry.h>
+#include <dnx/render/texture.h>
 
 namespace dnx::render {
 enum class AddressMode { Clamp, Repeat };

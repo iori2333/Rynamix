@@ -1,13 +1,15 @@
-#include "dnx/replay.h"
-#include "app.h"
-#include "dnx/app.h"
-#include "dnx/platform.h"
 #include <chrono>
 #include <cmath>
 #include <fstream>
-#include <nlohmann/json.hpp>
 #include <print>
 #include <stdexcept>
+
+#include <nlohmann/json.hpp>
+
+#include <dnx/app.h>
+#include <dnx/platform.h>
+#include <dnx/replay.h>
+#include "app.h"
 
 namespace {
 using TestDirectory = test::TempDirectory;

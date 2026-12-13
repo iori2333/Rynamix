@@ -1,6 +1,7 @@
-#include "dnx/render/geometry.h"
-#include "dnx/tests/test.h"
 #include <cmath>
+
+#include <dnx/render/geometry.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx::render;

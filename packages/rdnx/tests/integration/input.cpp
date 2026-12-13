@@ -1,10 +1,10 @@
-#include "dnx/input.h"
-#include "app.h"
-#include "dnx/app.h"
-#include "dnx/game/geometry.h"
-#include "dnx/platform.h"
-
 #include <print>
+
+#include <dnx/app.h>
+#include <dnx/game/geometry.h>
+#include <dnx/input.h>
+#include <dnx/platform.h>
+#include "app.h"
 
 namespace {
 

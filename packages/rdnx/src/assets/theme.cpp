@@ -1,14 +1,15 @@
-#include "dnx/theme.h"
-#include "dnx/image_assets.h"
-#include "dnx/json.h"
-#include "dnx/pathutil.h"
-#include "dnx/platform.h"
-#include "dnx/print.h"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <stdexcept>
+
+#include <dnx/image_assets.h>
+#include <dnx/json.h>
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include <dnx/print.h>
+#include <dnx/theme.h>
 
 namespace dnx {
 const Theme &ThemeCatalog::selected(std::string_view id) const {

@@ -1,5 +1,6 @@
-#include "dnx/chart.h"
 #include <algorithm>
+
+#include <dnx/chart.h>
 
 namespace dnx {
 bool applyRankRewards(DecorationCatalog &catalog, const RankEntry &rank,

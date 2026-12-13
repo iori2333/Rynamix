@@ -1,13 +1,14 @@
-#include "dnx/music_package.h"
-#include "dnx/json.h"
-#include "dnx/pathutil.h"
-#include "dnx/platform.h"
-#include "dnx/print.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <stdexcept>
 #include <utility>
+
+#include <dnx/json.h>
+#include <dnx/music_package.h>
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include <dnx/print.h>
 
 namespace dnx {
 namespace {

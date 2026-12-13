@@ -1,8 +1,9 @@
-#include "dnx/game/chart_rules.h"
 #include <algorithm>
 #include <optional>
 #include <unordered_map>
 #include <utility>
+
+#include <dnx/game/chart_rules.h>
 
 namespace dnx {
 void applyNarrow(Chart &chart, NarrowMode mode) {

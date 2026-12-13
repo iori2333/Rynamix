@@ -1,10 +1,12 @@
 #pragma once
-#include "dnx/render.h"
-#include "dnx/resources.h"
-#include "dnx/ui/fonts.h"
-#include "dnx/ui/icon.h"
-#include "dnx/ui/screens/gameplay.h"
+
 #include <memory>
+
+#include <dnx/render.h>
+#include <dnx/resources.h>
+#include <dnx/ui/fonts.h>
+#include <dnx/ui/icon.h>
+#include <dnx/ui/screens/gameplay.h>
 
 namespace dnx {
 struct Theme;

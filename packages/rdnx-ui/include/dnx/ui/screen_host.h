@@ -1,8 +1,9 @@
 #pragma once
-#include "dnx/render/animation.h"
-#include "dnx/render/device.h"
-#include "dnx/ui/component.h"
-#include "dnx/ui/fade.h"
+
+#include <dnx/render/animation.h>
+#include <dnx/render/device.h>
+#include <dnx/ui/component.h>
+#include <dnx/ui/fade.h>
 
 namespace dnx::ui {
 class Transition {

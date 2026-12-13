@@ -1,8 +1,10 @@
 #pragma once
-#include "dnx/render/device.h"
-#include "dnx/task.h"
-#include "dnx/ui/component.h"
+
 #include <unordered_map>
+
+#include <dnx/render/device.h>
+#include <dnx/task.h>
+#include <dnx/ui/component.h>
 
 namespace dnx::ui {
 enum class IconId {

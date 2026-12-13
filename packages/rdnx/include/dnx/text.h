@@ -23,7 +23,7 @@ const char *languageName(Language language);
 
 enum class TextId {
 #define LOCALIZED(id, ...) id,
-#include "dnx/text_catalog.inc"
+#include <dnx/text_catalog.inc>
 #undef LOCALIZED
   Count
 };

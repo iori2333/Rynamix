@@ -6,12 +6,13 @@
 #include <string>
 #include <string_view>
 
-#include "dnx/app.h"
-#include "dnx/pathutil.h"
-#include "dnx/platform.h"
-#include "dnx/print.h"
-#include "dnx/resources.h"
 #include <SDL3/SDL_main.h>
+
+#include <dnx/app.h>
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include <dnx/print.h>
+#include <dnx/resources.h>
 
 namespace {
 

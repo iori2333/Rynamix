@@ -1,10 +1,12 @@
 #pragma once
-#include "dnx/render/canvas.h"
-#include "dnx/render/frame_mode.h"
-#include "dnx/render/video.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
+
+#include <dnx/render/canvas.h>
+#include <dnx/render/frame_mode.h>
+#include <dnx/render/video.h>
 
 namespace dnx::render {
 class Image;

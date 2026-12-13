@@ -1,8 +1,9 @@
 #pragma once
 
-#include <SDL3/SDL.h>
 #include <optional>
 #include <string_view>
+
+#include <SDL3/SDL.h>
 
 namespace dnx::platform {
 struct WindowMetrics {

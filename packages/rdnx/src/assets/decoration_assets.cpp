@@ -1,6 +1,8 @@
-#include "dnx/decoration_assets.h"
-#include "dnx/print.h"
 #include <algorithm>
+
+#include <dnx/decoration_assets.h>
+#include <dnx/print.h>
+
 namespace dnx {
 bool DecorationAssets::process(ui::DecorationMotion &motion,
                                const PointerFrame::Event &event,

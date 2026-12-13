@@ -1,10 +1,12 @@
 #pragma once
-#include "dnx/render/geometry.h"
+
 #include <cstdint>
 #include <memory>
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include <dnx/render/geometry.h>
 
 namespace dnx::render {
 namespace detail {

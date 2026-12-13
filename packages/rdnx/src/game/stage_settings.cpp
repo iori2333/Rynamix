@@ -1,10 +1,11 @@
-#include "dnx/stage_settings.h"
-#include "dnx/app.h"
-#include "dnx/render.h"
 #include <array>
 #include <cmath>
 #include <format>
 #include <string>
+
+#include <dnx/app.h>
+#include <dnx/render.h>
+#include <dnx/stage_settings.h>
 
 namespace {
 using dnx::TextId;

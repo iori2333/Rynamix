@@ -1,6 +1,7 @@
-#include "dnx/platform.h"
-#include "dnx/tests/fixtures.h"
 #include <fstream>
+
+#include <dnx/platform.h>
+#include <dnx/tests/fixtures.h>
 
 int testMain() {
   namespace fs = std::filesystem;

@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/render/animation.h"
-#include "dnx/render/canvas.h"
+
 #include <array>
+
+#include <dnx/render/animation.h>
+#include <dnx/render/canvas.h>
 
 namespace dnx::render {
 struct ParticleProfile {

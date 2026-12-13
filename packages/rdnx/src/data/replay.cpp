@@ -1,16 +1,18 @@
-#include "dnx/replay.h"
-#include "dnx/game/canvas.h"
-#include "dnx/pathutil.h"
-#include "dnx/platform.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
+#include <utility>
+
 #include <nlohmann/json.hpp>
 #include <picosha2.h>
 #include <sqlite3.h>
-#include <stdexcept>
-#include <utility>
+
+#include <dnx/game/canvas.h>
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include <dnx/replay.h>
 
 namespace dnx {
 namespace {

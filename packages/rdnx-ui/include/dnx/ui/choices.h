@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/ui/menu.h"
+
 #include <memory>
+
+#include <dnx/ui/menu.h>
 
 namespace dnx::ui {
 struct Option {

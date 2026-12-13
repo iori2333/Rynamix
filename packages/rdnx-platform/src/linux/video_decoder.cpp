@@ -1,6 +1,6 @@
-#include "dnx/video_decoder.h"
-
 #include <stdexcept>
+
+#include <dnx/video_decoder.h>
 
 namespace dnx::platform {
 std::unique_ptr<VideoDecoder> openHardwareVideo(const std::filesystem::path &) {

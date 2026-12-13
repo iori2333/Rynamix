@@ -1,7 +1,9 @@
-#include "app.h"
-#include "dnx/platform.h"
 #include <cmath>
 #include <format>
+
+#include <dnx/platform.h>
+#include "app.h"
+
 namespace {
 void scrollSettings(dnx::App &app, float steps) {
   SDL_Event event{};

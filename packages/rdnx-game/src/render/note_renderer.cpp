@@ -1,8 +1,9 @@
-#include "dnx/game/playfield_renderer.h"
-#include "strip.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>
+
+#include <dnx/game/playfield_renderer.h>
+#include "strip.h"
 
 namespace dnx::game {
 namespace {

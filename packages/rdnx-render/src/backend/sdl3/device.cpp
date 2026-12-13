@@ -1,7 +1,8 @@
-#include "backend.h"
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+
+#include "backend.h"
 
 namespace dnx::render {
 using detail::Backend;

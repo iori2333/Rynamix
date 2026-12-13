@@ -1,9 +1,11 @@
-#include "dnx/diagnostics/gameplay_timing.h"
-#include "dnx/app_state.h"
-#include <SDL3/SDL.h>
 #include <algorithm>
 #include <fstream>
 #include <iomanip>
+
+#include <SDL3/SDL.h>
+
+#include <dnx/app_state.h>
+#include <dnx/diagnostics/gameplay_timing.h>
 
 namespace dnx::diagnostics {
 namespace {

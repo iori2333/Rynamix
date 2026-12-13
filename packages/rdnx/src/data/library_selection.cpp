@@ -1,10 +1,11 @@
-#include "dnx/library_selection.h"
-#include "dnx/chart.h"
 #include <algorithm>
 #include <array>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+
+#include <dnx/chart.h>
+#include <dnx/library_selection.h>
 
 namespace dnx {
 namespace {

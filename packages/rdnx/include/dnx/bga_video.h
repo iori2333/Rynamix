@@ -1,11 +1,12 @@
 #pragma once
 
-#include "dnx/render/device.h"
-#include "dnx/render/video_player.h"
-#include "dnx/resources.h"
-#include "dnx/video_decoder.h"
 #include <memory>
 #include <optional>
+
+#include <dnx/render/device.h>
+#include <dnx/render/video_player.h>
+#include <dnx/resources.h>
+#include <dnx/video_decoder.h>
 
 namespace dnx {
 struct BgaSource {

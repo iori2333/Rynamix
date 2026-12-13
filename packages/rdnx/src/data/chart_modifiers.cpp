@@ -1,6 +1,7 @@
-#include "dnx/chart_modifiers.h"
 #include <stdexcept>
 #include <utility>
+
+#include <dnx/chart_modifiers.h>
 
 namespace dnx {
 NarrowMode nextNarrow(NarrowMode mode) {

@@ -1,6 +1,7 @@
-#include "dnx/game/presentation.h"
-#include "dnx/game/session.h"
 #include <stdexcept>
+
+#include <dnx/game/presentation.h>
+#include <dnx/game/session.h>
 
 namespace dnx::game {
 void EndingClips::validate(const render::LayeredClip &clip) {

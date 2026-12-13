@@ -1,10 +1,11 @@
-#include "dnx/playfield_assets.h"
-#include "assets/animation_values.h"
-#include "dnx/animation_reader.h"
-#include "dnx/particles.h"
-#include "dnx/theme.h"
 #include <algorithm>
 #include <utility>
+
+#include <dnx/animation_reader.h>
+#include <dnx/particles.h>
+#include <dnx/playfield_assets.h>
+#include <dnx/theme.h>
+#include "assets/animation_values.h"
 
 namespace dnx {
 

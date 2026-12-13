@@ -1,12 +1,14 @@
 #pragma once
-#include "dnx/game/canvas.h"
-#include "dnx/game/chart_rules.h"
-#include "dnx/game/input.h"
+
 #include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <vector>
+
+#include <dnx/game/canvas.h>
+#include <dnx/game/chart_rules.h>
+#include <dnx/game/input.h>
 
 namespace dnx {
 namespace game {

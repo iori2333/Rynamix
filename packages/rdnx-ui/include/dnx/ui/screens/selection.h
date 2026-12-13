@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/render/device.h"
-#include "dnx/ui/list_item.h"
+
 #include <optional>
+
+#include <dnx/render/device.h>
+#include <dnx/ui/list_item.h>
 
 namespace dnx::ui {
 class DecorationView;

@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/ui/style.h"
+
 #include <initializer_list>
+
+#include <dnx/ui/style.h>
 
 namespace dnx::ui {
 class Fonts {

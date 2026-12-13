@@ -1,6 +1,7 @@
-#include "dnx/game/playfield_renderer.h"
-#include "scene.h"
 #include <format>
+
+#include <dnx/game/playfield_renderer.h>
+#include "scene.h"
 
 int testMain() {
   using namespace dnx;

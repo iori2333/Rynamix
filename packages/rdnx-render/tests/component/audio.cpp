@@ -1,9 +1,10 @@
-#include "dnx/render/audio.h"
-#include "dnx/tests/test.h"
 #include <array>
 #include <cmath>
 #include <stdexcept>
 #include <vector>
+
+#include <dnx/render/audio.h>
+#include <dnx/tests/test.h>
 
 namespace {
 // One second of constant-amplitude 8-bit mono PCM.

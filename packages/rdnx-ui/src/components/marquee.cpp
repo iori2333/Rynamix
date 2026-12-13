@@ -1,7 +1,8 @@
-#include "dnx/ui/controls.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
+
+#include <dnx/ui/controls.h>
 
 namespace dnx::ui {
 void MarqueeLabel::reset() {

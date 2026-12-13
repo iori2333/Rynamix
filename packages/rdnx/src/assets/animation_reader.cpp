@@ -1,7 +1,9 @@
-#include "dnx/animation_reader.h"
 #include <cmath>
-#include <nlohmann/json.hpp>
 #include <stdexcept>
+
+#include <nlohmann/json.hpp>
+
+#include <dnx/animation_reader.h>
 
 namespace dnx {
 namespace {

@@ -1,5 +1,5 @@
-#include "dnx/render.h"
-#include "dnx/print.h"
+#include <dnx/print.h>
+#include <dnx/render.h>
 
 namespace dnx {
 bool Renderer::init(SDL_Window *win, const std::string &requestedDriver) {

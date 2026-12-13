@@ -1,8 +1,9 @@
-#include "dnx/ui/screens/gameplay.h"
-#include "dnx/render/device.h"
-#include "dnx/tests/test.h"
 #include <fstream>
 #include <iterator>
+
+#include <dnx/render/device.h>
+#include <dnx/tests/test.h>
+#include <dnx/ui/screens/gameplay.h>
 
 namespace {
 using namespace dnx::ui;

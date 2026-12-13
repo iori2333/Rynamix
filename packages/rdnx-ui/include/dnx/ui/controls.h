@@ -1,9 +1,11 @@
 #pragma once
-#include "dnx/ui/component.h"
-#include "dnx/ui/icon.h"
+
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include <dnx/ui/component.h>
+#include <dnx/ui/icon.h>
 
 namespace dnx::ui {
 

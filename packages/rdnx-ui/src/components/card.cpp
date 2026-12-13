@@ -1,5 +1,6 @@
-#include "dnx/ui/card.h"
 #include <cmath>
+
+#include <dnx/ui/card.h>
 
 namespace dnx::ui {
 using render::Rect;

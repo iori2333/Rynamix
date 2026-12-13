@@ -1,5 +1,5 @@
+#include <dnx/tests/test.h>
 #include "timing/frame_pacer.h"
-#include "dnx/tests/test.h"
 
 int testMain() {
   using namespace dnx;

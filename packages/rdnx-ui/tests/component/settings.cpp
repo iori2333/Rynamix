@@ -1,12 +1,13 @@
-#include "dnx/ui/screens/settings.h"
-#include "dnx/render/device.h"
-#include "dnx/tests/test.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <fstream>
 #include <iterator>
 #include <tuple>
+
+#include <dnx/render/device.h>
+#include <dnx/tests/test.h>
+#include <dnx/ui/screens/settings.h>
 
 namespace {
 using namespace dnx::ui;

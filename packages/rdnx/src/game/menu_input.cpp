@@ -1,7 +1,7 @@
-#include "dnx/app.h"
-#include "dnx/selection_screen.h"
-#include "dnx/stage_settings.h"
-#include "dnx/window.h"
+#include <dnx/app.h>
+#include <dnx/selection_screen.h>
+#include <dnx/stage_settings.h>
+#include <dnx/window.h>
 
 namespace dnx {
 void App::syncSearchInput() {

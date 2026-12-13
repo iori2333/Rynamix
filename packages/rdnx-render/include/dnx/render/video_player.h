@@ -1,11 +1,13 @@
 #pragma once
-#include "dnx/render/texture.h"
-#include "dnx/render/video.h"
+
 #include <atomic>
 #include <functional>
 #include <limits>
 #include <optional>
 #include <string>
+
+#include <dnx/render/texture.h>
+#include <dnx/render/video.h>
 
 namespace dnx::render {
 class Device;

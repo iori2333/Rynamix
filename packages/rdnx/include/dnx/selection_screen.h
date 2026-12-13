@@ -1,9 +1,10 @@
 #pragma once
-#include "dnx/decoration_assets.h"
-#include "dnx/game_options.h"
-#include "dnx/grade_assets.h"
-#include "dnx/replay.h"
-#include "dnx/ui/screens/selection.h"
+
+#include <dnx/decoration_assets.h>
+#include <dnx/game_options.h>
+#include <dnx/grade_assets.h>
+#include <dnx/replay.h>
+#include <dnx/ui/screens/selection.h>
 
 namespace dnx {
 struct AppState;

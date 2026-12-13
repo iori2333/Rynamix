@@ -1,10 +1,11 @@
 #pragma once
-#include "dnx/decoration.h"
-#include "dnx/game/input.h"
-#include "dnx/render.h"
-#include "dnx/ui/decoration_animation.h"
-#include "dnx/ui/decoration_view.h"
-#include "dnx/ui/fade.h"
+
+#include <dnx/decoration.h>
+#include <dnx/game/input.h>
+#include <dnx/render.h>
+#include <dnx/ui/decoration_animation.h>
+#include <dnx/ui/decoration_view.h>
+#include <dnx/ui/fade.h>
 
 namespace dnx {
 struct DecorationClip {

@@ -1,4 +1,4 @@
-#include "dnx/decoration.h"
+#include <dnx/decoration.h>
 
 namespace dnx {
 void to_json(nlohmann::json &data, const DecorationSelection &selection) {

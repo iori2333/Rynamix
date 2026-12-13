@@ -1,5 +1,3 @@
-#include "dnx/render/video_player.h"
-#include "dnx/render/device.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -9,6 +7,9 @@
 #include <stdexcept>
 #include <thread>
 #include <utility>
+
+#include <dnx/render/device.h>
+#include <dnx/render/video_player.h>
 
 namespace dnx::render {
 namespace {

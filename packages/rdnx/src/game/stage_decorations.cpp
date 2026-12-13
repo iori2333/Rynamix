@@ -1,6 +1,7 @@
-#include "dnx/stage_decorations.h"
-#include "dnx/app.h"
 #include <utility>
+
+#include <dnx/app.h>
+#include <dnx/stage_decorations.h>
 
 namespace dnx {
 namespace {

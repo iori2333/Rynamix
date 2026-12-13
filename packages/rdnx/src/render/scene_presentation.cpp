@@ -1,6 +1,7 @@
-#include "dnx/scene_presentation.h"
-#include "dnx/chart.h"
 #include <utility>
+
+#include <dnx/chart.h>
+#include <dnx/scene_presentation.h>
 
 namespace dnx {
 SceneBackground SceneBackground::forChart(const Library &library,

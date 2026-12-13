@@ -1,5 +1,3 @@
-#include "dnx/chart.h"
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -7,7 +5,8 @@
 #include <string_view>
 #include <utility>
 
-#include "dnx/json.h"
+#include <dnx/chart.h>
+#include <dnx/json.h>
 
 namespace dnx {
 

@@ -1,11 +1,12 @@
-#include "dnx/library_selection.h"
-#include "dnx/music_package.h"
-#include "dnx/platform.h"
-#include "dnx/tests/test.h"
 #include <algorithm>
 #include <print>
 #include <stdexcept>
 #include <unordered_set>
+
+#include <dnx/library_selection.h>
+#include <dnx/music_package.h>
+#include <dnx/platform.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   dnx::platform::initialize();

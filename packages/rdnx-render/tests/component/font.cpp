@@ -1,10 +1,11 @@
-#include "dnx/render/font.h"
-#include "dnx/render/device.h"
-#include "dnx/tests/test.h"
 #include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
+
+#include <dnx/render/device.h>
+#include <dnx/render/font.h>
+#include <dnx/tests/test.h>
 
 namespace {
 using namespace dnx::render;

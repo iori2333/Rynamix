@@ -1,9 +1,11 @@
-#include "dnx/pathutil.h"
-#include "dnx/replay.h"
-#include "dnx/tests/fixtures.h"
 #include <memory>
+
 #include <nlohmann/json.hpp>
 #include <sqlite3.h>
+
+#include <dnx/pathutil.h>
+#include <dnx/replay.h>
+#include <dnx/tests/fixtures.h>
 
 namespace {
 void verifyRankReplayLinks(const std::filesystem::path &database) {

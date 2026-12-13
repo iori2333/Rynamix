@@ -1,8 +1,9 @@
-#include "dnx/render/animation.h"
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+
+#include <dnx/render/animation.h>
 
 namespace dnx::render {
 float smoothStep(double progress) {

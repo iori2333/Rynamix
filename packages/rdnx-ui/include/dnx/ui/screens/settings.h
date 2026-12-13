@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/ui/choices.h"
+
 #include <array>
 #include <variant>
+
+#include <dnx/ui/choices.h>
 
 namespace dnx::ui {
 // Keys and translated strings only. The app maps these to its own settings.

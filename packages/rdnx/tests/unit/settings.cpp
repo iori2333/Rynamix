@@ -1,5 +1,5 @@
-#include "dnx/settings.h"
-#include "dnx/tests/test.h"
+#include <dnx/settings.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;

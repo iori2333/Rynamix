@@ -1,6 +1,7 @@
-#include "dnx/game/geometry.h"
-#include "dnx/game/judgment.h"
 #include <algorithm>
+
+#include <dnx/game/geometry.h>
+#include <dnx/game/judgment.h>
 
 namespace dnx {
 void JudgmentRun::beginHold(const Chart &chart, NoteSide side,

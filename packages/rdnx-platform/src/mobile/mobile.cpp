@@ -1,5 +1,5 @@
+#include <dnx/resources.h>
 #include "mobile/mobile.h"
-#include "dnx/resources.h"
 #include "platform_internal.h"
 
 namespace dnx::platform {

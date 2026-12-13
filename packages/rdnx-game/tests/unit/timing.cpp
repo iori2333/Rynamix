@@ -1,6 +1,7 @@
-#include "dnx/game/geometry.h"
-#include "dnx/game/model.h"
-#include "dnx/tests/test.h"
+#include <dnx/game/geometry.h>
+#include <dnx/game/model.h>
+#include <dnx/tests/test.h>
+
 int testMain() {
   dnx::Chart chart;
   chart.barPerMin = 48.75f;

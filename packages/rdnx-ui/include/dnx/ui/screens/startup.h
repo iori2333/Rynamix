@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/ui/dialog.h"
+
 #include <string>
+
+#include <dnx/ui/dialog.h>
 
 namespace dnx::ui {
 class StartupPage final : public Component {

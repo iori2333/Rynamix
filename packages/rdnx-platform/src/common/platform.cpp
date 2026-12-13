@@ -1,6 +1,3 @@
-#include "dnx/platform.h"
-#include "dnx/pathutil.h"
-#include "platform_internal.h"
 #include <algorithm>
 #include <initializer_list>
 #include <map>
@@ -8,6 +5,10 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+#include <dnx/pathutil.h>
+#include <dnx/platform.h>
+#include "platform_internal.h"
 
 namespace dnx::platform {
 namespace {

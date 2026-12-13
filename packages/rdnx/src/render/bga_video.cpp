@@ -1,11 +1,12 @@
-#include "dnx/bga_video.h"
-#include "dnx/platform.h"
-#include "dnx/print.h"
 #include <array>
 #include <format>
 #include <fstream>
 #include <stdexcept>
 #include <utility>
+
+#include <dnx/bga_video.h>
+#include <dnx/platform.h>
+#include <dnx/print.h>
 
 namespace dnx {
 namespace {

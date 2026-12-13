@@ -1,9 +1,10 @@
-#include "dnx/ui/icon.h"
-#include "dnx/render/image.h"
-#include "dnx/ui/image.h"
 #include <bit>
 #include <cmath>
 #include <stdexcept>
+
+#include <dnx/render/image.h>
+#include <dnx/ui/icon.h>
+#include <dnx/ui/image.h>
 
 namespace dnx::ui {
 namespace {

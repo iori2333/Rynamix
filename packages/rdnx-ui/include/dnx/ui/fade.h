@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/render/animation.h"
+
 #include <algorithm>
 #include <optional>
+
+#include <dnx/render/animation.h>
 
 namespace dnx::ui {
 // Reversing a fade preserves the current opacity. Owners supply frame time.

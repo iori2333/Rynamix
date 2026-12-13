@@ -1,8 +1,9 @@
-#include "dnx/render/particles.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <random>
+
+#include <dnx/render/particles.h>
 
 namespace dnx::render {
 namespace {

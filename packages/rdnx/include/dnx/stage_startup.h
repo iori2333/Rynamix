@@ -1,10 +1,11 @@
 #pragma once
 
-#include "dnx/chart.h"
-#include "dnx/render.h"
-#include "dnx/task.h"
-#include "dnx/ui/screens/startup.h"
 #include <filesystem>
+
+#include <dnx/chart.h>
+#include <dnx/render.h>
+#include <dnx/task.h>
+#include <dnx/ui/screens/startup.h>
 
 namespace dnx {
 

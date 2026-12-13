@@ -1,5 +1,6 @@
 #pragma once
-#include "dnx/ui/collection.h"
+
+#include <dnx/ui/collection.h>
 
 namespace dnx::ui {
 // Bind data only for visible rows. A row calls choose() after activation.

@@ -1,5 +1,6 @@
-#include "dnx/ui/screen_host.h"
 #include <stdexcept>
+
+#include <dnx/ui/screen_host.h>
 
 namespace dnx::ui {
 void Transition::begin(Timing timing) {

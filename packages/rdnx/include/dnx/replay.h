@@ -1,13 +1,14 @@
 #pragma once
 
-#include "dnx/game/input.h"
-#include "dnx/game/model.h"
 #include <array>
 #include <filesystem>
 #include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include <dnx/game/input.h>
+#include <dnx/game/model.h>
 
 namespace dnx {
 struct ReplayScore {

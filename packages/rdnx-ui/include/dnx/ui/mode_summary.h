@@ -1,8 +1,10 @@
 #pragma once
-#include "dnx/ui/controls.h"
-#include "dnx/ui/typography.h"
+
 #include <array>
 #include <string>
+
+#include <dnx/ui/controls.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 struct HudLabel {

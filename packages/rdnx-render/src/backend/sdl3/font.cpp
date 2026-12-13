@@ -1,9 +1,11 @@
-#include "backend.h"
-#include <SDL3_ttf/SDL_textengine.h>
-#include <SDL3_ttf/SDL_ttf.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+
+#include <SDL3_ttf/SDL_textengine.h>
+#include <SDL3_ttf/SDL_ttf.h>
+
+#include "backend.h"
 
 namespace dnx::render {
 namespace detail {

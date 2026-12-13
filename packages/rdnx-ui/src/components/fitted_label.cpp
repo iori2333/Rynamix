@@ -1,5 +1,5 @@
-#include "dnx/ui/controls.h"
-#include "dnx/ui/typography.h"
+#include <dnx/ui/controls.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 void FittedLabel::setText(std::string_view text) {

@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/render/image.h"
-#include "dnx/resources.h"
+
+#include <dnx/render/image.h>
+#include <dnx/resources.h>
 
 namespace dnx {
 render::Image readImage(const ResourceId &file);

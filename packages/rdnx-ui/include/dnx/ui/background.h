@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/render/device.h"
-#include "dnx/ui/fade.h"
+
 #include <optional>
+
+#include <dnx/render/device.h>
+#include <dnx/ui/fade.h>
 
 namespace dnx::ui {
 // Keeps one outgoing image. The caller owns media selection and video timing.

@@ -1,9 +1,10 @@
-#include "dnx/library_selection.h"
-#include "dnx/music_package.h"
-#include "dnx/platform.h"
-#include "dnx/tests/test.h"
 #include <print>
 #include <stdexcept>
+
+#include <dnx/library_selection.h>
+#include <dnx/music_package.h>
+#include <dnx/platform.h>
+#include <dnx/tests/test.h>
 
 namespace {} // namespace
 int testMain() {

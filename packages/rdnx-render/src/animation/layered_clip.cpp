@@ -1,7 +1,8 @@
-#include "dnx/render/layered_clip.h"
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+
+#include <dnx/render/layered_clip.h>
 
 namespace dnx::render {
 void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {

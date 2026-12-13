@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/chart.h"
-#include "dnx/text.h"
+
+#include <dnx/chart.h>
+#include <dnx/text.h>
 
 namespace dnx {
 enum class SongOrder { Dynamix, Title, Author, Duration };

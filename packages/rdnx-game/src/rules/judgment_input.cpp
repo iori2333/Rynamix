@@ -1,9 +1,10 @@
-#include "dnx/game/geometry.h"
-#include "dnx/game/judgment.h"
 #include <algorithm>
 #include <cmath>
 #include <span>
 #include <utility>
+
+#include <dnx/game/geometry.h>
+#include <dnx/game/judgment.h>
 
 namespace dnx {
 void JudgmentRun::collectTouches(const PointerFrame &input,

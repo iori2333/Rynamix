@@ -1,8 +1,9 @@
-#include "dnx/stage_startup.h"
-#include "dnx/music_package.h"
-#include "dnx/platform.h"
-#include "dnx/print.h"
 #include <utility>
+
+#include <dnx/music_package.h>
+#include <dnx/platform.h>
+#include <dnx/print.h>
+#include <dnx/stage_startup.h>
 
 namespace dnx {
 

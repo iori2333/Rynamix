@@ -1,8 +1,9 @@
-#include "dnx/ui/controls.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
 #include <stdexcept>
+
+#include <dnx/ui/controls.h>
 
 namespace dnx::ui {
 Slider::Slider(float low, float high, float step)

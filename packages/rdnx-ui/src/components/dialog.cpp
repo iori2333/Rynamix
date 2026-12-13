@@ -1,4 +1,4 @@
-#include "dnx/ui/dialog.h"
+#include <dnx/ui/dialog.h>
 
 namespace dnx::ui {
 Dialog::Dialog() {

@@ -1,12 +1,14 @@
 #pragma once
-#include "dnx/render/image.h"
-#include "dnx/ui/component.h"
-#include "dnx/ui/fade.h"
-#include "dnx/ui/mode_summary.h"
-#include "dnx/ui/typography.h"
+
 #include <array>
 #include <optional>
 #include <string>
+
+#include <dnx/render/image.h>
+#include <dnx/ui/component.h>
+#include <dnx/ui/fade.h>
+#include <dnx/ui/mode_summary.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 enum class HudAction { None, Pause, Resume, Retry, Exit };

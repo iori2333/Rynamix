@@ -1,7 +1,8 @@
-#include "dnx/ui/grade_badge.h"
-#include "dnx/ui/image.h"
 #include <algorithm>
 #include <cmath>
+
+#include <dnx/ui/grade_badge.h>
+#include <dnx/ui/image.h>
 
 namespace dnx::ui {
 render::Color GradeBadge::textColor() const {

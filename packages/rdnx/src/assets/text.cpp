@@ -1,5 +1,6 @@
-#include "dnx/text.h"
 #include <algorithm>
+
+#include <dnx/text.h>
 
 namespace dnx {
 namespace {
@@ -17,7 +18,7 @@ constexpr Entry entry(const char *english, const char *simplified,
 }
 constexpr std::array catalog{
 #define LOCALIZED(id, ...) entry(__VA_ARGS__),
-#include "dnx/text_catalog.inc"
+#include <dnx/text_catalog.inc>
 #undef LOCALIZED
 };
 static_assert(catalog.size() == static_cast<std::size_t>(TextId::Count));

@@ -1,7 +1,10 @@
 #pragma once
-#include "dnx/game/input.h"
-#include <SDL3/SDL.h>
+
 #include <optional>
+
+#include <SDL3/SDL.h>
+
+#include <dnx/game/input.h>
 
 namespace dnx {
 class Renderer;

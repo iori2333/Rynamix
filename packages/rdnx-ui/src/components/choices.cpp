@@ -1,6 +1,7 @@
-#include "dnx/ui/choices.h"
 #include <algorithm>
 #include <stdexcept>
+
+#include <dnx/ui/choices.h>
 
 namespace dnx::ui {
 namespace {

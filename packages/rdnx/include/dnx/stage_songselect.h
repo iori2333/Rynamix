@@ -1,9 +1,10 @@
 #pragma once
-#include "dnx/library_selection.h"
-#include "dnx/replay.h"
-#include "dnx/resources.h"
-#include "dnx/song_order.h"
-#include "dnx/ui/screens/selection.h"
+
+#include <dnx/library_selection.h>
+#include <dnx/replay.h>
+#include <dnx/resources.h>
+#include <dnx/song_order.h>
+#include <dnx/ui/screens/selection.h>
 
 namespace dnx {
 class App;

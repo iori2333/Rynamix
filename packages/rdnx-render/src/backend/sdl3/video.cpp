@@ -1,8 +1,9 @@
-#include "backend.h"
-#include "dnx/vulkan_video_upload.h"
 #include <limits>
 #include <stdexcept>
 #include <utility>
+
+#include <dnx/vulkan_video_upload.h>
+#include "backend.h"
 
 namespace dnx::render {
 namespace {

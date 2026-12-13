@@ -1,10 +1,11 @@
-#include "dnx/render/device.h"
-#include "dnx/render/image.h"
-#include "dnx/tests/test.h"
 #include <array>
 #include <cmath>
 #include <stdexcept>
 #include <string_view>
+
+#include <dnx/render/device.h>
+#include <dnx/render/image.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx::render;

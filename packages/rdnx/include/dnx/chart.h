@@ -1,19 +1,20 @@
 // Library and chart loading through logical resource IDs.
 #pragma once
-#include "dnx/render/video.h"
-#include "dnx/text.h"
 
-#include "dnx/resources.h"
 #include <cstdint>
 #include <limits>
-#include <nlohmann/json.hpp>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
 
-#include "dnx/decoration.h"
-#include "dnx/game/model.h"
+#include <nlohmann/json.hpp>
+
+#include <dnx/decoration.h>
+#include <dnx/game/model.h>
+#include <dnx/render/video.h>
+#include <dnx/resources.h>
+#include <dnx/text.h>
 
 namespace dnx {
 

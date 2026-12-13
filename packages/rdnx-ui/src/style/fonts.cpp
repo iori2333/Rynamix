@@ -1,5 +1,5 @@
-#include "dnx/ui/fonts.h"
-#include "dnx/ui/screens/gameplay.h"
+#include <dnx/ui/fonts.h>
+#include <dnx/ui/screens/gameplay.h>
 
 namespace dnx::ui {
 void Fonts::setText(Data data) {

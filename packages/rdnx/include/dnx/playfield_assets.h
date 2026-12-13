@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/game/playfield_visuals.h"
+
 #include <vector>
+
+#include <dnx/game/playfield_visuals.h>
 
 namespace dnx {
 class ThemeLoader;

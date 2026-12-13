@@ -1,8 +1,9 @@
-#include "dnx/chart.h"
-#include "dnx/platform.h"
-#include "dnx/tests/test.h"
-#include "test_assets.h"
 #include <algorithm>
+
+#include <dnx/chart.h>
+#include <dnx/platform.h>
+#include <dnx/tests/test.h>
+#include "test_assets.h"
 
 int testMain() {
   dnx::platform::initialize();

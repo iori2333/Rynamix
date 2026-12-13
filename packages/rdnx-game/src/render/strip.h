@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/game/geometry.h"
-#include "dnx/render/canvas.h"
+
+#include <dnx/game/geometry.h>
+#include <dnx/render/canvas.h>
 
 namespace dnx::game {
 // Local X follows the strip. Positive Y points out of the playfield.

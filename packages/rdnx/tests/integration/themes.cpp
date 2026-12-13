@@ -1,16 +1,17 @@
-#include "app.h"
-#include "dnx/decoration_assets.h"
-#include "dnx/ending_assets.h"
-#include "dnx/game/playfield_renderer.h"
-#include "dnx/gameplay_hud.h"
-#include "dnx/grade_assets.h"
-#include "dnx/json.h"
-#include "dnx/platform.h"
-#include "dnx/playfield_assets.h"
-#include "dnx/stage_gameplay.h"
-#include "dnx/tests/fixtures.h"
-#include "dnx/ui_assets.h"
 #include <algorithm>
+
+#include <dnx/decoration_assets.h>
+#include <dnx/ending_assets.h>
+#include <dnx/game/playfield_renderer.h>
+#include <dnx/gameplay_hud.h>
+#include <dnx/grade_assets.h>
+#include <dnx/json.h>
+#include <dnx/platform.h>
+#include <dnx/playfield_assets.h>
+#include <dnx/stage_gameplay.h>
+#include <dnx/tests/fixtures.h>
+#include <dnx/ui_assets.h>
+#include "app.h"
 
 namespace {
 struct Frame {

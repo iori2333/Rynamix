@@ -1,8 +1,8 @@
 #pragma once
 
-#include "dnx/decoration_assets.h"
-#include "dnx/image_assets.h"
-#include "dnx/ui/screens/decorations.h"
+#include <dnx/decoration_assets.h>
+#include <dnx/image_assets.h>
+#include <dnx/ui/screens/decorations.h>
 
 namespace dnx {
 class App;

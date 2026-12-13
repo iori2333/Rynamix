@@ -1,17 +1,19 @@
-#include "dnx/video_decoder.h"
-#include "common/video_planes.h"
-#include <SDL3/SDL_system.h>
 #include <algorithm>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+
+#include <SDL3/SDL_system.h>
 #include <fcntl.h>
 #include <jni.h>
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaExtractor.h>
 #include <media/NdkMediaFormat.h>
-#include <optional>
-#include <stdexcept>
-#include <string_view>
 #include <unistd.h>
-#include <utility>
+
+#include <dnx/video_decoder.h>
+#include "common/video_planes.h"
 
 namespace dnx::platform {
 namespace {

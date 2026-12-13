@@ -1,6 +1,6 @@
-#include "dnx/game/chart_rules.h"
-#include "dnx/game/geometry.h"
-#include "dnx/tests/test.h"
+#include <dnx/game/chart_rules.h>
+#include <dnx/game/geometry.h>
+#include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;

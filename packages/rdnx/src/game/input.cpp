@@ -1,7 +1,6 @@
-#include "dnx/input.h"
-
-#include "dnx/render.h"
-#include "dnx/window.h"
+#include <dnx/input.h>
+#include <dnx/render.h>
+#include <dnx/window.h>
 
 namespace dnx {
 std::optional<PointerFrame::Event> logicalPointer(const SDL_Event &event,

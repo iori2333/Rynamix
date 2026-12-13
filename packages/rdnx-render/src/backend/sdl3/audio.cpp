@@ -1,10 +1,12 @@
-#include "dnx/render/audio.h"
-#include <SDL3_mixer/SDL_mixer.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <utility>
+
+#include <SDL3_mixer/SDL_mixer.h>
+
+#include <dnx/render/audio.h>
 
 namespace dnx::render {
 namespace {

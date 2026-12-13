@@ -1,14 +1,15 @@
-#include "dnx/hit_sound.h"
-#include "dnx/platform.h"
-#include "dnx/resources.h"
-#include "dnx/tests/test.h"
-#include "test_assets.h"
 #include <algorithm>
 #include <cmath>
 #include <numeric>
 #include <print>
 #include <stdexcept>
 #include <vector>
+
+#include <dnx/hit_sound.h>
+#include <dnx/platform.h>
+#include <dnx/resources.h>
+#include <dnx/tests/test.h>
+#include "test_assets.h"
 
 int testMain() {
   dnx::platform::initialize();

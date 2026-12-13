@@ -1,5 +1,5 @@
-#include "dnx/ui/stat_group.h"
-#include "dnx/ui/typography.h"
+#include <dnx/ui/stat_group.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 void StatGroup::draw(render::Canvas &canvas, const Style &style, Point origin,

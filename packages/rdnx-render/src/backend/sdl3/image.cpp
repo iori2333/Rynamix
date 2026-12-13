@@ -1,7 +1,9 @@
-#include "dnx/render/image.h"
-#include "backend.h"
-#include <SDL3_image/SDL_image.h>
 #include <stdexcept>
+
+#include <SDL3_image/SDL_image.h>
+
+#include <dnx/render/image.h>
+#include "backend.h"
 
 namespace dnx::render {
 namespace {

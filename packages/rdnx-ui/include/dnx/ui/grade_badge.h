@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/render/canvas.h"
-#include "dnx/render/particles.h"
+
+#include <dnx/render/canvas.h>
+#include <dnx/render/particles.h>
+
 namespace dnx::ui {
 // Animated overlay drawn independently of the retained score panel.
 class GradeBadge {

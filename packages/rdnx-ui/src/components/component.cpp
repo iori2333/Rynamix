@@ -1,7 +1,8 @@
-#include "dnx/ui/component.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+
+#include <dnx/ui/component.h>
 
 namespace dnx::ui {
 namespace {

@@ -1,8 +1,10 @@
 #pragma once
-#include "dnx/task.h"
+
 #include <cstdint>
 #include <filesystem>
 #include <vector>
+
+#include <dnx/task.h>
 
 namespace dnx {
 struct AppState;

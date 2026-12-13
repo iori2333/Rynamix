@@ -1,7 +1,8 @@
 #pragma once
-#include "dnx/app.h"
-#include "dnx/tests/fixtures.h"
-#include "dnx/tests/wait.h"
+
+#include <dnx/app.h>
+#include <dnx/tests/fixtures.h>
+#include <dnx/tests/wait.h>
 #include "test_assets.h"
 
 namespace dnx {

@@ -1,7 +1,9 @@
 #pragma once
-#include "dnx/render/animation.h"
-#include "dnx/render/canvas.h"
+
 #include <optional>
+
+#include <dnx/render/animation.h>
+#include <dnx/render/canvas.h>
 
 namespace dnx::render {
 // Texture handles and mesh samples belong to the provider of the clip.

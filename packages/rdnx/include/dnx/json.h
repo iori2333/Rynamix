@@ -1,6 +1,8 @@
 #pragma once
-#include "dnx/resources.h"
+
 #include <nlohmann/json.hpp>
+
+#include <dnx/resources.h>
 
 namespace dnx {
 ResourceId relativeFile(const ResourceId &root, const std::string &path);

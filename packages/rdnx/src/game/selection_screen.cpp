@@ -1,9 +1,10 @@
-#include "dnx/selection_screen.h"
-#include "dnx/app_state.h"
-#include "dnx/platform.h"
 #include <algorithm>
 #include <cmath>
 #include <format>
+
+#include <dnx/app_state.h>
+#include <dnx/platform.h>
+#include <dnx/selection_screen.h>
 
 namespace dnx {
 namespace {
