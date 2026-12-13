@@ -24,6 +24,7 @@ napi_value initializeGamePerformance(napi_env env, napi_callback_info info) {
   napi_value args[2]{};
   char bundleName[256]{};
   char version[256]{};
+
   if (napi_get_cb_info(env, info, &count, args, nullptr, nullptr) != napi_ok ||
       count != 2 ||
       napi_get_value_string_utf8(env, args[0], bundleName, sizeof(bundleName),
@@ -32,22 +33,28 @@ napi_value initializeGamePerformance(napi_env env, napi_callback_info info) {
                                  nullptr) != napi_ok) {
     return nullptr;
   }
+
   GamePerformance_InitParameters *parameters = nullptr;
   auto result = HMS_GamePerformance_CreateInitParameters(&parameters);
+
   if (result == GAME_PERFORMANCE_SUCCESS) {
     result = HMS_GamePerformance_InitParameters_SetBundleName(parameters,
                                                               bundleName);
   }
+
   if (result == GAME_PERFORMANCE_SUCCESS) {
     result =
         HMS_GamePerformance_InitParameters_SetAppVersion(parameters, version);
   }
+
   if (result == GAME_PERFORMANCE_SUCCESS) {
     result = HMS_GamePerformance_Init(parameters);
   }
+
   if (parameters) {
     HMS_GamePerformance_DestroyInitParameters(&parameters);
   }
+
   gamePerformanceReady.store(result == GAME_PERFORMANCE_SUCCESS);
   SDL_Log("Game Service Kit initialization result: %d",
           static_cast<int>(result));

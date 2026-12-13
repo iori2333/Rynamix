@@ -41,6 +41,7 @@ void rebaseAssets(nlohmann::json &data, const ResourceId &root,
     checkRelativePath(path);
     value = prefix + path;
   };
+
   if (auto it = data.find("textures"); it != data.end() && !it->is_null()) {
     if (!it->is_object()) {
       throw std::invalid_argument("invalid animation textures");
@@ -49,6 +50,7 @@ void rebaseAssets(nlohmann::json &data, const ResourceId &root,
       rebase(value);
     }
   }
+
   if (data.contains("vertices")) {
     rebase(data.at("vertices"));
   }
@@ -68,6 +70,7 @@ nlohmann::json readAnimationJson(const ResourceId &id) {
   std::vector<ResourceId> chain;
   std::vector<nlohmann::json> patches;
   auto file = id;
+
   for (;;) {
     if (chain.size() >= 16 || std::ranges::find(chain, file) != chain.end()) {
       throw std::invalid_argument("cyclic or too deep animation inheritance: " +

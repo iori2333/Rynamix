@@ -12,16 +12,19 @@ int testMain() {
   expect(device != nullptr, "offscreen device");
   auto &canvas = device->canvas();
   std::array<std::uint8_t, 64> pixels;
+
   for (unsigned i = 0; i < pixels.size(); i += 4) {
     pixels[i] = 230;
     pixels[i + 1] = 50;
     pixels[i + 2] = 100;
     pixels[i + 3] = 255;
   }
+
   auto texture = device->upload({4, 4}, pixels);
   dnx::ui::Background background;
   background.setCover(*device, texture, false);
   background.draw(canvas, {}, false, 1, 0, 0);
+
   for (int x : {0, 960, 1919}) {
     const auto color = device->readPixel(x, 1079);
     expect(std::abs(color.r * 255 - 230) < 1 &&

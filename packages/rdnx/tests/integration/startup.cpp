@@ -20,6 +20,7 @@ int testMain() {
   dnx::ViewerSettings preferences;
   preferences.librarySelection.filter = dnx::MusicFilter::BuiltIn;
   preferences.save(settings);
+
   for (bool firstLaunch : {true, false}) {
     dnx::App app;
     expect(
@@ -86,6 +87,7 @@ int testMain() {
            "song preview replaces intro and loops after entering the library");
     app.shutdown();
   }
+
   for (bool retry : {false, true}) {
     const auto music = directory / (retry ? "retry" : "skip");
     std::filesystem::copy(packages.parent_path() / "broken", music,
@@ -123,6 +125,7 @@ int testMain() {
     }
     app.shutdown();
   }
+
   std::println("startup loading, input gates, audio and transitions passed");
   return 0;
 }

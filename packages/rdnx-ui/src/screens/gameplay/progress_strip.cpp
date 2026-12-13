@@ -6,6 +6,7 @@ ProgressStrip
 ProgressStrip::compose(render::Device &device,
                        const std::array<render::Image, 4> &images) {
   const auto &[body, head, glowBody, glowHead] = images;
+
   if (!glowBody) {
     return {device.upload(body), device.upload(head)};
   }

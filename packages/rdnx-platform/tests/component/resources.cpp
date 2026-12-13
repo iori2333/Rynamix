@@ -23,11 +23,13 @@ void checkStreams(const dnx::ResourceId &id) {
   first.seek(-256, std::ios_base::cur);
   expect(first.tell() == 0, "stream rewinds relative to its current position");
   bool invalidSeek = false;
+
   try {
     first.seek(-1);
   } catch (const std::out_of_range &) {
     invalidSeek = true;
   }
+
   expect(invalidSeek && first.tell() == 0,
          "out-of-range seeks leave position unchanged");
   second.seek(100);
@@ -52,11 +54,13 @@ int testMain() {
   vfs.useSource(fixtures / "loose");
   const auto loose = vfs.read(id, 256);
   bool oversized = false;
+
   try {
     (void)vfs.read(id, 255);
   } catch (const std::length_error &) {
     oversized = true;
   }
+
   expect(oversized, "size limit checked before allocation");
   checkStreams(id);
   expect(vfs.read(ResourceId("empty.bin")).empty(), "empty resources load");
@@ -66,11 +70,13 @@ int testMain() {
   expect(vfs.read(id) == loose, "directory and compressed archive bytes match");
   checkStreams(id);
   bool absent = false;
+
   try {
     (void)vfs.read(looseOnly);
   } catch (const std::runtime_error &) {
     absent = true;
   }
+
   expect(absent, "replacing the source removes the previous mount");
   vfs.useSource(fixtures / "loose");
   vfs.mountArchive(pathToUtf8(fixtures / "resources.rpak"));

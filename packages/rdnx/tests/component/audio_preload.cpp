@@ -82,11 +82,13 @@ int testMain() {
   test::waitUntil([&] { return audio.songReady(); }, std::chrono::seconds(5),
                   "failed background decode also stops waiting");
   bool failed = false;
+
   try {
     audio.loadSong(songs / "missing.wav");
   } catch (const std::exception &) {
     failed = true;
   }
+
   expect(failed && !audio.isLoaded(),
          "failed preload cannot reuse the old song");
   audio.prepareSong(test::cue);

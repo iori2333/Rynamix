@@ -25,6 +25,7 @@ int testMain() {
   near(clip.sample("hermite", 1), 1, 1e-6, "read keyframe slopes");
   data["loop"] = true;
   expect(readAnimationClip(data).loops(), "read loop mode");
+
   for (const auto &bad :
        {"[]", "[[0,true]]", "[[0,1],[0,2]]", "[[2,1],[1,0]]", "[[3,1]]"}) {
     data["tracks"]["mix"]["keys"] = json::parse(bad);
@@ -36,5 +37,6 @@ int testMain() {
     }
     expect(rejected, "reject malformed timeline");
   }
+
   return 0;
 }

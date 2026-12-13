@@ -52,9 +52,11 @@ int testMain() {
   // assuming that the source chart has been sorted by time.
   Chart next;
   next.barPerMin = 90;
+
   for (int i = 0; i < 64; ++i) {
     next.notes.push_back({NoteId{i}, NoteType::Tap, 50, 2, 1});
   }
+
   next.notes.push_back({NoteId{64}, NoteType::Tap, .25f, 2, 1});
   session = game::Session({std::move(next), {.04f, .1f, .16f}});
   info.initialHealth = 875;

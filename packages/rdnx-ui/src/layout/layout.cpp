@@ -27,19 +27,24 @@ float Linear::distribute(float space, float gap) {
   if (items_.empty()) {
     return 0;
   }
+
   const float count = static_cast<float>(items_.size());
   float preferred = 0, minimum = 0, weight = 0;
+
   for (std::size_t i = 0; i < items_.size(); ++i) {
     preferred += items_[i].preferred;
     minimum += items_[i].minimum;
     weight += children()[i].weight;
   }
+
   // Drop gutters before compressing below the minimum operable size.
   if (count > 1) {
     gap = std::min(gap, std::max(0.f, space - minimum) / (count - 1));
   }
+
   const float available = std::max(0.f, space - gap * (count - 1));
   const float extra = available - preferred;
+
   for (std::size_t i = 0; i < items_.size(); ++i) {
     auto &item = items_[i];
     if (justify_ == Justify::Equal) {
@@ -54,20 +59,25 @@ float Linear::distribute(float space, float gap) {
                     (weight > 0 ? extra * (children()[i].weight / weight) : 0);
     }
   }
+
   if (justify_ == Justify::Between && weight == 0 && count > 1 && extra > 0) {
     gap += extra / (count - 1);
   }
+
   return gap;
 }
 
 SizeHint Linear::onMeasure(const Layout &layout, Extent available) {
   const bool row = axis_ == Axis::Horizontal;
   const float gap = gap_.value_or(layout.style.gap);
+
   if (scroll_ && !std::isfinite(row ? available.width : available.height)) {
     throw std::invalid_argument("Scrolling requires a finite viewport");
   }
+
   items_.resize(children().size());
   float sum = 0, minSum = 0, cross = 0, minCross = 0;
+
   for (std::size_t i = 0; i < items_.size(); ++i) {
     auto &item = items_[i];
     auto *node = children()[i].node;
@@ -98,14 +108,18 @@ SizeHint Linear::onMeasure(const Layout &layout, Extent available) {
       minSum += least;
     }
   }
+
   if (justify_ == Justify::Equal) {
     sum *= items_.size();
     minSum *= items_.size();
   }
+
   if (!items_.empty()) {
     sum += gap * (items_.size() - 1);
   }
+
   content_ = sum;
+
   if (scroll_ && !items_.empty()) {
     const float cell = (sum - gap * (items_.size() - 1)) / items_.size();
     for (std::size_t i = 0; i < items_.size(); ++i) {
@@ -116,6 +130,7 @@ SizeHint Linear::onMeasure(const Layout &layout, Extent available) {
       item.length = justify_ == Justify::Equal ? cell : item.preferred;
     }
   }
+
   if (!row) {
     return {{cross, scroll_ ? std::min(sum, available.height) : sum},
             {minCross, scroll_ ? 0 : minSum}};
@@ -124,6 +139,7 @@ SizeHint Linear::onMeasure(const Layout &layout, Extent available) {
   rowConstraint_ = available;
   // Wrapping can increase row height after widths have been allocated.
   distribute(scroll_ ? std::max(sum, available.width) : available.width, gap);
+
   for (std::size_t i = 0; i < items_.size(); ++i) {
     auto &item = items_[i];
     const auto hint =
@@ -132,6 +148,7 @@ SizeHint Linear::onMeasure(const Layout &layout, Extent available) {
     cross = std::max(cross, item.cross);
     minCross = std::max(minCross, hint.minimum.height);
   }
+
   return {{scroll_ ? std::min(sum, available.width) : sum, cross},
           {scroll_ ? 0 : minSum, minCross}};
 }
@@ -140,6 +157,7 @@ void Linear::onArrange(const Layout &layout, Rect area) {
   const bool row = axis_ == Axis::Horizontal;
   const float space = row ? area.w : area.h;
   const float breadth = row ? area.h : area.w;
+
   if (scroll_) {
     scroll_->setRange(space, content_);
     if (scroll_->maximum_ > 0) {
@@ -148,8 +166,10 @@ void Linear::onArrange(const Layout &layout, Rect area) {
     }
     setVisibleRange(0, items_.size());
   }
+
   const float gap = distribute(space, gap_.value_or(layout.style.gap));
   float cursor = row ? area.x : area.y;
+
   for (std::size_t i = 0; i < items_.size(); ++i) {
     const auto &item = items_[i];
     const float size =

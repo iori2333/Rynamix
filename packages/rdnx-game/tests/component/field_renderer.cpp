@@ -48,6 +48,7 @@ int testMain() {
     field.draw(canvasOut, fieldVisuals, chart, 0, Judgment::Perfect);
   };
   drawField();
+
   for (const float wall : {canvas::mirrorX(x), x}) {
     expect(scene.pixel(wall, 540) == 0xff &&
                scene.pixel(wall + 16, 540) == 0xffff00,
@@ -58,6 +59,7 @@ int testMain() {
                (scene.pixel(wall, edges.pianoTop - 6) & 0xff) != 0,
            "the piano glow covers the ends of both side lines");
   }
+
   chart.barPerMin = 30;
   chart.notesRight.push_back({NoteId{2}, NoteType::Tap, .25f, 2, 1});
   field.update(chart, 0, 0, 1);

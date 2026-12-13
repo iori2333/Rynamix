@@ -92,8 +92,10 @@ void SongSelectStage::rebuildFilter(AppState &st) {
       visible_.push_back(i);
     }
   }
+
   sortSongs(visible_, st.library, order_, ascending_);
   const auto current = std::ranges::find(visible_, selected);
+
   if (current != visible_.end()) {
     song_ = static_cast<int>(current - visible_.begin());
   } else {
@@ -118,6 +120,7 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
   saved.packageId = packageFilter_;
   constexpr std::string_view emptyMusic = "audio.music.empty";
   ResourceId preview;
+
   if (visible_.empty()) {
     preview = st.theme().file(emptyMusic);
   } else {
@@ -130,6 +133,7 @@ void SongSelectStage::loadSelection(AppState &st, double fadeIn) {
     preview = media.preview.empty() ? ResourceId{}
                                     : st.library.resolve(song, media.preview);
   }
+
   if (preview != previewPath_) {
     if (preview.empty()) {
       st.audio.unload();
@@ -163,6 +167,7 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
   list.count = tr.format(TextId::SongCount, visible_.size());
   list.empty = tr(TextId::NoMatchingSongs);
   list.rows.reserve(visible_.size());
+
   for (int i = 0; i < static_cast<int>(visible_.size()); ++i) {
     const auto &song = state.library.songs[visible_[i]];
     list.rows.push_back({song.name, subtitle(state, i)});
@@ -191,6 +196,7 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
   add(MusicFilter::External, tr(TextId::ExternalSongs));
   add(MusicFilter::Singles, tr(TextId::StandaloneSongs));
   add(MusicFilter::Bga, tr(TextId::OptionBga));
+
   for (bool builtIn : {true, false}) {
     bool first = true;
     for (const auto &package : state.library.packages) {
@@ -208,6 +214,7 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
           package.name.empty() ? package.id : package.name, package.id);
     }
   }
+
   list.filter = list.filters[list.filterIndex].title;
   screen.page.setList(std::move(list));
 }
@@ -234,6 +241,7 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
   if (visible_.empty()) {
     return;
   }
+
   readReplays(app, state);
   const auto tr = state.settings.texts();
   const auto &song = state.library.songs[selectedLibraryIndex()];
@@ -245,9 +253,11 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
   const auto seconds = static_cast<int>(media.duration);
   detail.metadata = tr.format(TextId::SongDurationAndBpm, seconds / 60,
                               seconds % 60, media.bpm);
+
   if (!song.genre.empty()) {
     detail.metadata += "  /  " + song.genre;
   }
+
   if (song.packageIndex) {
     const auto &package = state.library.packages[*song.packageIndex];
     detail.metadata +=
@@ -256,6 +266,7 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
     detail.metadata += "  /  ";
     detail.metadata += tr(TextId::StandaloneSong);
   }
+
   for (const auto name : difficultyNames) {
     const auto chart =
         std::ranges::find(song.charts, name, &ChartRef::difficulty);
@@ -270,16 +281,21 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
                              available,
                              difficultyTint(name)});
   }
+
   detail.start = tr(TextId::Start);
   screen.options(detail, state.settings.gameOptions, media.bga.has_value(), tr);
+
   if (state.replayError) {
     detail.error = tr(*state.replayError);
   }
+
   ThemeLoader loader(state.render, state.theme());
+
   if (!replays_.empty()) {
     const auto &best = replays_.front();
     screen.score(detail, loader, tr, best.result, best.judgeMode);
   }
+
   screen.replays(detail, loader, tr, replays_);
   screen.page.setDetail(std::move(detail));
 }
@@ -297,6 +313,7 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
   const auto index = event.index;
   const auto previousSong = selectedLibraryIndex();
   const auto previousChart = chart_;
+
   switch (event.action) {
   case Action::Search:
   case Action::Filter:
@@ -366,9 +383,11 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
   default:
     return;
   }
+
   if (previousSong != selectedLibraryIndex() || previousChart != chart_) {
     state.replayError.reset();
   }
+
   updateDetail(app, state, screen);
 }
 

@@ -209,9 +209,11 @@ struct JudgmentRun::InputFrame {
         selected = &note;
       }
     };
+
     if (const auto *hold = resolveHold(side, rectX)) {
       consider(*hold);
     }
+
     if (side == NoteSide::Center) {
       const auto track = run.track(side);
       // Tap needs a fresh press, while Chain can also use a sliding contact.
@@ -242,6 +244,7 @@ struct JudgmentRun::InputFrame {
         return recentChain;
       }
     }
+
     return selected;
   }
 
@@ -313,16 +316,19 @@ struct JudgmentRun::InputFrame {
     const auto *center =
         centerRect ? resolveLanePress(NoteSide::Center, *centerRect) : nullptr;
     const auto *pad = sideRect ? resolveLanePress(side, *sideRect) : nullptr;
+
     if (center && pad && deferContested) {
       return false;
     }
 
     // One press owns a single chart time, including when both lanes overlap.
     const auto *selected = center;
+
     if (pad && (!center || pressDistance(*pad, *sideRect) <
                                pressDistance(*center, *centerRect))) {
       selected = pad;
     }
+
     if (selected) {
       if (centerRect) {
         scorePressRange(NoteSide::Center, *centerRect, selected->time);
@@ -331,6 +337,7 @@ struct JudgmentRun::InputFrame {
         scorePressRange(side, *sideRect, selected->time);
       }
     }
+
     return true;
   }
 
@@ -338,15 +345,18 @@ struct JudgmentRun::InputFrame {
     const bool multiplePresses =
         std::ranges::count(samples, true, &TouchSample::began) > 1;
     std::vector<const TouchSample *> contested;
+
     for (const auto &touch : samples) {
       if (touch.began && !processPress(touch, multiplePresses)) {
         contested.push_back(&touch);
       }
     }
+
     // Resolve presses with a single reachable lane before the shared region.
     for (const auto *touch : contested) {
       processPress(*touch, false);
     }
+
     for (const auto &touch : samples) {
       // A stationary sample accompanying a press must not open another group.
       if (touch.began || std::ranges::any_of(samples, [&](const auto &press) {
@@ -360,9 +370,11 @@ struct JudgmentRun::InputFrame {
         scoreChainContact(NoteSide::Center, *rect);
       }
     }
+
     if (input.chart.leftRegion == RegionType::Mixer) {
       processMixer(NoteSide::Left, samples);
     }
+
     if (input.chart.rightRegion == RegionType::Mixer) {
       processMixer(NoteSide::Right, samples);
     }

@@ -93,6 +93,7 @@ private:
       const auto &group = section.group;
       const auto b = full_;
       const float center = b.y + b.h / 2;
+
       if (header_) {
         Card{hovered() ? style.hover : style.card}.draw(canvas, b);
         drawLine(canvas, {b.x + 18, center}, group.title,
@@ -104,18 +105,22 @@ private:
         }
         return;
       }
+
       const bool selected = group.selected == key_.item;
       const auto color = selected ? style.accent : style.muted;
       const float x = b.x + b.w / 2;
       const auto font = style.font(TextSize::Caption);
+
       if (key_.item == 0) {
         drawLine(canvas, {x, center}, owner_.empty_, font, color,
                  Align::Center);
         return;
       }
+
       const float side = std::min(b.w - 12, b.h - 39);
       Image{context()->image(group.items[key_.item - 1].thumbnail, 256)}.draw(
           canvas, {x - side / 2, b.y + 3, side, side}, Image::Fit::Contain);
+
       if (selected || hovered()) {
         const float left = x - side / 2, top = b.y + 3;
         canvas.fillRect({left, top, side, 3}, color);
@@ -178,18 +183,21 @@ private:
     const float stride = tile + gap;
     const float width = (area.w - (columns - 1) * gap) / columns;
     float height = 0;
+
     for (auto &section : sections_) {
       section.top = height;
       const auto extraRows = section.group.items.size() / columns;
       section.height = stride * (1 + extraRows * section.expansion.opacity());
       height += header + section.height + layout.style.gap;
     }
+
     auto &scroll = scrollController();
     scroll.setRange(area.h, height - layout.style.gap);
     const float origin = area.y - scroll.offset();
     const float bottom = area.y + area.h;
     used_ = 0;
     visible.clear();
+
     for (std::size_t i = 0; i < sections_.size(); ++i) {
       const auto &section = sections_[i];
       const float top = origin + section.top;
@@ -242,6 +250,7 @@ private:
         }
       }
     }
+
     setVisibleRange(0, used_);
   }
 

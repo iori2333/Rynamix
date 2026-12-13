@@ -53,24 +53,30 @@ Database openDatabase(const std::filesystem::path &path, bool write) {
   if (!write && !std::filesystem::exists(path)) {
     return Database(nullptr, sqlite3_close);
   }
+
   if (write && !path.parent_path().empty()) {
     std::filesystem::create_directories(path.parent_path());
   }
+
   sqlite3 *db = nullptr;
   const int status = sqlite3_open_v2(
       pathToUtf8(path).c_str(), &db,
       write ? SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE : SQLITE_OPEN_READONLY,
       nullptr);
   Database connection(db, sqlite3_close);
+
   if (!connection) {
     throw std::runtime_error(sqlite3_errstr(status));
   }
+
   require(db, status);
   require(db, sqlite3_busy_timeout(db, 3000));
+
   if (write) {
     exec(db, "PRAGMA foreign_keys = ON");
     exec(db, "BEGIN IMMEDIATE");
   }
+
   // The caller commits writes after both ranking metadata and input are
   // updated.
   return connection;
@@ -127,11 +133,15 @@ void readPayload(ReplayData &result, const json &payload) {
       payload.at("canvas") != json::array({canvas::width, canvas::height})) {
     throw std::runtime_error("Invalid replay canvas");
   }
+
   const auto &frames = payload.at("frames");
+
   if (!frames.is_array() || frames.empty() || frames.size() > maxReplayFrames) {
     throw std::runtime_error("Invalid replay data");
   }
+
   result.frames.reserve(frames.size());
+
   for (const auto &value : frames) {
     if (!value.is_array() || value.size() != 6 || !value.at(4).is_array() ||
         !value.at(5).is_array()) {
@@ -316,6 +326,7 @@ void trimReplays(sqlite3 *db, std::span<const ReplayChart> charts) {
          SELECT 1 FROM song_replay s WHERE s.replay_data_id = replay_data.id
        )
   )sql");
+
   for (const auto &chart : charts) {
     bindChart(songs.get(), chart);
     require(db, sqlite3_step(songs.get()), SQLITE_DONE);
@@ -330,9 +341,11 @@ void trimReplays(sqlite3 *db, std::span<const ReplayChart> charts) {
 std::optional<ReplayData> loadReplay(const std::filesystem::path &database,
                                      const ReplayChart &chart, ReplayId id) {
   const auto db = openDatabase(database, false);
+
   if (!db) {
     return std::nullopt;
   }
+
   const auto query = prepare(db.get(), R"sql(
     SELECT d.chart_signature, d.input
       FROM replay_data d JOIN song_replay s ON s.replay_data_id = d.id
@@ -342,17 +355,21 @@ std::optional<ReplayData> loadReplay(const std::filesystem::path &database,
   bindChart(query.get(), chart);
   require(db.get(), sqlite3_bind_int64(query.get(), 5, std::to_underlying(id)));
   const int status = sqlite3_step(query.get());
+
   if (status == SQLITE_DONE) {
     return std::nullopt;
   }
+
   require(db.get(), status, SQLITE_ROW);
   auto *row = query.get();
   const auto *data =
       static_cast<const std::uint8_t *>(sqlite3_column_blob(row, 1));
   const auto size = sqlite3_column_bytes(row, 1);
+
   if (!data || size <= 0) {
     throw std::runtime_error("Missing replay input");
   }
+
   ReplayData replay;
   replay.chart = chart;
   replay.chartSignature =
@@ -365,9 +382,11 @@ std::optional<RankReplayScore>
 rankReplayScore(const std::filesystem::path &database,
                 const std::string &rankKey) {
   const auto db = openDatabase(database, false);
+
   if (!db) {
     return std::nullopt;
   }
+
   const auto query = prepare(db.get(), R"sql(
     SELECT r.score, r.grade, r.perfect, r.good, r.miss,
            s.id, s.score, s.grade, s.perfect, s.good, s.miss, r.played_at_ms
@@ -388,9 +407,11 @@ rankReplayScore(const std::filesystem::path &database,
                              readScore(query.get(), 6)});
   }
   require(db.get(), status, SQLITE_DONE);
+
   if (result.stages.empty()) {
     return std::nullopt;
   }
+
   return result;
 }
 
@@ -420,11 +441,13 @@ ReplayScore saveReplays(const std::filesystem::path &database,
   if (replays.empty()) {
     return {};
   }
+
   std::vector<std::vector<std::uint8_t>> inputs;
   std::vector<ReplayChart> charts;
   inputs.reserve(replays.size());
   charts.reserve(replays.size());
   ReplayScore total;
+
   for (const auto &replay : replays) {
     if (replay.data.frames.empty() ||
         replay.data.frames.size() > maxReplayFrames) {
@@ -439,10 +462,12 @@ ReplayScore saveReplays(const std::filesystem::path &database,
     total.good += replay.summary.result.good;
     total.miss += replay.summary.result.miss;
   }
+
   total.grade =
       Score::gradeForValue(total.score / static_cast<int>(replays.size()));
 
   const auto db = openDatabase(database, true);
+
   if (!rankKey.empty()) {
     // A replaced rank may reference charts outside the current composition.
     const auto previous = prepare(db.get(), R"sql(
@@ -479,6 +504,7 @@ ReplayScore saveReplays(const std::filesystem::path &database,
     VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
   )sql");
   auto songIds = json::array();
+
   for (std::size_t i = 0; i < replays.size(); ++i) {
     const auto &replay = replays[i];
     bindChart(input.get(), replay.data.chart);
@@ -519,6 +545,7 @@ ReplayScore saveReplays(const std::filesystem::path &database,
     bindText(rank.get(), 8, songIds.dump());
     require(db.get(), sqlite3_step(rank.get()), SQLITE_DONE);
   }
+
   trimReplays(db.get(), charts);
   exec(db.get(), "COMMIT");
   return total;

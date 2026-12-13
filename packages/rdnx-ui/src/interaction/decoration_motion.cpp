@@ -49,9 +49,11 @@ DecorationMotion::DecorationMotion(Rect bounds)
 bool DecorationMotion::process(Drag phase, Point point,
                                std::uint64_t timestamp) {
   using enum Drag;
+
   if (grabbed_ && phase == Begin) {
     return false;
   }
+
   if (!grabbed_) {
     if (phase != Begin || std::abs(point.x - origin_.x) > halfBody ||
         std::abs(point.y - (origin_.y + bodyOffset)) > halfBody) {
@@ -63,6 +65,7 @@ bool DecorationMotion::process(Drag phase, Point point,
     sampleTime_ = timestamp;
     return true;
   }
+
   if (phase == Cancel) {
     stop();
   } else if (phase == Move || phase == End) {
@@ -86,6 +89,7 @@ bool DecorationMotion::process(Drag phase, Point point,
       moving_ = std::hypot(velocity_.x, velocity_.y) > movingSpeed;
     }
   }
+
   return true;
 }
 

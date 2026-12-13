@@ -76,12 +76,14 @@ int testMain() {
 
   const auto slot = slotIndex(DecorationSlot::Character);
   auto &entries = test::fixtureState(app).library.decorations[slot];
+
   for (int i = 0; i < 7; ++i) {
     entries.push_back({ResourceId(std::format("test/decoration-{}.json", i)),
                        image.cover,
                        std::format("Character {}", i),
                        {}});
   }
+
   app.setStage(Stage::Decorations);
   app.runFor(.12);
   click(app, 1100, 190);

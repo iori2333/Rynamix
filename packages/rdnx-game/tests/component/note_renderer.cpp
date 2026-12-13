@@ -94,6 +94,7 @@ int testMain() {
          "short Holds use the actual head and tail extents");
   draw(NoteType::Hold, 1, false, true, true, .125f, .5);
   expect(sample(0, 80) == 0, "Hold miss ends at half a second");
+
   for (auto lane : {NoteSide::Left, NoteSide::Right}) {
     side = lane;
     const auto path = game::field::movement(side, {2});
@@ -108,6 +109,7 @@ int testMain() {
     near(greenAt(NoteType::Hold, .375f), 153, 3, "side Hold approach");
     near(greenAt(NoteType::Tap, -.125f), 191, 3, "side Tap exit");
   }
+
   // A fractional presentation scale exposes seams hidden at the logical size.
   {
     const auto target = device.createTarget({1366, 768});
@@ -152,6 +154,7 @@ int testMain() {
 
   // Make every fixed part larger than the available note width.
   artwork(10);
+
   for (auto lane : noteSides) {
     side = lane;
     for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
@@ -168,5 +171,6 @@ int testMain() {
       }
     }
   }
+
   return 0;
 }

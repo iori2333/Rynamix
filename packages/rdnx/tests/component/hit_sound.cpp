@@ -42,9 +42,11 @@ int testMain() {
   sound.play(NoteType::Chain);
   const auto mixed = render();
   double error = 0;
+
   for (std::size_t i = 0; i < mixed.size(); ++i) {
     error += std::abs(mixed[i] - single[i] - chain[i]);
   }
+
   expect(error < .01, "Tap and Chain voices mix independently");
   sound.setVolume(0);
   sound.play(NoteType::Tap);

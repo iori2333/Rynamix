@@ -81,16 +81,21 @@ bool Context::press(Point point, double time) {
   if (!inputEnabled_ || capture_ || panning_) {
     return false;
   }
+
   setHover(nullptr);
+
   if (popup_ && !inside(popup_->bounds(), point)) {
     return closePopup();
   }
+
   // Touching a coasting list stops the fling. Keep tracking the same
   // contact so it can immediately start a new drag in either direction.
   suppressTap_ = velocity_ != 0;
+
   if (suppressTap_) {
     cancel();
   }
+
   auto *target = pick(point);
   gesture_ = target;
   origin_ = previous_ = point;
@@ -99,9 +104,11 @@ bool Context::press(Point point, double time) {
     target = target->parent_;
   }
   capture_ = target;
+
   if (target) {
     redraw_ = true;
   }
+
   return suppressTap_ || target != nullptr;
 }
 
@@ -109,6 +116,7 @@ void Context::move(Point point, double time) {
   if (!gesture_) {
     return;
   }
+
   if (!dragging_ && !panning_) {
     const float x = std::abs(point.x - origin_.x),
                 y = std::abs(point.y - origin_.y);
@@ -137,6 +145,7 @@ void Context::move(Point point, double time) {
       setHover(nullptr);
     }
   }
+
   if (dragging_) {
     capture_->drag(Drag::Move, point);
   } else {
@@ -156,6 +165,7 @@ void Context::move(Point point, double time) {
       lastTime_ = time;
     }
   }
+
   previous_ = point;
 }
 
@@ -163,8 +173,10 @@ bool Context::release(Point point, double time) {
   if (!gesture_) {
     return false;
   }
+
   gesture_ = nullptr;
   auto *pressed = std::exchange(capture_, nullptr);
+
   if (panning_) {
     panning_ = false;
     if (time - lastTime_ > .09 || std::abs(velocity_) < 15) {
@@ -172,10 +184,13 @@ bool Context::release(Point point, double time) {
     }
     return true;
   }
+
   if (!pressed) {
     return false;
   }
+
   redraw_ = true;
+
   if (std::exchange(dragging_, false)) {
     pressed->drag(Drag::End, point);
   } else if (!suppressTap_ && !needsLayout() && inside(pressed->clip_, point)) {
@@ -187,6 +202,7 @@ bool Context::release(Point point, double time) {
       pressed->activate();
     }
   }
+
   return true;
 }
 

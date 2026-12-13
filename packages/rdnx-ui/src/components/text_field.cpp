@@ -96,9 +96,11 @@ SizeHint TextField::onMeasure(const Layout &l, Extent e) {
 void TextField::onDraw(render::Canvas &c, const Style &s) const {
   auto b = bounds();
   c.fillRect(b, focused_ || hovered() ? s.hover : s.button);
+
   if (focused_) {
     s.drawUnderline(c, b);
   }
+
   const auto font = s.font(TextSize::Body);
   const auto metrics = c.measure({value_, font});
   const float preedit = c.measure({composition_, font}).width;
@@ -107,18 +109,23 @@ void TextField::onDraw(render::Canvas &c, const Style &s) const {
   b.w = std::max(0.f, b.w - 2 * s.buttonPadding);
   auto clip = c.clip(b);
   float x = b.x + std::min(0.f, b.w - metrics.width - preedit - 3);
+
   if (value_.empty() && composition_.empty()) {
     c.text({b.x, y}, {hint_, font, s.muted});
   } else {
     c.text({x, y}, {value_, font, s.primary});
   }
+
   if (!focused_) {
     return;
   }
+
   x += metrics.width;
+
   if (!composition_.empty()) {
     c.text({x, y}, {composition_, font, s.accent});
   }
+
   const float h = Style::size(TextSize::Body);
   c.fillRect({x + preedit, b.y + (b.h - h) / 2, 2, h}, s.accent);
 }

@@ -54,6 +54,7 @@ int testMain() {
              loop.frame(.75, true) == 0,
          "variable duration sprites in both directions");
   clip.track("fade").validateValues(0, 1);
+
   for (auto name : {"mix", "speed"}) {
     bool rejected = false;
     try {
@@ -63,7 +64,9 @@ int testMain() {
     }
     expect(rejected, "reject out-of-bounds keys and randomized gains");
   }
+
   clip.track("line").validateFrames(2);
+
   for (auto name : {"line", "mix", "speed"}) {
     bool rejected = false;
     try {
@@ -75,6 +78,7 @@ int testMain() {
     expect(rejected,
            "reject invalid, interpolated or randomized image indices");
   }
+
   ParticleProfile profile;
   profile.burst = 3;
   profile.emission = 4;

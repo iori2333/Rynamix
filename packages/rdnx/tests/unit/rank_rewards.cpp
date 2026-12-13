@@ -8,12 +8,14 @@ int testMain() {
   RankEntry rank{};
   const std::array thresholds{Grade::B, Grade::A, Grade::S, Grade::X};
   const auto title = slotIndex(DecorationSlot::Title);
+
   for (std::size_t i = 0; i < thresholds.size(); ++i) {
     DecorationCatalog items;
     items[title].push_back(
         {ResourceId("ranks/test/title-" + std::to_string(i)), {}, "Title", {}});
     rank.rewards.push_back({thresholds[i], std::move(items)});
   }
+
   for (std::size_t i = 0; i < thresholds.size(); ++i) {
     DecorationCatalog catalog;
     std::vector<std::string> unlocked;
@@ -32,12 +34,14 @@ int testMain() {
                restored[title].size() == i + 1,
            "saved ownership restores the catalog without a replay record");
   }
+
   for (const auto grade : {Grade::Y, Grade::O}) {
     DecorationCatalog catalog;
     std::vector<std::string> unlocked;
     applyRankRewards(catalog, rank, grade, unlocked);
     expect(unlocked.size() == 4, "grades above X unlock all four rewards");
   }
+
   rank.rewards.front().grade.reset();
   DecorationCatalog catalog;
   std::vector<std::string> unlocked;

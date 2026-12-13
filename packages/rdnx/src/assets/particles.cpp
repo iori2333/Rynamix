@@ -48,9 +48,11 @@ ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
   asset.texture = *assets.textures.at("particle");
   auto &p = asset.profile;
   const auto clip = readAnimationClip(data);
+
   if (clip.duration() != 1 || clip.loops()) {
     throw std::invalid_argument("particle tracks use normalized lifetime");
   }
+
   p.life = clip.track("life");
   p.maxLife = std::max(p.life.sample(0), p.life.sample(0, 1));
   p.speed = clip.track("speed");
@@ -59,13 +61,16 @@ ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
   p.sizeCurve = clip.track("sizeScale");
   p.spin = clip.track("spin");
   p.magnitude = clip.track("magnitude");
+
   for (std::size_t i = 0; i < 3; ++i) {
     p.velocity[i] = clip.track(std::string("velocity.") + "xyz"[i]);
     p.limit[i] = clip.track(std::string("limit.") + "xyz"[i]);
   }
+
   for (std::size_t i = 0; i < 4; ++i) {
     p.colorTracks[i] = clip.track(std::string("color.") + "rgba"[i]);
   }
+
   const auto color = [](const auto &rgba) -> render::Color {
     return {rgba.at(0), rgba.at(1), rgba.at(2), rgba.at(3)};
   };
@@ -80,13 +85,17 @@ ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
   p.dampen = data.at("dampen");
   data.at("shape").get_to(p.shape);
   readTransform(p, data.at("transform"));
+
   if (!data.contains(mode == ParticleMode::Burst ? "burst" : "emission")) {
     throw std::invalid_argument("missing particle emission");
   }
+
   readEmission(p, data, mode);
+
   if (!(p.maxLife > 0 && p.maxLife <= 30)) {
     throw std::invalid_argument("invalid particle profile");
   }
+
   return asset;
 }
 

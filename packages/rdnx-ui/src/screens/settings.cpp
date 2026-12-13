@@ -12,9 +12,11 @@ SettingsPage::SettingsPage() {
   close_.onClick = [this] { actions_.push(SettingsCommand::Close); };
   tutorial_.onClick = [this] { actions_.push(SettingsCommand::Tutorial); };
   reset_.onClick = [this] { actions_.push(SettingsCommand::Reset); };
+
   for (auto *label : {&display_, &audio_, &fps_, &hint_}) {
     label->setMuted(true);
   }
+
   auto &form = form_.content();
   form.setGap(21);
   form.add(display_);

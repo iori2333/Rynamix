@@ -314,12 +314,15 @@ void Context::layout(Viewport viewport, const MeasureText &measure) {
   if (!root_ || (!needsLayout() && same(viewport_, viewport))) {
     return;
   }
+
   if (!viewport.valid()) {
     throw std::invalid_argument("Empty UI viewport");
   }
+
   const Layout pass{style_, measure, viewport};
   const Extent size{float(viewport.logical.width),
                     float(viewport.logical.height)};
+
   if (!same(viewport_, viewport)) {
     // Text and size hints use logical units. A change to output pixels
     // alone affects snapped bounds and clips, not the measured content.
@@ -334,14 +337,18 @@ void Context::layout(Viewport viewport, const MeasureText &measure) {
     }
     redraw_ = true;
   }
+
   if (root_->needsMeasure()) {
     root_->measure(pass, size);
   }
+
   root_->arrange(pass, {0, 0, size.width, size.height});
   viewport_ = viewport;
+
   if (popup_) {
     layoutPopup(pass);
   }
+
   if (auto *selected = std::exchange(pendingReveal_, nullptr)) {
     for (auto *node = selected; node->parent_; node = node->parent_) {
       node->parent_->reveal(*node);

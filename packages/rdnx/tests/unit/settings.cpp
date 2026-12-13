@@ -21,6 +21,7 @@ int testMain() {
   settings.decorations.paths[0].clear();
   const Json saved = settings;
   expect(load(saved) == saved, "all saved settings round-trip");
+
   for (const auto &[key, value] : defaults.items()) {
     auto partial = saved;
     partial.erase(key);
@@ -28,6 +29,7 @@ int testMain() {
     expected[key] = value;
     expect(load(partial) == expected, key);
   }
+
   for (const auto group : {"gameOptions", "decorations", "librarySelection"}) {
     for (const auto &[key, value] : defaults.at(group).items()) {
       auto partial = saved;
@@ -37,6 +39,7 @@ int testMain() {
       expect(load(partial) == expected, key);
     }
   }
+
   expect(load({{"volume", 0},
                {"apFcIndicator", false},
                {"gameOptions", {{"autoMode", "full"}, {"judgeMode", "strict"}}},

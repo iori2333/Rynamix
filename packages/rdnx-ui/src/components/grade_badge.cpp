@@ -21,8 +21,10 @@ void GradeBadge::draw(render::Canvas &canvas, render::Rect box, double elapsed,
   if (opacity <= 0 || !image.valid()) {
     return;
   }
+
   const float size = box.w;
   const render::Point center{box.x + size / 2, box.y + box.h / 2};
+
   if (glowScale > 0 && profile.emission > 0) {
     const float scale = size / referenceSize;
     const render::Point emitter{center.x + glowOffset.x * scale,
@@ -49,6 +51,7 @@ void GradeBadge::draw(render::Canvas &canvas, render::Rect box, double elapsed,
     }
     canvas.sprites(glow.view(), particles_, blend);
   }
+
   Image{image.view(), {1, 1, 1, opacity}}.draw(
       canvas, {box.x, center.y - size / 2, size, size});
 }

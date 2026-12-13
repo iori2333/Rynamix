@@ -24,6 +24,7 @@ void DecorationStage::enter(AppState &state, ui::Context &context,
   labels.empty = tr(TextId::NoDecoration);
   labels.attributes = {tr(TextId::EffectHealth), tr(TextId::JudgmentPerfect),
                        tr(TextId::JudgmentGood), tr(TextId::JudgmentMiss)};
+
   for (auto slot : decorationSlots) {
     const auto index = slotIndex(slot);
     const auto &entries = state.library.decorations[index];
@@ -39,6 +40,7 @@ void DecorationStage::enter(AppState &state, ui::Context &context,
     }
     labels.groups.push_back(std::move(group));
   }
+
   page_.setContent(std::move(labels));
   updateEffects(state);
 }

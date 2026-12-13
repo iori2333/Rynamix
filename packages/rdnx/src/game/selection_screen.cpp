@@ -100,14 +100,18 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
 
   const auto background = displayed(value.backgroundDisplay, hasBga);
   auto label = TextId::OptionOff;
+
   if (background == BackgroundDisplay::Image) {
     label = TextId::OptionImage;
   }
+
   if (background == BackgroundDisplay::Bga) {
     label = TextId::OptionBga;
   }
+
   add(Option::Background, Icon::Background, TextId::OptionBackground, label,
       background != BackgroundDisplay::Off);
+
   if (!rank) {
     add(Option::Mirror, Icon::Mirror, TextId::OptionMirror,
         toggle(value.mirror), value.mirror);
@@ -116,22 +120,28 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
     add(Option::Accel, Icon::Accel, TextId::OptionAccel, toggle(value.accel),
         value.accel);
   }
+
   auto bleed = [&] {
     add(Option::Bleed, Icon::Bleed, TextId::OptionBleed, toggle(value.bleed),
         value.bleed,
         value.bleed ? std::optional{palette.warning} : std::nullopt);
   };
+
   if (rank) {
     bleed();
   }
+
   add(Option::Character, Icon::Character, TextId::OptionCharacter,
       toggle(value.characterHealth), value.characterHealth);
+
   if (!rank) {
     bleed();
   }
+
   add(Option::Judge, Icon::Settings, TextId::OptionJudge,
       judgeModeText(value.judgeMode), value.judgeMode != JudgeMode::Default,
       judgeColor(value.judgeMode));
+
   if (!rank) {
     const auto current = std::ranges::find(autoModes, value.autoplay.mode);
     add(Option::Auto, Icon::Auto, TextId::OptionAuto,
@@ -142,6 +152,7 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
 
 void SelectionScreen::cycle(GameOptions &value, std::size_t index) const {
   const auto key = options_.at(index);
+
   if (mode_ == ui::SelectionMode::Ranks && key != Option::Background) {
     return;
   }

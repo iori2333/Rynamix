@@ -81,6 +81,7 @@ int testMain() {
   expect(rounded.value() == 247999,
          "score truncates base and Good contributions separately, matching "
          "set_m_score");
+
   for (const auto &[threshold, lower, upper] :
        std::array{std::tuple{400000, Grade::F, Grade::E},
                   std::tuple{500000, Grade::E, Grade::D},
@@ -100,6 +101,7 @@ int testMain() {
     expect(boundary.grade() == upper,
            "grade advances immediately above threshold");
   }
+
   Chart chart;
   chart.barPerMin = 45;
   chart.leftRegion = RegionType::Mixer;
@@ -150,9 +152,11 @@ int testMain() {
   oneFrame.reset(chart, windows, options);
   manyFrames.reset(chart, windows, options);
   oneFrame.advance(4);
+
   for (int i = 0; i <= 400; ++i) {
     manyFrames.advance(i * .01);
   }
+
   sameRun(oneFrame, manyFrames);
 
   options.mode = AutoMode::Off;
@@ -273,10 +277,12 @@ int testMain() {
          "inactive regions do not create judgments");
   Chart failureChart;
   failureChart.barPerMin = 45;
+
   for (int i = 0; i < 60; ++i) {
     failureChart.notes.push_back(
         {dnx::NoteId{i}, NoteType::Tap, static_cast<float>(i + 1), 2, 1});
   }
+
   options.mode = AutoMode::Off;
   JudgmentRun bleed, ordinary;
   bleed.reset(failureChart, windows, options, true);
@@ -323,14 +329,18 @@ int testMain() {
          "character health is active only in Bleed mode");
   oneFrame.reset(failureChart, windows, options, true);
   manyFrames.reset(failureChart, windows, options, true);
+
   for (int i = 0; i < 5; ++i) {
     tap(oneFrame, failureChart, i + 1);
     tap(manyFrames, failureChart, i + 1);
   }
+
   oneFrame.advance(100);
+
   for (int i = 51; i <= 1000; ++i) {
     manyFrames.advance(i * .1);
   }
+
   sameRun(oneFrame, manyFrames);
   expect(oneFrame.failed() && oneFrame.score().perfect > 0 &&
              oneFrame.score().value() > 0,

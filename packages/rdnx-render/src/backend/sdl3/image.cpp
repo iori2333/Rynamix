@@ -106,8 +106,10 @@ void Image::overlay(const Image &foreground) {
       foreground.surface_->value->format != SDL_PIXELFORMAT_RGBA32) {
     throw std::invalid_argument("Mismatched RGBA canvases");
   }
+
   auto *glow = surface_->value.get();
   auto *core = foreground.surface_->value.get();
+
   for (int y = 0; y < glow->h; ++y) {
     auto row = [y](SDL_Surface &surface) {
       return reinterpret_cast<SDL_Color *>(

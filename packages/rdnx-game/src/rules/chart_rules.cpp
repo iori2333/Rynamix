@@ -65,6 +65,7 @@ ChordHighlights chordHighlights(const Chart &chart) {
       chart.leftRegion == RegionType::None ? nullptr : &chart.notesLeft,
       chart.rightRegion == RegionType::None ? nullptr : &chart.notesRight};
   std::unordered_map<float, Chord> chords;
+
   for (std::size_t side = 0; side < sides.size(); ++side) {
     if (const auto *notes = sides[side]) {
       for (std::size_t i = 0; i < notes->size(); ++i) {
@@ -78,6 +79,7 @@ ChordHighlights chordHighlights(const Chart &chart) {
       }
     }
   }
+
   if (chords.empty()) {
     return {};
   }
@@ -106,11 +108,13 @@ ChordHighlights chordHighlights(const Chart &chart) {
   ChordHighlights result;
   auto &bottom = result[static_cast<std::size_t>(NoteSide::Center)];
   bottom.resize(chart.notes.size());
+
   for (std::size_t side = 0; side < sides.size(); ++side) {
     if (sides[side]) {
       result[side + 1].resize(sides[side]->size());
     }
   }
+
   for (const auto &entry : chords) {
     const auto &chord = entry.second;
     for (std::size_t side = 0; side < sides.size(); ++side) {
@@ -122,6 +126,7 @@ ChordHighlights chordHighlights(const Chart &chart) {
       }
     }
   }
+
   return result;
 }
 

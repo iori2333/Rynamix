@@ -15,11 +15,13 @@ void flashes(test::Scene &scene) {
   flash.pivot = {.5f, 1};
   flash.referenceWidth = 300;
   flash.padYOffset = -150;
+
   for (int i = 0; i < 3; i++) {
     const auto color = (0xff000000u >> (8 * i)) | 255;
     const auto offset = -40.f * (i + 1);
     flash.sprites[i] = {scene.solid(1, 1, color), {40, 20}, offset, offset};
   }
+
   hits.mixerFlash.clip = flash.clip;
   hits.mixerFlash.pivot = {.25f, .5f};
   hits.mixerFlash.sprites.fill({scene.solid(1, 1, 0xffffffff), {60, 40}});
@@ -34,6 +36,7 @@ void flashes(test::Scene &scene) {
     effects.draw(scene.device->canvas(), hits, notes, side, mixerY, age, 1, 1,
                  judgments, game::HitEffectLayer::Flash, ParticleDetail::Off);
   };
+
   for (auto result : {Judgment::Perfect, Judgment::Good, Judgment::Miss}) {
     const int i = static_cast<int>(result);
     const int color = 0xff0000 >> (8 * i);
@@ -48,8 +51,10 @@ void flashes(test::Scene &scene) {
     expect(scene.pixel(canvas::mirrorX(x) + offset, 540) == color,
            "left pad mirrors flash offsets");
   }
+
   draw(NoteSide::Center, Judgment::Perfect, std::nullopt, .15);
   expect(scene.pixel(994, y - 50) == 0, "expired flash is removed");
+
   for (auto side : {NoteSide::Left, NoteSide::Right}) {
     const float wall = side == NoteSide::Left ? canvas::mirrorX(x) : x;
     draw(side, Judgment::Perfect, 450, 0);

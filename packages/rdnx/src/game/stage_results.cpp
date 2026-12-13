@@ -49,6 +49,7 @@ void ResultsStage::prepare(AppState &st, Grade grade) {
   labels.judgments = {tr(TextId::JudgmentPerfect), tr(TextId::JudgmentGood),
                       tr(TextId::JudgmentMiss)};
   labels.modes = gameModeSummary(st);
+
   if (rank_) {
     labels.name = rank_->name;
     if (rank_->level >= 0) {
@@ -68,13 +69,16 @@ void ResultsStage::prepare(AppState &st, Grade grade) {
                     chart.level),
         difficultyTint(chart.difficulty)};
   }
+
   page_.setLabels(std::move(labels));
   updateDetail(st);
   st.session.setPlaying(false);
+
   if (failed_) {
     st.audio.unload();
     return;
   }
+
   const bool highGrade = grade == Grade::S || grade == Grade::X ||
                          grade == Grade::Y || grade == Grade::O;
   const auto music =
@@ -141,11 +145,13 @@ void ResultsStage::updateDetail(AppState &st) {
   ui::ResultDetail view;
   view.subtitle = rank_ ? st.library.packages[rank_->packageIndex].name
                         : st.library.songs[st.currentSong].author;
+
   if (selectedStage_) {
     const auto *song = rankStageSong(st, *selectedStage_);
     view.subtitle +=
         " · " + (song ? song->name : rank_->stages[*selectedStage_].songId);
   }
+
   if (!score) {
     view.score = view.combo = "—";
     view.counts.fill("—");
@@ -171,6 +177,7 @@ void ResultsStage::updateDetail(AppState &st) {
       view.status = {tr(TextId::ResultCleared), style.muted};
     }
   }
+
   page_.setDetail(std::move(view));
 }
 

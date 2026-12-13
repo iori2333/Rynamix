@@ -117,6 +117,7 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
                          const Chart &chart, double now, Judgment judgment,
                          bool apFcIndicator) const {
   auto glow = visuals.apGlow;
+
   if (apFcIndicator) {
     if (judgment == Judgment::Good) {
       glow = visuals.fcGlow;
@@ -124,6 +125,7 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
       glow = visuals.missGlow;
     }
   }
+
   const double phase = now - std::floor(now);
   const float pulse = static_cast<float>(.5 + std::abs(phase - .5));
   const auto color = [glow, pulse](float alpha) {
@@ -142,6 +144,7 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
   renderer.fillRect({0, shadeTop, canvas::width, canvas::height - shadeTop},
                     shade);
   const float sideLength = visuals.edges.pianoTop;
+
   for (bool left : {true, false}) {
     const auto region = left ? chart.leftRegion : chart.rightRegion;
     if (region == RegionType::None) {
@@ -157,6 +160,7 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
              left ? NoteSide::Left : NoteSide::Right, sideLength,
              dark ? 0.f : 1.f);
   }
+
   drawLine(renderer, visuals.pianoLine, NoteSide::Center, canvas::width);
 }
 

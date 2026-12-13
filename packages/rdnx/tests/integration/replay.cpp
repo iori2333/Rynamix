@@ -51,6 +51,7 @@ int testMain() {
 
   const auto rankRoot = pack / "ranks/test-rank";
   nlohmann::json rewards = nlohmann::json::array();
+
   for (int i = 0; i < 4; ++i) {
     const auto id = "reward-" + std::to_string(i + 1);
     write(rankRoot / "decorations/titles" / id / "decoration.json",
@@ -60,6 +61,7 @@ int testMain() {
                           : nlohmann::json(std::string(1, "BASX"[i]))},
          {"decorations", {{"titles", {id}}}}});
   }
+
   write(rankRoot / "rank.json", nlohmann::json{{"schemaVersion", 1},
                                                {"id", "test-rank"},
                                                {"name", "Test rank"},
@@ -97,6 +99,7 @@ int testMain() {
          "clears");
   const auto &titles =
       app.state().library.decorations[slotIndex(DecorationSlot::Title)];
+
   for (int i = 1; i <= 4; ++i) {
     const auto path = "replay.test/ranks/test-rank/decorations/titles/reward-" +
                       std::to_string(i) + "/decoration.json";
@@ -220,11 +223,13 @@ int testMain() {
   // file.
   const auto source = pack / "songs/sample/maps/chart.json";
   auto failed = nlohmann::json::parse(chartJson);
+
   for (int id = 3; id < 24; ++id) {
     auto note = failed.at("notes").front();
     note["m_id"] = id;
     failed["notes"].push_back(std::move(note));
   }
+
   write(source, failed.dump());
   expect(app.loadSelectedChart(), "reload the failed-run fixture");
   write(source, chartJson);

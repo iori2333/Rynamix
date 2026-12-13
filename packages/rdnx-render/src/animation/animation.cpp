@@ -15,34 +15,44 @@ float AnimationTrack::Curve::sample(double time) const {
   if (keys.empty()) {
     return constant;
   }
+
   if (!std::isfinite(time) || time <= keys.front().time) {
     return keys.front().value;
   }
+
   if (time >= keys.back().time) {
     return keys.back().value;
   }
+
   const auto right = std::ranges::upper_bound(keys, time, {}, &Key::time);
   const auto &a = *std::prev(right), &b = *right;
+
   if (mode == Interpolation::Step) {
     return a.value;
   }
+
   const double span = b.time - a.time;
   float t = static_cast<float>((time - a.time) / span);
+
   if (mode == Interpolation::Hermite) {
     const float t2 = t * t, t3 = t2 * t, length = static_cast<float>(span);
     return (2 * t3 - 3 * t2 + 1) * a.value +
            (t3 - 2 * t2 + t) * length * a.outSlope +
            (-2 * t3 + 3 * t2) * b.value + (t3 - t2) * length * b.inSlope;
   }
+
   if (mode == Interpolation::EaseInQuad) {
     t *= t;
   }
+
   if (mode == Interpolation::Sqrt) {
     t = std::sqrt(t);
   }
+
   if (mode == Interpolation::SmoothStep) {
     t = smoothStep(t);
   }
+
   return std::lerp(a.value, b.value, t);
 }
 

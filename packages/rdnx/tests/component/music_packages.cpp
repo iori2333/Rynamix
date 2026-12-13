@@ -21,15 +21,19 @@ int testMain() {
   expect(library.packages[0].builtIn && !library.packages[1].builtIn &&
              library.packages[2].version == "2.0",
          "package identity and origin remain explicit");
+
   for (const auto &song : library.songs) {
     const auto chart = loadChart(library.resolve(song, song.charts[0].file));
     expect(chart.songName == song.name,
            "overlapping file and song IDs resolve within their own packages");
   }
+
   std::unordered_set<std::string> keys;
+
   for (const auto &song : library.songs) {
     keys.insert(library.songKey(song));
   }
+
   expect(keys.size() == library.songs.size() &&
              keys.contains("external.one/same-song-id") &&
              keys.contains("external.two/same-song-id"),
@@ -67,12 +71,14 @@ int testMain() {
              directorySong->name == "Directory Wins",
          "directory metadata takes precedence over archive metadata");
   bool absent = false;
+
   try {
     (void)resources().read(
         ResourceId("priority/songs/same-song-id/only-in-zip.bin"));
   } catch (const std::runtime_error &) {
     absent = true;
   }
+
   expect(absent,
          "missing directory resources never fall through to a suppressed ZIP");
   const auto packageCount = library.packages.size();

@@ -47,6 +47,7 @@ std::vector<std::string> choices(const Json &value) {
 
 Transition transition(const Json &value) {
   Transition result;
+
   if (value.is_object()) {
     result.targets = choices(value.value("to", Json{}));
     if (const auto at = value.find("at"); at != value.end()) {
@@ -98,6 +99,7 @@ Transition transition(const Json &value) {
   } else {
     result.targets = choices(value);
   }
+
   return result;
 }
 
@@ -124,9 +126,11 @@ SpriteClip readSprites(const Json &data, Images &images) {
 Action readAction(const Json &data, Images &images,
                   const std::unordered_map<std::string, SpriteClip> &clips) {
   Action action;
+
   if (data.contains("tracks")) {
     action.sprites = readSprites(data, images);
   } else if (const auto clip = clips.find(data.value("clip", std::string{}));
+
              clip != clips.end()) {
     action.sprites = clip->second;
     if (data.contains("loop")) {
@@ -137,20 +141,25 @@ Action readAction(const Json &data, Images &images,
   action.speed = std::isfinite(speed) ? speed : 1.0;
   action.transitions = transitions(data);
   constexpr std::array events{"edge", "move", "stop"};
+
   for (std::size_t i = 0; i < events.size(); ++i) {
     action.events[i] = transition(data.value(events[i], Json{}));
   }
+
   action.next = transition(data.value("next", Json{}));
+
   if (const auto after = data.find("after"); after != data.end()) {
     action.cycles = after->value("cycles", std::vector<int>{});
     action.after = transition(*after);
     action.trigger = after->value("trigger", std::string{});
   }
+
   if (const auto random = data.find("random"); random != data.end()) {
     for (const auto &[key, range] : random->items()) {
       action.random.emplace(key, range.get<std::array<int, 2>>());
     }
   }
+
   return action;
 }
 
@@ -161,11 +170,13 @@ Layer readLayer(const Json &data, Images &images,
   layer.weight = std::clamp(data.value("weight", 1.f), 0.f, 1.f);
   layer.additive = data.value("additive", false);
   layer.transitions = transitions(data);
+
   if (const auto actions = data.find("actions"); actions != data.end()) {
     for (const auto &[id, definition] : actions->items()) {
       layer.actions.emplace(id, readAction(definition, images, clips));
     }
   }
+
   if (layer.actions.empty()) {
     Action idle;
     if (const auto image = data.find("image"); image != data.end()) {
@@ -175,15 +186,18 @@ Layer readLayer(const Json &data, Images &images,
     }
     layer.actions.emplace("idle", std::move(idle));
   }
+
   auto starts = choices(data.value("start", Json("idle")));
   std::erase_if(starts,
                 [&](const auto &id) { return !layer.actions.contains(id); });
+
   if (starts.empty()) {
     starts.push_back(
         std::ranges::min_element(layer.actions, {}, [](const auto &pair) {
           return pair.first;
         })->first);
   }
+
   layer.starts = std::move(starts);
   return layer;
 }
@@ -194,9 +208,11 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
   Images images{entry.descriptor.parent(), {}, {}};
   DecorationClip data;
   std::optional<std::size_t> fallbackId;
+
   if (!entry.thumbnail.empty()) {
     fallbackId = images.index(entry.thumbnail);
   }
+
   std::vector<Layer> definitions;
   const auto loadAnchor = [&](const char *key, std::array<float, 3> &axes) {
     if (const auto value = definition.find(key); value != definition.end()) {
@@ -207,7 +223,9 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
   };
   loadAnchor("titlePosition", data.anchors.title);
   loadAnchor("backgroundPosition", data.anchors.background);
+
   if (const auto transforms = definition.find("spriteTransforms");
+
       transforms != definition.end()) {
     for (const auto &[file, transform] : transforms->items()) {
       const auto image = images.resolve(file);
@@ -216,7 +234,9 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
   }
   std::unordered_map<std::string, SpriteClip> clips;
   SpriteClip fallback;
+
   if (const auto values = definition.find("clips");
+
       values != definition.end()) {
     for (const auto &clip : *values) {
       auto frames = readSprites(clip, images);
@@ -227,7 +247,9 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
       clips.emplace(clip.at("name").get<std::string>(), std::move(frames));
     }
   }
+
   if (const auto list = definition.find("images");
+
       list != definition.end() && !list->empty()) {
     auto image = images.resolve(list->front().get<std::string>());
     fallbackId = image;
@@ -235,7 +257,9 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
       fallback = still(image);
     }
   }
+
   if (const auto layers = definition.find("layers");
+
       layers != definition.end() && !layers->empty()) {
     for (const auto &layer : *layers) {
       definitions.push_back(readLayer(layer, images, clips, {}));

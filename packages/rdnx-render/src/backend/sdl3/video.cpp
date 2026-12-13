@@ -43,6 +43,7 @@ bool uploadPlanes(SDL_Renderer *renderer, SDL_Texture *native,
     return pixels && SDL_UpdateNVTexture(native, nullptr, pixels, pitch,
                                          pixels + uvOffset, pitch);
   }
+
   const auto rendererProps = SDL_GetRendererProperties(renderer);
   auto *const *frameCommands =
       static_cast<SDL_GPUCommandBuffer *const *>(SDL_GetPointerProperty(
@@ -52,14 +53,18 @@ bool uploadPlanes(SDL_Renderer *renderer, SDL_Texture *native,
       props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
   auto *uv = static_cast<SDL_GPUTexture *>(SDL_GetPointerProperty(
       props, SDL_PROP_TEXTURE_GPU_TEXTURE_UV_POINTER, nullptr));
+
   if (!frameCommands || !*frameCommands || !y || !uv) {
     return false;
   }
+
   // This runs before the frame queues any draw using the video texture.
   auto *pass = SDL_BeginGPUCopyPass(*frameCommands);
+
   if (!pass) {
     return false;
   }
+
   const auto uploadPlane = [&](SDL_GPUTexture *plane, Uint32 offset,
                                Uint32 width, Uint32 height,
                                Uint32 bytesPerPixel) {
@@ -107,6 +112,7 @@ struct VideoFrame::Impl {
     const auto size =
         uvOffset + std::size_t(pitch) * ((std::size_t(height) + 1) / 2);
     useTransfer_ = false;
+
     if (target_.vulkan && size <= std::numeric_limits<Uint32>::max() &&
         ((format == SDL_PIXELFORMAT_NV12 && target_.nv12) ||
          (format == SDL_PIXELFORMAT_P010 && target_.p010))) {
@@ -117,7 +123,9 @@ struct VideoFrame::Impl {
         return mapped;
       }
     }
+
     auto *device = transfer_.get_deleter().device;
+
     if (device && size <= std::numeric_limits<Uint32>::max()) {
       if (transferCapacity_ < size) {
         SDL_GPUTransferBufferCreateInfo info{};
@@ -137,6 +145,7 @@ struct VideoFrame::Impl {
         }
       }
     }
+
     pixels.resize(size);
     return pixels.data();
   }
@@ -289,6 +298,7 @@ bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
       frame.impl_->owner() != backend_->renderer) {
     return false;
   }
+
   const auto &data = *frame.impl_;
   auto *native = detail::Backend::native(current.view(), backend_.get());
   const bool replace =
@@ -296,6 +306,7 @@ bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
       SDL_GetNumberProperty(SDL_GetTextureProperties(native),
                             SDL_PROP_TEXTURE_FORMAT_NUMBER, 0) != data.format;
   Texture next;
+
   if (replace) {
     next = createVideoTexture(*this, {data.width, data.height}, data.format);
     native = detail::Backend::native(next.view(), backend_.get());
@@ -303,6 +314,7 @@ bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
       return false;
     }
   }
+
   if (data.hasVulkanUpload()) {
     const auto result = data.uploadVulkan(native);
     if (result == RDNX_VULKAN_UPLOAD_DISCARDED) {
@@ -316,9 +328,11 @@ bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
                            static_cast<Uint32>(data.uvOffset), data.format)) {
     return false;
   }
+
   if (replace) {
     current = std::move(next);
   }
+
   return true;
 }
 } // namespace dnx::render

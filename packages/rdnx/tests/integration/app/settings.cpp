@@ -58,11 +58,13 @@ int testMain() {
   near(ViewerSettings::load(settingsFile).gameplayBackgroundTransparency,
        app.state().settings.gameplayBackgroundTransparency, .001,
        "slider release saves before leaving");
+
   for (std::size_t i = 1; i < languages.size(); ++i) {
     click(app, 260 + 430 * i, 305);
     expect(app.state().settings.language == languages[i],
            "language updates preserve the form");
   }
+
   click(app, 260, 305);
   expect(app.state().settings.language == Language::English, "select English");
   click(app, 260, 450);

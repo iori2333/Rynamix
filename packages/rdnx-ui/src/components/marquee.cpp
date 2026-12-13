@@ -56,6 +56,7 @@ void MarqueeLabel::onArrange(const Layout &l, Rect area) {
   // Compare in the same logical units as measure(). Pixel snapping can
   // otherwise make a label allocated its exact advance appear to overflow.
   const auto width = area.w;
+
   if (limit_ != width) {
     limit_ = width;
     overflow_ = width_ > width && width > 0;
@@ -84,6 +85,7 @@ void MarqueeLabel::onArrange(const Layout &l, Rect area) {
       }
     }
   }
+
   interactionChanged();
 }
 

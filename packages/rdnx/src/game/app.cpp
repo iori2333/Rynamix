@@ -86,6 +86,7 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
   state_.settings = ViewerSettings::load(settingsPath_);
   const std::string requestedRenderer = state_.settings.rendererBackend;
   const auto availableRenderers = state_.render.availableDrivers();
+
   if (state_.settings.rendererBackend != "auto" &&
       std::ranges::find(availableRenderers, state_.settings.rendererBackend) ==
           availableRenderers.end()) {
@@ -96,17 +97,21 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
 
   SDL_Window *win = platform::createWindow(
       state_.settings.texts()(TextId::AppTitle), canvas::width, canvas::height);
+
   if (!win) {
     dnx::println(stderr, "SDL_CreateWindow: {}", SDL_GetError());
     return false;
   }
+
   if (!state_.render.init(win, state_.settings.rendererBackend)) {
     dnx::println(stderr, "renderer init failed");
     return false;
   }
+
   if (requestedRenderer != state_.settings.rendererBackend) {
     saveSettings();
   }
+
   if (requestedRenderer != "auto" &&
       requestedRenderer != state_.render.driverName()) {
     dnx::println(stderr, "renderer backend {} failed; using auto ({})",
@@ -114,6 +119,7 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
     state_.settings.rendererBackend = "auto";
     saveSettings();
   }
+
   state_.render.device().setFrameMode(state_.settings.frameMode);
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.setBgmVolume(state_.settings.bgmVolume);
@@ -122,10 +128,12 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
 
   state_.themes = loadThemes(themes.value_or(platform::themesDirectory()));
   const auto &theme = state_.themes.selected(state_.settings.gameplayTheme);
+
   if (theme.id != state_.settings.gameplayTheme) {
     dnx::println(stderr, "theme {} not available, using default",
                  state_.settings.gameplayTheme);
   }
+
   state_.settings.gameplayTheme = theme.id;
   syncTheme();
   settings_ = std::make_unique<SettingsStage>(screens_.context());
@@ -137,6 +145,7 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
                                              "gameplay-trace"));
   const auto directory =
       musicPackages.value_or(platform::musicPackagesDirectory());
+
   if (startup == StartupMode::Interactive) {
     stage_ = Stage::Startup;
     startup_ = std::make_unique<StartupStage>();
@@ -159,6 +168,7 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
     select_->restoreSelection(state_);
     enterSelection();
   }
+
   return true;
 }
 
@@ -171,12 +181,15 @@ void App::acceptContent(StartupContent content) {
   });
   state_.libraryLoaded = true;
   std::unordered_map<std::string, Grade> grades;
+
   try {
     grades = rankReplayGrades(replayDatabase());
   } catch (const std::exception &error) {
     dnx::println(stderr, "read rank reward progress: {}", error.what());
   }
+
   bool rewardsChanged = false;
+
   for (const auto &rank : state_.library.ranks) {
     const auto key =
         state_.library.packages[rank.packageIndex].id + "/" + rank.id;
@@ -186,9 +199,11 @@ void App::acceptContent(StartupContent content) {
     rewardsChanged |= applyRankRewards(state_.library.decorations, rank, grade,
                                        state_.settings.unlockedDecorations);
   }
+
   if (rewardsChanged) {
     saveSettings();
   }
+
   dnx::println(stderr, "library: {} songs, {} charts",
                state_.library.songs.size(), chartCount(state_.library));
 }
@@ -237,10 +252,13 @@ bool App::activateChart(int songIndex, int chartIndex,
   const auto &song = state_.library.songs[songIndex];
   const auto &ref = song.charts[chartIndex];
   auto &[bytes, prepared] = loaded;
+
   if (state_.tutorial) {
     leaveTutorial();
   }
+
   auto replayChart = chartIdentity(state_.library, song, ref);
+
   if (replayId) {
     replayChart.sha256 = replayChartHash(bytes);
     state_.replay = loadReplay(replayDatabase(), replayChart, *replayId);
@@ -248,6 +266,7 @@ bool App::activateChart(int songIndex, int chartIndex,
       return false;
     }
   }
+
   if (state_.replay) {
     if (replayChart.sha256.empty()) {
       replayChart.sha256 = replayChartHash(bytes);
@@ -257,6 +276,7 @@ bool App::activateChart(int songIndex, int chartIndex,
       return false;
     }
   }
+
   prepared.chart.mapId = ref.mapId;
   prepared.chart.songName = song.name;
   prepared.chart.level = ref.level;
@@ -473,29 +493,38 @@ void App::requestStage(Stage target, Entry entry) {
   if (screens_.active()) {
     return;
   }
+
   if (selection_) {
     cancelMenuInput();
   }
+
   if (stage_ == Stage::Decorations) {
     decorations_->stopMotion();
   }
+
   if (stage_ == Stage::Gameplay) {
     gameplay_->cancelInput();
   }
+
   input_.reset();
+
   if (target == Stage::Gameplay) {
     gameplay_->prepareVisuals(state_.theme());
   }
+
   pendingStage_ = target;
   pendingEntry_ = entry;
   pendingSong_ = -1;
+
   if (entry == Entry::Selection || entry == Entry::Replay) {
     pendingSong_ = select_->selectedLibraryIndex();
     pendingChart_ = select_->selectedChartIndex();
   }
+
   if (entry == Entry::Rank) {
     std::tie(pendingSong_, pendingChart_) = rankStages_.at(rankStage_);
   }
+
   if (entry == Entry::Tutorial) {
     pendingTutorial_ = loadTutorial(gameAssets / "tutorial/tutorial.json",
                                     state_.settings.language);
@@ -517,6 +546,7 @@ void App::requestStage(Stage target, Entry entry) {
       }
     }
   }
+
   // Menu visits retain the source selection. Switching between songs and
   // ranks still changes the preview and uses the scene transition.
   keepPreview_ = (selection_ && isLibraryMenu(target)) ||
@@ -524,6 +554,7 @@ void App::requestStage(Stage target, Entry entry) {
   const auto timing =
       keepPreview_ ? ui::Transition::menu : ui::Transition::scene;
   screens_.begin(timing);
+
   // A finishing chart already owns its fade, even if the audio thread
   // is still playing the last buffer when the scene transition starts.
   if (!keepPreview_ && !deferPreviewFade() && state_.audio.isPlaying() &&
@@ -572,10 +603,13 @@ void App::commitStage() {
   } else if (pendingEntry_ == Entry::Tutorial) {
     commitTutorial();
   }
+
   const bool leavingStartup = stage_ == Stage::Startup;
+
   if (leavingStartup) {
     startup_.reset();
   }
+
   if (leavingStartup && pendingStage_ == Stage::SongSelect) {
     stage_ = Stage::SongSelect;
     state_.audio.stop();
@@ -584,6 +618,7 @@ void App::commitStage() {
   } else {
     applyStage(pendingStage_);
   }
+
   if (stage_ == Stage::Gameplay) {
     selectionDecorations_.clear();
     state_.session.beginLeadIn();
@@ -606,32 +641,41 @@ const JudgmentRun &App::judgments() const { return state_.session.judgments(); }
 
 void App::applyStage(Stage target) {
   const Stage previous = stage_;
+
   if (previous == Stage::Gameplay) {
     gameplay_->cancelInput();
   }
+
   cancelMenuInput();
   selection_.reset();
+
   if (stage_ == Stage::Decorations && target != Stage::Decorations) {
     decorations_->leave();
   }
+
   input_.reset();
   state_.session.cancelLeadIn();
   const bool leavingTutorial = state_.tutorial && target != Stage::Gameplay;
+
   if (leavingTutorial) {
     if (target == Stage::Results) {
       target = tutorialReturnStage_;
     }
     leaveTutorial();
   }
+
   stage_ = target;
+
   if (target == Stage::Settings) {
     settings_->enter(*this, uiAssets_);
     return;
   }
+
   if (target == Stage::Decorations) {
     decorations_->enter(state_, screens_.context(), uiAssets_);
     return;
   }
+
   if (stage_ == Stage::SongSelect) {
     state_.replay.reset();
     state_.session.setPlaying(false);
@@ -687,6 +731,7 @@ void App::step(double dt) {
   if (suspended_) {
     return;
   }
+
   if (stage_ == Stage::Startup) {
     if (auto content = startup_->poll()) {
       acceptContent(std::move(*content));
@@ -706,21 +751,26 @@ void App::step(double dt) {
       }
     }
   }
+
   if (stage_ != Stage::Gameplay &&
       (keepPreview_ || !screens_.transition().fadingOut())) {
     state_.audio.updatePreview();
   }
+
   const bool wasTransitioning = screens_.active();
   const bool chartReady =
       (!chartTask_.valid() || chartTask_.ready()) &&
       (pendingStage_ != Stage::Gameplay || gameplay_->visualsReady());
+
   if (screens_.advance(dt, chartReady &&
                                (keepPreview_ || state_.audio.songReady()))) {
     commitStage();
   }
+
   if (!screens_.active()) {
     startupReveal_ = false;
   }
+
   if (stage_ == Stage::Gameplay) {
     if (state_.session.preparing()) {
       if (!wasTransitioning && state_.session.advanceLeadIn(dt)) {
@@ -799,6 +849,7 @@ void App::refreshSelection() {
 
 void App::applySelection() {
   using Action = ui::SelectionAction;
+
   for (const auto &event : selection_->page.takeEvents()) {
     switch (event.action) {
     case Action::Songs:
@@ -861,15 +912,18 @@ void App::syncTheme() {
 void App::drawFrame(float seconds) {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
                                                     : Color::rgb(0, 0, 0));
+
   if (stage_ != Stage::Gameplay) {
     screens_.context().setMinimumTouch(
         UiAssets::minimumTouch(state_.render.window()));
   }
+
   if (stage_ == Stage::Startup) {
     startup_->update(state_.libraryLoaded, seconds);
     screens_.draw(state_.render.device());
     return;
   }
+
   const auto source = isLibraryMenu(stage_) ? libraryStage_ : stage_;
   const bool songSelection = source == Stage::SongSelect;
   const int songIndex =
@@ -877,6 +931,7 @@ void App::drawFrame(float seconds) {
   SceneBackground background;
   float decorationRate = 1;
   const bool preparingGameplay = state_.session.preparing();
+
   if ((source == Stage::RankSelect ||
        (stage_ == Stage::Results && state_.rankOptions)) &&
       selectedRank_ < state_.library.ranks.size()) {
@@ -912,6 +967,7 @@ void App::drawFrame(float seconds) {
     background =
         SceneBackground::forChart(state_.library, song, media, display);
   }
+
   const auto backgroundTime = background.bga.path.empty() || preparingGameplay
                                   ? std::optional<double>{0}
                                   : state_.session.backgroundTime();
@@ -925,9 +981,11 @@ void App::drawFrame(float seconds) {
           ? std::lerp(pageShade(pendingStage_, state_.settings), shade, opacity)
           : shade,
       seconds, selection_ ? &screens_.context().images() : nullptr);
+
   if (startupReveal_) {
     transition.drawReveal(state_.render.canvas(), {1, 1, 1, 1});
   }
+
   if (stage_ != Stage::Gameplay) {
     if (stage_ == Stage::Settings) {
       settings_->prepare(*this, uiAssets_);
@@ -940,12 +998,14 @@ void App::drawFrame(float seconds) {
     screens_.draw(state_.render.device(), backgroundReady);
     return;
   }
+
   ui::HudAction gameAction = ui::HudAction::None;
   RDNX_TRACE(gameplay_->timing.background(backgroundReady));
   screens_.drawImmediate(state_.render.device(), backgroundReady, [&] {
     gameAction = gameplay_->draw(state_, seconds);
     RDNX_TRACE(gameplay_->timing.hud());
   });
+
   if (gameAction == ui::HudAction::Pause ||
       gameAction == ui::HudAction::Resume) {
     setPlayback(gameAction == ui::HudAction::Resume);
@@ -1013,11 +1073,13 @@ void App::processEvents() {
       quit_ = true;
     }
   }
+
   if (stage_ == Stage::Startup && !startup_->dialogOpen() &&
       !screens_.active() &&
       input_.pressedInside(0, 0, canvas::width, canvas::height)) {
     startup_->activate();
   }
+
   for (const auto event : lifecycle_->takeEvents()) {
     handleLifecycle(event);
   }
@@ -1060,6 +1122,7 @@ void App::runLoop(std::optional<double> seconds) {
   const auto start = previous;
   double nextReport = .5;
   std::uint64_t frames = 0;
+
   if (seconds) {
     dnx::println(stderr, "run: mode={} playing={} audioLoaded={}",
                  frameModeName(state_.settings.frameMode),
@@ -1123,16 +1186,20 @@ void App::runFor(double seconds) { runLoop(seconds); }
 
 void App::shutdown() {
   chartTask_.reset();
+
   if (select_ && state_.libraryLoaded && stage_ != Stage::Startup) {
     auto saved = ViewerSettings::load(settingsPath_);
     saved.librarySelection = state_.settings.librarySelection;
     saved.save(settingsPath_);
   }
+
   startup_.reset();
   lifecycle_.reset();
+
   if (selection_) {
     cancelMenuInput();
   }
+
   screens_.reset();
   screens_.context().images().clear();
   uiAssets_.clear();

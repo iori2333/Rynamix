@@ -82,11 +82,13 @@ int testMain() {
   near(blended.r, .5, .015, "straight-alpha foreground");
   near(blended.g, .25, .015, "half the translucent background remains");
   bool rejected = false;
+
   try {
     (void)Image::png(bytes, 4096);
   } catch (const std::invalid_argument &) {
     rejected = true;
   }
+
   expect(rejected, "PNG-only inputs reject other image types");
   device->beginFrame(black);
   {

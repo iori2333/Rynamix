@@ -91,21 +91,27 @@ Rect FontView::inkBounds(std::string_view value) const {
   if (value.empty()) {
     return {};
   }
+
   const auto face = face_.lock();
+
   if (!face) {
     throw std::invalid_argument("Expired font");
   }
+
   // Ask SDL_ttf for its positioned glyph rectangles, including fallback faces.
   // A layout-only text needs neither a renderer nor a glyph atlas.
   std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text(
       TTF_CreateText(nullptr, face->font.get(), value.data(), value.size()),
       TTF_DestroyText);
+
   if (!text) {
     throw std::runtime_error(SDL_GetError());
   }
+
   const int offsetY = lineOffset(text.get());
   SDL_Rect bounds{};
   const auto &layout = *text->internal;
+
   for (int i = 0; i < layout.num_ops; ++i) {
     const auto &op = layout.ops[i];
     if (op.cmd != TTF_DRAW_COMMAND_COPY) {
@@ -119,9 +125,11 @@ Rect FontView::inkBounds(std::string_view value) const {
     }
     SDL_GetRectUnion(&bounds, &op.copy.dst, &bounds);
   }
+
   if (bounds.h == 0) {
     return {};
   }
+
   return {float(bounds.x), float(bounds.y - offsetY), float(bounds.w),
           float(bounds.h)};
 }
@@ -145,23 +153,30 @@ Font Font::load(std::shared_ptr<const std::vector<std::uint8_t>> data,
   if (!data || data->empty() || !std::isfinite(size) || size <= 0) {
     throw std::invalid_argument("Invalid font data or size");
   }
+
   Font result;
   result.face_ = std::make_shared<detail::FontFace>();
   auto &face = *result.face_;
   face.data = std::move(data);
   auto *stream = SDL_IOFromConstMem(face.data->data(), face.data->size());
+
   if (!stream) {
     throw std::runtime_error(SDL_GetError());
   }
+
   face.font.reset(TTF_OpenFontIO(stream, true, size));
+
   if (!face.font) {
     throw std::invalid_argument(SDL_GetError());
   }
+
   face.fallback = fallback.face_.lock();
+
   if (face.fallback &&
       !TTF_AddFallbackFont(face.font.get(), face.fallback->font.get())) {
     throw std::runtime_error(SDL_GetError());
   }
+
   auto *font = face.font.get();
   face.baseline = float(TTF_GetFontAscent(font));
   face.lineHeight = float(TTF_GetFontHeight(font));
@@ -240,17 +255,23 @@ TextMetrics Canvas::text(Point topLeft, const TextRun &run) {
   if (run.text.empty()) {
     return measure(run);
   }
+
   auto face = run.font.face_.lock();
+
   if (!face) {
     throw std::invalid_argument("Expired font");
   }
+
   if (!text_) {
     text_ = std::make_unique<detail::TextEngine>(backend_.renderer);
   }
+
   const auto view = viewport();
+
   if (!view.valid()) {
     return measure(run);
   }
+
   const float sx = view.bounds.w / view.logical.width,
               sy = view.bounds.h / view.logical.height;
   auto *font = face->atScale(sy);
@@ -259,21 +280,26 @@ TextMetrics Canvas::text(Point topLeft, const TextRun &run) {
                      run.text.size()),
       TTF_DestroyText);
   const auto c = run.color;
+
   if (!text || !TTF_SetTextColorFloat(text.get(), c.r, c.g, c.b, c.a)) {
     throw std::runtime_error(SDL_GetError());
   }
+
   if (sx != 1 || sy != 1) {
     if (!drawPixels(backend_.renderer, text.get(), topLeft, sx, sy)) {
       throw std::runtime_error(SDL_GetError());
     }
     return measure(run);
   }
+
   int w, h;
   const float y = topLeft.y - lineOffset(text.get());
+
   if (!TTF_GetTextSize(text.get(), &w, &h) ||
       !TTF_DrawRendererText(text.get(), topLeft.x, y)) {
     throw std::runtime_error(SDL_GetError());
   }
+
   return face->metrics(w, h);
 }
 } // namespace dnx::render

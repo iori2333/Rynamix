@@ -243,15 +243,19 @@ void VideoPlayer::open(Device &device, VideoSource source) {
                                         std::isfinite(source.loop->end)))) {
     throw std::invalid_argument("Invalid video source");
   }
+
   if (device_ && device_ != &device) {
     close();
   }
+
   device_ = &device;
   source_ = std::make_shared<VideoSource>(std::move(source));
   texture_ = {};
+
   if (!worker_) {
     worker_ = std::make_unique<Worker>();
   }
+
   {
     std::lock_guard lock(worker_->mutex);
     worker_->request.media = source_;
@@ -304,9 +308,11 @@ const Texture &VideoPlayer::frame(std::optional<double> seconds) {
   if (seconds && !std::isfinite(*seconds)) {
     throw std::invalid_argument("Invalid playback time");
   }
+
   if (!source_ || (!seconds && texture_.valid())) {
     return texture_;
   }
+
   std::optional<DecodedFrame> frame;
   bool refill = false;
   {
@@ -343,9 +349,11 @@ const Texture &VideoPlayer::frame(std::optional<double> seconds) {
       refill = true;
     }
   }
+
   if (refill) {
     worker_->changed.notify_one();
   }
+
   if (frame) {
     const bool uploaded = device_->uploadVideo(texture_, frame->buffer);
     std::lock_guard lock(worker_->mutex);
@@ -356,6 +364,7 @@ const Texture &VideoPlayer::frame(std::optional<double> seconds) {
     }
     worker_->recycle(std::move(*frame));
   }
+
   return texture_;
 }
 } // namespace dnx::render

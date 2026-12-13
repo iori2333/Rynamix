@@ -19,9 +19,11 @@ void exercise(Size size,
   };
   std::vector<std::uint8_t> strip(16 * 16 * 4, 255);
   auto body = device->upload({16, 16}, strip);
+
   for (std::size_t i = 0; i < strip.size(); i += 4) {
     strip[i] = strip[i + 2] = 0;
   }
+
   auto head = device->upload({16, 16}, strip);
   Style style;
   const auto caption = Font::load(bytes, HudStyle::captionSize),
@@ -32,9 +34,11 @@ void exercise(Size size,
   auto icons = std::make_shared<IconCache>(*device);
   constexpr std::string_view svg =
       R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>)";
+
   for (auto id : {IconId::Pause, IconId::Play, IconId::Back, IconId::Retry}) {
     icons->set(id, {svg.begin(), svg.end()});
   }
+
   style.icons = icons;
 
   HudStyle skin{.digits = digits.view(),
@@ -175,6 +179,7 @@ void exercise(Size size,
     draw();
     footer(36, 140);
   }
+
   if (size.width == 1920) {
     // The trailing gap of each cell must stay clear of the next digit.
     for (int i = 0; i < 6; ++i) {
@@ -184,6 +189,7 @@ void exercise(Size size,
       }
     }
   }
+
   style.minTouch = 168;
   context.setStyle(style);
   view.mode = HudMode::Paused;

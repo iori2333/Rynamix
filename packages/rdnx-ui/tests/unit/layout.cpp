@@ -74,10 +74,12 @@ void pageAndScroll() {
   near(page.form.scrollController().maximum(), 12 * 72 + 11 * 24 - 752.4, .01,
        "scroll range has no trailing gap");
   const auto count = metrics.calls;
+
   for (int i = 0; i < 30; ++i) {
     page.update("Settings");
     context.layout(design, std::ref(metrics));
   }
+
   expect(page.left.id() == id && metrics.calls == count &&
              page.actions.take().empty(),
          "synchronizing identical data leaves the measured tree and events "
@@ -164,13 +166,16 @@ void visibleRows() {
   Context context;
   Column list{Scroll::Enabled};
   std::array<Probe, 64> rows;
+
   for (auto &row : rows) {
     list.add(row);
   }
+
   list.setGap(0);
   context.mount(list);
   constexpr Viewport small{{100, 80}, {0, 0, 100, 80}};
   context.layout(small, {});
+
   for (std::size_t i = 0; i < rows.size(); ++i) {
     expect(rows[i].measures == 1 && rows[i].placements == (i < 4),
            "only visible rows are placed on mount");
@@ -178,11 +183,13 @@ void visibleRows() {
 
   expect(context.scroll({10, 10}, 1000), "jump to distant rows");
   context.layout(small, {});
+
   for (std::size_t i = 0; i < rows.size(); ++i) {
     expect(rows[i].measures == 1 &&
                rows[i].placements == (i < 4 || (i >= 50 && i < 54)),
            "scroll skips measurement and intermediate rows");
   }
+
   expect(context.press({10, 10}) && rows[50].pressed(),
          "jump updates hit testing");
   context.cancel();
@@ -232,6 +239,7 @@ void rowReflow() {
 
 void typography() {
   constexpr TextLine title{8, 42}, caption{4, 19};
+
   for (auto [spacing, gap] : {std::pair{TextSpacing::Regular, 16.f},
                               std::pair{TextSpacing::Compact, 12.f}}) {
     const auto [a, b] = textPairY(title, caption, 100, spacing);
@@ -240,6 +248,7 @@ void typography() {
     near((a + title.top + b + caption.baseline) / 2, 100, .01,
          "center excludes both descenders");
   }
+
   near(textPairY(title, {}, 100)[0], title.centeredY(100), .01,
        "absent caption adds no gap");
   Style style;
@@ -250,6 +259,7 @@ void typography() {
   Layout layout{style, measure, design};
   Label label;
   MarqueeLabel marquee;
+
   for (auto text : {"H", "g"}) {
     label.setText(std::string(text) + "\n\nH");
     marquee.setText(text);
@@ -291,11 +301,14 @@ void columnsAndWidths() {
   near(next.bounds().y, 144, .01, "column follows measured lines");
   Row equal{Justify::Equal};
   std::array<Button, 3> buttons;
+
   for (auto &button : buttons) {
     equal.add(button);
   }
+
   equal.setGap(0);
   context.mount(equal);
+
   for (auto output : {Rect{0, 0, 1920, 1080}, Rect{0, 0, 1366, 768},
                       Rect{10.25f, 24.5f, 1001.5f, 563.25f}}) {
     const Viewport view{design.logical, output};
@@ -312,15 +325,18 @@ void columnsAndWidths() {
       context.cancel();
     }
   }
+
   Column scroller{Scroll::Enabled};
   MeasureText fixed = metrics;
   bool rejected = false;
+
   try {
     scroller.measure({context.style(), fixed, design},
                      {100, std::numeric_limits<float>::infinity()});
   } catch (const std::invalid_argument &) {
     rejected = true;
   }
+
   expect(rejected, "scroll axis requires a finite constraint");
 }
 } // namespace

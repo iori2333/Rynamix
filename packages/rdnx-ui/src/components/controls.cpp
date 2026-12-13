@@ -14,9 +14,11 @@ void Label::setText(std::string_view value) {
 
 SizeHint Label::onMeasure(const Layout &layout, Extent available) {
   lines_.clear();
+
   if (text_.empty()) {
     return {};
   }
+
   const auto &style = layout.style;
   const float size = style.size(role_);
   const std::string_view text = text_;
@@ -217,24 +219,29 @@ void ActionButton::onDraw(render::Canvas &canvas, const Style &style) const {
   if (text_.empty()) {
     return;
   }
+
   const auto b = bounds();
   const bool primary = kind_ == Kind::Primary;
   auto visual =
       style.buttonVisual({enabled(), pressed(), false, hovered(), false});
+
   if (primary && enabled()) {
     visual.background = pressed()   ? style.muted
                         : hovered() ? style.primary
                                     : style.accent;
     visual.icon = style.onLight;
   }
+
   canvas.fillRect(b, visual.background);
   const float center = b.y + b.h / 2;
   const float x = b.x + (b.w - width_ + (icon_ != IconId::None ? 48 : 0)) / 2;
+
   if (icon_ != IconId::None) {
     const float size = primary ? 30.f : 24.f;
     Icon::draw(canvas, style, icon_, {x - 46, center - size / 2, size, size},
                visual.icon);
   }
+
   const auto font =
       fitted_.view().valid() ? fitted_.view() : style.font(labelSize);
   canvas.text({x, center + originY_}, {text_, font, visual.icon});

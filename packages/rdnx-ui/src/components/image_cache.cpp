@@ -83,16 +83,21 @@ void ImageCache::clear() {
 std::optional<render::Texture> ImageCache::request(const std::string &id,
                                                    int maxSide) {
   auto &state = *state_;
+
   if (id.empty() || !state.loader) {
     return render::Texture{};
   }
+
   Key key{id, maxSide};
+
   if (auto it = state.textures_.find(key); it != state.textures_.end()) {
     it->second.lastUse = ++state.clock_;
     return it->second.texture;
   }
+
   // Limit in-flight work without queuing stale rows during a fling.
   Pending *free = nullptr;
+
   for (auto &job : state.pending) {
     if (!job.decode.valid()) {
       free = &job;
@@ -100,12 +105,14 @@ std::optional<render::Texture> ImageCache::request(const std::string &id,
       return std::nullopt;
     }
   }
+
   if (free) {
     free->key = key;
     free->decode.start([loader = state.loader, key = std::move(key)] {
       return decodeImage(loader, key);
     });
   }
+
   return std::nullopt;
 }
 

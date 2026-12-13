@@ -36,6 +36,7 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   const double visualBars = session.visualBars(timing);
   field_.draw(canvas, visuals.field, chart, visualBars,
               judgments.score().worstJudgment(), options.apFcIndicator);
+
   if (!session.preparing() && options.showMeasureGuides) {
     notes_.drawMeasureGuides(canvas, visuals.field.edges, chart,
                              session.nowBars(), timing, session.lastNoteBars());
@@ -50,6 +51,7 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
       draw(NoteSide::Right, chart.rightRegion);
     }
   };
+
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
     eachLane([&](NoteSide side, RegionType) {
       notes_.draw(canvas, visuals.notes, notesFor(chart, side), side,
@@ -59,6 +61,7 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
                   highlights_[static_cast<std::size_t>(side)]);
     });
   }
+
   const auto &positions = session.mixer().positions;
   const auto effects = [&](HitEffectLayer layer) {
     if (session.preparing()) {
@@ -81,6 +84,7 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   effects(HitEffectLayer::Particles);
   field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Body,
                      positions);
+
   if (session.ending().active()) {
     ending_.draw(canvas, endings, session.ending());
   }

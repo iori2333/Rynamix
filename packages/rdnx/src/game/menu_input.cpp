@@ -51,9 +51,11 @@ void App::processMenuInput(const SDL_Event &event,
                            const PointerFrame::Event *input) {
   auto &r = state_.render;
   auto &context = screens_.context();
+
   if (!r.viewport().valid()) {
     return;
   }
+
   if (input) {
     using Phase = PointerFrame::Phase;
     const ui::Point point{input->x, input->y};
@@ -90,7 +92,9 @@ void App::processMenuInput(const SDL_Event &event,
     syncSearchInput();
     return;
   }
+
   const auto window = SDL_GetWindowID(r.window());
+
   if (selection_ && selection_->page.search().focused()) {
     auto &field = selection_->page.search();
     if (event.type == SDL_EVENT_TEXT_INPUT && event.text.windowID == window) {
@@ -123,6 +127,7 @@ void App::processMenuInput(const SDL_Event &event,
       }
     }
   }
+
   const auto logical = [&](float x, float y) {
     const auto size = platform::windowMetrics(r.window());
     if (!size) {
@@ -131,14 +136,17 @@ void App::processMenuInput(const SDL_Event &event,
     const auto pixel = size->toPixels(x, y);
     return r.viewport().toLogical({pixel.x, pixel.y});
   };
+
   if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.windowID == window &&
       event.motion.which != SDL_TOUCH_MOUSEID && !menuPointer_) {
     context.layout(r.canvas());
     context.hover(logical(event.motion.x, event.motion.y));
   }
+
   if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {
     context.hover({-1, -1});
   }
+
   if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.windowID == window &&
       !menuPointer_) {
     context.layout(r.canvas());

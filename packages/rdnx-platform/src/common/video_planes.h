@@ -15,6 +15,7 @@ inline void copyVideoPlanes(VideoFrame &frame,
       rows <= 0 || int64_t{top} + height > rows) {
     throw std::runtime_error("Invalid BGA output layout");
   }
+
   const int bytesPerSample = format == VideoFormat::P010 ? 2 : 1;
   const auto lumaBytes = int64_t{width} * bytesPerSample;
   const auto chromaPitch = ((int64_t{width} + 1) / 2) * 2 * bytesPerSample;
@@ -25,11 +26,13 @@ inline void copyVideoPlanes(VideoFrame &frame,
   const auto uvOffset = (int64_t{rows} + top / 2) * stride + chromaLeft;
   const auto lastY = yOffset + int64_t{height - 1} * stride + lumaBytes;
   const auto lastUV = uvOffset + (chromaRows - 1) * stride + chromaPitch;
+
   if (lumaLeft + lumaBytes > stride || chromaLeft + chromaPitch > stride ||
       static_cast<std::size_t>(lastY) > buffer.size() ||
       static_cast<std::size_t>(lastUV) > buffer.size()) {
     throw std::runtime_error("Invalid BGA output buffer");
   }
+
   auto *pixels =
       frame.mapPixels(width, height, static_cast<int>(chromaPitch), format);
   const auto copy = [&](std::uint8_t *target, int64_t source, int64_t length,

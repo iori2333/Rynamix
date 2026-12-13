@@ -9,6 +9,7 @@ int testMain() {
                   {dnx::NoteId{1}, NoteType::Sub, 2, .4f, 1.6f}};
   source.notesLeft = {{dnx::NoteId{2}, NoteType::Chain, 1, 2, 1.5f}};
   source.notesRight = {{dnx::NoteId{3}, NoteType::Tap, 1, 3, 1}};
+
   for (auto mode :
        {NarrowMode::Off, NarrowMode::Percent75, NarrowMode::Percent50}) {
     auto chart = source;
@@ -36,6 +37,7 @@ int testMain() {
                     mixerNoteCenter(chart.notesLeft[0])) < .0001,
            "Mixer slider target stays centered under Narrow");
   }
+
   source.notes[0].width = -2;
   source.difficulty = "BASIC";
   source.barPerMin = 60;

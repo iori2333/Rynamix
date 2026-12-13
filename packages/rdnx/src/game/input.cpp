@@ -11,6 +11,7 @@ std::optional<PointerFrame::Event> logicalPointer(const SDL_Event &event,
   using Phase = PointerFrame::Phase;
   const auto windowId = SDL_GetWindowID(renderer.window());
   PointerFrame::Event pointerEvent;
+
   switch (event.type) {
   case SDL_EVENT_MOUSE_BUTTON_DOWN:
   case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -60,14 +61,17 @@ std::optional<PointerFrame::Event> logicalPointer(const SDL_Event &event,
 
   const auto size = platform::windowMetrics(renderer.window());
   const auto viewport = renderer.viewport();
+
   if (!size || !viewport.valid()) {
     return std::nullopt;
   }
+
   if (pointerEvent.id.source == Source::Touch) {
     const auto point = size->touchToWindow(pointerEvent.x, pointerEvent.y);
     pointerEvent.x = point.x;
     pointerEvent.y = point.y;
   }
+
   // Leave positions outside the letterbox unclamped for drag and release.
   const auto pixel = size->toPixels(pointerEvent.x, pointerEvent.y);
   const auto logical = viewport.toLogical({pixel.x, pixel.y});

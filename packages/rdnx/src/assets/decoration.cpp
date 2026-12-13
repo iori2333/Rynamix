@@ -33,12 +33,15 @@ ResourceId thumbnail(const ResourceId &root, const nlohmann::json &item) {
 
 HealthModifiers characterHealth(const nlohmann::json &item) {
   const auto health = item.find("health");
+
   if (health == item.end()) {
     return {};
   }
+
   if (!health->is_object()) {
     throw std::invalid_argument("Character health must be an object");
   }
+
   const auto bonus = [&](const char *key) {
     const auto value = health->find(key);
     if (value == health->end()) {
@@ -53,9 +56,11 @@ HealthModifiers characterHealth(const nlohmann::json &item) {
     return value->get<int>();
   };
   const int max = bonus("max");
+
   if (max <= -100) {
     throw std::invalid_argument("Character maximum health must be positive");
   }
+
   return {max, bonus("perfect"), bonus("good"), bonus("miss")};
 }
 } // namespace
@@ -92,9 +97,11 @@ selectedDecoration(const std::vector<DecorationEntry> &entries,
 void readDecorationCatalog(DecorationCatalog &catalog, const ResourceId &root,
                            const nlohmann::json &manifest) {
   const auto declarations = manifest.find("decorations");
+
   if (declarations == manifest.end() || !declarations->is_object()) {
     return;
   }
+
   for (std::size_t i = 0; i < decorationKeys.size(); ++i) {
     const auto items = declarations->find(decorationKeys[i]);
     if (items == declarations->end() || !items->is_array()) {

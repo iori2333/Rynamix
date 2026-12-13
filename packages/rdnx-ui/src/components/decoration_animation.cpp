@@ -115,15 +115,20 @@ struct Player : Layer {
   bool update(double dt, bool moving, bool edge, bool collision,
               int motionEvent, std::mt19937 &rng) {
     fadeRemaining = std::max(0.0, fadeRemaining - dt);
+
     if (active.empty()) {
       return false;
     }
+
     const int event =
         edge && !actions.at(active).events[0].targets.empty() ? 0 : motionEvent;
+
     if (event >= 0 && !actions.at(active).events[event].targets.empty()) {
       pendingEvent = event;
     }
+
     bool collisionConsumed = false;
+
     for (int hops = 0; hops < 8; ++hops) {
       const auto &action = actions.at(active);
       const double previous = player.elapsed();
@@ -183,6 +188,7 @@ struct Player : Layer {
       }
       collision = false;
     }
+
     return collisionConsumed;
   }
 };
@@ -218,6 +224,7 @@ void Animation::update(double seconds, bool moving, bool edge) {
   data.collision |= edge;
   bool collisionConsumed = false;
   data.sprites.clear();
+
   for (auto &layer : data.layers) {
     if (layer.weight == 0) {
       continue;
@@ -237,9 +244,11 @@ void Animation::update(double seconds, bool moving, bool edge) {
                               layer.additive});
     }
   }
+
   if (collisionConsumed) {
     data.collision = false;
   }
+
   if (data.sprites.empty() && data.fallback) {
     data.sprites.push_back({*data.fallback, 1.f, false});
   }

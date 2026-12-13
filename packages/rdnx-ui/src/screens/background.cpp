@@ -87,6 +87,7 @@ void Background::draw(render::Canvas &canvas, render::TextureView video,
                       bool sameSource, float blend, float shade,
                       float seconds) {
   initialized_ = true;
+
   if (fade_) {
     // Exclude time spent on the old selection and the first upload.
     using Phase = CoverFade::Phase;
@@ -108,9 +109,11 @@ void Background::draw(render::Canvas &canvas, render::TextureView video,
   } else if (sameSource) {
     blend = 1;
   }
+
   if (blend >= 1) {
     previous_ = {};
   }
+
   drawBackground(canvas, previous_.view(),
                  video.valid() ? video : cover_.view(), blend, shade);
 }

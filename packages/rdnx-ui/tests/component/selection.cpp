@@ -299,6 +299,7 @@ void checkScore(Device &device, Style style, SelectionMode mode) {
              device.readPixel(1056, 700).g < .01f,
          "score details align to both edges of the score tile");
   int y = 722;
+
   for (const auto &stat : detail.statistics) {
     const auto hasInk = [&](int left, int right) {
       for (int row = y - 20; row < y + 20; ++row) {
@@ -317,6 +318,7 @@ void checkScore(Device &device, Style style, SelectionMode mode) {
            "each judgment and count share its judgment color");
     y += 78;
   }
+
   const auto labels = strip(device, 754, 700, 140, 42);
   const auto counts = strip(device, 930, 700, 106, 42);
   style.titleFonts[static_cast<std::size_t>(TextSize::Body)] =
@@ -373,6 +375,7 @@ void checkReplays(Device &device, Style style, SelectionMode mode) {
   expect(device.readPixel(940, 650).g < .01f &&
              hasInk(960, 672, 130, style.muted),
          "the compact replay heading uses the disabled package section color");
+
   for (int x : {940, 1440}) {
     near(device.readPixel(x, 662).g, style.track.g, .01,
          "package section background spans the replay heading");
@@ -381,6 +384,7 @@ void checkReplays(Device &device, Style style, SelectionMode mode) {
     near(device.readPixel(x, 770).g, style.panel.g, .01,
          "replay records keep the popup background");
   }
+
   click(context, {1100, 685});
   expect(context.popupOpen() && page.takeEvents().empty(),
          "the replay heading cannot be selected");
@@ -441,6 +445,7 @@ void renderSelection() {
       std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
   Style style;
   std::array<Font, Style::sizes.size()> fonts;
+
   for (std::size_t i = 0; i < fonts.size(); ++i) {
     fonts[i] = Font::load(bytes, Style::sizes[i]);
     style.fonts[i] = fonts[i].view();

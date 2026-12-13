@@ -23,10 +23,13 @@ void GameplayTiming::capture(const char *mode, bool judged) {
   if (directory_.empty() || index_ >= captureEnd_) {
     return;
   }
+
   samples_.push_back(frame_);
+
   if (judged) {
     captureEnd_ = std::min(maxFrames, index_ + 13);
   }
+
   if (samples_.size() != captureEnd_) {
     return;
   }
@@ -98,6 +101,7 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
   if (!active_ || !playingFrame) {
     return;
   }
+
   auto &frame = frame_;
   frame.present = checkpoint();
   active_ = false;
@@ -115,6 +119,7 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
   const bool started = session.playing() && !playing_;
   const bool hit = !hit_ && (score.perfect || score.good);
   const bool judged = !judged_ && (hit || score.miss);
+
   for (const auto &event : input.events()) {
     if (event.phase == PointerFrame::Phase::Down) {
       frame.down = true;
@@ -127,9 +132,11 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
 
   // Include deferred work queued by the first hit, even at normal frame times.
   const bool firstDown = frame.down && !pressed_;
+
   if (firstDown || judged || hit) {
     followup_ = 4;
   }
+
   const bool milestone = !index_ || ready || started || followup_;
   const double fps = state.render.device().fps();
   const double threshold = fps >= 90 ? 12.5 : 25.0;
@@ -139,6 +146,7 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
                         ? "manual"
                         : "auto";
   capture(mode, judged);
+
   if (milestone || (slow && last_ - lastSlowLog_ >= 250000000)) {
     if (slow) {
       lastSlowLog_ = last_;
@@ -153,10 +161,13 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
             frame.effects, frame.background, frame.target, frame.field,
             frame.hud, frame.compose, frame.present);
   }
+
   ++index_;
+
   if (followup_) {
     --followup_;
   }
+
   ready_ |= ready;
   playing_ |= started;
   pressed_ |= frame.down;

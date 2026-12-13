@@ -36,6 +36,7 @@ SizeHint ModeLabels::onMeasure(const Layout &layout, Extent) {
     }
   };
   const auto slash = line("/");
+
   for (std::size_t i = 0; i < options.size(); ++i) {
     const auto &text = modes_.options[i].text;
     widths_[i] = text.empty() ? 0 : measure(text).width;
@@ -65,10 +66,13 @@ SizeHint ModeLabels::onMeasure(const Layout &layout, Extent) {
     separatorY_ = pair[1];
     origins_.fill(pair[1]);
   }
+
   float height = statusWidth_ || optionsWidth_ ? size_ : 0;
+
   if (statusWidth_ && optionsWidth_) {
     height += size_ + 16;
   }
+
   return {{std::max(statusWidth_, optionsWidth_), height}, {}};
 }
 
@@ -85,12 +89,15 @@ void ModeLabels::drawAt(render::Canvas &canvas, const Style &style,
     return b.x;
   };
   const auto &status = modes_.status;
+
   if (statusWidth_) {
     canvas.text({left(statusWidth_), center + statusY_},
                 {status.text, font_, status.color});
   }
+
   float x = left(optionsWidth_);
   bool first = true;
+
   for (std::size_t i = 0; i < widths_.size(); ++i) {
     if (!widths_[i]) {
       continue;

@@ -11,12 +11,14 @@ int testMain() {
   RankEntry rank{};
   rank.id = "two-songs";
   rank.name = "Two songs";
+
   for (int i : {0, 1}) {
     const auto &song = library.songs.at(i);
     rank.packageIndex = song.packageIndex.value();
     rank.stages.push_back({library.packages.at(rank.packageIndex).id, song.id,
                            song.charts.at(0).mapId});
   }
+
   const auto &song = library.songs.front();
   rank.preview = library.resolve(song, song.charts.front().media.preview);
   state.library.ranks.push_back(std::move(rank));

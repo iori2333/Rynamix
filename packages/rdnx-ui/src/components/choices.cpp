@@ -36,10 +36,12 @@ void Options::setOptions(std::span<const Option> options) {
   if (std::ranges::equal(options_, options)) {
     return;
   }
+
   options_.assign(options.begin(), options.end());
   while (buttons_.size() > options.size()) {
     buttons_.pop_back();
   }
+
   for (std::size_t i = 0; i < options_.size(); ++i) {
     if (i == buttons_.size()) {
       auto row = factory_();
@@ -58,6 +60,7 @@ void Options::setOptions(std::span<const Option> options) {
     buttons_[i]->setEnabled(options_[i].enabled);
     buttons_[i]->setSelected(false);
   }
+
   index_ = buttons_.size();
   select(key_);
 }

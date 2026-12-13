@@ -107,30 +107,39 @@ Grade Score::gradeForValue(int s) {
   if (s > 999999) {
     return Grade::O;
   }
+
   if (s > 980000) {
     return Grade::Y;
   }
+
   if (s > 950000) {
     return Grade::X;
   }
+
   if (s > 900000) {
     return Grade::S;
   }
+
   if (s > 800000) {
     return Grade::A;
   }
+
   if (s > 700000) {
     return Grade::B;
   }
+
   if (s > 600000) {
     return Grade::C;
   }
+
   if (s > 500000) {
     return Grade::D;
   }
+
   if (s > 400000) {
     return Grade::E;
   }
+
   return Grade::F;
 }
 } // namespace dnx

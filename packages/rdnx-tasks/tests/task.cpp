@@ -29,11 +29,13 @@ int testMain() {
 
   task.start([]() -> int { throw std::runtime_error("failed"); });
   bool failed = false;
+
   try {
     task.get();
   } catch (const std::runtime_error &) {
     failed = true;
   }
+
   expect(failed && !task.valid(), "errors reach the owner");
   task.start([] { return 5; });
   task.cancel();

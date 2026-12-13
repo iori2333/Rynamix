@@ -40,9 +40,11 @@ void Session::processInput(const FrameInput &input, StepOutput &out) {
   }
 
   const auto &pointers = input.pointers;
+
   if (recording_ && recording_->size() == maxReplayFrames) {
     recording_.reset();
   }
+
   if (recording_) {
     auto &frame = recording_->emplace_back();
     frame.bars = nowBars_;
@@ -57,6 +59,7 @@ void Session::processInput(const FrameInput &input, StepOutput &out) {
                             : 0;
     }
   }
+
   judgeFrame(pointers, input.interactive, input.dt, input.timestampNs, nowBars_,
              playing_, out);
 }

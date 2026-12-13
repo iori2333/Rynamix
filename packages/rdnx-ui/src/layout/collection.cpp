@@ -114,6 +114,7 @@ public:
     };
     auto &scroll = scrollController();
     scroll.setRange(area.h, contentHeight(rowHeight));
+
     if (target) {
       const float center = rowTop(*target) + heightAt(*target) / 2;
       scroll.scrollTo(center - area.h / 2);
@@ -142,6 +143,7 @@ public:
       }
       slot.index.reset();
     }
+
     for (auto index = first; index < end; ++index) {
       auto &slot = pool[index % pool.size()];
       if (slot.index != index) {
@@ -153,6 +155,7 @@ public:
       slot.row->measure(layout, {area.w, h});
       slot.row->arrange(layout, {area.x, y, area.w, h});
     }
+
     setVisibleRange(0, pool.size());
   }
 };

@@ -99,6 +99,7 @@ double toDouble(std::string_view s, std::string_view what) {
 
 Options parseArgs(int argc, char **argv) {
   Options o;
+
   for (int i = 1; i < argc; ++i) {
     std::string_view a = argv[i];
     auto next = [&](std::string_view what) -> std::string_view {
@@ -153,6 +154,7 @@ Options parseArgs(int argc, char **argv) {
       die(std::format("unknown option: {}", a));
     }
   }
+
   return o;
 }
 

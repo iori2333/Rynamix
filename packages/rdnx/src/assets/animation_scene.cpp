@@ -54,7 +54,9 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
   AnimationScene scene;
   auto &clip = scene.clip_;
   std::map<std::string, std::size_t> meshIds;
+
   if (const auto meshes = data.find("meshes");
+
       meshes != data.end() && !meshes->empty()) {
     require(!vertices.empty() && meshes->is_object() && meshes->size() <= 128);
     auto &buffer = cache.buffers[vertices];
@@ -100,6 +102,7 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
   clip.timeline.track("shade");
   const auto &layers = data.at("layers");
   require(layers.is_object() && !layers.empty() && layers.size() <= 128);
+
   for (const auto &layer : layers) {
     auto &node = clip.layers.emplace_back();
     node.order = layer.value("order", 0);
@@ -135,6 +138,7 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
     node.rotation = track("rotation", 0);
     node.opacity = track("opacity", 1);
   }
+
   std::ranges::stable_sort(clip.layers, {}, &render::LayeredClip::Layer::order);
   return scene;
 }

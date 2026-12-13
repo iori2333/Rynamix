@@ -151,6 +151,7 @@ StepOutput Session::step(const FrameInput &input) {
     }
   };
   const double delta = input.dt * chart().barPerMin / 60. * options_.rate;
+
   if (ending_.active()) {
     if (ending_.failed() && musicPlaying) {
       nowBars_ = chartBars(audio->position, chart());
@@ -164,10 +165,12 @@ StepOutput Session::step(const FrameInput &input) {
     out.finished = ending_.advance(input.dt, !musicPlaying, options_.durations);
     return out;
   }
+
   if (judgments_.failed()) {
     beginEnding(EndingKind::Failed, out, musicPlaying);
     return out;
   }
+
   if (!playing_) {
     return out;
   }
@@ -182,9 +185,11 @@ StepOutput Session::step(const FrameInput &input) {
       playing_ = false;
     }
   }
+
   processInput(input, out);
   mixer_.advance(chart(), nowBars_, input.dt, options_.autoplay);
   const auto &score = judgments_.score();
+
   if (options_.tutorial) {
     out.finished = !playing_;
   } else if (judgments_.failed()) {
@@ -198,6 +203,7 @@ StepOutput Session::step(const FrameInput &input) {
   } else if (!playing_) {
     beginEnding(EndingKind::Cleared, out, musicPlaying);
   }
+
   return out;
 }
 } // namespace dnx::game

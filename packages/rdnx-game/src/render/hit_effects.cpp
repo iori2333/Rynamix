@@ -36,6 +36,7 @@ void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
     }
     canvas.sprites(effect.texture, particles_, render::BlendMode::Add);
   };
+
   for (const auto side : noteSides) {
     const auto notes = notesFor(chart, side);
     if (notes.empty()) {
@@ -51,6 +52,7 @@ void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
       warm(visuals.good[index], notes.front());
     }
   }
+
   particles_.clear();
 }
 
@@ -62,6 +64,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   if (layer == HitEffectLayer::Particles && detail == ParticleDetail::Off) {
     return;
   }
+
   const int particleStep = static_cast<int>(detail);
   const bool center = side == NoteSide::Center;
   const bool mixer = mixerY.has_value();
@@ -80,6 +83,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   const std::size_t capacity = center ? 10 : 6;
   std::array<std::size_t, 10> active;
   std::size_t activeCount = 0;
+
   for (std::size_t index = 0; index < notes.size(); ++index) {
     const auto &state = judgments[index];
     if (!state.result) {
@@ -123,6 +127,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     }
     *position = index;
   }
+
   for (std::size_t event = 0; event < activeCount; ++event) {
     const auto index = active[event];
     const auto &note = notes[index];
@@ -176,10 +181,13 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     burst(particles_, profile, note, particleStep, age, emitter, scale);
     renderer.sprites(effect.texture, particles_, render::BlendMode::Add);
   }
+
   if (layer != HitEffectLayer::Particles || mixer) {
     return;
   }
+
   const auto &holding = visuals.hold[profileIndex].profile;
+
   for (std::size_t index = 0; index < notes.size(); ++index) {
     const auto &note = notes[index];
     const auto &state = judgments[index];

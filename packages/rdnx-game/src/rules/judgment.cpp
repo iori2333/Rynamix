@@ -11,12 +11,15 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
   autoplay_ = options;
   windows_ = windows;
   scheduled_.clear();
+
   // Keep enough scratch space for simultaneous presses and active fingers.
   if (options.mode != AutoMode::FullAuto) {
     touches_.reserve(20);
   }
+
   holds_.reserve(10);
   frameEvents_.reserve(10);
+
   for (const auto side : noteSides) {
     const auto notes = notesFor(chart, side);
     tracks_[static_cast<std::size_t>(side)].resize(notes.size());
@@ -37,6 +40,7 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
            automatic ? time : time + windows_.miss, note.type});
     }
   }
+
   // At a shared deadline Auto is due while the manual Miss is still pending.
   std::ranges::stable_sort(scheduled_, [](const auto &a, const auto &b) {
     if (a.time != b.time) {
@@ -62,14 +66,18 @@ void JudgmentRun::seek(double bars) {
 
 bool JudgmentRun::apply(const JudgmentEvent &event) {
   auto &note = tracks_[static_cast<std::size_t>(event.side)][event.index];
+
   if (failed() || note.result) {
     return false;
   }
+
   note.result = event.result;
   note.time = event.time;
+
   if (bleed_) {
     health_.apply(event.result);
   }
+
   switch (event.result) {
   case Judgment::Perfect:
     ++score_.perfect;
@@ -84,6 +92,7 @@ bool JudgmentRun::apply(const JudgmentEvent &event) {
     combo_ = 0;
     break;
   }
+
   score_.comboPeak = std::max(score_.comboPeak, combo_);
   frameEvents_.push_back(event);
   return true;

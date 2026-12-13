@@ -59,6 +59,7 @@ void checkDensity(const Font &logical, const Font &native, int width,
              drawn.lineAdvance == metrics.lineAdvance,
          "output density preserves logical text metrics");
   int ink = 0;
+
   for (int y = 0; y < 38 * factor; ++y) {
     for (int x = 0; x < 50 * factor; ++x) {
       const auto actual = scaled->readPixel(x, y);
@@ -71,6 +72,7 @@ void checkDensity(const Font &logical, const Font &native, int width,
              "clip edges");
     }
   }
+
   expect(ink > 0, "reference text has visible glyphs");
 }
 } // namespace
@@ -110,11 +112,13 @@ int testMain() {
              run.font.inkBounds(" ").h == 0,
          "glyph bounds exclude transparent spaces and line padding");
   bool ink = false;
+
   for (int y = 0; y < size.height && !ink; ++y) {
     for (int x = 0; x < size.width && !ink; ++x) {
       ink = device->readPixel(x, y).r > 0;
     }
   }
+
   expect(ink, "SDL_ttf draws visible text within the measured bounds");
   checkBaseline(font, 1);
   checkBaseline(font, 2);
@@ -129,12 +133,14 @@ int testMain() {
   expect(canvas.measure({run.text, larger.view()}).width > size.width,
          "new size has independent metrics");
   bool rejected = false;
+
   try {
     (void)render::Font::load(std::make_shared<std::vector<std::uint8_t>>(32, 0),
                              32);
   } catch (const std::invalid_argument &) {
     rejected = true;
   }
+
   expect(rejected, "invalid fonts are rejected by SDL_ttf");
   return 0;
 }

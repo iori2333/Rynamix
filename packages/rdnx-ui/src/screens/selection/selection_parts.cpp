@@ -56,6 +56,7 @@ void Tile::set(ListItemData item, bool selected) {
 
 SizeHint Tile::onMeasure(const Layout &layout, Extent available) {
   float inset = 36;
+
   switch (kind_) {
   case TileKind::Option:
     firstSize_ = TextSize::Caption;
@@ -67,6 +68,7 @@ SizeHint Tile::onMeasure(const Layout &layout, Extent available) {
     inset = 96;
     break;
   }
+
   const float width = available.width - inset;
   const bool score = kind_ == TileKind::Score;
   const auto firstFace = score ? layout.style.titleFont(firstSize_)
@@ -88,6 +90,7 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
   if (item_.title.empty()) {
     return;
   }
+
   const auto b = bounds();
   // A rule can be active even when the player cannot change it.
   const bool activeOption =
@@ -116,15 +119,18 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
     }
     x = b.x + 63;
   }
+
   if (kind_ == TileKind::Option) {
     Card{fill}.draw(canvas, b);
   }
+
   Icon::draw(canvas, style, item_.icon, {x - 46, center - 15, 30, 30}, title);
 
   const auto y = textPairY(first_, second_, center, TextSpacing::Compact);
   const auto second =
       secondFont_.view().valid() ? secondFont_.view() : style.font(secondSize_);
   canvas.text({x, y[0]}, {item_.title, firstFace_, title});
+
   if (!item_.subtitle.empty()) {
     canvas.text({x, y[1]}, {item_.subtitle, second, value});
   }
@@ -186,18 +192,22 @@ void Information::prepare(render::Device &device, float seconds) {
   headingContext_.advance(seconds);
   auto &canvas = device.canvas();
   const auto box = bounds();
+
   if (box.w <= 0 || box.h <= 0) {
     return;
   }
+
   const auto viewport = canvas.viewport();
   const auto pixels = viewport.pixelBounds({0, 0, box.w, headingHeight_});
   const render::Size size{int(pixels.w), int(pixels.h)};
+
   if (!cache_.valid() || size.width != cache_.w || size.height != cache_.h) {
     cache_ = device.createTarget(size);
     const auto &style = context()->style();
     headingContext_.setStyle(style);
     author_.setColor(style.muted);
   }
+
   if (!headingContext_.needsRedraw()) {
     return;
   }

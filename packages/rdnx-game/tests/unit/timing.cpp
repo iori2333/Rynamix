@@ -13,12 +13,14 @@ int testMain() {
   const dnx::NoteMovement linear{{0, 0}, {0, 100}, {0, 200}, {1}};
   std::array<dnx::Point, 2> points;
   int index = 0;
+
   for (const float bpm : {90.f, 270.f}) {
     const float barsPerMinute = bpm / 4.f;
     auto movement = linear;
     movement.timing = dnx::scrollTiming(1, barsPerMinute);
     points[index++] = movement.at(8, 8 - .3 * barsPerMinute / 60, .04);
   }
+
   near(points[0].y, points[1].y, .001,
        "equal seconds before a note have equal positions across BPMs");
   near(dnx::scrollTiming(1.6f, 48.25f).rate /

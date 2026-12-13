@@ -7,19 +7,23 @@
 namespace dnx::render {
 void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
   const auto &timeline = clip.timeline;
+
   if (!timeline.loops() && elapsed >= timeline.duration()) {
     return;
   }
+
   const double time = timeline.localTime(elapsed);
   const float opacity =
       std::clamp(timeline.track("opacity").sample(time), 0.f, 1.f);
   const float shade =
       std::clamp(timeline.track("shade").sample(time), 0.f, 1.f);
+
   if (shade > 0) {
     const auto size = r.viewport().logical;
     r.fillRect({0, 0, float(size.width), float(size.height)},
                {0, 0, 0, shade * opacity});
   }
+
   for (const auto &node : clip.layers) {
     auto color = node.color;
     color.a = opacity * std::clamp(node.opacity.sample(time), 0.f, 1.f);

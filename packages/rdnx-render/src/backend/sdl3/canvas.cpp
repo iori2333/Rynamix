@@ -68,14 +68,17 @@ Viewport presentation(const detail::Backend &backend) {
 // after resolving the absolute edges shared by UI fills and clips.
 SDL_FRect alignedRect(const detail::Backend &backend, Rect rect, bool clip) {
   const auto view = presentation(backend);
+
   if (!view.valid()) {
     return {};
   }
+
   auto pixels = view.pixelBounds(rect);
   pixels.x -= std::floor(view.bounds.x);
   pixels.y -= std::floor(view.bounds.y);
   const float sx = view.bounds.w / view.logical.width;
   const float sy = view.bounds.h / view.logical.height;
+
   if (clip) {
     // SDL floors clip starts and rounds sizes up. Start at the first
     // pixel center and end at the exclusive edge.
@@ -83,6 +86,7 @@ SDL_FRect alignedRect(const detail::Backend &backend, Rect rect, bool clip) {
             std::max(0.f, pixels.w - .5f) / sx,
             std::max(0.f, pixels.h - .5f) / sy};
   }
+
   const auto logical = [&](float value, float scale) {
     const float result = value / scale;
     // The software renderer truncates each value after scaling it back.
@@ -203,9 +207,11 @@ void Canvas::mesh(const TextureView &view, std::span<const Vertex> vertices,
 void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
                   BlendMode mode, AddressMode address) {
   auto *texture = detail::Backend::native(view, &backend_);
+
   if (!texture) {
     return;
   }
+
   Blend blend(texture, mode);
   std::array<SDL_Vertex, 4> v;
   std::ranges::transform(vertices, v.begin(), convert);
@@ -215,16 +221,20 @@ void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
                            ? SDL_TEXTURE_ADDRESS_WRAP
                            : SDL_TEXTURE_ADDRESS_CLAMP;
   const bool changed = oldU != desired || oldV != desired;
+
   if (changed) {
     SDL_SetRenderTextureAddressMode(backend_.renderer, desired, desired);
   }
+
   // Software blits round origin and size separately. Separate triangles
   // round the shared endpoints consistently on fractional scales.
   const int count = backend_.software ? 3 : 6;
+
   for (int i = 0; i < 6; i += count) {
     SDL_RenderGeometry(backend_.renderer, texture, v.data(), 4,
                        quadIndices.data() + i, count);
   }
+
   if (changed) {
     SDL_SetRenderTextureAddressMode(backend_.renderer, oldU, oldV);
   }

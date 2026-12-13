@@ -96,10 +96,13 @@ std::unique_ptr<Device> Device::open(std::uint32_t windowId,
                                      const std::string &requestedDriver,
                                      Size logical) {
   auto *win = SDL_GetWindowFromID(windowId);
+
   if (!win) {
     return {};
   }
+
   SDL_Renderer *renderer = nullptr;
+
   if (requestedDriver != "auto") {
     renderer = SDL_CreateRenderer(win, requestedDriver.c_str());
   } else if (!SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
@@ -117,6 +120,7 @@ std::unique_ptr<Device> Device::open(std::uint32_t windowId,
   } else {
     renderer = SDL_CreateRenderer(win, nullptr);
   }
+
   if (!renderer) {
     if (SDL_GetHint(SDL_HINT_RENDER_DRIVER)) {
       SDL_ResetHint(SDL_HINT_RENDER_DRIVER);
@@ -250,6 +254,7 @@ Color Device::readPixel(int x, int y) const {
 
 std::vector<std::uint8_t> Device::readPixels(int x, int y, Size size) const {
   const auto [width, height] = size;
+
   if (x < 0 || y < 0 || width <= 0 || height <= 0 ||
       width > std::numeric_limits<int>::max() / 4) {
     throw std::invalid_argument("Invalid readback region");
@@ -259,19 +264,23 @@ std::vector<std::uint8_t> Device::readPixels(int x, int y, Size size) const {
   const SDL_Rect region{x, y, width, height};
   const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> data(
       SDL_RenderReadPixels(backend_->renderer, &region), SDL_DestroySurface);
+
   if (!data) {
     throw std::runtime_error(SDL_GetError());
   }
+
   if (data->w != width || data->h != height) {
     throw std::out_of_range("Clipped readback region");
   }
 
   const int pitch = width * 4;
   std::vector<std::uint8_t> rgba(std::size_t(pitch) * height);
+
   if (!SDL_ConvertPixels(width, height, data->format, data->pixels, data->pitch,
                          SDL_PIXELFORMAT_RGBA32, rgba.data(), pitch)) {
     throw std::runtime_error(SDL_GetError());
   }
+
   return rgba;
 }
 

@@ -36,10 +36,12 @@ ArchiveStream &archive(PHYSFS_Io *io) {
 
 PHYSFS_Io *openArchive(const std::string &source) {
   ArchiveInput stream(SDL_IOFromFile(source.c_str(), "rb"));
+
   if (!stream) {
     PHYSFS_setErrorCode(PHYSFS_ERR_IO);
     return nullptr;
   }
+
   auto state = std::make_unique<ArchiveStream>();
   state->stream = std::move(stream);
   state->source = source;

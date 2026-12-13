@@ -202,10 +202,12 @@ void checkProgress(dnx::AppState &state) {
   };
   load("effects");
   const auto middle = draw(.5);
+
   for (int x = 880; x < 926; ++x) {
     expect(samplePixel(middle, x, 8) == 0xff0000,
            "core body continues inside the wider glow head");
   }
+
   expect(samplePixel(middle, 840, 8) == 0xff0000 &&
              samplePixel(middle, 840, 32) == 0xff,
          "progress core covers only the top of its glow");

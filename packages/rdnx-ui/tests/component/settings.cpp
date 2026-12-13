@@ -36,9 +36,11 @@ void gestures() {
   slider.onEdit = [&](Edit edit) { edits.push_back(edit); };
   column.add(slider);
   std::array<Button, 8> rows;
+
   for (auto &row : rows) {
     column.add(row);
   }
+
   context.mount(form);
   context.layout(view, {});
   expect(column.bounds().w == form.bounds().w &&
@@ -103,9 +105,11 @@ void gestures() {
   context.unmount();
   Row strip(Justify::Start, Align::Stretch, Scroll::Enabled);
   std::array<Button, 10> items;
+
   for (auto &item : items) {
     strip.add(item);
   }
+
   context.mount(strip);
   context.layout(view, {});
   context.press({130, 20});
@@ -138,9 +142,11 @@ void popup() {
     return row;
   });
   std::vector<Option> options;
+
   for (int i = 0; i < 12; ++i) {
     options.push_back({std::to_string(i), "Duplicate label"});
   }
+
   select.setOptions(options);
   select.setSelectedKey("10");
   int calls = 0;
@@ -210,9 +216,11 @@ void recycledOptions() {
     layout();
   };
   std::vector<Option> options;
+
   for (int i = 0; i < 10000; ++i) {
     options.push_back({std::to_string(i), "Duplicate", i != 0});
   }
+
   std::string chosen;
   select.onChange = [&](std::string key) { chosen = key; };
   select.setOptions(options);
@@ -318,11 +326,13 @@ void checkDescenders(dnx::render::Device &device, Style style) {
   context.draw(canvas);
   auto actual = pixels();
   canvas.clear({0, 0, 0, 1});
+
   for (auto box : {choices.bounds(), button.bounds()}) {
     canvas.text({(box.w - width) / 2,
                  box.y + (box.h - Style::size(TextSize::Body)) / 2},
                 run);
   }
+
   expect(actual == pixels(),
          "buttons preserve the full descender at the same baseline");
 }
@@ -366,6 +376,7 @@ void checkControlText(dnx::render::Device &device, Style style) {
   expect(thickness(choices.options.selected()->bounds()) == expected &&
              thickness(slider.bounds()) == expected,
          "selected option and slider share one physical underline thickness");
+
   for (const auto box :
        {choices.options.selected()->bounds(), slider.bounds()}) {
     const float center = box.x + box.w / 2;
@@ -398,6 +409,7 @@ void checkMenuEdges(dnx::render::Device &device, Style style) {
   context.setStyle(style);
   std::string chosen;
   select.onChange = [&](std::string key) { chosen = key; };
+
   for (int count : {2, 20}) {
     std::vector<Option> options;
     for (int i = 0; i < count; ++i) {
@@ -460,10 +472,12 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
       std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
   Style style;
   std::array<Font, Style::sizes.size()> fonts;
+
   for (std::size_t i = 0; i < fonts.size(); ++i) {
     fonts[i] = Font::load(bytes, Style::sizes[i]);
     style.fonts[i] = fonts[i].view();
   }
+
   for (auto size : {Size{1920, 1080}, Size{1366, 768}, Size{2880, 1620}}) {
     auto device = Device::offscreen(size, {1920, 1080});
     expect(device != nullptr, "standalone settings device");
@@ -510,12 +524,15 @@ void page() {
   labels.tutorial = "Tutorial";
   labels.reset = "Reset";
   viewData.fps = "60 FPS";
+
   for (auto &c : labels.choices.values) {
     c = {"Title", {{"a", "First"}, {"b", "Second"}}};
   }
+
   for (auto &label : labels.levels.values) {
     label = "Volume";
   }
+
   viewData.choices.values.fill("a");
   viewData.levels.values.fill(.4f);
   page.setLabels(labels);
@@ -546,6 +563,7 @@ void page() {
          "language change carries an owned key");
   expect(context.scroll({300, 400}, 1450), "scroll to the menu controls");
   layout();
+
   for (auto [field, y] : {std::pair{Setting::Theme, 390.f},
                           std::pair{Setting::Renderer, 580.f}}) {
     tap({300, y});
@@ -557,6 +575,7 @@ void page() {
                std::get<ChooseSetting>(actions.front()).key == "b",
            "menu key reaches settings action");
   }
+
   tap({960, 830});
   actions = page.takeActions();
   expect(actions.size() == 2 &&
@@ -566,6 +585,7 @@ void page() {
              std::get<EditLevel>(actions.back()).edit.phase ==
                  EditPhase::Commit,
          "audio slider previews and commits on tap");
+
   for (auto [x, y, action] : {std::tuple{120, 965, SettingsCommand::Tutorial},
                               std::tuple{1790, 965, SettingsCommand::Reset},
                               std::tuple{1800, 89, SettingsCommand::Close}}) {
@@ -576,6 +596,7 @@ void page() {
                std::get<SettingsCommand>(actions.front()) == action,
            "fixed actions remain accessible above scrolling content");
   }
+
   renderPage(page, context, viewData);
 }
 } // namespace

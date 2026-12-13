@@ -78,20 +78,24 @@ public:
           "Set video as the decoded media type");
     check(output->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_P010),
           "Set P010 as the decoded pixel format");
+
     if (FAILED(reader_->SetCurrentMediaType(stream, nullptr, output.Get()))) {
       check(output->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12),
             "Set NV12 as the decoded pixel format");
       check(reader_->SetCurrentMediaType(stream, nullptr, output.Get()),
             "Start hardware video decoding");
     }
+
     updateFormat();
     PROPVARIANT duration{};
     check(reader_->GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE,
                                             MF_PD_DURATION, &duration),
           "Read video duration");
+
     if (duration.vt == VT_UI8) {
       durationTicks_ = static_cast<LONGLONG>(duration.uhVal.QuadPart);
     }
+
     PropVariantClear(&duration);
     // Media Foundation can report the MP4 composition offset on the first
     // decoded frame even when the container presents that frame at time zero.
@@ -118,13 +122,17 @@ public:
     LONGLONG timestamp = firstTimestamp_;
     auto sample =
         firstSample_ ? std::move(firstSample_) : readSample(timestamp);
+
     if (!sample) {
       return VideoRead::End;
     }
+
     frame.seconds = (timestamp - firstTimestamp_) / timeUnits;
+
     if (!range.has(frame.seconds)) {
       return VideoRead::Discarded;
     }
+
     ComPtr<IMFMediaBuffer> buffer;
     check(sample->GetBufferByIndex(0, &buffer), "Get video sample buffer");
     ComPtr<IMFDXGIBuffer> dxgi;
@@ -133,6 +141,7 @@ public:
     check(dxgi->GetResource(IID_PPV_ARGS(&surface)), "Get video texture");
     UINT subresource = 0;
     check(dxgi->GetSubresourceIndex(&subresource), "Get video texture slice");
+
     if (!staging_) {
       D3D11_TEXTURE2D_DESC desc{};
       surface->GetDesc(&desc);
@@ -150,6 +159,7 @@ public:
       check(device_->CreateTexture2D(&desc, nullptr, &staging_),
             "Create video readback texture");
     }
+
     const auto bytesPerSample = pixelFormat_ == VideoFormat::P010 ? 2 : 1;
     const auto lumaBytes = width_ * bytesPerSample;
     const auto pitch = ((width_ + 1) / 2) * 2 * bytesPerSample;
@@ -159,10 +169,12 @@ public:
     D3D11_MAPPED_SUBRESOURCE mapped{};
     const auto status =
         context_->Map(staging_.Get(), 0, D3D11_MAP_READ, 0, &mapped);
+
     if (FAILED(status)) {
       frame.unmapPixels();
       check(status, "Read decoded video frame");
     }
+
     const auto *data = static_cast<const std::uint8_t *>(mapped.pData);
     const auto copy = [&](std::uint8_t *destination, const std::uint8_t *source,
                           UINT rows, UINT bytes) {

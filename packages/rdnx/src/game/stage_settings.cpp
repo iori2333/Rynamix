@@ -15,33 +15,43 @@ std::string rendererLabel(const std::string &driver, Texts tr) {
   if (driver == "auto") {
     return tr(TextId::Automatic);
   }
+
   if (driver == "direct3d") {
     return tr(TextId::RendererDirect3D);
   }
+
   if (driver == "direct3d11") {
     return tr(TextId::RendererDirect3D11);
   }
+
   if (driver == "direct3d12") {
     return tr(TextId::RendererDirect3D12);
   }
+
   if (driver == "gpu") {
     return tr(TextId::RendererSDLGPU);
   }
+
   if (driver == "metal") {
     return tr(TextId::RendererMetal);
   }
+
   if (driver == "opengl") {
     return tr(TextId::RendererOpenGL);
   }
+
   if (driver == "opengles2") {
     return tr(TextId::RendererOpenGLES2);
   }
+
   if (driver == "software") {
     return tr(TextId::SoftwareRenderer);
   }
+
   if (driver == "vulkan") {
     return tr(TextId::RendererVulkan);
   }
+
   return driver;
 }
 
@@ -60,18 +70,22 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   auto &c = labels.choices;
   auto &language = c[Setting::Language];
   language.label = tr(TextId::LanguageLabel);
+
   for (auto lang : languages) {
     language.options.push_back(
         {std::string(languageTag(lang)), languageName(lang)});
   }
+
   auto &frame = c[Setting::FrameRate];
   frame.label = tr(TextId::FrameRate);
   constexpr std::array rates{TextId::Unlimited, TextId::FrameRate120,
                              TextId::FrameRate60, TextId::VSync};
+
   for (std::size_t i = 0; i < frameModes.size(); ++i) {
     frame.options.push_back(
         {std::string(frameModeName(frameModes[i])), tr(rates[i])});
   }
+
   const auto toggle = [&](TextId label) {
     return ui::ChoiceText{
         tr(label),
@@ -87,16 +101,20 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
                           {"off", tr(TextId::Disabled)}}};
   auto &theme = c[Setting::Theme];
   theme.label = tr(TextId::Theme);
+
   for (const auto &entry : state.themes.entries) {
     theme.options.push_back({entry.id, entry.id == defaultThemeId
                                            ? tr(TextId::DefaultTheme)
                                            : entry.name});
   }
+
   auto &backend = c[Setting::Renderer];
   backend = {tr(TextId::RendererBackend), {{"auto", tr(TextId::Automatic)}}};
+
   for (const auto &driver : Renderer::availableDrivers()) {
     backend.options.push_back({driver, rendererLabel(driver, tr)});
   }
+
   const auto current = rendererLabel(state.render.driverName(), tr);
   labels.automatic = tr.format(TextId::AutomaticBackend, current);
   labels.backendHint = tr.format(TextId::BackendRestartHint, current);
@@ -140,9 +158,11 @@ void choose(dnx::App &app, dnx::AppState &state,
   using namespace dnx;
   auto &s = state.settings;
   const auto &key = action.key;
+
   if (viewOf(s, {}).choices[action.field] == key) {
     return;
   }
+
   switch (action.field) {
   case Setting::Language:
     s.language = parseLanguage(key);
@@ -176,6 +196,7 @@ void choose(dnx::App &app, dnx::AppState &state,
   case Setting::Count:
     return;
   }
+
   app.saveSettings();
 }
 
@@ -184,10 +205,12 @@ void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
   auto &s = state.settings;
   auto [value, phase] = action.edit;
   const bool commit = phase == ui::EditPhase::Commit;
+
   if (phase == ui::EditPhase::Cancel) {
     app.applySettings(false);
     return;
   }
+
   switch (action.field) {
   case Level::Master:
     state.audio.setVolume(value);
@@ -220,6 +243,7 @@ void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
   case Level::Count:
     return;
   }
+
   if (commit) {
     app.saveSettings();
   }

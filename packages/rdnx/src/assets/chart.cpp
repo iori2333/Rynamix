@@ -19,13 +19,16 @@ std::string difficultyDisplayName(std::string_view name, Texts tr) {
       std::pair{"GIGA", TextId::DifficultyGiga},
       std::pair{"TERA", TextId::DifficultyTera},
       std::pair{"WAVE_TEST", TextId::DifficultyWaveTest}};
+
   for (const auto &[difficulty, label] : labels) {
     if (canonicalDifficulty(name) == difficulty) {
       return tr(label);
     }
   }
+
   std::string label(name);
   bool first = true;
+
   for (auto &letter : label) {
     if (letter == '_') {
       letter = ' ';
@@ -37,6 +40,7 @@ std::string difficultyDisplayName(std::string_view name, Texts tr) {
       first = false;
     }
   }
+
   return label;
 }
 

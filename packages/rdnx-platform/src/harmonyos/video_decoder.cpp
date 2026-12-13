@@ -50,27 +50,36 @@ class HarmonyVideo final : public VideoDecoder {
 public:
   explicit HarmonyVideo(const std::filesystem::path &path) {
     file_.fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+
     if (file_.fd < 0) {
       throw std::runtime_error("Could not open the HarmonyOS BGA video");
     }
+
     source_.reset(
         OH_AVSource_CreateWithFD(file_.fd, 0, lseek(file_.fd, 0, SEEK_END)));
+
     if (!source_) {
       throw std::runtime_error("Could not open BGA video source");
     }
+
     const Format sourceFormat(OH_AVSource_GetSourceFormat(source_.get()),
                               OH_AVFormat_Destroy);
+
     if (!sourceFormat) {
       throw std::runtime_error("Could not read BGA video format");
     }
+
     int64_t length = 0;
     OH_AVFormat_GetLongValue(sourceFormat.get(), OH_MD_KEY_DURATION, &length);
     duration_ = length / timeUnits;
     demuxer_.reset(OH_AVDemuxer_CreateWithSource(source_.get()));
+
     if (!demuxer_) {
       throw std::runtime_error("Could not create BGA demuxer");
     }
+
     for (int index = 0;
+
          index < readInt(sourceFormat.get(), OH_MD_KEY_TRACK_COUNT); ++index) {
       const Format track(OH_AVSource_GetTrackFormat(source_.get(), index),
                          OH_AVFormat_Destroy);
@@ -253,14 +262,19 @@ private:
     check(OH_AVBuffer_GetBufferAttr(buffer.data, &attr),
           "Read video output timestamps");
     outputEnded_ = (attr.flags & AVCODEC_BUFFER_FLAGS_EOS) != 0;
+
     if (attr.size <= 0 || (attr.flags & AVCODEC_BUFFER_FLAGS_CODEC_DATA)) {
       return std::nullopt;
     }
+
     frame.seconds = attr.pts / timeUnits;
+
     if (!range.has(frame.seconds)) {
       return VideoRead::Discarded;
     }
+
     auto layout = buffer.layout;
+
     if (layout.format == VideoFormat::Unknown || layout.stride <= 0 ||
         layout.rows <= 0) {
       const Format format(OH_VideoDecoder_GetOutputDescription(decoder_.get()),
@@ -269,14 +283,18 @@ private:
         layout = outputLayout(format.get());
       }
     }
+
     if (layout.format == VideoFormat::Unknown) {
       throw std::runtime_error("Unsupported HarmonyOS BGA output pixel format");
     }
+
     const auto *data = OH_AVBuffer_GetAddr(buffer.data);
     const auto capacity = OH_AVBuffer_GetCapacity(buffer.data);
+
     if (!data || attr.offset < 0 || attr.offset > capacity) {
       throw std::runtime_error("Invalid HarmonyOS BGA output buffer");
     }
+
     copyVideoPlanes(
         frame,
         {data + attr.offset, static_cast<std::size_t>(capacity - attr.offset)},

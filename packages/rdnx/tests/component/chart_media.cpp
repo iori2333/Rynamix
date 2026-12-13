@@ -34,6 +34,7 @@ int testMain() {
                          {"id", "c"},
                          {"difficulty", "HARD"},
                          {"level", 3}}}}};
+
   for (const auto &charts : {nlohmann::json::array(), nlohmann::json(nullptr),
                              nlohmann::json{{"a", data["charts"][0]}}}) {
     auto invalid = data;
@@ -46,6 +47,7 @@ int testMain() {
     }
     expect(rejected, "songs require a non-empty chart array");
   }
+
   auto song = readSongEntry(data, 0);
   expect(!song.hasBga, "a song without a BGA declaration is excluded");
   const auto basic = song.charts.front().difficulty;
@@ -84,6 +86,7 @@ int testMain() {
   song = readSongEntry(data, 0);
   expect(song.charts[2].media.bga->loop == render::VideoLoop{0, 1.25},
          "shared loop retains fractional seconds");
+
   for (
       const auto &invalid : nlohmann::json::parse(
           R"(["old.mp4",{"file":""},{"file":"a","loop":{}},{"file":"a","loop":{"start":-1,"end":2}},{"file":"a","loop":{"start":2,"end":2}}])")) {
@@ -96,6 +99,7 @@ int testMain() {
     }
     expect(rejected, "invalid BGA reference rejected");
   }
+
   data["bga"] = nlohmann::json::parse(
       R"([{"file":"bga/basic.webm"},null,{"file":"bga/hard.mov","loop":{"start":1,"end":3}}])");
   song = readSongEntry(data, 0);
@@ -114,11 +118,13 @@ int testMain() {
          "the BGA category persists with the library selection");
   data["audio"] = {"too.ogg", "short.ogg"};
   bool rejected = false;
+
   try {
     (void)readSongEntry(data, 0);
   } catch (const std::invalid_argument &) {
     rejected = true;
   }
+
   expect(rejected, "multiple values must match the chart count");
   std::println("shared and per-chart media parsing checks passed");
   return 0;

@@ -25,6 +25,7 @@ void DecorationView::draw(render::Canvas &canvas, float opacity) const {
   if (opacity <= 0) {
     return;
   }
+
   constexpr float scale = DecorationMotion::displayScale;
   auto front = anchors.background;
   front[2] *= -1;
@@ -35,6 +36,7 @@ void DecorationView::draw(render::Canvas &canvas, float opacity) const {
   std::array placements{
       Placement{&background, anchors.background}, Placement{&character, {}},
       Placement{&foreground, front}, Placement{&title, anchors.title}};
+
   // Preserve insertion order for equal depths without a per-frame allocation.
   for (std::size_t i = 1; i < placements.size(); ++i) {
     for (auto j = i;
@@ -42,6 +44,7 @@ void DecorationView::draw(render::Canvas &canvas, float opacity) const {
       std::swap(placements[j], placements[j - 1]);
     }
   }
+
   for (const auto &[part, position] : placements) {
     const Point anchor{origin.x + position[0] * scale,
                        origin.y + position[1] * scale};

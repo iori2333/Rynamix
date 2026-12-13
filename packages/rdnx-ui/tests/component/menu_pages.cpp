@@ -139,6 +139,7 @@ void results(Device &device, Style style) {
   draw();
   const auto grade = page.gradeBounds();
   near(grade.x + grade.w / 2, 495, 1, "grade anchor is stable");
+
   if (device.outputSize().width == 1920) {
     for (int y = 167; y < 235; ++y) {
       expect(device.readPixel(1395, y).g < .02f,
@@ -220,6 +221,7 @@ void results(Device &device, Style style) {
     expect(retryHeight > 0 && retryHeight == nextHeight,
            "retry and continue use the same text size");
   }
+
   click(context, {1755, grade.y + 110});
   draw();
   expect(context.popupOpen(), "stage selector opens the shared menu");
@@ -254,9 +256,11 @@ void startup(Device &device, Style style) {
   expect(!context.needsRedraw(), "activation stops prompt redraws");
 
   std::string errors;
+
   for (int i = 0; i < 40; ++i) {
     errors += "package-" + std::to_string(i) + ".zip\nInvalid BGA\n";
   }
+
   auto &dialog = page.dialog();
   dialog.show("Loading failed", errors, "Skip", "Retry", false);
   context.layout(device.canvas());

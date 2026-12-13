@@ -60,9 +60,11 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
                              float sizeScale) const {
   const auto &random = randomValues(seed);
   const float lifetime = life.sample(0, random[0]);
+
   if (!(age >= 0 && age < lifetime)) {
     return;
   }
+
   const float progress = age / lifetime;
   const float r = random[1];
   const float z = random[2] * 2 - 1,
@@ -71,12 +73,15 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
   auto v = rotate({radius * std::cos(angle), radius * std::sin(angle), z},
                   quaternion);
   const float startSpeed = speed.sample(0, random[4]);
+
   for (auto &value : v) {
     value *= startSpeed;
   }
+
   if (rootScale.x < 0) {
     v[0] = -v[0];
   }
+
   auto p = rotate({(random[5] - .5f) * shape[0], (random[6] - .5f) * shape[1],
                    (random[7] - .5f) * shape[2]},
                   quaternion);
@@ -135,6 +140,7 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
       colorTracks[0].sample(progress, r), colorTracks[1].sample(progress, r),
       colorTracks[2].sample(progress, r), colorTracks[3].sample(progress, r)};
   auto tint = startColor;
+
   if (randomStartColor) {
     const float blend = random[8];
     tint = {std::lerp(startColorMinimum.r, startColor.r, blend),
@@ -142,6 +148,7 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
             std::lerp(startColorMinimum.b, startColor.b, blend),
             std::lerp(startColorMinimum.a, startColor.a, blend)};
   }
+
   color.r *= tint.r;
   color.g *= tint.g;
   color.b *= tint.b;

@@ -69,11 +69,13 @@ void lifetime() {
   Column nested;
   root.add(nested);
   bool rejected = false;
+
   try {
     nested.add(root);
   } catch (const std::logic_error &) {
     rejected = true;
   }
+
   expect(rejected, "prevent indirect cycles");
 }
 
@@ -135,6 +137,7 @@ void scaledEdges() {
   cells.add(c);
   Context context;
   context.mount(cells);
+
   for (const auto output : {Size{257, 173}, Size{427, 267}, Size{500, 300},
                             Size{501, 300}, Size{1366, 768}}) {
     a.overdraw = b.overdraw = c.overdraw = true;

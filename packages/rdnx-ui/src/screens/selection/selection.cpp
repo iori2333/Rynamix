@@ -101,18 +101,22 @@ private:
     const float left = box.x + style.buttonPadding;
     const float center = box.y + box.h / 2;
     const auto caption = style.font(TextSize::Caption);
+
     if (!isRecord()) {
       const auto face =
           messageFont_.view().valid() ? messageFont_.view() : caption;
       drawLine(canvas, {left, center}, detail_.replayEmpty, face, style.muted);
       return;
     }
+
     const auto &entry = detail_.replays.at(index_ - 1);
+
     if (hovered() || pressed()) {
       const auto visual =
           style.buttonVisual({enabled(), pressed(), false, hovered(), false});
       canvas.fillRect(box, visual.background);
     }
+
     constexpr float badgeSize = 66;
     Image{entry.icon}.draw(canvas,
                            {left, center - badgeSize / 2, badgeSize, badgeSize},
@@ -346,10 +350,12 @@ struct SelectionPage::Impl {
 SelectionPage::SelectionPage(SelectionMode mode)
     : data_(std::make_unique<Impl>(mode)) {
   auto &d = *data_;
+
   if (mode == SelectionMode::Songs) {
     attach(d.search);
     attach(d.sort);
   }
+
   attach(d.filter);
   attach(d.collection);
   attach(d.preview);
@@ -425,18 +431,23 @@ std::pair<std::size_t, std::size_t> SelectionPage::visibleRows() const {
 
 void SelectionPage::setDetail(SelectionDetail detail) {
   auto &d = *data_;
+
   if (context()) {
     context()->closePopup();
   }
+
   const bool changed = d.detail.key != detail.key;
   d.detail = std::move(detail);
   const auto &view = d.detail;
+
   if (changed) {
     d.preview.content().scrollController().scrollTo(0);
   }
+
   d.information.update(view);
   d.optionsTitle.setText(view.optionsTitle);
   d.error.setText(view.error);
+
   if (d.mode == SelectionMode::Songs) {
     d.difficulties.update(view.charts, view.chart);
   } else {
@@ -445,6 +456,7 @@ void SelectionPage::setDetail(SelectionDetail detail) {
       d.stages.center(view.chart.value_or(0));
     }
   }
+
   d.options.update(view.options, {});
   d.footer.score.set(
       {view.score, {}, {}, !view.statistics.empty(), view.scoreColor});
@@ -535,6 +547,7 @@ void SelectionPage::onArrange(const Layout &layout, Rect area) {
   auto [left, right] = split(style, area);
   const float gap = style.gap / 2;
   const float control = std::max(60.f, style.minTouch);
+
   if (d.mode == SelectionMode::Songs) {
     d.search.arrange(layout, {left.x, left.y, left.w - control - gap, control});
     d.sort.arrange(layout,
@@ -542,6 +555,7 @@ void SelectionPage::onArrange(const Layout &layout, Rect area) {
     left.y += control + gap;
     left.h -= control + gap;
   }
+
   d.filter.arrange(layout, {left.x, left.y, left.w, control});
   left.y += control + gap;
   left.h -= control + gap;
@@ -558,6 +572,7 @@ void SelectionPage::onArrange(const Layout &layout, Rect area) {
     d.footer.arrange(layout, {});
     return;
   }
+
   d.empty.arrange(layout, {});
   const float footerY = right.y + right.h - d.footerHeight;
   d.footer.arrange(layout, {right.x, footerY, right.w, d.footerHeight});

@@ -66,10 +66,12 @@ SongEntry readSongEntry(const nlohmann::json &data,
   song.packageIndex = packageIndex;
   song.hasBga = data.contains("bga");
   const auto &charts = data.at("charts");
+
   if (!charts.is_array() || charts.empty()) {
     throw std::invalid_argument(song.id +
                                 ": expected a non-empty charts array");
   }
+
   for (const auto &entry : charts) {
     const auto index = song.charts.size();
     auto bga = song.hasBga
@@ -87,6 +89,7 @@ SongEntry readSongEntry(const nlohmann::json &data,
           mediaValue<float>(data, "bpm", index),
           mediaValue<double>(data, "duration", index), std::move(bga)}});
   }
+
   return song;
 }
 
@@ -121,19 +124,23 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
                       bool builtIn) {
   const auto data = readJson(manifest);
   const auto id = data.at("id").get<std::string>();
+
   if (!builtIn && id != manifest.parent().path()) {
     throw std::invalid_argument(
         "Music package ID must match its directory or ZIP filename: " + id);
   }
+
   if (std::ranges::find(library.packages, id, &MusicPackage::id) !=
       library.packages.end()) {
     throw std::invalid_argument("Duplicate music package ID: " + id);
   }
+
   const auto packageIndex = library.packages.size();
   const auto songsRoot = manifest.parent() / "songs";
   library.packages.push_back({id, data.at("name"), data.at("author"),
                               data.at("version"), songsRoot, builtIn});
   readDecorationCatalog(library.decorations, manifest.parent(), data);
+
   if (const auto ranks = data.find("ranks"); ranks != data.end()) {
     for (const auto &value : *ranks) {
       try {
@@ -193,6 +200,7 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
       }
     }
   }
+
   for (const auto &songId :
        data.at("songs").get_ref<const nlohmann::json::array_t &>()) {
     const auto root = songsRoot / songId.get<std::string>();

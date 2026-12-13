@@ -28,9 +28,11 @@ void check(media_status_t status, const char *operation) {
 std::string hardwareDecoder(const char *mime, int profile) {
   auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
+
   if (!env || !activity) {
     throw std::runtime_error("Android video services are unavailable");
   }
+
   const auto cls = env->GetObjectClass(activity);
   const auto method = env->GetStaticMethodID(
       cls, "bgaHardwareDecoder", "(Ljava/lang/String;I)Ljava/lang/String;");
@@ -39,27 +41,35 @@ std::string hardwareDecoder(const char *mime, int profile) {
                   ? static_cast<jstring>(env->CallStaticObjectMethod(
                         cls, method, mediaType, profile))
                   : nullptr;
+
   if (env->ExceptionCheck()) {
     env->ExceptionClear();
     name = nullptr;
   }
+
   const char *text = name ? env->GetStringUTFChars(name, nullptr) : nullptr;
   const std::string result = text ? text : "";
+
   if (text) {
     env->ReleaseStringUTFChars(name, text);
   }
+
   if (name) {
     env->DeleteLocalRef(name);
   }
+
   if (mediaType) {
     env->DeleteLocalRef(mediaType);
   }
+
   env->DeleteLocalRef(cls);
   env->DeleteLocalRef(activity);
+
   if (result.empty()) {
     throw std::runtime_error(
         "No Android hardware decoder is available for the BGA");
   }
+
   return result;
 }
 
@@ -74,17 +84,21 @@ public:
   explicit AndroidVideo(const std::filesystem::path &path) {
     extractor_.reset(AMediaExtractor_new());
     const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+
     if (!extractor_ || file < 0) {
       if (file >= 0) {
         close(file);
       }
       throw std::runtime_error("Could not open the Android BGA video");
     }
+
     const auto status = AMediaExtractor_setDataSourceFd(
         extractor_.get(), file, 0, lseek(file, 0, SEEK_END));
     close(file);
     check(status, "Open BGA video");
+
     for (std::size_t index = 0;
+
          index < AMediaExtractor_getTrackCount(extractor_.get()); ++index) {
       const Format track(
           AMediaExtractor_getTrackFormat(extractor_.get(), index),
@@ -163,9 +177,11 @@ public:
         }
       }
     }
+
     if (!outputEnded_) {
       throw std::runtime_error("Android BGA decode timed out");
     }
+
     return VideoRead::End;
   }
 

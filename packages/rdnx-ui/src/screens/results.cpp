@@ -96,9 +96,11 @@ private:
     canvas.fillRect({p.x, p.y + 117 - height / 2, 6, height}, style.accent);
     const std::array colors{style.gold, style.success, style.warning};
     std::array<Stat, 3> stats;
+
     for (std::size_t i = 0; i < stats.size(); ++i) {
       stats[i] = {labels.judgments[i], detail.counts[i], colors[i], primary};
     }
+
     StatGroup{TextSize::Title}.draw(canvas, style, {left, p.y + 258}, p.w - 66,
                                     stats);
     const float comboCenter = std::midpoint(dividerY, p.y + p.h);

@@ -24,6 +24,7 @@ int testMain() {
   song("alpha", "Zulu", 120, 0);
   song("Beta", "alpha", 60, 3);
   song("ALPHA", "alpha", 120, 1);
+
   for (const auto &[mode, expected] :
        std::array{std::pair{SongOrder::Dynamix, std::vector{1, 3, 0, 2}},
                   std::pair{SongOrder::Title, std::vector{1, 3, 2, 0}},
@@ -39,6 +40,7 @@ int testMain() {
     expect(order == reversed,
            "selecting reverse order reverses each sorting mode");
   }
+
   song("Äther", "Artist", 90, 7);
   song("äTHER", "Artist", 90, 5);
   std::vector unicode{4, 5};
@@ -48,11 +50,13 @@ int testMain() {
   Library optional;
   optional.packages = {{"pack.a", "A", "", "1", {}, true},
                        {"pack.b", "B", "", "1", {}, false}};
+
   for (const auto id : {"b", "a", "c", "a"}) {
     SongEntry entry;
     entry.id = id;
     optional.songs.push_back(entry);
   }
+
   optional.songs[1].defaultOrder = optional.songs[3].defaultOrder = 4;
   optional.songs[3].packageIndex = 1;
   std::vector<int> sparse{0, 1, 2, 3};

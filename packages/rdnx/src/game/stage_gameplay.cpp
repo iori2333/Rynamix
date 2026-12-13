@@ -124,34 +124,44 @@ std::optional<Replay> GameplayStage::takeReplay(game::RunResult &result) {
 bool GameplayStage::update(AppState &st, const PointerFrame &input,
                            bool interactive, double dt) {
   auto &session = st.session;
+
   if (!st.chartLoaded) {
     return false;
   }
+
   game::FrameInput frame{input,       dt, platform::ticks().count(),
                          interactive, {}, {}};
+
   if (st.audio.isLoaded()) {
     frame.audio = {st.audio.position(), st.audio.duration(),
                    st.audio.isPlaying()};
   }
+
   if (st.replay) {
     frame.playback = st.replay->frames;
   }
+
   const bool advancing = session.playing() || session.ending().active();
   RDNX_TRACE(timing.setup());
   const auto output = session.step(frame);
   RDNX_TRACE(timing.session());
+
   if (advancing) {
     playfield_.update(session, dt, st.settings.scrollSpeed);
   }
+
   for (auto hit : output.hits) {
     st.audio.playHitSound(hit);
   }
+
   if (output.fadeOut) {
     st.audio.fadeOut(*output.fadeOut);
   }
+
   if (output.playFailure) {
     st.audio.playFailureSound();
   }
+
   RDNX_TRACE(timing.effects());
   return output.finished;
 }

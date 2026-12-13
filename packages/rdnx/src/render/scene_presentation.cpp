@@ -72,14 +72,18 @@ bool ScenePresentation::background(Renderer &renderer,
     background_.setCover(renderer.device(), std::move(cover), animate);
     current_.cover = source.cover;
   }
+
   if (source.bga != current_.bga) {
     video_.setSource(source.bga, &renderer.device());
     current_.bga = source.bga;
   }
+
   const auto &frame = video_.frame(seconds);
+
   if (!seconds) {
     video_.freeze();
   }
+
   const bool ready = !video_.awaitingFirstFrame();
   const bool sameSource =
       blend < 1 && ready &&

@@ -15,6 +15,7 @@ int testMain() {
   expect(!song.charts.empty(), "The fixture contains a chart");
   const auto chart =
       dnx::loadChart(library.resolve(song, song.charts.back().file));
+
   for (const auto *list : {&chart.notes, &chart.notesLeft, &chart.notesRight}) {
     check(std::ranges::is_sorted(*list, {}, &dnx::Note::time),
           "Note lists must be chronological");
@@ -28,6 +29,7 @@ int testMain() {
       check(tail->type == dnx::NoteType::Sub, "Hold tail must be SUB");
     }
   }
+
   expect(chart.notes.size() == 3 &&
              chart.notes[1].type == dnx::NoteType::Hold &&
              chart.notes[2].type == dnx::NoteType::Sub &&

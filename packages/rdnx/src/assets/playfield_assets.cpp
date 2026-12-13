@@ -56,6 +56,7 @@ void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
     auto [left, right] = loader.group<2>(key, {"left", "right"});
     return std::array{keep(std::move(left)), keep(std::move(right))};
   };
+
   if (!notes.holdPattern.valid()) {
     auto [normal, holding] =
         loader.group<2>("notes.hold.pattern", {"normal", "holding"});
@@ -68,6 +69,7 @@ void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
     notes.holdTail = strip("notes.hold.tail");
     notes.holdRails = rails("notes.hold.rails");
   }
+
   if (chordCue && !notes.holdChordFill.valid()) {
     notes.tapChord = strip("notes.tap.chord");
     notes.holdChordHead = strip("notes.hold.headChord");

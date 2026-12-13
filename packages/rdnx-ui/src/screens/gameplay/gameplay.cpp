@@ -99,11 +99,13 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
   };
   fittedDigits_ = {};
   const auto scale = measureDigits(style_.digits);
+
   if (scale < 1) {
     fittedDigits_ = style_.digits.resized(
         std::max(1.f, std::floor(HudStyle::digitSize * scale)));
     measureDigits(fittedDigits_.view());
   }
+
   const auto summary = modes_.measure(l, available).preferred;
   const auto &caption = l.style.font(TextSize::Caption);
   captionBaseline_ =
@@ -119,9 +121,11 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
   title_ = textLine(fittedTitle_.view().valid() ? fittedTitle_.view() : font,
                     info_.title, title.baseline);
   difficulty_ = captionLine(info_.difficulty.text);
+
   if (hint_) {
     hintLine_ = captionLine(*hint_);
   }
+
   pause_.measure(l, available);
   return {available, {}};
 }
@@ -150,12 +154,15 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
     canvas.prepareText({digits, fitted.valid() ? fitted : style_.digits});
     prepareDigits_ = false;
   }
+
   const auto area = bounds();
   canvas.gradient({0, 0, area.w, 144}, style_.topGradient,
                   opacity(style_.topGradient, 0));
+
   if (health_) {
     healthBar(canvas, area.w, *health_, style_.healthGradient);
   }
+
   constexpr float gap = 48, inset = 94 * .73f;
   number(canvas, score_,
          area.w - info_.rightLine + gap + inset +
@@ -184,9 +191,11 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
   // Paint directly over the field. The strip never takes part in layout.
   const float h = float(style_.body.h), w = float(style_.head.w);
   const float end = area.w * progress_ - w / 2;
+
   if (end > 0) {
     Image{style_.body}.draw(canvas, {0, 0, end, h});
   }
+
   Image{style_.head}.draw(canvas, {end, 0, w, h});
 }
 } // namespace dnx::ui

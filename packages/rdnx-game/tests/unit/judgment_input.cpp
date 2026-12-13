@@ -285,6 +285,7 @@ int testMain() {
   const float afterChain = 1 + (windows.good + windows.miss) / 2;
   chart.notes = {{NoteId{40}, NoteType::Chain, 1, 2, 1},
                  {NoteId{41}, NoteType::Tap, afterChain, 2, 1}};
+
   for (bool slide : {false, true}) {
     start(.995);
     pointer(30, Phase::Down, slide ? 384 : 960, 940, now);

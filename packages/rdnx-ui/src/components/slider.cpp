@@ -57,9 +57,11 @@ void Slider::drag(Drag phase, Point p) {
     original_ = value_;
     editing_ = true;
   }
+
   if (!editing_) {
     return;
   }
+
   if (phase == Drag::Cancel) {
     editing_ = false;
     update(original_);
@@ -68,18 +70,21 @@ void Slider::drag(Drag phase, Point p) {
     }
     return;
   }
+
   auto b = bounds();
   const float w = std::min(context()->style().minThumb, b.w / 2);
   const auto fraction =
       std::clamp((p.x - b.x - w / 2) / std::max(1.f, b.w - w), 0.f, 1.f);
   const float next =
       low_ + std::round(fraction * (high_ - low_) / step_) * step_;
+
   if (next != value_) {
     update(next);
     if (onEdit) {
       onEdit({value_, EditPhase::Preview});
     }
   }
+
   if (phase == Drag::End) {
     editing_ = false;
     if (onEdit) {

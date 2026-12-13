@@ -38,11 +38,14 @@ struct NoteCanvas {
 // tail.
 void NoteRenderer::prepareLane(NoteSide side, std::span<const Note> notes) {
   auto &lane = lanes_[static_cast<std::size_t>(side)];
+
   for (auto &layer : lane) {
     layer.entries.clear();
     layer.blocks.clear();
   }
+
   constexpr std::size_t blockSize = 64;
+
   for (std::size_t i = 0; i < notes.size(); ++i) {
     const auto &note = notes[i];
     if (note.type == NoteType::Sub || note.type == NoteType::Bar) {
@@ -151,6 +154,7 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
   if (notes.empty()) {
     return;
   }
+
   const bool center = side == NoteSide::Center;
   const bool hold = layer == NoteLayer::Hold;
   const auto movement = field::movement(side, timing);
@@ -158,6 +162,7 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
       lanes_[static_cast<std::size_t>(side)][static_cast<std::size_t>(layer)];
   const double first = now - .5 * perfectWindow - timing.travelBars();
   const double last = now + timing.travelBars();
+
   for (const auto &block : prepared.blocks) {
     if (block.start > last || block.end < first) {
       continue;

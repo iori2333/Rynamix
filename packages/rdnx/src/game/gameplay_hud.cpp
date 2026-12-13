@@ -28,6 +28,7 @@ ui::ModeSummary gameModeSummary(const AppState &state) {
   const auto &options = state.gameOptions();
   const auto tr = state.settings.texts();
   const char *status = "";
+
   if (state.tutorial) {
     status = tr(TextId::ModeTutorial);
   } else if (state.replay) {
@@ -50,28 +51,35 @@ ui::ModeSummary gameModeSummary(const AppState &state) {
       break;
     }
   }
+
   ui::ModeSummary result;
   result.status = {status, state.tutorial ? palette.muted : palette.gold};
+
   if (state.tutorial) {
     return result;
   }
+
   if (options.mirror) {
     result.options[0] = {tr(TextId::OptionMirror), palette.muted};
   }
+
   if (options.narrow != NarrowMode::Off) {
     result.options[1] = {
         tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow))),
         palette.muted};
   }
+
   if (options.bleed) {
     result.options[2] = {tr(TextId::OptionBleed), palette.warning};
   }
+
   if (options.judgeMode != JudgeMode::Default) {
     result.options[3] = {tr(judgeModeText(options.judgeMode)),
                          options.judgeMode == JudgeMode::Fixed
                              ? palette.accent
                              : palette.warning};
   }
+
   return result;
 }
 
@@ -143,6 +151,7 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
   const bool paused = !st.session.playing();
   using Phase = PointerFrame::Phase;
   const render::Point p{event.x, event.y};
+
   if (event.phase == Phase::Down) {
     prepare(st.render, hudView(st), 0);
     if (!context_.hitTest(p)) {
@@ -153,10 +162,12 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
     }
     return true;
   }
+
   // A pointer excluded on Down cannot enter the field on Move or Up.
   if (owner_ != event.id) {
     return paused;
   }
+
   if (event.phase == Phase::Move) {
     context_.move(p);
   } else {
@@ -167,6 +178,7 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
     }
     owner_.reset();
   }
+
   return true;
 }
 

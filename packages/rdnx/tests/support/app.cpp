@@ -26,9 +26,11 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
         app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),
         "scene transition releases the next input");
   }
+
   // Gameplay controls animate after release. Keep their
   // settling interval; ordinary menu controls only need input/render frames.
   const bool animatedControl = app.stage() == dnx::Stage::Gameplay;
+
   if (touch && animatedControl) {
     finger(app, SDL_EVENT_FINGER_DOWN, x, y, SDL_GetTicksNS());
     app.runFor(.12);
@@ -55,7 +57,9 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
     event.button.down = false;
     SDL_PushEvent(&event);
   }
+
   app.runFor(animatedControl ? .45 : .25);
+
   if (app.transitioning()) {
     test::waitFor(
         app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),

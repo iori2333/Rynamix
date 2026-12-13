@@ -29,9 +29,11 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
 
   auto betterSong = first;
   betterSong.summary.result.score = 950000;
+
   for (int attempt = 0; attempt < 6; ++attempt) {
     saveReplays(database, std::span(&betterSong, 1));
   }
+
   expect(listReplays(database, first.data.chart).size() == 5,
          "song replay list keeps its five-entry limit");
 
@@ -62,11 +64,13 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
   auto invalid = second;
   invalid.summary.result.score = 1'000'001;
   bool rejected = false;
+
   try {
     saveReplays(database, std::array{betterSong, invalid}, rank);
   } catch (const std::exception &) {
     rejected = true;
   }
+
   expect(rejected && rankReplayScore(database, rank)->total.score == 1890000 &&
              listReplays(database, second.data.chart).size() == 3,
          "a failed batch rolls back all song and rank writes");
@@ -85,11 +89,13 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
              rankSummary->total.score == 1890000,
          "song and rank summary queries do not parse input");
   rejected = false;
+
   try {
     loadReplay(database, first.data.chart, summaries.front().id);
   } catch (const std::exception &) {
     rejected = true;
   }
+
   expect(rejected,
          "input is decoded only when a replay is loaded for playback");
 
@@ -145,10 +151,12 @@ void verifyRetention(const std::filesystem::path &database) {
   expect(records.size() == 1, "original revision saved");
   Replay otherSong = original;
   otherSong.data.chart.songKey = "other.package/sample";
+
   for (int i : {3, 1, 6, 5, 2, 4, 7, 0}) {
     otherSong.summary.result.score = i;
     saveReplays(database, std::span(&otherSong, 1));
   }
+
   const auto ranked = listReplays(database, otherSong.data.chart);
   expect(ranked.size() == 5 && ranked.front().result.score == 7 &&
              ranked.back().result.score == 3 &&
@@ -166,10 +174,12 @@ void verifyRetention(const std::filesystem::path &database) {
 
   Replay changedChart = original;
   changedChart.data.chart.sha256.assign(64, 'b');
+
   for (int i = 0; i < 7; ++i) {
     changedChart.summary.result.score = i;
     saveReplays(database, std::span(&changedChart, 1));
   }
+
   expect(
       listReplays(database, changedChart.data.chart).size() == 5 &&
           listReplays(database, changedChart.data.chart).front().result.score ==
