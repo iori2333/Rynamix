@@ -1,4 +1,5 @@
 #include "dnx/app.h"
+#include "diagnostics/trace.h"
 #include "dnx/music_package.h"
 #include "dnx/pathutil.h"
 #include "dnx/platform.h"
@@ -133,8 +134,8 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
   results_ = std::make_unique<ResultsStage>();
   select_ = std::make_unique<SongSelectStage>();
   gameplay_ = std::make_unique<GameplayStage>();
-  gameplay_->timing.enableCapture(settingsPath_.parent_path() /
-                                  "gameplay-trace");
+  RDNX_TRACE(gameplay_->timing.enableCapture(settingsPath_.parent_path() /
+                                             "gameplay-trace"));
   const auto directory =
       musicPackages.value_or(platform::musicPackagesDirectory());
   if (startup == StartupMode::Interactive) {
@@ -902,12 +903,10 @@ void App::drawFrame(float seconds) {
     return;
   }
   ui::HudAction gameAction = ui::HudAction::None;
-  auto &timing = gameplay_->timing;
-  timing.frame.background = timing.checkpoint();
-  timing.frame.backgroundReady = backgroundReady;
+  RDNX_TRACE(gameplay_->timing.background(backgroundReady));
   screens_.drawImmediate(state_.render.device(), backgroundReady, [&] {
     gameAction = gameplay_->draw(state_, seconds);
-    timing.frame.hud = timing.checkpoint();
+    RDNX_TRACE(gameplay_->timing.hud());
   });
   if (gameAction == ui::HudAction::Pause ||
       gameAction == ui::HudAction::Resume) {
@@ -922,8 +921,7 @@ void App::drawFrame(float seconds) {
 }
 void App::render(float seconds) {
   drawFrame(seconds);
-  if (stage_ == Stage::Gameplay)
-    gameplay_->timing.frame.compose = gameplay_->timing.checkpoint();
+  RDNX_TRACE(gameplay_->timing.compose());
   state_.render.endFrame();
 }
 void App::processEvents() {
@@ -1021,15 +1019,11 @@ void App::runLoop(std::optional<double> seconds) {
                  state_.session.playing(), state_.audio.isLoaded());
   }
   while (!quit_) {
-    auto &timing = gameplay_->timing;
-    const bool measure =
+    RDNX_TRACE(gameplay_->timing.begin(
         stage_ == Stage::Gameplay ||
-        (screens_.active() && pendingStage_ == Stage::Gameplay);
-    if (measure)
-      timing.begin();
+        (screens_.active() && pendingStage_ == Stage::Gameplay)));
     processEvents();
-    if (measure)
-      timing.frame.input = timing.checkpoint();
+    RDNX_TRACE(gameplay_->timing.input());
     if (stage_ == Stage::Settings)
       settings_->apply(*this, state_);
     else if (!screens_.active() && !suspended_) {
@@ -1047,17 +1041,16 @@ void App::runLoop(std::optional<double> seconds) {
     resetClock_ = false;
     previous = now;
     step(dt);
-    const bool playingFrame =
-        measure && stage_ == Stage::Gameplay && !suspended_;
-    if (playingFrame)
-      timing.frame.setup += timing.checkpoint();
+    RDNX_TRACE(gameplay_->timing.setup());
     render(suspended_ ? 0.f : static_cast<float>(dt));
-    if (playingFrame)
-      timing.finish(state_, input_);
+    RDNX_TRACE(gameplay_->timing.finish(
+        state_, input_, stage_ == Stage::Gameplay && !suspended_));
+    if (!seconds)
+      continue;
     ++frames;
     const double elapsed =
         std::chrono::duration<double>(platform::ticks() - start).count();
-    if (seconds && elapsed >= nextReport) {
+    if (elapsed >= nextReport) {
       const auto &score = state_.session.judgments().score();
       dnx::println(stderr,
                    "run t={:.1f}s audioPos={:.3f}s playing={} bar={:.3f} "
@@ -1067,7 +1060,7 @@ void App::runLoop(std::optional<double> seconds) {
                    score.miss);
       nextReport += .5;
     }
-    if (seconds && elapsed >= *seconds) {
+    if (elapsed >= *seconds) {
       dnx::println(
           stderr, "frames={} elapsed={:.3f}s averageFPS={:.2f} mode={}", frames,
           elapsed, frames / elapsed, frameModeName(state_.settings.frameMode));

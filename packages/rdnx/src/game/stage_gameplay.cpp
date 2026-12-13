@@ -1,4 +1,5 @@
 #include "dnx/stage_gameplay.h"
+#include "diagnostics/trace.h"
 #include "dnx/app_state.h"
 #include "dnx/platform.h"
 #include <format>
@@ -74,7 +75,7 @@ void GameplayStage::restart(AppState &st) {
 }
 
 void GameplayStage::resetPresentation(AppState &st) {
-  timing.reset();
+  RDNX_TRACE(timing.reset());
   const auto &chart = st.session.chart();
   hud_.reset();
   recording_.reset();
@@ -125,9 +126,9 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
   if (st.replay)
     frame.playback = st.replay->frames;
   const bool advancing = session.playing() || session.ending().active();
-  timing.frame.setup = timing.checkpoint();
+  RDNX_TRACE(timing.setup());
   const auto output = session.step(frame);
-  timing.frame.session = timing.checkpoint();
+  RDNX_TRACE(timing.session());
   if (advancing)
     playfield_.update(session, dt, st.settings.scrollSpeed);
   for (auto hit : output.hits)
@@ -136,7 +137,7 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
     st.audio.fadeOut(*output.fadeOut);
   if (output.playFailure)
     st.audio.playFailureSound();
-  timing.frame.effects = timing.checkpoint();
+  RDNX_TRACE(timing.effects());
   return output.finished;
 }
 
@@ -150,7 +151,7 @@ ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
   if (!st.chartLoaded)
     return ui::HudAction::None;
   const auto &session = st.session;
-  timing.frame.target = timing.checkpoint();
+  RDNX_TRACE(timing.target());
   playfield_.draw(r.canvas(), session, assets_.visuals(), ending_.clips(),
                   {.scrollSpeed = st.settings.scrollSpeed,
                    .accel = !st.tutorial && st.gameOptions().accel,
@@ -158,7 +159,7 @@ ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
                    .showMeasureGuides = st.settings.showMeasureGuides,
                    .chainCenterPattern = st.settings.chainCenterPattern,
                    .particleDetail = st.settings.particleDetail});
-  timing.frame.field = timing.checkpoint();
+  RDNX_TRACE(timing.field());
   if (session.ending().active())
     hud_.cancel();
   if (session.ending().failed())

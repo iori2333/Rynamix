@@ -3,7 +3,6 @@
 #include "dnx/game/playfield_renderer.h"
 #include "dnx/game/session.h"
 #include "dnx/gameplay_hud.h"
-#include "dnx/gameplay_timing.h"
 #include "dnx/playfield_assets.h"
 #include "dnx/replay.h"
 #include "dnx/task.h"
@@ -12,11 +11,17 @@
 #include <optional>
 #include <string>
 
+#ifdef RDNX_DIAGNOSTICS
+#include "dnx/diagnostics/gameplay_timing.h"
+#endif
+
 namespace dnx {
 struct AppState;
 class GameplayStage {
 public:
-  GameplayTiming timing;
+#ifdef RDNX_DIAGNOSTICS
+  diagnostics::GameplayTiming timing;
+#endif
   void prepareVisuals(const Theme &theme);
   bool visualsReady() const {
     return !visualsTask_.valid() || visualsTask_.ready();

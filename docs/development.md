@@ -36,6 +36,19 @@ cmake --build build --target format
 
 只有手动执行 `format` 会改写文件。可用 `-DRDNX_CLANG_FORMAT=<可执行文件路径>` 指定工具，或用 `-DRDNX_FORMAT_CHECK=OFF` 关闭构建前的自动检查。
 
+## 游玩帧诊断
+
+`RDNX_DIAGNOSTICS` 默认关闭。只有显式开启的 Debug 构建会编译游玩帧计时、慢帧日志和 CSV 导出。Release、RelWithDebInfo 等配置即使共用已开启该选项的构建目录，也会排除这些代码。
+
+```sh
+cmake -S . -B build/diagnostics -G Ninja -DCMAKE_BUILD_TYPE=Debug -DRDNX_DIAGNOSTICS=ON
+cmake --build build/diagnostics --target rdnx
+```
+
+移动端调试时，可将 `-DRDNX_DIAGNOSTICS=ON` 加到 Android 的 `externalNativeBuild.cmake.arguments` 或 HarmonyOS 的 `externalNativeOptions.arguments`。切回普通 Debug 构建时，显式传入 `-DRDNX_DIAGNOSTICS=OFF` 即可清除缓存中的启用状态。
+
+诊断构建会输出带 `GameFrame` 标记的关键帧和慢帧日志。需要逐帧数据时，在启动前于 `settings.json` 同级创建 `gameplay-trace/` 目录。每局从进入游玩界面记录到首次判定后 12 帧，最多记录 2048 帧。后台任务按模式覆盖 `manual.csv`、`auto.csv` 或 `replay.csv`。`song` 列以秒为单位，帧间隔及各阶段耗时以毫秒为单位。
+
 ## Windows 与 Linux
 
 使用支持 C++23 的编译器、CMake 3.24 或更高版本、Ninja 和 Python 3。若系统有多个 Python，可加 `-DPython3_EXECUTABLE=<解释器路径>`。下面以单配置 Ninja 生成器为例。

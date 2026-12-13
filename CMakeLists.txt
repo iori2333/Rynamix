@@ -18,6 +18,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build configuration")
 endif()
 
+option(RDNX_DIAGNOSTICS "Enable developer diagnostics in Debug builds" OFF)
 option(RDNX_WITH_ASSETS "Use local game assets and enable resource packaging" ON)
 if(RDNX_WITH_ASSETS)
   set(RDNX_ASSET_DIR "${PROJECT_SOURCE_DIR}/assets/v1" CACHE PATH "Versioned runtime assets")

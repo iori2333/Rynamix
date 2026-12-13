@@ -1,10 +1,11 @@
-#include "dnx/gameplay_timing.h"
+#include "dnx/diagnostics/gameplay_timing.h"
 #include "dnx/app_state.h"
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <fstream>
 #include <iomanip>
 
-namespace dnx {
+namespace dnx::diagnostics {
 namespace {
 constexpr unsigned maxFrames = 2048;
 }
@@ -18,7 +19,7 @@ void GameplayTiming::enableCapture(const std::filesystem::path &directory) {
 void GameplayTiming::capture(const char *mode, bool judged) {
   if (directory_.empty() || index_ >= captureEnd_)
     return;
-  samples_.push_back(frame);
+  samples_.push_back(frame_);
   if (judged)
     captureEnd_ = std::min(maxFrames, index_ + 13);
   if (samples_.size() != captureEnd_)
@@ -62,20 +63,35 @@ void GameplayTiming::reset() {
   }
 }
 
-void GameplayTiming::begin() {
-  frame = {};
+void GameplayTiming::begin(bool active) {
+  active_ = active;
+  if (!active_)
+    return;
+  frame_ = {};
   start_ = last_ = SDL_GetTicksNS();
 }
 
+void GameplayTiming::background(bool ready) {
+  frame_.background = checkpoint();
+  frame_.backgroundReady = ready;
+}
+
 double GameplayTiming::checkpoint() {
+  if (!active_)
+    return 0;
   const auto now = SDL_GetTicksNS();
   const auto elapsed = now - last_;
   last_ = now;
   return elapsed / 1.e6;
 }
 
-void GameplayTiming::finish(const AppState &state, const PointerFrame &input) {
+void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
+                            bool playingFrame) {
+  if (!active_ || !playingFrame)
+    return;
+  auto &frame = frame_;
   frame.present = checkpoint();
+  active_ = false;
   frame.total = (last_ - start_) / 1.e6;
   frame.interval = previousEnd_ ? (last_ - previousEnd_) / 1.e6 : frame.total;
   previousEnd_ = last_;
@@ -135,4 +151,4 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input) {
   hit_ |= hit;
   previousMs_ = frame.total;
 }
-} // namespace dnx
+} // namespace dnx::diagnostics
