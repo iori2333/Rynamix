@@ -11,8 +11,8 @@ std::array<render::Vertex, 4> vertices(const Texture &texture,
   const DecorationQuad centered{
       -texture.w / 2.f, -texture.h / 2.f, float(texture.w), 0, 0,
       float(texture.h)};
-  const auto [x, y, ux, uy, vx, vy] = quad ? *quad : centered;
   auto vertex = [&](float u, float v) {
+    const auto &[x, y, ux, uy, vx, vy] = quad ? *quad : centered;
     const float px = anchor.x + (x + ux * u + vx * v) * scale;
     const float py = anchor.y + (y + uy * u + vy * v) * scale;
     return render::Vertex{{px, py}, {1, 1, 1, opacity}, {u, v}};
@@ -91,9 +91,10 @@ void DecorationView::draw(Renderer &renderer, render::Point origin, float scale,
     }
     const render::Point anchor{origin.x + position[0] * scale,
                                origin.y + position[1] * scale};
+    const float slotOpacity = switches_[slotIndex(slot)].opacity();
     const auto drawFrame = [&](const ResourceId &resource, float opacity,
                                bool additive) {
-      opacity *= switches_[slotIndex(slot)].opacity();
+      opacity *= slotOpacity;
       if (resource.empty() || opacity <= 0) {
         return;
       }

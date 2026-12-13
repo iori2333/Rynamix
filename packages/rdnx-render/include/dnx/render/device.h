@@ -10,6 +10,9 @@ namespace dnx::render {
 class Image;
 class Device {
 public:
+  // The platform owns the window and must keep it alive until device teardown.
+  static std::unique_ptr<Device> open(std::uint32_t windowId,
+                                      const std::string &driver, Size logical);
   static std::unique_ptr<Device> offscreen(Size output, Size logical);
   static std::vector<std::string> drivers();
   std::string driverName() const;
@@ -31,6 +34,8 @@ public:
   Texture createTarget(Size size);
   // Read back an output pixel. This synchronizes the device.
   Color readPixel(int x, int y) const;
+  // Read a region in output pixels as tightly packed RGBA8 rows.
+  std::vector<std::uint8_t> readPixels(int x, int y, Size size) const;
 
   class Target {
   public:

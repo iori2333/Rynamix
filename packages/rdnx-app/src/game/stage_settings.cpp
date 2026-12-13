@@ -127,9 +127,10 @@ dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
   view.fps = fps;
   return view;
 }
-void choose(dnx::App &app, const dnx::ui::ChooseSetting &action) {
+void choose(dnx::App &app, dnx::AppState &state,
+            const dnx::ui::ChooseSetting &action) {
   using namespace dnx;
-  auto &s = app.state().settings;
+  auto &s = state.settings;
   const auto &key = action.key;
   if (viewOf(s, {}).choices[action.field] == key)
     return;
@@ -158,7 +159,7 @@ void choose(dnx::App &app, const dnx::ui::ChooseSetting &action) {
     s.showMeasureGuides = key == "on";
     break;
   case Setting::Theme:
-    s.gameplayTheme = app.state().themes.selected(key).id;
+    s.gameplayTheme = state.themes.selected(key).id;
     break;
   case Setting::Renderer:
     s.rendererBackend = key;
@@ -168,9 +169,8 @@ void choose(dnx::App &app, const dnx::ui::ChooseSetting &action) {
   }
   app.saveSettings();
 }
-void editLevel(dnx::App &app, dnx::ui::EditLevel action) {
+void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
   using namespace dnx;
-  auto &state = app.state();
   auto &s = state.settings;
   auto [value, phase] = action.edit;
   const bool commit = phase == ui::EditPhase::Commit;
@@ -208,8 +208,7 @@ void editLevel(dnx::App &app, dnx::ui::EditLevel action) {
   if (commit)
     app.saveSettings();
 }
-void reset(dnx::App &app) {
-  auto &s = app.state().settings;
+void reset(dnx::App &app, dnx::ViewerSettings &s) {
   dnx::ViewerSettings defaults;
   defaults.librarySelection = std::move(s.librarySelection);
   defaults.decorations = std::move(s.decorations);
@@ -220,12 +219,12 @@ void reset(dnx::App &app) {
 }
 } // namespace
 namespace dnx {
-void SettingsStage::apply(App &app) {
+void SettingsStage::apply(App &app, AppState &state) {
   for (const auto &action : page_.takeActions()) {
     if (auto choice = std::get_if<ui::ChooseSetting>(&action))
-      choose(app, *choice);
+      choose(app, state, *choice);
     else if (auto level = std::get_if<ui::EditLevel>(&action))
-      editLevel(app, *level);
+      editLevel(app, state, *level);
     else
       switch (std::get<ui::SettingsCommand>(action)) {
       case ui::SettingsCommand::Close:
@@ -235,7 +234,7 @@ void SettingsStage::apply(App &app) {
         app.startTutorial();
         return;
       case ui::SettingsCommand::Reset:
-        reset(app);
+        reset(app, state.settings);
         break;
       }
   }
@@ -272,10 +271,10 @@ void SettingsStage::enter(App &app, Interface &interface) {
   language_.reset();
   prepare(app, interface);
 }
-void SettingsStage::cancel(App &app) {
+void SettingsStage::cancel(App &app, AppState &state) {
   context_.cancel();
   context_.closePopup();
   context_.hover({-1, -1});
-  apply(app);
+  apply(app, state);
 }
 } // namespace dnx

@@ -1,6 +1,5 @@
 #include "dnx/render.h"
 #include "dnx/print.h"
-#include "dnx/render/sdl3.h"
 #include <stdexcept>
 
 namespace dnx {
@@ -12,8 +11,8 @@ render::Color tint(Color c) {
 bool Renderer::init(SDL_Window *win, const std::string &requestedDriver) {
   win_ = win;
   if (win)
-    device_ = render::sdl3::open(*win, requestedDriver,
-                                 {canvas::width, canvas::height});
+    device_ = render::Device::open(SDL_GetWindowID(win), requestedDriver,
+                                   {canvas::width, canvas::height});
   if (!device_) {
     dnx::println(stderr, "SDL_CreateRenderer: {}", SDL_GetError());
     return false;

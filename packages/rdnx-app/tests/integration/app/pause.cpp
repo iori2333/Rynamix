@@ -40,7 +40,7 @@ int testMain() {
   expect(app.state().session.playing() && app.state().audio.isPlaying(),
          "resume control restores gameplay and audio");
   // Finish the paused run using a deterministic end-of-audio snapshot.
-  auto &session = app.state().session;
+  auto &session = test::fixtureState(app).session;
   const double end = app.state().audio.duration();
   session.step({app.input(),
                 0,
@@ -63,6 +63,8 @@ int testMain() {
   click(app, 822, 72);
   expect(app.stage() == dnx::Stage::SongSelect && app.state().audio.isLooping(),
          "pause exit restores song selection and preview");
+  expect(app.input().active().empty() && app.input().events().empty(),
+         "pause exit leaves no active gameplay touch in the menu");
   start();
   click(app, 960, 72);
   click(app, 1098, 72, true);

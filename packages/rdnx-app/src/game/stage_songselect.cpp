@@ -209,27 +209,27 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
   screen.page.setList(std::move(list));
 }
 
-void SongSelectStage::readReplays(App &app) {
+void SongSelectStage::readReplays(App &app, AppState &state) {
   if (bestReplaySong_ == selectedLibraryIndex() && bestReplayChart_ == chart_)
     return;
   bestReplaySong_ = selectedLibraryIndex();
   bestReplayChart_ = chart_;
   replays_.clear();
-  const auto &song = app.state().library.songs[bestReplaySong_];
+  const auto &song = state.library.songs[bestReplaySong_];
   try {
     const auto chart = app.replayChartFor(song, song.charts[chart_]);
     replays_ = app.replaysFor(chart);
   } catch (const std::exception &error) {
     dnx::println(stderr, "load replay list: {}", error.what());
-    app.state().replayError = TextId::ReplayReadError;
+    state.replayError = TextId::ReplayReadError;
   }
 }
 
-void SongSelectStage::updateDetail(App &app, SelectionScreen &screen) {
+void SongSelectStage::updateDetail(App &app, AppState &state,
+                                   SelectionScreen &screen) {
   if (visible_.empty())
     return;
-  readReplays(app);
-  auto &state = app.state();
+  readReplays(app, state);
   const auto tr = state.settings.texts();
   const auto &song = state.library.songs[selectedLibraryIndex()];
   const auto &media = song.charts[chart_].media;
@@ -277,17 +277,16 @@ void SongSelectStage::updateDetail(App &app, SelectionScreen &screen) {
   screen.page.setDetail(std::move(detail));
 }
 
-void SongSelectStage::refresh(App &app, SelectionScreen &screen) {
-  auto &state = app.state();
+void SongSelectStage::refresh(App &app, AppState &state,
+                              SelectionScreen &screen) {
   screen.page.setSearch(state.settings.texts()(TextId::SearchSongs), filter_);
   updateList(state, screen);
-  updateDetail(app, screen);
+  updateDetail(app, state, screen);
 }
 
-void SongSelectStage::handle(App &app, SelectionScreen &screen,
+void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
                              ui::SelectionEvent event) {
   using Action = ui::SelectionAction;
-  auto &state = app.state();
   const auto index = event.index;
   const auto previousSong = selectedLibraryIndex();
   const auto previousChart = chart_;
@@ -359,7 +358,7 @@ void SongSelectStage::handle(App &app, SelectionScreen &screen,
   }
   if (previousSong != selectedLibraryIndex() || previousChart != chart_)
     state.replayError.reset();
-  updateDetail(app, screen);
+  updateDetail(app, state, screen);
 }
 
 } // namespace dnx

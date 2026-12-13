@@ -55,9 +55,6 @@ public:
   void run();
   void shutdown();
 
-  // Runs a few frames, writes one PNG, then exits.
-  // Used to verify layout without a display capture.
-
   // Run the real frame loop for `seconds`, printing the audio position and
   // bar clock, then return. Used to verify playback without a human.
   void runFor(double seconds);
@@ -66,7 +63,10 @@ public:
   bool loadChartAt(int songIndex, int chartIndex,
                    std::optional<ReplayId> replayId = std::nullopt);
 
-  AppState &state() { return state_; }
+  const AppState &state() const { return state_; }
+  void setGameOptions(const GameOptions &options) {
+    state_.settings.gameOptions = options;
+  }
   bool loadSelectedChart();
   void seekBars(double bars);
   Stage stage() const { return stage_; }
@@ -95,6 +95,7 @@ public:
   void setStage(Stage target);
 
 private:
+  friend struct AppTestAccess;
   enum class Entry { Current, Selection, Retry, Tutorial, Replay, Rank };
   void enterSelection();
   void refreshSelection();

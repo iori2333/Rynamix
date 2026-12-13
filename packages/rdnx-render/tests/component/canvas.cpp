@@ -1,5 +1,5 @@
+#include "dnx/render/device.h"
 #include "dnx/render/image.h"
-#include "dnx/render/sdl3.h"
 #include "dnx/tests/test.h"
 #include <array>
 #include <cmath>
@@ -17,6 +17,11 @@ int testMain() {
   expect(viewport.valid() && !viewport.contains({0, 0}) &&
              std::abs(viewport.toLogical({683, 384}).x - 960) < .001f,
          "The actual backend viewport includes fractional letterbox offsets");
+  letterbox->canvas().clear({0, 1, 0, 1});
+  const auto fullFrame = letterbox->readPixels(0, 0, letterbox->outputSize());
+  expect(fullFrame.size() == 1366 * 768 * 4 && fullFrame[1] == 255 &&
+             letterbox->canvas().viewport().bounds.x == viewport.bounds.x,
+         "Readback includes letterbox pixels and restores the viewport");
   const Color red{1, 0, 0, 1}, green{0, 1, 0, 1}, black{0, 0, 0, 1};
   // With an odd number of spare rows SDL places the image at floor(45.5).
   // A full-screen shade and its clip must start on that very same row.
@@ -108,24 +113,17 @@ int testMain() {
   auto white =
       device->upload({1, 1}, std::array<std::uint8_t, 4>{255, 255, 255, 255});
   const auto view = white.view();
-  auto *native = sdl3::texture(white);
-  SDL_SetTextureColorMod(native, 12, 34, 56);
-  SDL_SetTextureAlphaMod(native, 80);
-  SDL_SetTextureBlendMode(native, SDL_BLENDMODE_ADD);
   canvas.clear(black);
   canvas.image(view, {0, 0, 1, 1}, all, red);
-  Uint8 r, g, b, a;
-  SDL_GetTextureColorMod(native, &r, &g, &b);
-  SDL_GetTextureAlphaMod(native, &a);
-  expect(r == 12 && g == 34 && b == 56 && a == 80,
-         "Image restores the borrowed modulation");
+  canvas.image(view, {0, 0, 1, 1}, {2, 3, 1, 1});
+  const auto pixels = device->readPixels(1, 3, {2, 1});
+  expect(pixels ==
+             std::vector<std::uint8_t>{255, 0, 0, 255, 255, 255, 255, 255},
+         "Untinted image after a tinted one, read back as RGBA");
   const std::array<Sprite, 2> batch{
       {{{32, 32}, {64, 64}, {.5f, .5f}, 0, red},
        {{32, 32}, {-32, 32}, {.5f, .5f}, 0, green}}};
   canvas.sprites(view, batch);
-  SDL_BlendMode blend{};
-  expect(SDL_GetTextureBlendMode(native, &blend) && blend == SDL_BLENDMODE_ADD,
-         "Batch restores blend mode");
   expect(device->readPixel(56, 56).r > .9f &&
              device->readPixel(28, 28).g > .9f &&
              device->readPixel(28, 28).r < .01f,
@@ -146,7 +144,7 @@ int testMain() {
   last = {};
   expect(!view.valid() && stale.valid(), "Out-of-order texture release");
   device.reset();
-  expect(!retained.valid() && !stale.valid() && !sdl3::texture(retained),
+  expect(!retained.valid() && !stale.valid(),
          "Device teardown invalidates remaining textures");
   auto replacement = Device::offscreen({64, 64}, {64, 64});
   replacement->beginFrame(black);

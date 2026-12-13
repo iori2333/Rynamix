@@ -30,7 +30,7 @@ void App::syncSearchInput() {
 void App::cancelMenuInput() {
   menuPointer_.reset();
   if (stage_ == Stage::Settings) {
-    settings_->cancel(*this);
+    settings_->cancel(*this, state_);
   } else {
     if (selection_) {
       selectionMotion_.stop();

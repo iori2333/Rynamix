@@ -1,4 +1,4 @@
-// Application resource cache and adapters for the remaining legacy screens.
+// Application window, rendering device and resource cache.
 #pragma once
 
 #include "dnx/game/canvas.h"

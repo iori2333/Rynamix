@@ -6,13 +6,14 @@
 namespace dnx {
 class App;
 class Interface;
+struct AppState;
 class SettingsStage {
 public:
   explicit SettingsStage(ui::Context &context) : context_(context) {}
   void enter(App &, Interface &);
-  void cancel(App &);
+  void cancel(App &, AppState &);
   void invalidateScale() { scale_ = 0; }
-  void apply(App &);
+  void apply(App &, AppState &);
   void prepare(App &, Interface &);
 
 private:

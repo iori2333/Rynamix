@@ -86,7 +86,9 @@ assets/v1/
 
 `packages/rdnx-app/resources.json` 只声明 `tutorial/tutorial.json` 和 `themes/default/theme.json` 两个公共资源入口。`tools/assets/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
 
-生成默认的内置资源包：
+桌面 `pack-assets`、Android 的 `packageResources` 和 HarmonyOS 的 `harmonyos/build.sh` 默认使用同一份清单和曲包列表。移动端加载 `resources.rpak`，Android 从生成的 assets 目录打包，HarmonyOS 从 `entry/src/main/resources/rawfile/` 打包。仅重新链接原生库不会更新已有的移动端资源归档。
+
+以下命令生成桌面的默认内置资源包。
 
 ```sh
 cmake --build build --target pack-assets

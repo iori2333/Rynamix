@@ -53,5 +53,5 @@ target_link_libraries(rdnx-app PUBLIC
   rdnx-platform
   nlohmann_json::nlohmann_json
 )
-target_link_libraries(rdnx-app PRIVATE rdnx-render-sdl3 rdnx_sqlite rdnx_picosha2)
+target_link_libraries(rdnx-app PRIVATE rdnx_sqlite rdnx_picosha2)
 rdnx_target_defaults(rdnx-app)

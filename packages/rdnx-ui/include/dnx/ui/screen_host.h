@@ -113,6 +113,9 @@ public:
       foreground_.paint(device, true, paint);
       foreground_.draw(device, opacity);
     } else {
+      // Opaque immediate screens draw straight to the output. Release the
+      // full-size transition target for the duration of gameplay.
+      foreground_ = {};
       paint();
     }
     transition_.frameDrawn(ready);

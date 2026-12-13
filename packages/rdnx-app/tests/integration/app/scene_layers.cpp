@@ -7,7 +7,7 @@ int testMain() {
   platform::initialize();
   test::AppFixture fixture;
   auto &app = fixture.app;
-  auto &render = app.state().render;
+  auto &render = test::fixtureState(app).render;
   ScenePresentation scene;
   const SceneBackground image{app.state().theme().file("startup.logo"), {}};
   auto frame = [&](const SceneBackground &background, float seconds) {
@@ -52,8 +52,27 @@ int testMain() {
   expect(app.state().settings.librarySelection.songKey.find("song-03") !=
              std::string::npos,
          "typing a query selects the matching fixture song");
+  expect(SDL_TextInputActive(render.window()), "search owns text input");
+  app.startSelected();
+  expect(!SDL_TextInputActive(render.window()), "leaving search stops text input");
+  finger(app, SDL_EVENT_FINGER_DOWN, 360, 720, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(app.input().active().empty() && app.input().events().empty(),
+         "pending gameplay rejects menu touches");
+  test::waitFor(app, [&] { return !app.transitioning(); },
+                std::chrono::seconds(5), "enter gameplay");
+  expect(app.stage() == Stage::Gameplay && app.input().active().empty(),
+         "gameplay begins without a captured pointer");
+  finger(app, SDL_EVENT_FINGER_UP, 360, 720, SDL_GetTicksNS());
+  app.runFor(0);
+  expect(app.input().events().empty(), "ignore release from a previous screen");
+  app.setStage(Stage::SongSelect);
+  app.runFor(0);
+  expect(!SDL_TextInputActive(render.window()) && app.input().active().empty(),
+         "returning to the library does not restore search focus or touches");
+
   const auto slot = slotIndex(DecorationSlot::Character);
-  auto &entries = app.state().library.decorations[slot];
+  auto &entries = test::fixtureState(app).library.decorations[slot];
   for (int i = 0; i < 7; ++i)
     entries.push_back({ResourceId(std::format("test/decoration-{}.json", i)),
                        image.cover,

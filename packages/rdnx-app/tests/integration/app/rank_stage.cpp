@@ -6,7 +6,7 @@ int testMain() {
   platform::initialize();
   test::AppFixture fixture;
   auto &app = fixture.app;
-  auto &state = app.state();
+  auto &state = test::fixtureState(app);
   const auto &library = state.library;
   RankEntry rank{};
   rank.id = "two-songs";

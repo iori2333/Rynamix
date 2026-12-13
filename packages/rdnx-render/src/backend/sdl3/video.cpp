@@ -26,25 +26,21 @@ Texture createVideoTexture(Device &device, Size size, SDL_PixelFormat format) {
   SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER,
                         SDL_COLORSPACE_BT709_LIMITED);
 
-  auto *texture =
-      SDL_CreateTextureWithProperties(sdl3::renderer(device), props);
+  auto *texture = SDL_CreateTextureWithProperties(
+      detail::Backend::get(device).renderer, props);
   SDL_DestroyProperties(props);
   if (texture)
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
   return detail::Backend::adopt(device, texture);
 }
 
-bool uploadPlanes(Device &device, const Texture &image,
+bool uploadPlanes(SDL_Renderer *renderer, SDL_Texture *native,
                   SDL_GPUTransferBuffer *transfer, const Uint8 *pixels,
                   int pitch, Uint32 uvOffset, SDL_PixelFormat format) {
-  auto *native =
-      detail::Backend::native(image.view(), &detail::Backend::get(device));
-  if (!native)
-    return false;
   if (!transfer)
     return pixels && SDL_UpdateNVTexture(native, nullptr, pixels, pitch,
                                          pixels + uvOffset, pitch);
-  const auto rendererProps = SDL_GetRendererProperties(sdl3::renderer(device));
+  const auto rendererProps = SDL_GetRendererProperties(renderer);
   auto *const *frameCommands =
       static_cast<SDL_GPUCommandBuffer *const *>(SDL_GetPointerProperty(
           rendererProps, "rdnx.renderer.gpu.frame_commands", nullptr));
@@ -74,9 +70,9 @@ bool uploadPlanes(Device &device, const Texture &image,
     SDL_UploadToGPUTexture(pass, &source, &destination, true);
   };
   const Uint32 bytes = format == SDL_PIXELFORMAT_P010 ? 2 : 1;
-  uploadPlane(y, 0, image.w, image.h, bytes);
-  uploadPlane(uv, static_cast<Uint32>(uvOffset), (image.w + 1) / 2,
-              (image.h + 1) / 2, 2 * bytes);
+  uploadPlane(y, 0, native->w, native->h, bytes);
+  uploadPlane(uv, static_cast<Uint32>(uvOffset), (native->w + 1) / 2,
+              (native->h + 1) / 2, 2 * bytes);
   SDL_EndGPUCopyPass(pass);
 
   return true;
@@ -209,7 +205,7 @@ VideoFrame::VideoFrame(VideoFrame &&) noexcept = default;
 VideoFrame &VideoFrame::operator=(VideoFrame &&) noexcept = default;
 
 VideoFrame Device::createVideoFrame() {
-  auto *renderer = sdl3::renderer(*this);
+  auto *renderer = backend_->renderer;
   VideoUploadTarget upload;
   if (renderer) {
     upload.gpu = SDL_GetGPURendererDevice(renderer);
@@ -266,7 +262,7 @@ void VideoFrame::recycle() {
 
 bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
   if (!frame.impl_ || !frame.impl_->ready ||
-      frame.impl_->owner() != sdl3::renderer(*this))
+      frame.impl_->owner() != backend_->renderer)
     return false;
   const auto &data = *frame.impl_;
   auto *native = detail::Backend::native(current.view(), backend_.get());
@@ -275,18 +271,19 @@ bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
       SDL_GetNumberProperty(SDL_GetTextureProperties(native),
                             SDL_PROP_TEXTURE_FORMAT_NUMBER, 0) != data.format;
   Texture next;
-  if (replace)
+  if (replace) {
     next = createVideoTexture(*this, {data.width, data.height}, data.format);
-  const auto &target = replace ? next : current;
-  if (!target.valid())
-    return false;
+    native = detail::Backend::native(next.view(), backend_.get());
+    if (!native)
+      return false;
+  }
   if (data.hasVulkanUpload()) {
-    const auto result = data.uploadVulkan(sdl3::texture(target));
+    const auto result = data.uploadVulkan(native);
     if (result == RDNX_VULKAN_UPLOAD_DISCARDED)
       return true;
     if (result != RDNX_VULKAN_UPLOAD_OK)
       return false;
-  } else if (!uploadPlanes(*this, target, data.uploadBuffer(),
+  } else if (!uploadPlanes(backend_->renderer, native, data.uploadBuffer(),
                            data.pixels.data(), data.pitch,
                            static_cast<Uint32>(data.uvOffset), data.format)) {
     return false;

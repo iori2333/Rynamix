@@ -120,10 +120,11 @@ int testMain() {
   SDL_SetWindowSize(window, 640, 360);
   app.runFor(0);
 
-  auto &options = app.state().settings.gameOptions;
+  auto options = app.state().settings.gameOptions;
   options.autoplay.mode = dnx::AutoMode::Off;
+  app.setGameOptions(options);
   expect(app.loadSelectedChart(), "manual chart loads");
-  app.state().audio.unload();
+  test::fixtureState(app).audio.unload();
   const auto &note = app.state().session.chart().notes.front();
   app.setStage(dnx::Stage::Gameplay);
   app.seekBars(note.time);

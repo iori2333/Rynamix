@@ -86,7 +86,7 @@ int testMain() {
   click(app, 960, 700);
   near(ViewerSettings::load(settingsFile).volume, .5, .001,
        "tapping the middle of the volume slider saves the value");
-  app.state().settings.unlockedDecorations = {"fixture"};
+  test::fixtureState(app).settings.unlockedDecorations = {"fixture"};
   const auto selection = app.state().settings.librarySelection.songKey;
   click(app, 1740, 978);
   const auto reset = ViewerSettings::load(settingsFile);
@@ -104,8 +104,8 @@ int testMain() {
   app.runFor(0);
   expect(!app.state().tutorial && app.stage() == Stage::Settings,
          "settings remounts after tutorial");
-  app.state().settings.bgmVolume = .35f;
-  app.state().settings.hitSoundVolume = .65f;
+  test::fixtureState(app).settings.bgmVolume = .35f;
+  test::fixtureState(app).settings.hitSoundVolume = .65f;
   app.applySettings(true);
   const auto transparency = app.state().settings.gameplayBackgroundTransparency;
   near(ViewerSettings::load(settingsFile).gameplayBackgroundTransparency,

@@ -139,6 +139,19 @@ int testMain() {
   near(immediate(), 0, .01, "first immediate paint is outside fade-in");
   host.advance(Transition::menu.fadeIn / 2);
   near(immediate(), .5, .01, "dynamic foreground uses the same opacity");
+  host.advance(Transition::menu.fadeIn / 2);
+  near(immediate(), 1, .01, "opaque gameplay draws directly");
+  expect(!host.active() && !context.root(), "no menu remains mounted");
+  host.begin(Transition::scene);
+  immediate();
+  expect(host.advance(Transition::scene.fadeOut), "leave gameplay");
+  context.mount(outgoing);
+  frame();
+  host.advance(0);
+  frame();
+  host.advance(Transition::scene.fadeIn);
+  expect(frame().r > .99f && context.press({20, 20}),
+         "the restored menu repaints its own layer and accepts input");
   host.reset();
   near(immediate(), 1, .01, "direct entry bypasses the transition");
   return 0;

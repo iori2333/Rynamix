@@ -3,11 +3,15 @@
 #include "dnx/tests/wait.h"
 #include "test_assets.h"
 #include <algorithm>
+#include <atomic>
 
 namespace {
 using namespace dnx;
+std::atomic_int liveDecoders{0};
 class Decoder final : public platform::VideoDecoder {
 public:
+  Decoder() { ++liveDecoders; }
+  ~Decoder() override { --liveDecoders; }
   double duration() const override { return 2; }
   void seek(double seconds) override { index_ = seconds >= 1 ? 1 : 0; }
   platform::VideoRead read(platform::VideoFrame &frame,
@@ -80,6 +84,11 @@ int testMain() {
   video.setSource({});
   expect(previous.valid() && !video.awaitingFirstFrame() && sample(0) < 0,
          "transition owns the last uploaded frame");
+  expect(liveDecoders == 0, "leaving gameplay joins the decoder worker");
+  const auto fading = previous.view();
+  previous = {};
+  expect(!fading.valid(),
+         "dropping the transition releases the last video frame");
   video.setSource({ResourceId("test/missing.mp4"), {}}, device.get());
   test::waitUntil([&] { return !video.awaitingFirstFrame(); },
                   std::chrono::seconds(3),

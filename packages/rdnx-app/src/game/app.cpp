@@ -429,10 +429,9 @@ void App::requestStage(Stage target, Entry entry) {
   if (stage_ == Stage::Decorations) {
     decorations_->stopMotion();
   }
-  if (stage_ == Stage::Gameplay) {
+  if (stage_ == Stage::Gameplay)
     gameplay_->cancelInput();
-    input_.reset();
-  }
+  input_.reset();
   pendingStage_ = target;
   pendingEntry_ = entry;
   pendingSong_ = -1;
@@ -718,7 +717,7 @@ void App::enterSelection() {
 
 void App::refreshSelection() {
   if (stage_ == Stage::SongSelect)
-    select_->refresh(*this, *selection_);
+    select_->refresh(*this, state_, *selection_);
   else
     refreshRanks();
 }
@@ -741,7 +740,7 @@ void App::applySelection() {
       break;
     default:
       if (stage_ == Stage::SongSelect)
-        select_->handle(*this, *selection_, event);
+        select_->handle(*this, state_, *selection_, event);
       else
         handleRank(event);
       break;
@@ -896,13 +895,14 @@ void App::processEvents() {
   input_.beginFrame();
   SDL_Event event;
   while (SDL_PollEvent(&event)) {
-    const auto pointEvent = logicalPointer(event, state_.render);
+    const bool blocked = screens_.active() || suspended_;
+    const auto pointEvent =
+        blocked ? std::nullopt : logicalPointer(event, state_.render);
     const bool consumed = pointEvent && stage_ == Stage::Gameplay &&
-                          (screens_.active() || suspended_ ||
-                           gameplay_->consume(state_, *pointEvent));
+                          gameplay_->consume(state_, *pointEvent);
     const bool pointer = pointEvent && !consumed && input_.push(*pointEvent);
     bool decorationHandled = false;
-    if (pointer && !screens_.active()) {
+    if (pointer) {
       const auto &point = input_.events().back();
       if (selection_) {
         decorationHandled = selection_->processDecorationInput(
@@ -913,7 +913,7 @@ void App::processEvents() {
     }
     if (selection_ || stage_ == Stage::Settings || stage_ == Stage::Results ||
         stage_ == Stage::Decorations) {
-      if (!screens_.active() && !suspended_ && !decorationHandled)
+      if (!blocked && !decorationHandled)
         processMenuInput(event, pointer ? &input_.events().back() : nullptr);
     }
     if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
@@ -984,14 +984,14 @@ void App::runLoop(std::optional<double> seconds) {
   while (!quit_) {
     processEvents();
     if (stage_ == Stage::Settings)
-      settings_->apply(*this);
+      settings_->apply(*this, state_);
     else if (!screens_.active() && !suspended_) {
       if (selection_)
         applySelection();
       else if (stage_ == Stage::Results)
         applyResults();
       else if (stage_ == Stage::Decorations)
-        decorations_->apply(*this);
+        decorations_->apply(*this, state_);
     }
     syncTheme();
     const auto now = platform::ticks();

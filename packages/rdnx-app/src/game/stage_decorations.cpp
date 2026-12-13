@@ -56,13 +56,12 @@ void DecorationStage::updateEffects(const AppState &state) {
   page_.setEffects({health.max, health.perfect, health.good, health.miss});
 }
 
-void DecorationStage::apply(App &app) {
+void DecorationStage::apply(App &app, AppState &state) {
   for (const auto &event : page_.takeEvents()) {
     if (event.action == ui::DecorationEvent::Action::Close) {
       app.closeDecorations();
       return;
     }
-    auto &state = app.state();
     const auto [group, item] = event.choice;
     const auto &entries = state.library.decorations.at(group);
     state.settings.decorations.paths.at(group) =

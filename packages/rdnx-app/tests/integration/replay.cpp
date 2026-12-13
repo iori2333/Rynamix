@@ -107,7 +107,8 @@ int testMain() {
          "select the replay fixture");
   app.setStage(dnx::Stage::Gameplay);
   // Record at deterministic times without seeking (which cancels recording).
-  auto &session = app.state().session;
+  auto &fixture = test::fixtureState(app);
+  auto &session = fixture.session;
   session.setPlaying(true);
   PointerFrame fingers;
   using Phase = PointerFrame::Phase;
@@ -164,8 +165,8 @@ int testMain() {
          "manual results persist the score, play time and touch state");
 
   app.setStage(dnx::Stage::SongSelect);
-  app.state().settings.gameOptions.judgeMode = JudgeMode::Strict;
-  app.state().settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
+  fixture.settings.gameOptions.judgeMode = JudgeMode::Strict;
+  fixture.settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   // Replay on a different output size. Recorded positions must stay in canvas
   // units.
   expect(SDL_SetWindowSize(app.state().render.window(), 640, 360),
@@ -195,14 +196,14 @@ int testMain() {
   app.setStage(dnx::Stage::SongSelect);
   auto incompatible = *recorded;
   incompatible.chartSignature ^= 1u;
-  app.state().replay = std::move(incompatible);
+  fixture.replay = std::move(incompatible);
   expect(!app.loadSelectedChart(), "playback checks the chart signature");
-  app.state().replay.reset();
+  fixture.replay.reset();
   auto wrongChart = *recorded;
   wrongChart.chart.sha256.assign(64, '0');
-  app.state().replay = std::move(wrongChart);
+  fixture.replay = std::move(wrongChart);
   expect(!app.loadSelectedChart(), "playback checks the original chart bytes");
-  app.state().replay.reset();
+  fixture.replay.reset();
 
   expect(app.startReplay(ReplayId{-1}), "request an unavailable replay by ID");
   app.runFor(.65);
@@ -211,8 +212,8 @@ int testMain() {
          "unavailable recordings return to selection during chart loading");
 
   app.setStage(dnx::Stage::SongSelect);
-  app.state().settings.gameOptions.autoplay.mode = AutoMode::Off;
-  app.state().settings.gameOptions.bleed = true;
+  fixture.settings.gameOptions.autoplay.mode = AutoMode::Off;
+  fixture.settings.gameOptions.bleed = true;
   // Load a dense chart through the normal loader, then restore the original
   // file.
   const auto source = pack / "songs/sample/maps/chart.json";
@@ -226,10 +227,10 @@ int testMain() {
   expect(app.loadSelectedChart(), "reload the failed-run fixture");
   write(source, chartJson);
   app.setStage(dnx::Stage::Gameplay);
-  app.state().audio.load(test::cue);
-  app.state().audio.seek(.54);
-  app.state().audio.play();
-  app.state().session.setPlaying(true);
+  fixture.audio.load(test::cue);
+  fixture.audio.seek(.54);
+  fixture.audio.play();
+  session.setPlaying(true);
   app.runFor(.3);
   expect(app.stage() == dnx::Stage::Gameplay && app.judgments().failed() &&
              app.state().audio.isPlaying() && app.state().audio.isFading(),

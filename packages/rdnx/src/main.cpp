@@ -181,7 +181,7 @@ int main(int argc, char **argv) try {
     SDL_SetWindowSize(app.state().render.window(), opt.windowSize->first,
                       opt.windowSize->second);
   }
-  auto &gameOptions = app.state().settings.gameOptions;
+  auto gameOptions = app.state().settings.gameOptions;
   if (opt.bleed) {
     gameOptions.bleed = true;
   }
@@ -194,6 +194,7 @@ int main(int argc, char **argv) try {
   if (opt.autoMode) {
     gameOptions.autoplay.mode = *opt.autoMode;
   }
+  app.setGameOptions(gameOptions);
   if (opt.frameMode) {
     app.setFrameMode(*opt.frameMode, false);
   }

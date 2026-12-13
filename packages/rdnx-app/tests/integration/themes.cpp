@@ -6,7 +6,6 @@
 #include "dnx/json.h"
 #include "dnx/platform.h"
 #include "dnx/playfield_assets.h"
-#include "dnx/render/sdl3.h"
 #include "dnx/stage_gameplay.h"
 #include "dnx/tests/fixtures.h"
 #include "dnx/ui_assets.h"
@@ -14,27 +13,27 @@
 #include <algorithm>
 
 namespace {
-SDL_Renderer *native(const dnx::Renderer &renderer) {
-  return dnx::render::sdl3::renderer(renderer.device());
-}
+struct Frame {
+  explicit Frame(const dnx::Renderer &renderer)
+      : viewport(renderer.viewport()), size(renderer.device().outputSize()),
+        pixels(renderer.device().readPixels(0, 0, size)) {}
 
-struct DestroySurface {
-  void operator()(SDL_Surface *image) const { SDL_DestroySurface(image); }
+  dnx::render::Viewport viewport;
+  dnx::render::Size size;
+  std::vector<std::uint8_t> pixels;
 };
-using ImageSurface = std::unique_ptr<SDL_Surface, DestroySurface>;
-int samplePixel(const ImageSurface &image, float x, float y) {
-  Uint8 r, g, b, a;
-  expect(image != nullptr, "read rendered frame");
-  expect(SDL_ReadSurfacePixel(
-             image.get(), int(x * image->w / dnx::canvas::width),
-             int(y * image->h / dnx::canvas::height), &r, &g, &b, &a),
-         "sample gameplay pixel");
-  return (r << 16) | (g << 8) | b;
+
+int samplePixel(const Frame &image, float x, float y) {
+  const auto pixel = image.viewport.toPixels({x, y});
+  const auto offset = (std::size_t(pixel.y) * image.size.width + int(pixel.x)) * 4;
+  const auto &rgba = image.pixels;
+  return (rgba.at(offset) << 16) | (rgba.at(offset + 1) << 8) |
+         rgba.at(offset + 2);
 }
 
 void checkThemeMedia(dnx::App &app) {
   using namespace dnx;
-  auto &state = app.state();
+  auto &state = test::fixtureState(app);
   const auto &builtin = state.themes.entries.front();
   const auto &invalid = state.themes.selected("invalid");
   expect(invalid.file("icons.back") == builtin.file("icons.back"),
@@ -46,9 +45,7 @@ void checkThemeMedia(dnx::App &app) {
            "icon sizes in the same raster bucket reuse one texture");
     state.render.beginFrame(Color::rgb(0, 0, 0));
     state.render.drawTexture(icon, 0, 0, 128, 128);
-    return samplePixel(
-        ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr)), 64,
-        64);
+    return samplePixel(Frame(state.render), 64, 64);
   };
   state.settings.gameplayTheme = "archive";
   app.runFor(0);
@@ -106,7 +103,7 @@ void checkField(dnx::AppState &state) {
   chart.leftRegion = chart.rightRegion = RegionType::Mixer;
   state.render.beginFrame(Color::rgb(0, 0, 0));
   field.draw(state.render.canvas(), fieldVisuals, chart, 0, Judgment::Miss);
-  ImageSurface image(SDL_RenderReadPixels(native(state.render), nullptr));
+  Frame image(state.render);
   for (int offset = -7; offset <= 7; ++offset) {
     expect(samplePixel(image, 960, floorY + offset) &&
                samplePixel(image, x + offset, 540) &&
@@ -125,7 +122,7 @@ void checkField(dnx::AppState &state) {
          "only the core strip determines judgment line edges");
   state.render.beginFrame(Color::rgb(0, 0, 0));
   field.draw(state.render.canvas(), fieldVisuals, chart, 0, Judgment::Miss);
-  image.reset(SDL_RenderReadPixels(native(state.render), nullptr));
+  image = Frame(state.render);
   const int blended = samplePixel(image, 960, floorY);
   expect((blended >> 16) > ((blended >> 8) & 255) && (blended & 0xff00) != 0,
          "the red core is layered over the green glow");
@@ -156,7 +153,7 @@ void checkProgress(dnx::AppState &state) {
     auto view = hudView(state);
     view.mode = ui::HudMode::ReadOnly;
     hud.draw(state.render, view, 0);
-    return ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr));
+    return Frame(state.render);
   };
   const auto load = [&](const char *id) {
     const auto &theme = state.themes.selected(id);
@@ -214,9 +211,9 @@ void checkHudColors(dnx::AppState &state) {
     view.mode = paused ? ui::HudMode::Paused : ui::HudMode::Playing;
     state.render.beginFrame(Color::rgb(0, 0, 0));
     hud.draw(state.render, view, .11f);
-    return ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr));
+    return Frame(state.render);
   };
-  const auto has = [](const ImageSurface &image, int left, int top, int right,
+  const auto has = [](const Frame &image, int left, int top, int right,
                       int bottom, int color) {
     for (int y = top; y < bottom; ++y)
       for (int x = left; x < right; ++x)
@@ -257,7 +254,7 @@ void checkGradeStyles(dnx::AppState &state) {
     badge.load(renderer, state.themes.selected("effects"), grade);
     renderer.beginFrame(Color::rgb(0, 0, 0));
     badge.draw(renderer, {canvas::width / 2.f, canvas::height / 2.f}, size, 0);
-    return ImageSurface(SDL_RenderReadPixels(native(renderer), nullptr));
+    return Frame(renderer);
   };
   const auto a = draw(Grade::A, 120);
   const int warm = samplePixel(a, 980, 480) & 255;
@@ -339,7 +336,7 @@ int testMain() {
   expect(
       test::initApp(app, settings, StartupMode::Direct, {}, DNX_THEME_FIXTURES),
       "app loads isolated themes");
-  auto &state = app.state();
+  auto &state = test::fixtureState(app);
   expect(
       state.settings.gameplayTheme == "folder" &&
           state.themes.entries.size() == 10,
@@ -401,10 +398,8 @@ int testMain() {
     UiAssets uiAssets;
     GameplayStage stage;
     const auto pixels = [&]() {
-      ImageSurface image(SDL_RenderReadPixels(native(state.render), nullptr));
-      expect(image != nullptr, "read gameplay frame");
-      const auto *first = static_cast<const Uint8 *>(image->pixels);
-      return std::vector<Uint8>(first, first + image->h * image->pitch);
+      auto &device = state.render.device();
+      return device.readPixels(0, 0, device.outputSize());
     };
     const auto frame = [&](std::string id) {
       state.settings.gameplayTheme = std::move(id);
@@ -416,11 +411,8 @@ int testMain() {
       // and the invalid fixture intentionally supplies a transparent score.
       const auto rect =
           state.render.viewport().pixelBounds({0, 144, 1920, 796});
-      const SDL_Rect field{int(rect.x), int(rect.y), int(rect.w), int(rect.h)};
-      ImageSurface image(SDL_RenderReadPixels(native(state.render), &field));
-      expect(image != nullptr, "read playfield below HUD");
-      const auto *first = static_cast<const Uint8 *>(image->pixels);
-      return std::vector<Uint8>(first, first + image->h * image->pitch);
+      return state.render.device().readPixels(int(rect.x), int(rect.y),
+                                              {int(rect.w), int(rect.h)});
     };
     const auto original = frame("default");
     expect(frame("unlisted") == original,
@@ -561,7 +553,7 @@ int testMain() {
       expect(stage.draw(state, 0) == ui::HudAction::None &&
                  hudView(state).mode == ui::HudMode::ReadOnly,
              "ending ignores all controls");
-      return ImageSurface(SDL_RenderReadPixels(native(state.render), nullptr));
+      return Frame(state.render);
     };
     expect(samplePixel(endingFrame(false), 1910, 8) == 0xff00,
            "success leaves the HUD above the ending animation");

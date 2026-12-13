@@ -15,7 +15,7 @@ struct AppState;
 class DecorationStage {
 public:
   void enter(AppState &state, ui::Context &context, Interface &interface);
-  void apply(App &app);
+  void apply(App &app, AppState &state);
   void leave();
   void update(double dt);
   bool processInput(const PointerFrame::Event &event);

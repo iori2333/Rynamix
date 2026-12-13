@@ -1,6 +1,7 @@
 #pragma once
-#include "dnx/render/sdl3.h"
+#include "dnx/render/device.h"
 #include "timing/frame_pacer.h"
+#include <SDL3/SDL.h>
 
 namespace dnx::render::detail {
 struct Backend {

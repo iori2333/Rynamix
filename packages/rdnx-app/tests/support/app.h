@@ -4,7 +4,18 @@
 #include "dnx/tests/wait.h"
 #include "test_assets.h"
 
+namespace dnx {
+// Only fixture setup and deterministic simulation need writable app state.
+struct AppTestAccess {
+  static AppState &state(App &app) { return app.state_; }
+};
+} // namespace dnx
+
 namespace test {
+inline dnx::AppState &fixtureState(dnx::App &app) {
+  return dnx::AppTestAccess::state(app);
+}
+
 bool initApp(dnx::App &app, const std::filesystem::path &settings,
              dnx::StartupMode mode = dnx::StartupMode::Direct,
              const std::filesystem::path &music = {},

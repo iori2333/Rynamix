@@ -13,8 +13,8 @@ class SongSelectStage {
 public:
   void restoreSelection(AppState &st);
   void enter(AppState &st);
-  void refresh(App &, SelectionScreen &);
-  void handle(App &, SelectionScreen &, ui::SelectionEvent);
+  void refresh(App &, AppState &, SelectionScreen &);
+  void handle(App &, AppState &, SelectionScreen &, ui::SelectionEvent);
 
   int selectedSongIndex() const { return song_; }
   int selectedChartIndex() const { return chart_; }
@@ -37,8 +37,8 @@ private:
     std::string package;
   };
   void updateList(AppState &, SelectionScreen &);
-  void updateDetail(App &, SelectionScreen &);
-  void readReplays(App &);
+  void updateDetail(App &, AppState &, SelectionScreen &);
+  void readReplays(App &, AppState &);
   std::string subtitle(const AppState &, int index) const;
   void rebuildFilter(AppState &st);
   void reorder(AppState &st);

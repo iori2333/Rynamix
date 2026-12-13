@@ -81,10 +81,12 @@ std::unique_ptr<Device> Device::offscreen(Size output, Size logical) {
     return {};
   return Backend::create(SDL_CreateSoftwareRenderer(surface), logical, surface);
 }
-std::unique_ptr<Device> sdl3::open(SDL_Window &window,
-                                   const std::string &requestedDriver,
-                                   Size logical) {
-  auto *win = &window;
+std::unique_ptr<Device> Device::open(std::uint32_t windowId,
+                                     const std::string &requestedDriver,
+                                     Size logical) {
+  auto *win = SDL_GetWindowFromID(windowId);
+  if (!win)
+    return {};
   SDL_Renderer *renderer = nullptr;
   if (requestedDriver != "auto") {
     renderer = SDL_CreateRenderer(win, requestedDriver.c_str());
@@ -111,12 +113,6 @@ std::unique_ptr<Device> sdl3::open(SDL_Window &window,
   }
 
   return Backend::create(renderer, logical);
-}
-SDL_Renderer *sdl3::renderer(const Device &device) {
-  return Backend::get(device).renderer;
-}
-SDL_Texture *sdl3::texture(const Texture &image) {
-  return Backend::native(image.view());
 }
 Texture Device::upload(Size size, std::span<const std::uint8_t> rgba) {
   if (size.width <= 0 || size.height <= 0 ||
@@ -190,7 +186,32 @@ void Device::present() {
   backend_->pacer.finish(now);
 }
 
+namespace {
+// SDL clips readback to the logical viewport. Output-space operations also
+// need the letterbox pixels, including any fractional last row or column.
+class OutputSpace {
+public:
+  explicit OutputSpace(SDL_Renderer *renderer) : renderer_(renderer) {
+    if (!SDL_GetRenderLogicalPresentation(renderer, &width_, &height_,
+                                          &mode_) ||
+        !SDL_SetRenderLogicalPresentation(renderer, 0, 0,
+                                          SDL_LOGICAL_PRESENTATION_DISABLED))
+      throw std::runtime_error(SDL_GetError());
+  }
+  ~OutputSpace() {
+    SDL_SetRenderLogicalPresentation(renderer_, width_, height_, mode_);
+  }
+  OutputSpace(const OutputSpace &) = delete;
+
+private:
+  SDL_Renderer *renderer_;
+  int width_, height_;
+  SDL_RendererLogicalPresentation mode_;
+};
+} // namespace
+
 Color Device::readPixel(int x, int y) const {
+  OutputSpace output(backend_->renderer);
   const SDL_Rect pixel{x, y, 1, 1};
   const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> data(
       SDL_RenderReadPixels(backend_->renderer, &pixel), SDL_DestroySurface);
@@ -199,6 +220,29 @@ Color Device::readPixel(int x, int y) const {
                                           &value.b, &value.a))
     throw std::runtime_error(SDL_GetError());
   return value;
+}
+
+std::vector<std::uint8_t> Device::readPixels(int x, int y, Size size) const {
+  const auto [width, height] = size;
+  if (x < 0 || y < 0 || width <= 0 || height <= 0 ||
+      width > std::numeric_limits<int>::max() / 4)
+    throw std::invalid_argument("Invalid readback region");
+
+  OutputSpace output(backend_->renderer);
+  const SDL_Rect region{x, y, width, height};
+  const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> data(
+      SDL_RenderReadPixels(backend_->renderer, &region), SDL_DestroySurface);
+  if (!data)
+    throw std::runtime_error(SDL_GetError());
+  if (data->w != width || data->h != height)
+    throw std::out_of_range("Clipped readback region");
+
+  const int pitch = width * 4;
+  std::vector<std::uint8_t> rgba(std::size_t(pitch) * height);
+  if (!SDL_ConvertPixels(width, height, data->format, data->pixels, data->pitch,
+                         SDL_PIXELFORMAT_RGBA32, rgba.data(), pitch))
+    throw std::runtime_error(SDL_GetError());
+  return rgba;
 }
 
 Texture Device::createTarget(Size size) {
@@ -239,16 +283,10 @@ void Device::composite(const TextureView &target, float opacity) {
   auto *image = Backend::native(target, backend_.get());
   if (!image)
     return;
-  auto *renderer = backend_->renderer;
-  int w, h;
-  SDL_RendererLogicalPresentation mode;
-  SDL_GetRenderLogicalPresentation(renderer, &w, &h, &mode);
-  SDL_SetRenderLogicalPresentation(renderer, 0, 0,
-                                   SDL_LOGICAL_PRESENTATION_DISABLED);
+  OutputSpace output(backend_->renderer);
   // Render-target RGB is premultiplied. Scale both RGB and alpha once.
   canvas_.image(target, {0, 0, float(target.w), float(target.h)},
                 {0, 0, float(target.w), float(target.h)},
                 {opacity, opacity, opacity, opacity});
-  SDL_SetRenderLogicalPresentation(renderer, w, h, mode);
 }
 } // namespace dnx::render

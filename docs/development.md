@@ -143,7 +143,7 @@ private:
 
 每帧同步数据后可以直接调 `context.layout(canvas)`。上下文会检查视口，无变化时立即返回。测量使用逻辑单位，仅输出缩放改变时重新计算像素边界和裁剪。可滚动的容器在测量时记录各行位置，滚动时二分查找首行，放置、绘制和命中检测共用可见区间。普通列首次测量覆盖全部行，定高虚拟列表和菜单只绑定可见行。
 
-`ui::ScreenHost` 管理整页的组件上下文、前景纹理和转场时钟。应用调用 `begin(timing)` 后，宿主取消指针捕获并关闭弹层。每帧调用 `advance(dt, readyToSwitch)`，淡出结束且允许切换时卸载旧组件，仅返回一次 `true`。此时应用切换场景，组件页通过 `host.context().mount(page)` 挂载。新画面就绪后开始淡入，淡入结束时恢复输入。
+`ui::ScreenHost` 管理整页的组件上下文、前景纹理和转场时钟。应用发起转场时清空触点并结束搜索框的文本输入，转场期间忽略新的指针事件。`begin(timing)` 会取消指针捕获并关闭弹层。每帧调用 `advance(dt, readyToSwitch)`，淡出结束且允许切换时卸载旧组件，仅返回一次 `true`。此时应用切换场景，组件页通过 `host.context().mount(page)` 挂载。新画面就绪后开始淡入，淡入结束时恢复输入。游玩界面通过 `drawImmediate` 绘制，前景不透明时直接绘制到输出并释放全屏转场纹理。
 
 组件页调用 `host.draw(device, frameReady)`。宿主检查 `context.needsRedraw()` 和输出尺寸，内容未变时只合成前景与背景。设备重置时调用 `host.invalidate()`。动态游玩使用 `host.drawImmediate(device, frameReady, paint)`，前景完全可见时直接绘制。应用仍负责音频准备、背景选择、BGA 首帧等待和整帧提交。独立使用 `Context` 在动态背景上绘制时，仍需每帧调用 `context.draw(canvas)`。
 
@@ -171,7 +171,8 @@ ctest --test-dir build -L rdnx-ui --output-on-failure
 - `rdnx-render/src/animation/` 负责轨道采样、网格插值和粒子运算。游戏选择结束演出并提供时间，应用为打击和等级光效准备素材及发射参数。通用动画代码不读 JSON、文件或系统时钟。
 - `render::Color` 使用浮点 RGBA，允许动画的 RGB 倍率超过 1。纹理上传使用字节数据。绘制批次按传入顺序执行，离屏目标和裁剪区在退出作用域时恢复。
 - 渲染线程用 `Device::createVideoFrame` 准备可复用的帧缓冲。平台解码器在工作线程填充 NV12 或 P010 平面，渲染线程通过 `Device::uploadVideo` 更新纹理。SDL3 后端管理 GPU 传输缓冲和 Vulkan 上传。销毁设备前需停止解码并释放所有帧。
-- SDL3 适配头仅供应用的窗口接入和后端测试使用。通用绘制测试可用 `Device::offscreen` 和内存像素，无需挂载资源。
+- 应用用窗口 ID 调用 `Device::open`，先销毁设备再销毁窗口。原生渲染器和纹理仅供后端内部使用。Vulkan 上传接口跟随 SDL 补丁维护，仅补丁与后端视频实现需要该声明。
+- 通用绘制测试可用 `Device::offscreen` 和内存素材。`readPixel` 与 `readPixels` 按输出像素同步读回，后者返回连续的 RGBA8 行。只在 `rdnx-render/tests/backend/sdl3/` 中检查 SDL 原生状态。
 
 帧率偏好由应用读取并传给 `Device::setFrameMode`。`Device::present()` 完成画面提交、限帧和 FPS 采样。VSync 与不限帧模式都跳过额外等待。应用侧仍按输入事件的单调时钟计算逻辑帧时长，挂起恢复时单独重置。
 
@@ -237,6 +238,8 @@ ctest --test-dir build --output-on-failure -j 4
 各包在自己的 `tests/CMakeLists.txt` 调用 `rdnx_test` 登记用例，统一设置 CTest 标签、超时和 SDL 环境变量。每个用例对应一个可执行文件。用 `ctest --test-dir build -N` 列出测试，加 `-L integration` 查看应用流程。用 `ctest --test-dir build -L rdnx-game --output-on-failure` 单独运行游戏包测试。需要机器可读清单时使用 `ctest --test-dir build --show-only=json-v1`。
 
 ### 测试资源
+
+应用流程测试通过公开命令操作页面，通过 `App::state() const` 读取结果。需要注入模拟数据或指定单局时钟时，使用 `rdnx-app/tests/support/app.h` 中的 `test::fixtureState`，其实现仅对应用测试目标可见。
 
 应用组件测试需要虚拟文件系统时，链接 `rdnx-app-test-resources`，在首次读取前调用 `test::mountAssets()`。应用流程测试由 `test::initApp` 自动执行这一步。它用 `Vfs::useSource` 替换整个搜索路径，缺失的文件会直接报错。纯单元测试继续使用内存数据。
 
