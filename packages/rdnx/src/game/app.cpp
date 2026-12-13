@@ -623,8 +623,8 @@ void App::step(double dt) {
     return;
   }
   if (stage_ == Stage::Startup) {
-    if (startup_->ready()) {
-      acceptContent(startup_->takeContent());
+    if (auto content = startup_->poll()) {
+      acceptContent(std::move(*content));
     }
     if (state_.libraryLoaded && startup_->activated() && !screens_.active()) {
       startupReveal_ = true;
@@ -899,7 +899,8 @@ void App::processEvents() {
       }
     }
     if (selection_ || stage_ == Stage::Settings || stage_ == Stage::Results ||
-        stage_ == Stage::Decorations) {
+        stage_ == Stage::Decorations ||
+        (stage_ == Stage::Startup && startup_->dialogOpen())) {
       if (!blocked && !decorationHandled)
         processMenuInput(event, pointer ? &input_.events().back() : nullptr);
     }
@@ -922,7 +923,8 @@ void App::processEvents() {
       quit_ = true;
     }
   }
-  if (stage_ == Stage::Startup && !screens_.active() &&
+  if (stage_ == Stage::Startup && !startup_->dialogOpen() &&
+      !screens_.active() &&
       input_.pressedInside(0, 0, canvas::width, canvas::height)) {
     startup_->activate();
   }

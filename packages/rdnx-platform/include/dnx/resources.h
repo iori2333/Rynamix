@@ -59,6 +59,7 @@ public:
   Vfs &operator=(const Vfs &) = delete;
   void useSource(const std::filesystem::path &source);
   void mount(const std::filesystem::path &source, const ResourceId &point = {});
+  void unmount(const std::filesystem::path &source);
   // Supports archives inside Android APK assets without unpacking them.
   void mountArchive(std::string_view source, const ResourceId &point = {});
   ResourceStream open(const ResourceId &id);

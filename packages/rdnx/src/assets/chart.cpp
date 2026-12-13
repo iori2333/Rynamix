@@ -8,7 +8,6 @@
 #include <utility>
 
 #include "dnx/json.h"
-#include "dnx/music_package.h"
 
 namespace dnx {
 
@@ -104,21 +103,6 @@ ResourceId Library::resolveBga(const SongEntry &song,
            std::string_view(relative).substr(packagePrefix.size());
   }
   return resolve(song, relative);
-}
-
-Library loadLibrary(const ResourceId &indexFile) {
-  const auto index = readJson(indexFile);
-  if (index.at("version").get<int>() != 3) {
-    throw std::invalid_argument("Unsupported library format");
-  }
-  Library library{indexFile.parent(), {}, {}};
-  for (const auto &manifest :
-       index.at("packages").get_ref<const nlohmann::json::array_t &>()) {
-    loadMusicPackage(library, ResourceId::fromUri(manifest.get<std::string>()),
-                     true);
-  }
-  std::ranges::sort(library.songs, {}, &SongEntry::name);
-  return library;
 }
 
 Chart loadChart(const ResourceId &file) {

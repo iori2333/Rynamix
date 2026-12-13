@@ -26,7 +26,7 @@ void StartupPage::onDraw(render::Canvas &canvas, const Style &style) const {
   const float width = std::min(840.f, b.w);
   Image{logo_}.draw(canvas, {center - width / 2, b.y, width, 960},
                     Image::Fit::Width);
-  if (loaded_ && activated_)
+  if (dialog_.open() || (loaded_ && activated_))
     return;
   const float pulse = loaded_ ? .7f + .2f * std::sin(elapsed_ * 2.5f) : .65f;
   drawLine(canvas, {center, b.y + 802.5f}, loaded_ ? prompt_ : loading_,

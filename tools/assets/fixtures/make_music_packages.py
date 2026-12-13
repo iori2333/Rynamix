@@ -84,3 +84,17 @@ write_files(singles / "loose.single", {
     "song.json": song("Loose Single", "loose-song-id"),
     "maps/chart.json": chart("Loose Single"),
 })
+
+broken = root / "broken"
+legacy = song_files("Legacy BGA", "legacy")
+write_files(root, {"repaired.json": legacy["songs/legacy/song.json"]})
+legacy["songs/legacy/song.json"]["bga"] = "old.mp4"
+write_files(broken / "bad", {
+    "package.json": package("bad", "Partial", ["same-song-id", "legacy"]),
+    **song_files("Must roll back"), **legacy,
+})
+write_files(broken / "good", {
+    "package.json": package("good", "Valid", ["same-song-id"]),
+    **song_files("Unaffected"),
+})
+(root / "corrupt.zip").write_bytes(b"not a ZIP")

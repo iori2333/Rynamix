@@ -2,6 +2,7 @@
 #include "dnx/app.h"
 #include "dnx/game/chart_rules.h"
 #include "dnx/platform.h"
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <format>
@@ -82,6 +83,42 @@ int testMain() {
         "tutorial completion and subsequent startup both enter song selection");
     expect(app.state().audio.isPlaying() && app.state().audio.isLooping(),
            "song preview replaces intro and loops after entering the library");
+    app.shutdown();
+  }
+  for (bool retry : {false, true}) {
+    const auto music = directory / (retry ? "retry" : "skip");
+    std::filesystem::copy(packages.parent_path() / "broken", music,
+                          std::filesystem::copy_options::recursive);
+    dnx::App app;
+    expect(test::initApp(app, settings, dnx::StartupMode::Interactive, music),
+           "a broken package does not prevent startup");
+    app.runFor(.5);
+    click(app, 50, 50);
+    expect(app.stage() == dnx::Stage::Startup && !app.state().libraryLoaded,
+           "tapping outside the dialog cannot accept partial content");
+    if (retry) {
+      std::filesystem::copy_file(
+          packages.parent_path() / "repaired.json",
+          music / "bad/songs/legacy/song.json",
+          std::filesystem::copy_options::overwrite_existing);
+    }
+    const float x = retry ? 700 : 1200;
+    finger(app, SDL_EVENT_FINGER_DOWN, x, 620, SDL_GetTicksNS());
+    app.runFor(.05);
+    finger(app, SDL_EVENT_FINGER_UP, x, 620, SDL_GetTicksNS());
+    test::waitFor(
+        app, [&] { return app.state().libraryLoaded; }, std::chrono::seconds(5),
+        "resolve the package dialog by touch");
+    const auto &loaded = app.state().library.packages;
+    const auto count = [&](std::string_view id) {
+      return std::ranges::count(loaded, id, &dnx::MusicPackage::id);
+    };
+    expect(count("good") == 1 && count("bad") == (retry ? 1 : 0),
+           "retry reads repaired content and skip keeps only healthy packages");
+    if (!retry)
+      test::waitFor(
+          app, [&] { return app.stage() == dnx::Stage::SongSelect; },
+          std::chrono::seconds(5), "skip continues to song selection");
     app.shutdown();
   }
   std::println("startup loading, input gates, audio and transitions passed");

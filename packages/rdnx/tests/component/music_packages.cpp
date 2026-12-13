@@ -107,6 +107,22 @@ int testMain() {
                                      song, library, MusicFilter::Singles);
                                }) == 2,
          "single directory and ZIP are both discovered");
+  auto sources = platform::discoverMusicPackages(fixtures / "broken");
+  sources.insert(sources.begin(), fixtures / "corrupt.zip");
+  std::vector<PackageError> errors;
+  const auto songCount = library.songs.size();
+  loadMusicPackages(library, sources, &errors);
+  expect(errors.size() == 2 && errors.front().source == "corrupt.zip" &&
+             errors.back().source == "bad" &&
+             errors.back().reason.contains("legacy") &&
+             errors.back().reason.contains("BGA"),
+         "a corrupt archive and invalid song each report a source and reason");
+  expect(!resources().exists(ResourceId("bad/package.json")) &&
+             library.packages.size() == packageCount + 1 &&
+             library.songs.size() == songCount + 1 &&
+             library.songs.back().packageIndex == packageCount &&
+             library.songKey(library.songs.back()) == "good/same-song-id",
+         "reject the entire broken package without shifting later indices");
   std::println(
       "music package discovery, merge, namespace isolation and filters passed");
   return 0;

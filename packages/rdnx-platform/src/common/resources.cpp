@@ -105,6 +105,12 @@ void Vfs::mount(const std::filesystem::path &source, const ResourceId &point) {
       PHYSFS_mount(pathToUtf8(source).c_str(), point.path().c_str(), 0));
   mounted_ = true;
 }
+void Vfs::unmount(const std::filesystem::path &source) {
+  requirePhysics(PHYSFS_unmount(pathToUtf8(source).c_str()));
+  const std::unique_ptr<char *, decltype(&PHYSFS_freeList)> paths(
+      PHYSFS_getSearchPath(), PHYSFS_freeList);
+  mounted_ = paths && *paths;
+}
 void Vfs::mountArchive(std::string_view source, const ResourceId &point) {
   const std::string name(source);
   auto *io = openArchive(name);

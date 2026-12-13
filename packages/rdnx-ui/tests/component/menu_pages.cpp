@@ -184,6 +184,22 @@ void startup(Device &device, Style style) {
   context.draw(device.canvas());
   page.update(true, true, .1f);
   expect(!context.needsRedraw(), "activation stops prompt redraws");
+
+  std::string errors;
+  for (int i = 0; i < 40; ++i)
+    errors += "package-" + std::to_string(i) + ".zip\nInvalid BGA\n";
+  auto &dialog = page.dialog();
+  dialog.show("Loading failed", errors, "Skip", "Retry", false);
+  context.layout(device.canvas());
+  expect(context.scroll({800, 480}, 900), "long error details can scroll");
+  context.layout(device.canvas());
+  context.draw(device.canvas());
+  click(context, {1200, 900});
+  expect(dialog.open() && !dialog.takeChoice(),
+         "skip is disabled when no playable songs remain");
+  click(context, {700, 900});
+  expect(dialog.takeChoice() == Dialog::Choice::Secondary && !dialog.open(),
+         "retry stays accessible while the error list scrolls");
 }
 } // namespace
 

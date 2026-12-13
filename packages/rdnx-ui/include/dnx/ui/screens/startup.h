@@ -1,19 +1,25 @@
 #pragma once
-#include "dnx/ui/component.h"
+#include "dnx/ui/dialog.h"
 #include <string>
 
 namespace dnx::ui {
 class StartupPage final : public Component {
 public:
+  StartupPage() { attach(dialog_); }
+  Dialog &dialog() { return dialog_; }
   void setContent(render::TextureView logo, std::string loading,
                   std::string prompt);
   void update(bool loaded, bool activated, float seconds);
 
 private:
-  SizeHint onMeasure(const Layout &, Extent available) override {
-    return {available, {}};
+  SizeHint onMeasure(const Layout &layout, Extent available) override {
+    return dialog_.measure(layout, available);
+  }
+  void onArrange(const Layout &layout, Rect area) override {
+    dialog_.arrange(layout, area);
   }
   void onDraw(render::Canvas &, const Style &) const override;
+  Dialog dialog_;
   render::TextureView logo_;
   std::string loading_, prompt_;
   bool loaded_ = false, activated_ = false;

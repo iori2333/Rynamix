@@ -1,5 +1,6 @@
 #include "dnx/music_package.h"
 #include "dnx/json.h"
+#include "dnx/pathutil.h"
 #include "dnx/platform.h"
 #include "dnx/print.h"
 #include <algorithm>
@@ -82,6 +83,30 @@ SongEntry readSongEntry(const nlohmann::json &data,
   }
   return song;
 }
+namespace {
+// Package readers only append. Keep indices stable if a later song fails.
+void loadSource(Library &library, std::string source,
+                std::vector<PackageError> *errors, auto load) {
+  const auto songs = library.songs.size();
+  const auto packages = library.packages.size();
+  const auto ranks = library.ranks.size();
+  std::array<std::size_t, decorationSlots.size()> decorations;
+  for (std::size_t i = 0; i < decorations.size(); ++i)
+    decorations[i] = library.decorations[i].size();
+  try {
+    load();
+  } catch (const std::exception &error) {
+    library.songs.resize(songs);
+    library.packages.resize(packages);
+    library.ranks.resize(ranks);
+    for (std::size_t i = 0; i < decorations.size(); ++i)
+      library.decorations[i].resize(decorations[i]);
+    if (!errors)
+      throw;
+    errors->push_back({std::move(source), error.what()});
+  }
+}
+
 void loadMusicPackage(Library &library, const ResourceId &manifest,
                       bool builtIn) {
   const auto data = readJson(manifest);
@@ -161,32 +186,67 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
   for (const auto &songId :
        data.at("songs").get_ref<const nlohmann::json::array_t &>()) {
     const auto root = songsRoot / songId.get<std::string>();
+    try {
+      const auto manifest = readJson(root / "song.json");
+      auto song = readSongEntry(manifest, packageIndex);
+      song.resourceRoot = root;
+      library.songs.push_back(std::move(song));
+      readDecorationCatalog(library.decorations, root, manifest);
+    } catch (const std::exception &error) {
+      throw std::runtime_error(
+          std::format("{}: {}", root.path(), error.what()));
+    }
+  }
+}
+void loadExternal(Library &library, const ResourceId &root) {
+  if (resources().exists(root / "package.json")) {
+    loadMusicPackage(library, root / "package.json", false);
+  } else {
     const auto manifest = readJson(root / "song.json");
-    auto song = readSongEntry(manifest, packageIndex);
+    auto song = readSongEntry(manifest);
+    if (std::ranges::any_of(library.songs, [&](const auto &entry) {
+          return !entry.packageIndex && entry.id == song.id;
+        })) {
+      throw std::invalid_argument("Duplicate standalone song ID: " + song.id);
+    }
     song.resourceRoot = root;
     library.songs.push_back(std::move(song));
     readDecorationCatalog(library.decorations, root, manifest);
   }
 }
+} // namespace
+
+Library loadLibrary(const ResourceId &indexFile,
+                    std::vector<PackageError> *errors) {
+  const auto index = readJson(indexFile);
+  if (index.at("version").get<int>() != 3)
+    throw std::invalid_argument("Unsupported library format");
+  Library library{indexFile.parent(), {}, {}};
+  for (const auto &manifest :
+       index.at("packages").get_ref<const nlohmann::json::array_t &>()) {
+    const auto name = manifest.get<std::string>();
+    loadSource(library, name, errors, [&] {
+      loadMusicPackage(library, ResourceId::fromUri(name), true);
+    });
+  }
+  std::ranges::sort(library.songs, {}, &SongEntry::name);
+  return library;
+}
+
 void loadMusicPackages(Library &library,
-                       std::span<const std::filesystem::path> sources) {
+                       std::span<const std::filesystem::path> sources,
+                       std::vector<PackageError> *errors) {
   for (const auto &source : sources) {
-    const auto root = ResourceId(platform::packageId(source));
-    resources().mount(source, root);
-    if (resources().exists(root / "package.json")) {
-      loadMusicPackage(library, root / "package.json", false);
-    } else {
-      const auto manifest = readJson(root / "song.json");
-      auto song = readSongEntry(manifest);
-      if (std::ranges::any_of(library.songs, [&](const auto &entry) {
-            return !entry.packageIndex && entry.id == song.id;
-          })) {
-        throw std::invalid_argument("Duplicate standalone song ID: " + song.id);
+    loadSource(library, pathToUtf8(source.filename()), errors, [&] {
+      const auto root = ResourceId(platform::packageId(source));
+      resources().mount(source, root);
+      try {
+        loadExternal(library, root);
+      } catch (...) {
+        resources().unmount(source);
+        throw;
       }
-      song.resourceRoot = root;
-      library.songs.push_back(std::move(song));
-      readDecorationCatalog(library.decorations, root, manifest);
-    }
+    });
   }
 }
 } // namespace dnx

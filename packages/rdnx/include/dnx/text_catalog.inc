@@ -4,6 +4,14 @@ LOCALIZED(Start, "Start", "开始", "開始", "スタート")
 LOCALIZED(Enabled, "On", "开启", "開啟", "オン")
 LOCALIZED(Disabled, "Off", "关闭", "關閉", "オフ")
 LOCALIZED(Loading, "Loading…", "加载中…", "載入中…", "読み込み中…")
+LOCALIZED(PackageLoadError, "Could not load music packages", "曲包加载失败",
+          "曲包載入失敗", "楽曲パックの読み込みに失敗しました")
+LOCALIZED(SkipFailedPackages, "Skip failed packages", "跳过失败的曲包",
+          "跳過失敗的曲包", "失敗したパックをスキップ")
+LOCALIZED(NoSongsAvailable, "No playable songs. Fix the files and retry.",
+          "没有可用歌曲，请修复文件后重试。",
+          "沒有可用歌曲，請修復檔案後重試。",
+          "プレイ可能な曲がありません。ファイルを修正して再試行してください。")
 LOCALIZED(TapToStart, "Tap to start", "点击屏幕开始", "點擊螢幕開始",
           "画面をタップしてスタート")
 

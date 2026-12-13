@@ -97,9 +97,14 @@ struct Library {
   std::string songKey(const SongEntry &song) const;
 };
 
-// Reads the catalog and each package's logical song root.
+struct PackageError {
+  std::string source, reason;
+};
+
+// Without an error collector, invalid packages are reported to the caller.
 Library
-loadLibrary(const ResourceId &indexFile = ResourceId("packages/index.json"));
+loadLibrary(const ResourceId &indexFile = ResourceId("packages/index.json"),
+            std::vector<PackageError> *errors = nullptr);
 
 class TutorialHints {
 public:
