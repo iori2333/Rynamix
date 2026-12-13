@@ -1,7 +1,7 @@
 #pragma once
 #include "dnx/game/model.h"
 #include "dnx/grade_badge.h"
-#include "dnx/ui/fade.h"
+#include "dnx/ui/screens/results.h"
 #include <optional>
 #include <span>
 #include <vector>
@@ -10,21 +10,26 @@ namespace dnx {
 struct AppState;
 struct RankEntry;
 struct SongEntry;
-enum class ResultAction { None, Retry, Library };
+class Interface;
 class ResultsStage {
 public:
   void enter(AppState &state, const Score &score, bool failed);
   void enterRank(AppState &state, const RankEntry &rank,
                  std::span<const Score> stages, bool failed);
-  void update(double dt);
-  ResultAction draw(AppState &state);
+  void mount(ui::Context &context, Interface &interface);
+  void update(double dt) { elapsed_ += dt; }
+  void drawGrade(AppState &state, float opacity) const;
+  std::vector<ui::ResultEvent> takeEvents() { return page_.takeEvents(); }
+  void selectStage(AppState &state, std::size_t index);
   ResourceId rankCover(const AppState &state) const;
   const Score &score() const { return score_; }
   bool failed() const { return failed_; }
 
 private:
   void prepare(AppState &state, Grade grade);
-  void drawRankStageSelector(AppState &state, float panelTop);
+  void updateDetail(AppState &state);
+  ui::ResultsPage page_;
+  bool hasGrade_ = false;
   const SongEntry *rankStageSong(const AppState &state,
                                  std::size_t index) const;
   Score score_;
@@ -32,8 +37,6 @@ private:
   const RankEntry *rank_ = nullptr;
   std::vector<Score> stageScores_;
   std::optional<std::size_t> selectedStage_;
-  ui::ContentSwitch<std::optional<std::size_t>> detail_;
-  std::optional<std::size_t> shownStage_;
   Grade overallGrade_ = Grade::F;
   bool failed_ = false;
   GradeBadge grade_;

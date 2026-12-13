@@ -2,22 +2,29 @@
 
 #include "dnx/decoration_motion.h"
 #include "dnx/decoration_view.h"
-#include "dnx/ui.h"
+#include "dnx/ui/screens/decorations.h"
 #include <future>
-#include <imgui.h>
+#include <optional>
 #include <vector>
 
 namespace dnx {
 class App;
+class Interface;
+struct AppState;
 
 class DecorationStage {
 public:
-  void enter();
+  void enter(AppState &state, ui::Context &context, Interface &interface);
+  void apply(App &app);
   void leave();
   void update(double dt);
   bool processInput(const PointerFrame::Event &event);
-  void stopMotion() { motion_.stop(); }
-  void draw(App &app, float characterRate);
+  void stopMotion() {
+    if (motion_)
+      motion_->stop();
+  }
+  void prepare(AppState &state, ui::Context &context, float characterRate,
+               float opacity);
 
 private:
   struct Thumbnail {
@@ -29,31 +36,17 @@ private:
     render::Image surface;
   };
 
-  void drawPreview(App &app, float characterRate);
-  void drawHealth(App &app);
-  void drawCatalog(App &app);
-  bool drawSectionHeader(const char *title, float width, float height,
-                         bool canExpand, bool expanded);
-  void drawSectionTiles(App &app, DecorationSlot slot, int visible,
-                        ImVec2 tileSize);
-  bool drawTile(const DecorationEntry *entry, bool selected, ImVec2 size,
-                const char *emptyLabel);
+  void updateEffects(const AppState &state);
   void updateThumbnails(Renderer &renderer);
-
-  static constexpr Point previewTop{ui::page::left, ui::page::bodyY};
-  static constexpr Point previewBottom{930, ui::page::bottom - 171};
-  static constexpr Point previewCenter{(previewTop.x + previewBottom.x) / 2,
-                                       (previewTop.y + previewBottom.y) / 2};
-  std::array<bool, decorationSlots.size()> expanded_{};
-  std::array<ui::Fade, decorationSlots.size()> expansion_{};
+  ui::DecorationsPage page_;
   DecorationView preview_;
-  DecorationMotion motion_{previewCenter, previewTop, previewBottom};
+  std::optional<DecorationMotion> motion_;
+  render::Rect previewBounds_{};
   std::unordered_map<std::string, Thumbnail> thumbnails_;
   std::vector<ResourceId> thumbnailRequests_;
   std::vector<DecodedThumbnail> decodedThumbnails_;
   std::future<std::vector<DecodedThumbnail>> thumbnailDecode_;
   double frameTime_ = 0;
   unsigned frame_ = 0;
-  bool resetScroll_ = true;
 };
 } // namespace dnx

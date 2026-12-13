@@ -75,7 +75,9 @@ Select::Select(Align rowAlign) : Select(textRows(rowAlign)) {}
 Select::Select(RowFactory factory)
     : Button(Align::Start), options_(menu_.content(), std::move(factory)) {
   menu_.content().setGap(4);
-  onClick = [this] { context()->openPopup(*this, menu_, options_.selected()); };
+  onClick = [this] {
+    context()->openPopup(*this, menu_, options_.selected(), popupWidth_);
+  };
   options_.onChange = [this](std::string key) {
     context()->closePopup();
     if (onChange)

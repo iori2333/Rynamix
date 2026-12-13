@@ -1,6 +1,5 @@
 #include "dnx/decoration_view.h"
 #include "dnx/print.h"
-#include "dnx/render/sdl3.h"
 #include <algorithm>
 
 namespace dnx {
@@ -64,10 +63,9 @@ bool DecorationView::empty() const {
                               [](const auto &part) { return part.entry; });
 }
 
-template <class Paint>
-void DecorationView::drawParts(Renderer &renderer, render::Point origin,
-                               float scale, double seconds, float characterRate,
-                               bool moving, bool edge, Paint paint) {
+void DecorationView::draw(Renderer &renderer, render::Point origin, float scale,
+                          double seconds, float characterRate, bool moving,
+                          bool edge, float pageOpacity) {
   const auto &character = parts_[slotIndex(DecorationSlot::Character)];
   const auto anchors = character.animation ? character.animation->anchors()
                                            : DecorationAnchors{};
@@ -108,8 +106,12 @@ void DecorationView::drawParts(Renderer &renderer, render::Point origin,
       if (texture.valid()) {
         const auto *quad =
             part.animation ? part.animation->quad(resource) : nullptr;
-        paint(texture, vertices(texture, quad, anchor, scale, opacity),
-              additive);
+        const auto blend =
+            additive ? render::BlendMode::Add : render::BlendMode::Alpha;
+        renderer.canvas().quad(
+            texture.view(),
+            vertices(texture, quad, anchor, scale, opacity * pageOpacity),
+            blend);
       }
     };
     if (part.animation) {
@@ -125,37 +127,4 @@ void DecorationView::drawParts(Renderer &renderer, render::Point origin,
   }
 }
 
-void DecorationView::draw(Renderer &renderer, render::Point origin, float scale,
-                          double seconds, float characterRate, bool moving,
-                          bool edge, float opacity) {
-  drawParts(renderer, origin, scale, seconds, characterRate, moving, edge,
-            [&](const Texture &texture, auto quad, bool additive) {
-              for (auto &vertex : quad)
-                vertex.color.a *= opacity;
-              const auto blend =
-                  additive ? render::BlendMode::Add : render::BlendMode::Alpha;
-              renderer.canvas().quad(texture.view(), quad, blend);
-            });
-}
-
-// Decoration catalog adapter, removed when the catalog migrates.
-void DecorationView::draw(ImDrawList &draw, Renderer &renderer, ImVec2 origin,
-                          float scale, double seconds, float characterRate,
-                          bool moving, bool edge) {
-  drawParts(
-      renderer, {origin.x, origin.y}, scale, seconds, characterRate, moving,
-      edge, [&](const Texture &texture, const auto &quad, bool additive) {
-        auto *native = render::sdl3::texture(texture);
-        if (additive)
-          SDL_SetTextureBlendMode(native, SDL_BLENDMODE_ADD);
-        auto point = [&](int i) {
-          return ImVec2{quad[i].position.x, quad[i].position.y};
-        };
-        const auto tint =
-            IM_COL32(255, 255, 255, int(255 * quad.front().color.a));
-        draw.AddImageQuad(ImTextureRef{reinterpret_cast<ImTextureID>(native)},
-                          point(0), point(1), point(2), point(3), {0, 0},
-                          {1, 0}, {1, 1}, {0, 1}, tint);
-      });
-}
 } // namespace dnx

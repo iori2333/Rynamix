@@ -1,7 +1,6 @@
 #include "app.h"
 #include "dnx/platform.h"
 #include <format>
-#include <imgui.h>
 
 int testMain() {
   using namespace dnx;
@@ -38,8 +37,6 @@ int testMain() {
   scene.clear();
   app.runFor(.1);
   click(app, 665, 92);
-  expect(!ImGui::GetCurrentContext(),
-         "song menus run without a legacy context");
   click(app, 800, 70);
   const auto song = app.state().settings.librarySelection.songKey;
   click(app, 300, 488);

@@ -110,6 +110,32 @@ private:
   MarqueeLabel label_;
 };
 
+class ActionButton final : public Component {
+public:
+  enum class Kind { Primary, Secondary };
+
+  ActionButton(Kind kind, Extent size) : kind_(kind), size_(size) {}
+  void setText(std::string_view text);
+  void setIcon(render::TextureView icon);
+  std::function<void()> onClick;
+
+private:
+  bool interactive() const override { return true; }
+  void activate() override {
+    if (onClick)
+      onClick();
+  }
+  SizeHint onMeasure(const Layout &, Extent) override;
+  void onDraw(render::Canvas &, const Style &) const override;
+
+  Kind kind_;
+  Extent size_;
+  std::string text_;
+  render::TextureView icon_;
+  render::Font fitted_;
+  float width_ = 0, originY_ = 0;
+};
+
 class TextField final : public Component {
 public:
   void setHint(std::string_view hint);

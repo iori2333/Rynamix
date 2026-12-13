@@ -1,0 +1,210 @@
+#include "dnx/tests/test.h"
+#include "dnx/ui/screen_host.h"
+#include "dnx/ui/screens/decorations.h"
+#include "dnx/ui/screens/results.h"
+#include "dnx/ui/screens/startup.h"
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+
+namespace {
+using namespace dnx::ui;
+using namespace dnx::render;
+
+void click(Context &context, Point point) {
+  context.press(point);
+  context.release(point);
+}
+
+void catalog(Device &device, Style style) {
+  DecorationsPage page;
+  ScreenHost host;
+  auto &context = host.context();
+  context.mount(page);
+  context.setStyle(style);
+  page.setIcons({}, {}, {});
+  DecorationLabels labels;
+  labels.title = "Decorations";
+  labels.preview = "Preview";
+  labels.empty = "None";
+  labels.groups.resize(4);
+  auto &group = labels.groups.front();
+  group.title = "Characters";
+  group.names.resize(500, "A very long character name");
+  group.selected = 100;
+  page.setContent(std::move(labels));
+  const auto frame = [&] {
+    context.layout(device.canvas());
+    host.draw(device);
+    return page.visibleItems();
+  };
+  auto visible = frame();
+  expect(visible.size() == 5 && visible.back().item == 100,
+         "collapsed group includes the selection in the final cell");
+  const auto preview = page.previewBounds();
+  expect(preview.w > 800 && preview.h > 600 && preview.x + preview.w < 960,
+         "preview stays inside the left column");
+  const Point header{1100, preview.y + 25};
+  click(context, header);
+  host.advance(.2);
+  visible = frame();
+  expect(visible.size() > 6 && visible.size() < 48,
+         "expansion only binds visible rows");
+  expect(context.scroll({1100, 460}, 3500), "catalog scrolls");
+  visible = frame();
+  expect(!visible.empty() && visible.front().item > 100,
+         "offscreen rows recycled");
+  click(context, header);
+  host.advance(.2);
+  visible = frame();
+  expect(visible.size() == 5 && visible.back().item == 100,
+         "pinned header collapses back to the first row");
+  click(context, {1170, preview.y + 130});
+  const auto events = page.takeEvents();
+  expect(events.size() == 1 && events.front().choice == DecorationItem{0, 1},
+         "a recycled cell reports its current entry");
+  frame();
+  host.begin(Transition::menu);
+  click(context, {1800, 89});
+  expect(page.takeEvents().empty(), "transition blocks catalog actions");
+}
+
+void results(Device &device, Style style) {
+  ResultsPage page;
+  Context context;
+  context.mount(page);
+  context.setStyle(style);
+  ResultsLabels labels;
+  labels.title = "Result";
+  labels.combo = "HHH";
+  labels.name = std::string(60, 'W') + " 長い曲名";
+  labels.stages = {"Summary", "First", "Second"};
+  labels.retry = "Retry";
+  labels.next = "Continue";
+  page.setLabels(std::move(labels));
+  page.setIcons({}, {}, {});
+  ResultDetail detail;
+  detail.score = "10000000";
+  detail.combo = "888";
+  detail.total = "88888";
+  detail.subtitle = "Young";
+  page.setDetail(detail);
+  const auto draw = [&] {
+    device.canvas().clear({0, 0, 0, 1});
+    context.layout(device.canvas());
+    context.draw(device.canvas());
+  };
+  draw();
+  const auto grade = page.gradeBounds();
+  near(grade.x + grade.w / 2, 495, 1, "grade anchor is stable");
+  if (device.outputSize().width == 1920) {
+    for (int y = 167; y < 235; ++y)
+      expect(device.readPixel(1395, y).g < .02f,
+             "long result title stays clear of the difficulty column");
+    const auto sampleScore = [&] {
+      float bright = 0;
+      for (int x = 980; x < 1750; x += 4)
+        bright = std::max(bright, device.readPixel(x, 469).g);
+      return bright;
+    };
+    expect(sampleScore() > .7f, "eight-digit rank score is visible");
+    detail.score = "8888888";
+    page.setDetail(detail);
+    draw();
+    expect(sampleScore() > .7f,
+           "new score is fully visible on the first frame");
+    const auto inkCenter = [&](int left, int right) {
+      int top = 820, bottom = 730;
+      for (int y = 730; y < 820; ++y) {
+        for (int x = left; x < right; x += 2) {
+          if (device.readPixel(x, y).g > .4f) {
+            top = std::min(top, y);
+            bottom = std::max(bottom, y);
+            break;
+          }
+        }
+      }
+      expect(bottom >= top, "combo text is visible");
+      return (top + bottom) * .5f;
+    };
+    const auto center = inkCenter(1200, 1284);
+    const float panelTop = grade.y + 75;
+    near(center, panelTop + (369 + 495) / 2.f, 1.5,
+         "combo row centered between divider and bottom of card");
+    near(inkCenter(975, 1100), center, 1.5,
+         "combo label aligns with the achieved combo");
+    near(inkCenter(1310, 1480), center, 1.5,
+         "total shares the achieved combo center");
+
+    const auto checkContinue = [&](Color color) {
+      draw();
+      const auto pixel = device.readPixel(1540, 970);
+      near(pixel.r, color.r, .01, "continue button red channel");
+      near(pixel.g, color.g, .01, "continue button green channel");
+      near(pixel.b, color.b, .01, "continue button blue channel");
+    };
+    const Point next{1650, 960};
+    checkContinue(style.accent);
+    expect(device.readPixel(1250, 970).g < .1f, "retry stays secondary");
+    context.hover(next);
+    checkContinue(style.primary);
+    context.press(next);
+    checkContinue(style.muted);
+    context.release({100, 100});
+    context.hover({100, 100});
+    checkContinue(style.accent);
+  }
+  click(context, {1755, grade.y + 110});
+  draw();
+  expect(context.popupOpen(), "stage selector opens the shared menu");
+  click(context, {1510, grade.y + 89 + std::max(57.f, style.minTouch) + 121});
+  auto events = page.takeEvents();
+  expect(!context.popupOpen() && events.size() == 1 &&
+             events[0].action == ResultAction::Stage && events[0].index == 1,
+         "first song selected separately from the summary");
+  click(context, {1400, 960});
+  click(context, {1650, 960});
+  events = page.takeEvents();
+  expect(events.size() == 2 && events[0].action == ResultAction::Retry &&
+             events[1].action == ResultAction::Continue,
+         "result actions");
+}
+
+void startup(Device &device, Style style) {
+  StartupPage page;
+  Context context;
+  context.mount(page);
+  context.setStyle(style);
+  page.setContent({}, "Loading", "Tap to start");
+  context.layout(device.canvas());
+  context.draw(device.canvas());
+  page.update(false, false, .1f);
+  expect(!context.needsRedraw(), "loading prompt remains cached");
+  page.update(true, false, .1f);
+  expect(context.needsRedraw(), "ready prompt pulses");
+  page.update(true, true, .1f);
+  context.draw(device.canvas());
+  page.update(true, true, .1f);
+  expect(!context.needsRedraw(), "activation stops prompt redraws");
+}
+} // namespace
+
+int testMain() {
+  std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
+  auto bytes = std::make_shared<std::vector<std::uint8_t>>(
+      std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  Style style;
+  std::array<Font, Style::sizes.size()> fonts;
+  for (std::size_t i = 0; i < fonts.size(); ++i) {
+    fonts[i] = Font::load(bytes, Style::sizes[i]);
+    style.fonts[i] = fonts[i].view();
+  }
+  for (Size size : {Size{1920, 1080}, Size{1366, 768}}) {
+    auto device = Device::offscreen(size, {1920, 1080});
+    style.minTouch = size.width == 1920 ? 0 : 96;
+    startup(*device, style);
+    catalog(*device, style);
+    results(*device, style);
+  }
+  return 0;
+}

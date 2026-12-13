@@ -27,7 +27,6 @@ class GameplayStage;
 class SettingsStage;
 class DecorationStage;
 class ResultsStage;
-enum class ResultAction;
 class StartupStage;
 struct StartupContent;
 enum class StartupMode { Direct, Interactive };
@@ -74,7 +73,6 @@ public:
   bool transitioning() const { return screens_.active(); }
   double fps() const { return state_.render.device().fps(); }
   const PointerFrame &input() const { return input_; }
-  ui::TouchUi &touchUi() { return interface_.touch(); }
   void openSettings();
   void closeSettings();
   void openDecorations();
@@ -101,6 +99,7 @@ private:
   void enterSelection();
   void refreshSelection();
   void applySelection();
+  void applyResults();
   void cancelMenuInput();
   void processMenuInput(const SDL_Event &, const PointerFrame::Event *);
   void syncSearchInput();

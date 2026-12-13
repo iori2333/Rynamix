@@ -6,6 +6,8 @@ rdnx_test(rdnx-test-ui-settings component/settings.cpp rdnx-ui rdnx_ui_settings 
 
 rdnx_test(rdnx-test-ui-selection component/selection.cpp rdnx-ui rdnx_ui_selection ui smoke rdnx-font-fixture)
 
+rdnx_test(rdnx-test-ui-menu-pages component/menu_pages.cpp rdnx-ui rdnx_ui_menu_pages ui smoke rdnx-font-fixture)
+
 rdnx_test(rdnx-test-ui-hud component/gameplay.cpp rdnx-ui rdnx_ui_hud ui smoke rdnx-font-fixture)
 
 # Each translation unit sees only the normal consumer include directories.

@@ -1,7 +1,6 @@
 #include "app.h"
 #include "dnx/platform.h"
 #include <algorithm>
-#include <imgui.h>
 
 int testMain() {
   dnx::platform::initialize();
@@ -15,7 +14,6 @@ int testMain() {
     app.runFor(.1);
   };
   start();
-  expect(!ImGui::GetCurrentContext(), "direct gameplay starts without ImGui");
   finger(app, SDL_EVENT_FINGER_DOWN, 960, 72, SDL_GetTicksNS());
   app.runFor(0);
   expect(app.input().active().empty() && app.input().events().empty(),
@@ -37,8 +35,8 @@ int testMain() {
   finger(app, SDL_EVENT_FINGER_UP, 350, 800, SDL_GetTicksNS());
   app.runFor(0);
   click(app, 960, 72, true);
-  expect(!ImGui::GetCurrentContext() && app.input().active().empty(),
-         "resume stays outside gameplay and ImGui");
+  expect(app.input().active().empty(),
+         "resume does not inject a gameplay pointer");
   expect(app.state().session.playing() && app.state().audio.isPlaying(),
          "resume control restores gameplay and audio");
   // Finish the paused run using a deterministic end-of-audio snapshot.
@@ -52,8 +50,8 @@ int testMain() {
                 {}});
   app.runFor(0);
   const auto result = session.takeResult();
-  expect(result && !result->recording.empty() && !ImGui::GetCurrentContext(),
-         "a run with pause reaches the ending without a legacy frame");
+  expect(result && !result->recording.empty(),
+         "a run with pause reaches the ending and produces a recording");
   expect(std::ranges::all_of(result->recording,
                              [](const auto &frame) {
                                return frame.events.empty() &&

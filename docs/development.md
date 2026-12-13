@@ -65,7 +65,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 
 ## 界面组件与布局
 
-`rdnx-ui` 只依赖 `rdnx-render` 的公开接口。选曲、段位、设置、游玩 HUD 和暂停面板已迁入 `rdnx-ui`。应用首次进入其余页面才创建 ImGui 上下文。应用持有 `ui::Context` 和页面实例，负责提供翻译后的文案、字体、输入与画布，并在处理页面动作时更新业务状态。UI 包不读取主题、设置、谱面或存档。
+`rdnx-ui` 只依赖 `rdnx-render` 的公开接口。启动、选曲、段位、设置、装扮和结算使用组件页。游玩 HUD 与暂停面板也使用同一组件库。应用持有 `ui::Context` 和页面实例，负责提供翻译后的文案、字体、输入与画布，并在处理页面动作时更新业务状态。UI 包不读取主题、设置、谱面或存档。
 
 选曲和段位共用 `SelectionPage`。应用提供列表与详情，处理排序、搜索、试听和回放。虚拟列表只绑定可见行，滚动不重建曲库。曲名、作者、曲目信息按字体行高保留三行，纵向裁剪由外层容器控制。难度变化可单独更新曲目信息，静止的曲名和作者复用同一张缓存。
 
@@ -137,11 +137,11 @@ private:
 
 `ui::ScreenHost` 管理整页的组件上下文、前景纹理和转场时钟。应用调用 `begin(timing)` 后，宿主取消指针捕获并关闭弹层。每帧调用 `advance(dt, readyToSwitch)`，淡出结束且允许切换时卸载旧组件，仅返回一次 `true`。此时应用切换场景，组件页通过 `host.context().mount(page)` 挂载。新画面就绪后开始淡入，淡入结束时恢复输入。
 
-组件页调用 `host.draw(device, frameReady)`。宿主检查 `context.needsRedraw()` 和输出尺寸，内容未变时只合成前景与背景。设备重置时调用 `host.invalidate()`。启动页、ImGui 和动态游玩使用 `host.drawImmediate(device, frameReady, paint)`，前景完全可见时直接绘制。应用仍负责音频准备、背景选择、BGA 首帧等待和整帧提交。独立使用 `Context` 在动态背景上绘制时，仍需每帧调用 `context.draw(canvas)`。
+组件页调用 `host.draw(device, frameReady)`。宿主检查 `context.needsRedraw()` 和输出尺寸，内容未变时只合成前景与背景。设备重置时调用 `host.invalidate()`。动态游玩使用 `host.drawImmediate(device, frameReady, paint)`，前景完全可见时直接绘制。应用仍负责音频准备、背景选择、BGA 首帧等待和整帧提交。独立使用 `Context` 在动态背景上绘制时，仍需每帧调用 `context.draw(canvas)`。
 
 页内变化使用 `dnx/ui/fade.h`。可逆的显隐或展开进度由 `ui::Fade` 提供。`ui::ContentSwitch<Key>` 只保留正在展示的键，调用方每帧传入最新的选择和经过时间，按返回的键绘制详情并应用 `opacity()`。键在整个淡出期间必须有效。业务操作、音频和查询均使用当前选择，避免交互跟着显示延迟。
 
-`ScreenHost` 将弹层与页面分开合成。仅在弹层可见时持有额外纹理，关闭时立即解绑组件，淡出后释放纹理。旧 ImGui 页在 `Interface::endFrame` 分离弹层绘制指令，使用同一个 `PopupLayer`。应用迁移对应页面后可移除这段适配。
+`ScreenHost` 将弹层与页面分开合成。仅在弹层可见时持有额外纹理，关闭时立即解绑组件，淡出后释放纹理。段位结算的分曲选择复用 `Select`。成绩面板和装扮目录单独缓存，等级动画与装扮预览在前景下方按帧绘制，预览裁剪和布局由组件页提供。
 
 单独构建和验证组件可运行以下命令。
 
@@ -159,11 +159,11 @@ ctest --test-dir build -L rdnx-ui --output-on-failure
 - CMake 将所选后端源码直接编入 `rdnx-render`。每个 `Device` 独占后端状态，`Canvas` 通过引用访问它。后端跟踪存活纹理，销毁时统一使这些纹理失效。
 - `Texture` 可由应用缓存与当前场景共享。纹理的创建、使用和释放都在绘制线程进行。最后一个所有者释放纹理后，借用的 `TextureView` 失效。不同设备之间不能混用视图。
 - 应用读取资源字节、选择主题、解析动画定义并处理整组回退。`render::Image` 可在后台解码、缩放和拼接，`Device::upload` 在绘制线程创建纹理。SDL3 后端使用 SDL3_image 解码图片和栅格化 SVG。
-- `render::Font` 持有字体数据和回退字体。SDL3 后端通过 SDL3_ttf 加载、测量与绘制文字，字形图集由其渲染器文字引擎管理。布局用逻辑字号测量，绘制时按当前渲染目标的实际像素倍率生成字形。每个字体及其回退字体各复用一个绘制副本，倍率变化时更新字号，文字绘制完成后恢复裁剪与缩放。FreeType 随 SDL3_ttf 构建，项目代码只调用 SDL3_ttf。旧 ImGui 页面迁移期间共用相同的字体文件字节。
+- `render::Font` 持有字体数据和回退字体。SDL3 后端通过 SDL3_ttf 加载、测量与绘制文字，字形图集由其渲染器文字引擎管理。布局用逻辑字号测量，绘制时按当前渲染目标的实际像素倍率生成字形。每个字体及其回退字体各复用一个绘制副本，倍率变化时更新字号，文字绘制完成后恢复裁剪与缩放。FreeType 随 SDL3_ttf 构建，项目代码只调用 SDL3_ttf。
 - `rdnx-render/src/animation/` 负责轨道采样、网格插值和粒子运算。游戏选择结束演出并提供时间，应用为打击和等级光效准备素材及发射参数。通用动画代码不读 JSON、文件或系统时钟。
 - `render::Color` 使用浮点 RGBA，允许动画的 RGB 倍率超过 1。纹理上传使用字节数据。绘制批次按传入顺序执行，离屏目标和裁剪区在退出作用域时恢复。
 - 渲染线程用 `Device::createVideoFrame` 准备可复用的帧缓冲。平台解码器在工作线程填充 NV12 或 P010 平面，渲染线程通过 `Device::uploadVideo` 更新纹理。SDL3 后端管理 GPU 传输缓冲和 Vulkan 上传。销毁设备前需停止解码并释放所有帧。
-- SDL3 适配头仅供应用的窗口接入、旧 ImGui 页面和后端测试使用。通用绘制测试可用 `Device::offscreen` 和内存像素，无需挂载资源。
+- SDL3 适配头仅供应用的窗口接入和后端测试使用。通用绘制测试可用 `Device::offscreen` 和内存像素，无需挂载资源。
 
 帧率偏好由应用读取并传给 `Device::setFrameMode`。`Device::present()` 完成画面提交、限帧和 FPS 采样。VSync 与不限帧模式都跳过额外等待。应用侧仍按输入事件的单调时钟计算逻辑帧时长，挂起恢复时单独重置。
 

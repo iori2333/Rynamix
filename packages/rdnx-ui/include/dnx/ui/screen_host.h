@@ -94,7 +94,6 @@ private:
 // tree and an immediate screen use the same foreground and transition clock.
 class ScreenHost {
 public:
-  PopupLayer &popupLayer() { return popup_; }
   Context &context() { return context_; }
   const Transition &transition() const { return transition_; }
   bool active() const { return transition_.active(); }

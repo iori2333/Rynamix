@@ -27,7 +27,6 @@ add_library(rdnx-app STATIC
   src/game/menu_input.cpp
   src/game/selection_screen.cpp
   src/game/ui_assets.cpp
-  src/game/touch_ui.cpp
   src/game/song_order.cpp
   src/game/stage_decorations.cpp
   src/game/stage_gameplay.cpp
@@ -44,9 +43,6 @@ add_library(rdnx-app STATIC
   src/render/particles.cpp
   src/render/render.cpp
   src/render/scene_presentation.cpp
-  src/render/ui_icons.cpp
-  src/render/ui_text.cpp
-  src/render/ui_widgets.cpp
 )
 target_include_directories(rdnx-app PUBLIC include PRIVATE src)
 target_link_libraries(rdnx-app PUBLIC
@@ -56,7 +52,6 @@ target_link_libraries(rdnx-app PUBLIC
   rdnx-ui
   rdnx-platform
   nlohmann_json::nlohmann_json
-  imgui
 )
 target_link_libraries(rdnx-app PRIVATE rdnx-render-sdl3 rdnx_sqlite rdnx_picosha2)
 rdnx_target_defaults(rdnx-app)

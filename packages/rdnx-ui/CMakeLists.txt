@@ -10,7 +10,10 @@ add_library(rdnx-ui STATIC
   src/layout/collection.cpp
   src/layout/layout.cpp
   src/layout/scroll.cpp
+  src/screens/decorations.cpp
   src/screens/gameplay.cpp
+  src/screens/results.cpp
+  src/screens/startup.cpp
   src/screens/settings.cpp
   src/screens/selection.cpp
   src/screens/selection_parts.cpp

@@ -152,6 +152,24 @@ void scaledEdges() {
   }
 }
 
+void squareCards() {
+  auto device = Device::offscreen(view.logical, view.logical);
+  auto &canvas = device->canvas();
+  const Style style;
+  const Rect card{20, 30, 80, 40};
+  for (float thickness : {0.f, 2.25f}) {
+    canvas.clear({0, 0, 0, 1});
+    style.drawCard(canvas, card, {0, 1, 0, 1}, {1, 0, 0, .5f}, thickness);
+    const auto edge = device->readPixel(60, 30);
+    for (int x : {20, 99})
+      for (int y : {30, 69})
+        expect(device->readPixel(x, y) == edge, "card corners match the edge");
+    expect(device->readPixel(22, 32).g == 1, "fill meets the inner corner");
+    if (thickness > 0)
+      near(edge.r, .5f, .01f, "translucent border drawn once");
+  }
+}
+
 void clipAndPaint() {
   auto device = Device::offscreen(view.logical, view.logical);
   expect(device != nullptr, "offscreen device");
@@ -230,5 +248,6 @@ int testMain() {
   scrolledRemoval();
   clipAndPaint();
   scaledEdges();
+  squareCards();
   return 0;
 }

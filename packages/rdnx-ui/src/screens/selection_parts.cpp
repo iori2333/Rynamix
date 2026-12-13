@@ -10,20 +10,6 @@ void image(render::Canvas &canvas, render::TextureView icon, Rect box,
     canvas.image(icon, {0, 0, float(icon.w), float(icon.h)}, box, color);
 }
 
-render::TextMetrics fit(const Layout &layout, std::string_view text,
-                        TextSize role, float width, render::FontView font,
-                        render::Font &fitted) {
-  fitted = {};
-  const float size = Style::size(role);
-  const auto metrics = layout.measureText({text, font}, size);
-  if (!font.valid() || metrics.width <= width || width <= 0)
-    return metrics;
-
-  const float smaller = std::max(1.f, size * width / metrics.width);
-  fitted = font.resized(smaller);
-  return layout.measureText({text, fitted.view()}, smaller);
-}
-
 render::Color withAlpha(render::Color color, int alpha) {
   color.a = alpha / 255.f;
   return color;
@@ -165,7 +151,7 @@ SizeHint DifficultyCard::onMeasure(const Layout &layout, Extent available) {
   const auto offset = [&](std::string_view text, TextSize role,
                           render::Font &fitted) {
     const auto font = layout.style.titleFont(role);
-    const auto metrics = fit(layout, text, role, width, font, fitted);
+    const auto metrics = fitText(layout, text, role, width, font, fitted);
     return (Style::size(role) - metrics.lineHeight) / 2;
   };
   nameY_ = 33 + offset(item_.title, TextSize::Small, nameFont_);
@@ -208,10 +194,6 @@ SizeHint Tile::onMeasure(const Layout &layout, Extent available) {
     secondSize_ = TextSize::Small;
     inset = 78;
     break;
-  case TileKind::Play:
-    firstSize_ = TextSize::Heading;
-    inset = 84;
-    break;
   case TileKind::Score:
     firstSize_ = TextSize::Title;
     inset = 96;
@@ -221,10 +203,9 @@ SizeHint Tile::onMeasure(const Layout &layout, Extent available) {
   const auto firstFace = layout.style.font(firstSize_);
   const auto secondFace = layout.style.font(secondSize_);
   const auto first =
-      fit(layout, item_.title, firstSize_, width, firstFace, firstFont_);
-  const auto second =
-      fit(layout, item_.subtitle, secondSize_, width, secondFace, secondFont_);
-  firstWidth_ = first.width;
+      fitText(layout, item_.title, firstSize_, width, firstFace, firstFont_);
+  const auto second = fitText(layout, item_.subtitle, secondSize_, width,
+                              secondFace, secondFont_);
   const auto line = [](render::FontView font, std::string_view text,
                        float baseline) {
     if (text.empty())
@@ -243,7 +224,8 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
     return;
   const auto b = bounds();
   // A rule can be active even when the player cannot change it.
-  const bool activeOption = kind_ == TileKind::Option && item_.color.has_value();
+  const bool activeOption =
+      kind_ == TileKind::Option && item_.color.has_value();
   const auto visual = style.buttonVisual(
       {enabled() || activeOption, pressed(), selected_, hovered(), false});
   auto title = visual.icon;
@@ -252,14 +234,10 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
   float x = b.x + 18;
   const float center = b.y + b.h / 2;
 
-  if (kind_ == TileKind::Play && enabled()) {
-    fill = pressed() ? style.muted : hovered() ? style.primary : style.accent;
-    title = style.onLight;
-    x = b.x + (b.w - firstWidth_ + 48) / 2;
-  } else if (kind_ == TileKind::Score) {
+  if (kind_ == TileKind::Score) {
     title = item_.color.value_or(style.accent);
     x = b.x + 84;
-  } else if (kind_ == TileKind::Option) {
+  } else {
     title = item_.color.value_or(style.muted);
     if (item_.color == style.warning) {
       // Keep the warning tint independent of the cyan interaction surfaces.
@@ -378,8 +356,9 @@ Navigation::Navigation(SelectionMode mode, ActionQueue<SelectionEvent> &events)
   add(decorations_);
   add(settings_);
 
-  const auto firstAction = mode == SelectionMode::Songs ? SelectionAction::Ranks
-                                                        : SelectionAction::Songs;
+  const auto firstAction = mode == SelectionMode::Songs
+                               ? SelectionAction::Ranks
+                               : SelectionAction::Songs;
   first_.onClick = [&events, firstAction] { events.push({firstAction}); };
   decorations_.onClick = [&events] {
     events.push({SelectionAction::Decorations});

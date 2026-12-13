@@ -1,6 +1,7 @@
 #pragma once
 #include "dnx/ui/component.h"
 #include "dnx/ui/fade.h"
+#include "dnx/ui/mode_summary.h"
 #include "dnx/ui/typography.h"
 #include <array>
 #include <optional>
@@ -15,14 +16,6 @@ struct HudStyle {
   render::TextureView body, head, pause, play, back, retry;
   render::Color score, combo, subtitle, icon, topGradient, healthGradient,
       pauseOverlay;
-};
-struct HudLabel {
-  std::string text;
-  render::Color color;
-};
-struct ModeSummary {
-  HudLabel status;
-  std::array<HudLabel, 4> options;
 };
 // Fixed for a run. The anchors are supplied by the playfield's owner.
 struct HudInfo {

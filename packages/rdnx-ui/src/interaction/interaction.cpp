@@ -182,7 +182,13 @@ void Context::advance(float seconds) {
     if (!pan_->scrollBy(delta) || std::abs(velocity_) < 15)
       cancel();
   }
-  for (auto *node : animations_)
+  // A component can unregister itself on its final tick. The next component
+  // then occupies the same slot, and the old vector iterator is invalid.
+  for (std::size_t i = 0; i < animations_.size();) {
+    auto *node = animations_[i];
     node->tick(seconds);
+    if (i < animations_.size() && animations_[i] == node)
+      ++i;
+  }
 }
 } // namespace dnx::ui

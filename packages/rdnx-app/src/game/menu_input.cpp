@@ -31,10 +31,12 @@ void App::cancelMenuInput() {
   menuPointer_.reset();
   if (stage_ == Stage::Settings) {
     settings_->cancel(*this);
-  } else if (selection_) {
-    selectionMotion_.stop();
-    selection_->page.search().blur();
-    syncSearchInput();
+  } else {
+    if (selection_) {
+      selectionMotion_.stop();
+      selection_->page.search().blur();
+      syncSearchInput();
+    }
     auto &context = screens_.context();
     context.cancel();
     context.closePopup();

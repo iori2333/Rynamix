@@ -1,4 +1,5 @@
 #pragma once
+#include "dnx/ui/component.h"
 #include <algorithm>
 #include <array>
 
@@ -14,6 +15,21 @@ struct TextLine {
     return center + heightAboveBaseline() / 2 - baseline;
   }
 };
+
+inline render::TextMetrics fitText(const Layout &layout, std::string_view text,
+                                   TextSize role, float width,
+                                   render::FontView font,
+                                   render::Font &fitted) {
+  fitted = {};
+  const float size = Style::size(role);
+  const auto metrics = layout.measureText({text, font}, size);
+  if (!font.valid() || metrics.width <= width || width <= 0)
+    return metrics;
+
+  const float smaller = std::max(1.f, size * width / metrics.width);
+  fitted = font.resized(smaller);
+  return layout.measureText({text, fitted.view()}, smaller);
+}
 
 enum class TextSpacing { Regular, Compact };
 

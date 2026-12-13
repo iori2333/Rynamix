@@ -51,10 +51,12 @@ public:
   explicit Select(Align rowAlign = Align::Center);
   explicit Select(RowFactory factory);
   void setOptions(std::span<const Option>);
+  void setPopupWidth(float width) { popupWidth_ = width; }
   void setSelectedKey(std::string_view key, std::string_view preview = {});
   std::function<void(std::string)> onChange;
 
 private:
+  float popupWidth_ = 0;
   ScrollView menu_;
   Options options_;
 };

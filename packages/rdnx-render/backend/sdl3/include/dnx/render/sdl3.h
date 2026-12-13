@@ -1,5 +1,5 @@
 #pragma once
-// Native integration for application startup, legacy ImGui and backend tests.
+// Native integration for application startup and backend tests.
 // This include directory is private to consumers of the SDL adapter.
 #include "dnx/render/device.h"
 #include <SDL3/SDL.h>

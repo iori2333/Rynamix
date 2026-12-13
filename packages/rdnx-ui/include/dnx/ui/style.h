@@ -67,6 +67,8 @@ struct Style {
   render::Color onLight{6.f / 255, 42.f / 255, 53.f / 255, 1};
   render::Color divider{204.f / 255, 235.f / 255, 247.f / 255, 45.f / 255};
   render::Color card{7.f / 255, 14.f / 255, 24.f / 255, 155.f / 255};
+  render::Color resultPanel{7.f / 255, 16.f / 255, 27.f / 255, 145.f / 255};
+  render::Color previewPanel{13.f / 255, 23.f / 255, 34.f / 255, 128.f / 255};
   render::Color button{9.f / 255, 17.f / 255, 28.f / 255, 165.f / 255};
   render::Color pressed{105.f / 255, 222.f / 255, 230.f / 255, 80.f / 255};
 };

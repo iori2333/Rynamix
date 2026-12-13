@@ -114,7 +114,6 @@ struct SelectionPage::Impl {
   ActionQueue<SelectionEvent> events;
   SelectionList list;
   SelectionDetail detail;
-  SelectionIcons icons;
   Navigation navigation;
   TextField search;
   Button sort;
@@ -258,7 +257,7 @@ SelectionPage::~SelectionPage() = default;
 
 void SelectionPage::setIcons(const SelectionIcons &icons) {
   auto &d = *data_;
-  d.icons = icons;
+  d.footer.play.setIcon(icons.play);
   d.navigation.setIcons(icons);
   d.sort.setIcon(icons.sort, true);
   d.filter.setIcon(icons.expand);
@@ -335,7 +334,8 @@ void SelectionPage::setDetail(SelectionDetail detail) {
   d.options.update(view.options, {});
   d.footer.score.set(
       {view.score, {}, {}, !view.statistics.empty(), view.scoreColor});
-  d.footer.play.set({view.start, {}, {}, view.available, {}, d.icons.play});
+  d.footer.play.setText(view.start);
+  d.footer.play.setEnabled(view.available);
   invalidate();
 }
 

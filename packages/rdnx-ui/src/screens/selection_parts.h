@@ -54,7 +54,7 @@ private:
   float nameY_ = 0, levelY_ = 0;
 };
 
-enum class TileKind { Option, Play, Score };
+enum class TileKind { Option, Score };
 
 class Tile final : public Component {
 public:
@@ -73,7 +73,6 @@ private:
   TextSize firstSize_ = TextSize::Body, secondSize_ = TextSize::Body;
   render::Font firstFont_, secondFont_;
   TextLine first_, second_;
-  float firstWidth_ = 0;
 };
 
 class Information final : public Component {
@@ -111,7 +110,8 @@ private:
 class PlayActions final : public Component {
 public:
   PlayActions();
-  Tile score{TileKind::Score}, play{TileKind::Play};
+  Tile score{TileKind::Score};
+  ActionButton play{ActionButton::Kind::Primary, {360, 90}};
   Button replay;
   Rect badge() const;
 

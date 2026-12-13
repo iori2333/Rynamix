@@ -2,6 +2,7 @@
 
 #include "dnx/chart.h"
 #include "dnx/render.h"
+#include "dnx/ui/screens/startup.h"
 #include <filesystem>
 #include <future>
 
@@ -16,20 +17,20 @@ StartupContent loadStartupContent(const ResourceId &index,
 
 class StartupStage {
 public:
-  void begin(Texture logo, const ResourceId &index,
+  void begin(Texture logo, Texts tr, const ResourceId &index,
              const std::filesystem::path &packages);
   bool ready() const;
   StartupContent takeContent();
   void activate() { activated_ = true; }
   bool activated() const { return activated_; }
-  void update(double dt) { elapsed_ += dt; }
-  void draw(Renderer &renderer, bool loaded, Texts tr) const;
+  ui::StartupPage &page() { return page_; }
+  void update(bool loaded, float dt) { page_.update(loaded, activated_, dt); }
 
 private:
   std::future<StartupContent> loading_;
   Texture logo_;
   bool activated_ = false;
-  double elapsed_ = 0;
+  ui::StartupPage page_;
 };
 
 } // namespace dnx

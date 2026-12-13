@@ -1,4 +1,5 @@
 #include "dnx/ui/controls.h"
+#include "dnx/ui/typography.h"
 #include <algorithm>
 
 namespace dnx::ui {
@@ -135,5 +136,59 @@ void ButtonBase::onDraw(render::Canvas &canvas, const Style &style) const {
     canvas.image(icon_, {0, 0, float(icon_.w), float(icon_.h)},
                  {x, b.y + (b.h - size) / 2, size, size}, visual.icon);
   }
+}
+
+void ActionButton::setText(std::string_view text) {
+  if (text_ == text)
+    return;
+  text_ = text;
+  invalidate();
+}
+
+void ActionButton::setIcon(render::TextureView icon) {
+  icon_ = icon;
+  invalidate();
+}
+
+SizeHint ActionButton::onMeasure(const Layout &layout, Extent available) {
+  const auto role = kind_ == Kind::Primary ? TextSize::Heading : TextSize::Body;
+  const float width = std::min(available.width, size_.width);
+  const float height = std::max(layout.style.minTouch, size_.height);
+  const float inset = 36 + (icon_.valid() ? 48 : 0);
+  const auto face = layout.style.font(role);
+  const auto metrics =
+      fitText(layout, text_, role, width - inset, face, fitted_);
+  const auto font = fitted_.view().valid() ? fitted_.view() : face;
+  const TextLine line{font.valid() ? font.inkBounds(text_).y : 0.f,
+                      metrics.baseline};
+  width_ = metrics.width;
+  originY_ = line.centeredY(0);
+  return {{width, height}, {width, height}};
+}
+
+void ActionButton::onDraw(render::Canvas &canvas, const Style &style) const {
+  if (text_.empty())
+    return;
+  const auto b = bounds();
+  const bool primary = kind_ == Kind::Primary;
+  auto visual =
+      style.buttonVisual({enabled(), pressed(), false, hovered(), false});
+  if (primary && enabled()) {
+    visual.background = pressed()   ? style.muted
+                        : hovered() ? style.primary
+                                    : style.accent;
+    visual.icon = style.onLight;
+  }
+  canvas.fillRect(b, visual.background);
+  const float center = b.y + b.h / 2;
+  const float x = b.x + (b.w - width_ + (icon_.valid() ? 48 : 0)) / 2;
+  if (icon_.valid()) {
+    const float size = primary ? 30.f : 24.f;
+    canvas.image(icon_, {0, 0, float(icon_.w), float(icon_.h)},
+                 {x - 46, center - size / 2, size, size}, visual.icon);
+  }
+  const auto role = primary ? TextSize::Heading : TextSize::Body;
+  const auto font = fitted_.view().valid() ? fitted_.view() : style.font(role);
+  canvas.text({x, center + originY_}, {text_, font, visual.icon});
 }
 } // namespace dnx::ui
