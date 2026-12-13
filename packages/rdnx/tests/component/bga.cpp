@@ -19,8 +19,9 @@ public:
 
   platform::VideoRead read(platform::VideoFrame &frame,
                            platform::VideoFrameRange) override {
-    if (index_ > 1)
+    if (index_ > 1) {
       return platform::VideoRead::End;
+    }
     frame.seconds = index_;
     auto *pixels = frame.mapPixels(8, 8, 8, platform::VideoFormat::NV12);
     std::fill_n(pixels, 64, index_++ ? 16 : 235);
@@ -51,8 +52,9 @@ int testMain() {
          "wait until the first frame reaches the render thread");
   auto sample = [&](std::optional<double> seconds) {
     const auto &texture = video.frame(seconds);
-    if (!texture.valid())
+    if (!texture.valid()) {
       return -1.f;
+    }
     device->canvas().image(texture.view(), {0, 0, 8, 8}, {0, 0, 8, 8});
     return device->readPixel(4, 4).r;
   };

@@ -11,8 +11,9 @@ drawStripPart(render::Canvas &renderer, const render::TextureView &texture,
               render::Color color, render::Rect uv = {0, 0, 1, 1},
               render::AddressMode address = render::AddressMode::Clamp) {
   const auto screen = [&](float x, float y) {
-    if (side == NoteSide::Center)
+    if (side == NoteSide::Center) {
       return render::Point{origin.x + x, origin.y + y};
+    }
     // Side strips run from bottom to top. Mirror only the horizontal axis.
     return render::Point{origin.x + (side == NoteSide::Left ? -y : y),
                          origin.y - x};

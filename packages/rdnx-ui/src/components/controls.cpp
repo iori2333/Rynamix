@@ -5,16 +5,18 @@
 
 namespace dnx::ui {
 void Label::setText(std::string_view value) {
-  if (text_ == value)
+  if (text_ == value) {
     return;
+  }
   text_ = value;
   invalidate();
 }
 
 SizeHint Label::onMeasure(const Layout &layout, Extent available) {
   lines_.clear();
-  if (text_.empty())
+  if (text_.empty()) {
     return {};
+  }
   const auto &style = layout.style;
   const float size = style.size(role_);
   const std::string_view text = text_;
@@ -33,13 +35,16 @@ SizeHint Label::onMeasure(const Layout &layout, Extent available) {
       std::size_t fit = 0, word = 0;
       for (std::size_t i = 1; i <= line.size(); ++i) {
         if (i < line.size() &&
-            (static_cast<unsigned char>(line[i]) & 0xc0) == 0x80)
+            (static_cast<unsigned char>(line[i]) & 0xc0) == 0x80) {
           continue;
-        if (fit && measure(line.substr(0, i)).width > available.width)
+        }
+        if (fit && measure(line.substr(0, i)).width > available.width) {
           break;
+        }
         fit = i;
-        if (i < line.size() && line[i] == ' ')
+        if (i < line.size() && line[i] == ' ') {
           word = i;
+        }
       }
       line = line.substr(0, word ? word : fit);
       metrics = measure(line);
@@ -55,11 +60,13 @@ SizeHint Label::onMeasure(const Layout &layout, Extent available) {
     width = std::max(width, metrics.width);
     height += lineHeight;
     start += line.size();
-    while (start < end && text[start] == ' ')
+    while (start < end && text[start] == ' ') {
       ++start;
+    }
     if (start == end) {
-      if (newline == text.npos)
+      if (newline == text.npos) {
         break;
+      }
       ++start;
     }
   }
@@ -74,26 +81,30 @@ void Label::onDraw(render::Canvas &canvas, const Style &style) const {
         box.x + (box.w - line.width) * (align_ == Align::Center ? .5f
                                         : align_ == Align::End  ? 1.f
                                                                 : 0.f);
-    if (y >= visibleBounds().y + visibleBounds().h)
+    if (y >= visibleBounds().y + visibleBounds().h) {
       break;
-    if (y + line.height > visibleBounds().y && line.length)
+    }
+    if (y + line.height > visibleBounds().y && line.length) {
       canvas.text({x, y},
                   {std::string_view(text_).substr(line.start, line.length),
                    style.font(role_), muted_ ? style.muted : style.primary});
+    }
     y += line.height;
   }
 }
 
 void ButtonBase::setSelected(bool selected) {
-  if (selected_ == selected)
+  if (selected_ == selected) {
     return;
+  }
   selected_ = selected;
   invalidatePaint();
 }
 
 void ButtonBase::setIcon(IconId icon) {
-  if (icon_ == icon)
+  if (icon_ == icon) {
     return;
+  }
   icon_ = icon;
   invalidate();
 }
@@ -127,10 +138,12 @@ void ButtonBase::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto b = bounds();
   const auto visual =
       style.buttonVisual({enabled(), pressed(), selected_, hovered(), false});
-  if (visual.background.a > 0)
+  if (visual.background.a > 0) {
     canvas.fillRect(b, visual.background);
-  if (visual.underline)
+  }
+  if (visual.underline) {
     style.drawUnderline(canvas, b);
+  }
   const float size = style.iconSize * .5f;
   Icon::draw(canvas, style, icon_,
              {b.x + b.w - style.buttonPadding - size, b.y + (b.h - size) / 2,
@@ -139,8 +152,9 @@ void ButtonBase::onDraw(render::Canvas &canvas, const Style &style) const {
 }
 
 void IconButton::setIcon(IconId icon) {
-  if (icon_ == icon)
+  if (icon_ == icon) {
     return;
+  }
   icon_ = icon;
   invalidatePaint();
 }
@@ -161,23 +175,26 @@ void IconButton::onDraw(render::Canvas &canvas, const Style &style) const {
   const auto b = bounds();
   const auto visual =
       style.buttonVisual({enabled(), pressed(), false, hovered(), true});
-  if (!tint_ && visual.background.a > 0)
+  if (!tint_ && visual.background.a > 0) {
     canvas.fillRect(b, visual.background);
+  }
   const float side = size_ > 0 ? size_ : style.iconSize;
   const Rect box{b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side};
   Icon::draw(canvas, style, icon_, box, tint_.value_or(visual.icon));
 }
 
 void ActionButton::setText(std::string_view text) {
-  if (text_ == text)
+  if (text_ == text) {
     return;
+  }
   text_ = text;
   invalidate();
 }
 
 void ActionButton::setIcon(IconId icon) {
-  if (icon_ == icon)
+  if (icon_ == icon) {
     return;
+  }
   icon_ = icon;
   invalidate();
 }
@@ -197,8 +214,9 @@ SizeHint ActionButton::onMeasure(const Layout &layout, Extent available) {
 }
 
 void ActionButton::onDraw(render::Canvas &canvas, const Style &style) const {
-  if (text_.empty())
+  if (text_.empty()) {
     return;
+  }
   const auto b = bounds();
   const bool primary = kind_ == Kind::Primary;
   auto visual =

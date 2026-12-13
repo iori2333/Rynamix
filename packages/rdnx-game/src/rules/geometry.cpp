@@ -58,8 +58,9 @@ bool pianoHitRegion(float x, float y) {
 }
 
 bool sideHitRegion(RegionType region, NoteSide side, float x, float y) {
-  if (y < 0 || y > canvas::height)
+  if (y < 0 || y > canvas::height) {
     return false;
+  }
   const float rightX = side == NoteSide::Right ? x : canvas::mirrorX(x);
   return rightX <= 3320 && ((region == RegionType::Pad && rightX >= 1570) ||
                             (region == RegionType::Mixer && rightX >= 1640));
@@ -84,11 +85,12 @@ bool touchRectOverlapsNote(const Note &note, float rectX, float rectWidth) {
 
 namespace game::field {
 NoteMovement movement(NoteSide side, ScrollTiming timing) {
-  if (side == NoteSide::Center)
+  if (side == NoteSide::Center) {
     return {{canvas::centerX, -pianoOverscan},
             {canvas::centerX, pianoY},
             {canvas::centerX, canvas::height + pianoOverscan},
             timing};
+  }
   const auto sidePoint = [side](float x) {
     return Point{side == NoteSide::Left ? canvas::mirrorX(x) : x, pianoY / 2};
   };

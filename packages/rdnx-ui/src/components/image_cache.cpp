@@ -32,8 +32,9 @@ struct Pending {
 render::Image decodeImage(const ImageCache::Loader &loader, const Key &key) {
   auto surface = loader(key.id);
   const int longest = std::max(surface.width(), surface.height());
-  if (key.maxSide <= 0 || longest <= key.maxSide)
+  if (key.maxSide <= 0 || longest <= key.maxSide) {
     return surface;
+  }
   const float scale = static_cast<float>(key.maxSide) / longest;
   return surface.scaled(
       {std::max(1, static_cast<int>(surface.width() * scale)),
@@ -82,8 +83,9 @@ void ImageCache::clear() {
 std::optional<render::Texture> ImageCache::request(const std::string &id,
                                                    int maxSide) {
   auto &state = *state_;
-  if (id.empty() || !state.loader)
+  if (id.empty() || !state.loader) {
     return render::Texture{};
+  }
   Key key{id, maxSide};
   if (auto it = state.textures_.find(key); it != state.textures_.end()) {
     it->second.lastUse = ++state.clock_;
@@ -92,10 +94,11 @@ std::optional<render::Texture> ImageCache::request(const std::string &id,
   // Limit in-flight work without queuing stale rows during a fling.
   Pending *free = nullptr;
   for (auto &job : state.pending) {
-    if (!job.decode.valid())
+    if (!job.decode.valid()) {
       free = &job;
-    else if (job.key == key)
+    } else if (job.key == key) {
       return std::nullopt;
+    }
   }
   if (free) {
     free->key = key;
@@ -119,18 +122,21 @@ render::TextureView ImageCache::preview(const std::string &id, int maxSide) {
     return it->second.texture.view();
   }
   for (const auto &job : state.pending) {
-    if (job.decode.valid() && job.key == full)
+    if (job.decode.valid() && job.key == full) {
       return {};
+    }
   }
-  if (auto texture = request(id, maxSide))
+  if (auto texture = request(id, maxSide)) {
     return texture->view();
+  }
   return {};
 }
 
 bool ImageCache::upload(render::Device &device) {
   for (auto &job : state_->pending) {
-    if (!job.decode.ready())
+    if (!job.decode.ready()) {
       continue;
+    }
     render::Texture texture;
     try {
       texture = device.upload(job.decode.get());

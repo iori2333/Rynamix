@@ -68,8 +68,9 @@ private:
   void activate() override { menu_.choose(index_ - 1); }
 
   SizeHint onMeasure(const Layout &layout, Extent available) override {
-    if (index_ == 0)
+    if (index_ == 0) {
       return heading_->measure(layout, available);
+    }
     const auto &style = layout.style;
     if (!isRecord()) {
       fitText(layout, detail_.replayEmpty, TextSize::Caption,
@@ -90,8 +91,9 @@ private:
   }
 
   void onArrange(const Layout &layout, Rect area) override {
-    if (index_ == 0)
+    if (index_ == 0) {
       heading_->arrange(layout, area);
+    }
   }
 
   void onDraw(render::Canvas &canvas, const Style &style) const override {
@@ -191,8 +193,9 @@ public:
 
   void update(const std::vector<ListItemData> &items,
               std::optional<std::size_t> selected) {
-    while (tiles_.size() > items.size())
+    while (tiles_.size() > items.size()) {
       tiles_.pop_back();
+    }
     for (std::size_t i = 0; i < items.size(); ++i) {
       if (i == tiles_.size()) {
         auto tile = std::make_unique<Card>();
@@ -331,8 +334,9 @@ struct SelectionPage::Impl {
   void open(Context &context, Component &anchor, SelectionAction action,
             std::span<const ListItemData> items, float width,
             std::optional<std::size_t> selected = {}) {
-    if (items.empty())
+    if (items.empty()) {
       return;
+    }
     menuAction = action;
     menuItems = items;
     menu.open(context, anchor, items.size(), width, selected);
@@ -380,16 +384,18 @@ SelectionPage::~SelectionPage() = default;
 
 void SelectionPage::setList(SelectionList list) {
   auto &d = *data_;
-  if (context())
+  if (context()) {
     context()->closePopup();
+  }
   d.list = std::move(list);
   d.empty.setText(d.list.empty);
   d.filter.setText(d.list.filter, d.list.count);
   d.filter.setSelected(d.list.filterIndex != 0);
   d.collection.reload(d.list.rows.size());
   d.collection.center(d.list.selected);
-  if (d.list.rows.empty())
+  if (d.list.rows.empty()) {
     d.information.clear();
+  }
   invalidate();
 }
 
@@ -400,8 +406,9 @@ void SelectionPage::select(std::size_t index, bool center) {
     d.collection.refresh(previous);
     d.collection.refresh(index);
   }
-  if (center)
+  if (center) {
     d.collection.center(index);
+  }
 }
 
 void SelectionPage::setSubtitle(std::size_t index, std::string subtitle) {
@@ -418,13 +425,15 @@ std::pair<std::size_t, std::size_t> SelectionPage::visibleRows() const {
 
 void SelectionPage::setDetail(SelectionDetail detail) {
   auto &d = *data_;
-  if (context())
+  if (context()) {
     context()->closePopup();
+  }
   const bool changed = d.detail.key != detail.key;
   d.detail = std::move(detail);
   const auto &view = d.detail;
-  if (changed)
+  if (changed) {
     d.preview.content().scrollController().scrollTo(0);
+  }
   d.information.update(view);
   d.optionsTitle.setText(view.optionsTitle);
   d.error.setText(view.error);
@@ -432,8 +441,9 @@ void SelectionPage::setDetail(SelectionDetail detail) {
     d.difficulties.update(view.charts, view.chart);
   } else {
     d.stages.reload(view.charts.size());
-    if (changed)
+    if (changed) {
       d.stages.center(view.chart.value_or(0));
+    }
   }
   d.options.update(view.options, {});
   d.footer.score.set(
@@ -465,8 +475,9 @@ void SelectionPage::prepare(render::Device &device, float seconds) {
   context()->layout(device.canvas());
   if (!d.list.rows.empty()) {
     d.information.prepare(device, seconds);
-    if (d.detail.grade)
+    if (d.detail.grade) {
       d.gradeTime += seconds;
+    }
   }
 }
 
@@ -484,13 +495,15 @@ void SelectionPage::onDrawOverlay(render::Canvas &canvas, float opacity) const {
   if (d.mode == SelectionMode::Ranks) {
     const auto [first, last] = d.collection.range();
     for (auto i = first; i < last; ++i) {
-      if (auto *row = d.collection.visible(i))
+      if (auto *row = d.collection.visible(i)) {
         static_cast<ListItem *>(row)->drawCover(canvas, opacity);
+      }
     }
   }
   d.decoration.draw(canvas, opacity);
-  if (!d.list.rows.empty() && d.detail.grade)
+  if (!d.list.rows.empty() && d.detail.grade) {
     d.detail.grade->draw(canvas, d.footer.badge(), d.gradeTime, opacity);
+  }
 }
 
 float SelectionPage::scrollOffset() const {

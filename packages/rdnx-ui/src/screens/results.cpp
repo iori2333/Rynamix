@@ -96,8 +96,9 @@ private:
     canvas.fillRect({p.x, p.y + 117 - height / 2, 6, height}, style.accent);
     const std::array colors{style.gold, style.success, style.warning};
     std::array<Stat, 3> stats;
-    for (std::size_t i = 0; i < stats.size(); ++i)
+    for (std::size_t i = 0; i < stats.size(); ++i) {
       stats[i] = {labels.judgments[i], detail.counts[i], colors[i], primary};
+    }
     StatGroup{TextSize::Title}.draw(canvas, style, {left, p.y + 258}, p.w - 66,
                                     stats);
     const float comboCenter = std::midpoint(dividerY, p.y + p.h);
@@ -159,8 +160,9 @@ void ResultsPage::setDetail(ResultDetail detail) {
 }
 
 void ResultsPage::onDrawUnderlay(render::Canvas &canvas, float opacity) const {
-  if (const auto *grade = data_->body.detail.grade)
+  if (const auto *grade = data_->body.detail.grade) {
     grade->draw(canvas, gradeBounds(), elapsed_, opacity);
+  }
 }
 
 Rect ResultsPage::gradeBounds() const { return data_->body.grade; }

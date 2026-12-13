@@ -5,8 +5,9 @@
 
 namespace dnx::game {
 void EndingClips::validate(const render::LayeredClip &clip) {
-  if (clip.timeline.loops() || clip.timeline.duration() > 15)
+  if (clip.timeline.loops() || clip.timeline.duration() > 15) {
     throw std::invalid_argument("invalid ending duration");
+  }
 }
 
 EndingDurations EndingClips::durations() const {

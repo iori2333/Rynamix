@@ -115,8 +115,9 @@ void scrollAndSelect() {
 std::vector<float> strip(Device &device, int x, int y, int width, int height) {
   std::vector<float> pixels;
   for (int row = y; row < y + height; ++row) {
-    for (int col = x; col < x + width; ++col)
+    for (int col = x; col < x + width; ++col) {
       pixels.push_back(device.readPixel(col, row).g);
+    }
   }
   return pixels;
 }
@@ -305,8 +306,9 @@ void checkScore(Device &device, Style style, SelectionMode mode) {
           const auto c = device.readPixel(x, row);
           if (std::abs(c.r - stat.color.r) < .04f &&
               std::abs(c.g - stat.color.g) < .04f &&
-              std::abs(c.b - stat.color.b) < .04f)
+              std::abs(c.b - stat.color.b) < .04f) {
             return true;
+          }
         }
       }
       return false;
@@ -361,8 +363,9 @@ void checkReplays(Device &device, Style style, SelectionMode mode) {
       for (int col = x; col < x + width; ++col) {
         const auto c = device.readPixel(col, row);
         if (std::abs(c.r - ink.r) < .04f && std::abs(c.g - ink.g) < .04f &&
-            std::abs(c.b - ink.b) < .04f)
+            std::abs(c.b - ink.b) < .04f) {
           return true;
+        }
       }
     }
     return false;

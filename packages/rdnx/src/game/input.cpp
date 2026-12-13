@@ -60,8 +60,9 @@ std::optional<PointerFrame::Event> logicalPointer(const SDL_Event &event,
 
   const auto size = platform::windowMetrics(renderer.window());
   const auto viewport = renderer.viewport();
-  if (!size || !viewport.valid())
+  if (!size || !viewport.valid()) {
     return std::nullopt;
+  }
   if (pointerEvent.id.source == Source::Touch) {
     const auto point = size->touchToWindow(pointerEvent.x, pointerEvent.y);
     pointerEvent.x = point.x;

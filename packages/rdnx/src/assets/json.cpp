@@ -18,8 +18,9 @@ void checkRelativePath(const std::string &path) {
     if (segment.empty() || segment == "." || segment == "..") {
       throw std::invalid_argument("invalid resource path segment");
     }
-    if (slash == std::string_view::npos)
+    if (slash == std::string_view::npos) {
       break;
+    }
     remaining.remove_prefix(slash + 1);
   }
 }
@@ -33,20 +34,24 @@ void rebaseAssets(nlohmann::json &data, const ResourceId &root,
           ? std::string{}
           : directory.substr(root.empty() ? 0 : root.path().size() + 1) + "/";
   const auto rebase = [&](nlohmann::json &value) {
-    if (value.is_null())
+    if (value.is_null()) {
       return;
+    }
     const auto path = value.get<std::string>();
     checkRelativePath(path);
     value = prefix + path;
   };
   if (auto it = data.find("textures"); it != data.end() && !it->is_null()) {
-    if (!it->is_object())
+    if (!it->is_object()) {
       throw std::invalid_argument("invalid animation textures");
-    for (auto &value : *it)
+    }
+    for (auto &value : *it) {
       rebase(value);
+    }
   }
-  if (data.contains("vertices"))
+  if (data.contains("vertices")) {
     rebase(data.at("vertices"));
+  }
 }
 } // namespace
 
@@ -64,18 +69,21 @@ nlohmann::json readAnimationJson(const ResourceId &id) {
   std::vector<nlohmann::json> patches;
   auto file = id;
   for (;;) {
-    if (chain.size() >= 16 || std::ranges::find(chain, file) != chain.end())
+    if (chain.size() >= 16 || std::ranges::find(chain, file) != chain.end()) {
       throw std::invalid_argument("cyclic or too deep animation inheritance: " +
                                   file.uri());
+    }
     chain.push_back(file);
     auto data = readJson(file);
-    if (!data.is_object())
+    if (!data.is_object()) {
       throw std::invalid_argument("invalid animation definition: " +
                                   file.uri());
+    }
     rebaseAssets(data, id.parent(), file);
     if (!data.contains("_base")) {
-      for (const auto &patch : std::views::reverse(patches))
+      for (const auto &patch : std::views::reverse(patches)) {
         data.merge_patch(patch);
+      }
       return data;
     }
     file = relativeFile(file.parent(), data.at("_base").get<std::string>());

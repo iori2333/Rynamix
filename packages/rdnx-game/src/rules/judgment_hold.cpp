@@ -8,9 +8,10 @@ void JudgmentRun::beginHold(const Chart &chart, NoteSide side,
                             std::size_t index) {
   const auto notes = notesFor(chart, side);
   const auto tail = findNoteById(notes, notes[index].subId);
-  if (tail != notes.end() && tail->type == NoteType::Sub)
+  if (tail != notes.end() && tail->type == NoteType::Sub) {
     holds_.push_back(
         {side, index, static_cast<std::size_t>(tail - notes.begin())});
+  }
 }
 
 void JudgmentRun::sustainHolds(const JudgmentInput &input, double bars) {
@@ -29,12 +30,14 @@ void JudgmentRun::sustainHolds(const JudgmentInput &input, double bars) {
       const auto &head = notes[hold->headIndex];
       const bool overlap = std::ranges::any_of(
           input.pointers.active(), [&](const auto &pointer) {
-            if (!canvas::contains(pointer.x, pointer.y))
+            if (!canvas::contains(pointer.x, pointer.y)) {
               return false;
-            if (side == NoteSide::Center)
+            }
+            if (side == NoteSide::Center) {
               return pianoHitRegion(pointer.x, pointer.y) &&
                      touchRectOverlapsNote(head, pianoTouchRectX(pointer.x),
                                            touchWidth);
+            }
             return sideHitRegion(RegionType::Pad, side, pointer.x, pointer.y) &&
                    touchRectOverlapsNote(head, sideTouchRectX(pointer.y),
                                          touchWidth);

@@ -27,8 +27,9 @@ void JudgmentRun::collectTouches(const PointerFrame &input,
           {pointer.id, {pointer.x, pointer.y}, false, frameTime});
     }
   }
-  if (!std::ranges::is_sorted(touches_, {}, &TouchSample::timestamp))
+  if (!std::ranges::is_sorted(touches_, {}, &TouchSample::timestamp)) {
     std::ranges::stable_sort(touches_, {}, &TouchSample::timestamp);
+  }
 }
 
 namespace {
@@ -41,12 +42,14 @@ std::optional<Judgment> chainGrade(double delta, const JudgeWindows &windows,
                                    ChainContact contact) {
   const bool sliding = contact == ChainContact::Slide;
   if (delta < 0) {
-    if (sliding && delta >= -windows.perfect)
+    if (sliding && delta >= -windows.perfect) {
       return std::nullopt;
+    }
     return windows.grade(delta);
   }
-  if (delta <= windows.perfect * (sliding ? .5 : 1))
+  if (delta <= windows.perfect * (sliding ? .5 : 1)) {
     return Judgment::Perfect;
+  }
   return std::nullopt;
 }
 
@@ -60,8 +63,9 @@ struct JudgmentRun::InputFrame {
   void scoreNote(NoteSide side, std::size_t index, const Note &note,
                  Judgment grade) {
     if (run.apply({side, index, grade, sampleBars, note.type}) &&
-        note.type == NoteType::Hold && grade != Judgment::Miss)
+        note.type == NoteType::Hold && grade != Judgment::Miss) {
       run.beginHold(input.chart, side, index);
+    }
   }
 
   std::optional<float> touchRect(NoteSide side, const TouchSample &touch) {
@@ -258,10 +262,12 @@ struct JudgmentRun::InputFrame {
     visitTouchNotes(
         side, rectX,
         [&](std::size_t index, const Note &note, double delta) {
-          if (note.type != NoteType::Chain)
+          if (note.type != NoteType::Chain) {
             return;
-          if (const auto grade = chainGrade(delta, run.windows_, contact))
+          }
+          if (const auto grade = chainGrade(delta, run.windows_, contact)) {
             scoreNote(side, index, note, *grade);
+          }
         },
         /*includeJudged=*/false, piano ? touchWidth : mixerTouchWidth);
   }

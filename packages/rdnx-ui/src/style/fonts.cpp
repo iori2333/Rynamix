@@ -44,8 +44,9 @@ Style Fonts::results() {
 Style Fonts::menu() {
   Style style;
   for (std::size_t i = 0; i < menuFonts_.size(); ++i) {
-    if (!menuFonts_[i].view().valid())
+    if (!menuFonts_[i].view().valid()) {
       menuFonts_[i] = render::Font::load(text_, style.sizes[i]);
+    }
     style.fonts[i] = menuFonts_[i].view();
   }
   return style;

@@ -19,8 +19,9 @@ void exercise(Size size,
   };
   std::vector<std::uint8_t> strip(16 * 16 * 4, 255);
   auto body = device->upload({16, 16}, strip);
-  for (std::size_t i = 0; i < strip.size(); i += 4)
+  for (std::size_t i = 0; i < strip.size(); i += 4) {
     strip[i] = strip[i + 2] = 0;
+  }
   auto head = device->upload({16, 16}, strip);
   Style style;
   const auto caption = Font::load(bytes, HudStyle::captionSize),
@@ -31,8 +32,9 @@ void exercise(Size size,
   auto icons = std::make_shared<IconCache>(*device);
   constexpr std::string_view svg =
       R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>)";
-  for (auto id : {IconId::Pause, IconId::Play, IconId::Back, IconId::Retry})
+  for (auto id : {IconId::Pause, IconId::Play, IconId::Back, IconId::Retry}) {
     icons->set(id, {svg.begin(), svg.end()});
+  }
   style.icons = icons;
 
   HudStyle skin{.digits = digits.view(),
@@ -144,12 +146,14 @@ void exercise(Size size,
         for (int x = left; x < right; x += 3) {
           const auto color = pixel({float(x), float(y)});
           if (color.r > .8f && color.g < .2f) {
-            if (x < left + 30)
+            if (x < left + 30) {
               lastH = y;
+            }
             lastLetter = y;
           }
-          if (color.b > .8f && color.g < .2f)
+          if (color.b > .8f && color.g < .2f) {
             firstCaption = std::min(firstCaption, y);
+          }
         }
       }
       expect(lastH > 945 && firstCaption < 1079 &&
@@ -174,9 +178,10 @@ void exercise(Size size,
   if (size.width == 1920) {
     // The trailing gap of each cell must stay clear of the next digit.
     for (int i = 0; i < 6; ++i) {
-      for (int y = 40; y <= 98; y += 2)
+      for (int y = 40; y <= 98; y += 2) {
         expect(device->readPixel(231 + i * 61, y).g < .8f,
                "digit cells have distinct edges");
+      }
     }
   }
   style.minTouch = 168;
@@ -193,7 +198,8 @@ int testMain() {
   std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
   auto bytes = std::make_shared<std::vector<std::uint8_t>>(
       std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
-  for (auto size : {Size{1920, 1080}, Size{1366, 768}})
+  for (auto size : {Size{1920, 1080}, Size{1366, 768}}) {
     exercise(size, bytes);
+  }
   return 0;
 }

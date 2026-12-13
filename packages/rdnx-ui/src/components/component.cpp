@@ -31,14 +31,18 @@ Rect Layout::snap(Rect rect) const {
   auto a = viewport.toLogical({pixels.x, pixels.y});
   auto b = viewport.toLogical({pixels.x + pixels.w, pixels.y + pixels.h});
   // Keep full-screen overlays in logical space, including fractional origins.
-  if (rect.x == 0)
+  if (rect.x == 0) {
     a.x = 0;
-  if (rect.y == 0)
+  }
+  if (rect.y == 0) {
     a.y = 0;
-  if (rect.x + rect.w == viewport.logical.width)
+  }
+  if (rect.x + rect.w == viewport.logical.width) {
     b.x = float(viewport.logical.width);
-  if (rect.y + rect.h == viewport.logical.height)
+  }
+  if (rect.y + rect.h == viewport.logical.height) {
     b.y = float(viewport.logical.height);
+  }
   return {a.x, a.y, b.x - a.x, b.y - a.y};
 }
 
@@ -49,29 +53,37 @@ Component::~Component() {
     const auto it = std::find_if(siblings.begin(), siblings.end(),
                                  [this](Child c) { return c.node == this; });
     const auto index = static_cast<std::size_t>(it - siblings.begin());
-    if (index < parent_->first_)
+    if (index < parent_->first_) {
       --parent_->first_;
-    if (parent_->end_ != std::dynamic_extent && index < parent_->end_)
+    }
+    if (parent_->end_ != std::dynamic_extent && index < parent_->end_) {
       --parent_->end_;
+    }
     siblings.erase(it);
   } else if (context_) {
-    if (context_->root_ == this)
+    if (context_->root_ == this) {
       context_->root_ = nullptr;
+    }
     invalidatePaint();
   }
   bind(nullptr);
-  for (auto child : children_)
+  for (auto child : children_) {
     child.node->parent_ = nullptr;
+  }
 }
 
 void Component::attach(Component &child, float weight) {
-  if (child.parent_ || child.context_)
+  if (child.parent_ || child.context_) {
     throw std::logic_error("Component already attached");
-  for (auto *ancestor = this; ancestor; ancestor = ancestor->parent_)
-    if (ancestor == &child)
+  }
+  for (auto *ancestor = this; ancestor; ancestor = ancestor->parent_) {
+    if (ancestor == &child) {
       throw std::logic_error("Cyclic component tree");
-  if (!std::isfinite(weight) || weight < 0)
+    }
+  }
+  if (!std::isfinite(weight) || weight < 0) {
     throw std::invalid_argument("Invalid layout weight");
+  }
   children_.push_back({&child, weight});
   child.parent_ = this;
   child.bind(context_);
@@ -79,8 +91,9 @@ void Component::attach(Component &child, float weight) {
 }
 
 void Component::bind(Context *context) {
-  if (context_ == context)
+  if (context_ == context) {
     return;
+  }
   if (context_) {
     animate(false);
     context_->forget(*this);
@@ -89,8 +102,9 @@ void Component::bind(Context *context) {
   id_ = context ? context->nextId_++ : 0;
   dirty_ = Dirty::Measure;
   bounds_ = clip_ = {};
-  for (auto child : children_)
+  for (auto child : children_) {
     child.node->bind(context);
+  }
 }
 
 bool Component::pressed() const {
@@ -100,49 +114,59 @@ bool Component::pressed() const {
 bool Component::hovered() const { return context_ && context_->hover_ == this; }
 
 void Component::setEnabled(bool enabled) {
-  if (enabled_ == enabled)
+  if (enabled_ == enabled) {
     return;
+  }
   enabled_ = enabled;
   if (context_ && !enabled) {
-    if (pressed())
+    if (pressed()) {
       context_->cancel();
-    if (hovered())
+    }
+    if (hovered()) {
       context_->setHover(nullptr);
+    }
   }
   invalidatePaint();
 }
 
 void Component::recycle() {
   if (context_) {
-    if (hovered())
+    if (hovered()) {
       context_->setHover(nullptr);
-    if (pressed())
+    }
+    if (pressed()) {
       context_->cancel();
+    }
   }
   hide();
-  for (auto child : children_)
+  for (auto child : children_) {
     child.node->recycle();
+  }
 }
 
 void Component::animate(bool active) {
-  if (!context_ || animating_ == active)
+  if (!context_ || animating_ == active) {
     return;
+  }
   animating_ = active;
-  if (active)
+  if (active) {
     context_->animations_.push_back(this);
-  else
+  } else {
     std::erase(context_->animations_, this);
+  }
 }
 
 void Component::invalidatePaint() {
-  if (context_)
+  if (context_) {
     context_->redraw_ = true;
+  }
 }
 
 void Component::markDirty(Dirty level) {
   invalidatePaint();
-  for (auto *node = this; node && node->dirty_ < level; node = node->parent_)
+  for (auto *node = this; node && node->dirty_ < level; node = node->parent_) {
     node->dirty_ = level;
+  }
 }
 
 void Component::invalidate() { markDirty(Dirty::Measure); }
@@ -150,13 +174,15 @@ void Component::invalidatePlacement() { markDirty(Dirty::Placement); }
 
 void Component::resetLayout(Dirty level) {
   dirty_ = std::max(dirty_, level);
-  for (auto child : children_)
+  for (auto child : children_) {
     child.node->resetLayout(level);
+  }
 }
 
 SizeHint Component::measure(const Layout &layout, Extent available) {
-  if (context_ && !needsMeasure() && available == constraint_)
+  if (context_ && !needsMeasure() && available == constraint_) {
     return hint_;
+  }
   hint_ = onMeasure(layout, available);
   constraint_ = available;
   dirty_ = Dirty::Placement;
@@ -171,8 +197,9 @@ void Component::arrange(const Layout &layout, Rect area) {
               : intersect(bounds_, {0, 0, float(layout.viewport.logical.width),
                                     float(layout.viewport.logical.height)});
   if (context_ && dirty_ == Dirty::Clean && same(area_, area) &&
-      same(previous, clip_))
+      same(previous, clip_)) {
     return;
+  }
   area_ = area;
   onArrange(layout, area);
   dirty_ = Dirty::Clean;
@@ -183,37 +210,45 @@ std::span<const Component::Child> Component::visibleChildren() const {
 }
 
 void Component::hide() {
-  if (clip_.w <= 0 || clip_.h <= 0)
+  if (clip_.w <= 0 || clip_.h <= 0) {
     return;
+  }
   clip_ = {};
   interactionChanged();
-  for (auto child : visibleChildren())
+  for (auto child : visibleChildren()) {
     child.node->hide();
+  }
 }
 
 void Component::setVisibleRange(std::size_t first, std::size_t end) {
   const auto previousEnd = std::min(end_, children_.size());
-  for (auto i = first_; i < std::min(first, previousEnd); ++i)
+  for (auto i = first_; i < std::min(first, previousEnd); ++i) {
     children_[i].node->hide();
-  for (auto i = std::max(first_, end); i < previousEnd; ++i)
+  }
+  for (auto i = std::max(first_, end); i < previousEnd; ++i) {
     children_[i].node->hide();
+  }
   first_ = first;
   end_ = end;
 }
 
 Component *Component::pick(Point point) {
-  if (!enabled_ || !contains(clip_, point))
+  if (!enabled_ || !contains(clip_, point)) {
     return nullptr;
+  }
   const auto visible = visibleChildren();
-  for (auto it = visible.rbegin(); it != visible.rend(); ++it)
-    if (auto *child = it->node->pick(point))
+  for (auto it = visible.rbegin(); it != visible.rend(); ++it) {
+    if (auto *child = it->node->pick(point)) {
       return child;
+    }
+  }
   return acceptsPoint(point) ? this : nullptr;
 }
 
 void Component::paint(render::Canvas &canvas, const Style &style) const {
-  if (clip_.w <= 0 || clip_.h <= 0)
+  if (clip_.w <= 0 || clip_.h <= 0) {
     return;
+  }
   // Each child's clip already includes all ancestors.
   if (hasContent()) {
     auto region = clip_;
@@ -224,17 +259,20 @@ void Component::paint(render::Canvas &canvas, const Style &style) const {
     auto clip = canvas.clip(region);
     onDraw(canvas, style);
   }
-  for (auto child : visibleChildren())
+  for (auto child : visibleChildren()) {
     child.node->paint(canvas, style);
+  }
 }
 
 Context::~Context() { unmount(); }
 
 void Context::mount(Component &root) {
-  if (root_ == &root)
+  if (root_ == &root) {
     return;
-  if (root.parent_ || root.context_)
+  }
+  if (root.parent_ || root.context_) {
     throw std::logic_error("Expected an unattached root");
+  }
   unmount();
   root_ = &root;
   root_->bind(this);
@@ -254,8 +292,9 @@ void Context::unmount() {
 
 void Context::setStyle(Style style) {
   style_ = std::move(style);
-  if (popup_)
+  if (popup_) {
     popup_->resetLayout(Component::Dirty::Measure);
+  }
   if (root_) {
     root_->resetLayout(Component::Dirty::Measure);
     redraw_ = true;
@@ -263,18 +302,21 @@ void Context::setStyle(Style style) {
 }
 
 void Context::setMinimumTouch(float minimum) {
-  if (style_.minTouch == minimum)
+  if (style_.minTouch == minimum) {
     return;
+  }
   auto updated = style_;
   updated.minTouch = minimum;
   setStyle(std::move(updated));
 }
 
 void Context::layout(Viewport viewport, const MeasureText &measure) {
-  if (!root_ || (!needsLayout() && same(viewport_, viewport)))
+  if (!root_ || (!needsLayout() && same(viewport_, viewport))) {
     return;
-  if (!viewport.valid())
+  }
+  if (!viewport.valid()) {
     throw std::invalid_argument("Empty UI viewport");
+  }
   const Layout pass{style_, measure, viewport};
   const Extent size{float(viewport.logical.width),
                     float(viewport.logical.height)};
@@ -284,22 +326,26 @@ void Context::layout(Viewport viewport, const MeasureText &measure) {
     if (viewport_.valid()) {
       const bool resized = viewport.logical.width != viewport_.logical.width ||
                            viewport.logical.height != viewport_.logical.height;
-      if (popup_)
+      if (popup_) {
         popup_->resetLayout(Component::Dirty::Measure);
+      }
       root_->resetLayout(resized ? Component::Dirty::Measure
                                  : Component::Dirty::Placement);
     }
     redraw_ = true;
   }
-  if (root_->needsMeasure())
+  if (root_->needsMeasure()) {
     root_->measure(pass, size);
+  }
   root_->arrange(pass, {0, 0, size.width, size.height});
   viewport_ = viewport;
-  if (popup_)
+  if (popup_) {
     layoutPopup(pass);
+  }
   if (auto *selected = std::exchange(pendingReveal_, nullptr)) {
-    for (auto *node = selected; node->parent_; node = node->parent_)
+    for (auto *node = selected; node->parent_; node = node->parent_) {
       node->parent_->reveal(*node);
+    }
     layoutPopup(pass);
   }
 }
@@ -312,13 +358,15 @@ void Context::layout(render::Canvas &canvas) {
 
 void Context::draw(render::Canvas &canvas) {
   drawPage(canvas);
-  if (popup_)
+  if (popup_) {
     drawPopup(canvas);
+  }
 }
 
 render::TextureView Context::image(const std::string &id, int maxSide) {
-  if (auto texture = images_.request(id, maxSide))
+  if (auto texture = images_.request(id, maxSide)) {
     return texture->view();
+  }
   waitingForImage_ = true;
   return {};
 }
@@ -326,8 +374,9 @@ render::TextureView Context::image(const std::string &id, int maxSide) {
 void Context::drawPage(render::Canvas &canvas) {
   waitingForImage_ = false;
   if (root_) {
-    if (needsLayout() || !same(viewport_, canvas.viewport()))
+    if (needsLayout() || !same(viewport_, canvas.viewport())) {
       throw std::logic_error("Layout required before drawing");
+    }
     root_->paint(canvas, style_);
   }
   redraw_ = false;
@@ -363,13 +412,17 @@ void Context::openPopup(Component &anchor, Component &content,
                         Component *selected, float width) {
   if (selected) {
     auto *node = selected;
-    while (node && node != &content)
+    while (node && node != &content) {
       node = node->parent_;
-    if (!node)
+    }
+    if (!node) {
       throw std::logic_error("Popup selection belongs to another tree");
+    }
   }
-  if (anchor.context_ != this || content.parent_ || content.context_ || popup_)
+  if (anchor.context_ != this || content.parent_ || content.context_ ||
+      popup_) {
     throw std::logic_error("Invalid popup");
+  }
   cancel();
   setHover(nullptr);
   popupWidth_ = width;
@@ -381,8 +434,9 @@ void Context::openPopup(Component &anchor, Component &content,
 }
 
 bool Context::closePopup() {
-  if (!popup_)
+  if (!popup_) {
     return false;
+  }
   cancel();
   setHover(nullptr);
   auto *popup = std::exchange(popup_, nullptr);

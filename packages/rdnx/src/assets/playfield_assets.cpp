@@ -86,8 +86,9 @@ void PlayfieldAssets::loadHits(ThemeLoader &loader) {
     const auto assets = loader.animation(file);
     game::Flash flash;
     flash.clip = readAnimationClip(assets.definition);
-    if (flash.clip.loops() || flash.clip.duration() > 5)
+    if (flash.clip.loops() || flash.clip.duration() > 5) {
       throw std::invalid_argument("invalid hit flash duration");
+    }
     flash.clip.track("scaleX");
     flash.clip.track("opacity");
     const auto &data = assets.definition;

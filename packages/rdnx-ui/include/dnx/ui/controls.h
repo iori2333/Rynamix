@@ -85,8 +85,9 @@ public:
   std::string_view text() const { return text_; }
 
   void setColor(render::Color color) {
-    if (color_ == color)
+    if (color_ == color) {
       return;
+    }
     color_ = color;
     invalidatePaint();
   }
@@ -128,8 +129,9 @@ private:
   bool interactive() const override { return true; }
 
   void activate() override {
-    if (onClick)
+    if (onClick) {
       onClick();
+    }
   }
 
   IconId icon_ = IconId::None;
@@ -163,8 +165,9 @@ private:
   bool interactive() const override { return true; }
 
   void activate() override {
-    if (onClick)
+    if (onClick) {
       onClick();
+    }
   }
 
   float size_;
@@ -185,8 +188,9 @@ private:
   bool interactive() const override { return true; }
 
   void activate() override {
-    if (onClick)
+    if (onClick) {
       onClick();
+    }
   }
 
   SizeHint onMeasure(const Layout &, Extent) override;

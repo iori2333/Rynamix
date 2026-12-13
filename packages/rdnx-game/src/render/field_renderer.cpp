@@ -118,10 +118,11 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
                          bool apFcIndicator) const {
   auto glow = visuals.apGlow;
   if (apFcIndicator) {
-    if (judgment == Judgment::Good)
+    if (judgment == Judgment::Good) {
       glow = visuals.fcGlow;
-    else if (judgment == Judgment::Miss)
+    } else if (judgment == Judgment::Miss) {
       glow = visuals.missGlow;
+    }
   }
   const double phase = now - std::floor(now);
   const float pulse = static_cast<float>(.5 + std::abs(phase - .5));

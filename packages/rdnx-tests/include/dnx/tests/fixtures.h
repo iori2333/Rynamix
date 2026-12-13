@@ -19,8 +19,9 @@ class TempDirectory {
               "rdnx-test-{}-{}",
               std::chrono::steady_clock::now().time_since_epoch().count(),
               sequence++);
-      if (std::filesystem::create_directory(candidate))
+      if (std::filesystem::create_directory(candidate)) {
         return candidate;
+      }
     }
     throw std::runtime_error("cannot create isolated test directory");
   }

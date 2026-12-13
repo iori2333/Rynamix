@@ -6,8 +6,9 @@ Menu::Menu(Factory factory, std::optional<float> rowHeight)
 
 void Menu::open(Context &context, Component &anchor, std::size_t count,
                 float width, std::optional<std::size_t> selected) {
-  if (!count)
+  if (!count) {
     return;
+  }
   selected_ = selected && *selected < count ? selected : std::nullopt;
   reload(count);
   center(selected_.value_or(0));
@@ -15,20 +16,25 @@ void Menu::open(Context &context, Component &anchor, std::size_t count,
 }
 
 void Menu::setSelected(std::optional<std::size_t> row) {
-  if (!isOpen() || row == selected_)
+  if (!isOpen() || row == selected_) {
     return;
+  }
   const auto old = std::exchange(selected_, row);
-  if (old)
+  if (old) {
     refresh(*old);
-  if (row)
+  }
+  if (row) {
     refresh(*row);
+  }
 }
 
 void Menu::choose(std::size_t row) {
-  if (!context())
+  if (!context()) {
     return;
+  }
   context()->closePopup();
-  if (onChoose)
+  if (onChoose) {
     onChoose(row);
+  }
 }
 } // namespace dnx::ui

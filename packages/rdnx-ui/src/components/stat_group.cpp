@@ -4,8 +4,9 @@
 namespace dnx::ui {
 void StatGroup::draw(render::Canvas &canvas, const Style &style, Point origin,
                      float width, std::span<const Stat> columns) const {
-  if (columns.empty())
+  if (columns.empty()) {
     return;
+  }
   const auto label = style.titleFont(TextSize::Caption);
   const auto value = style.titleFont(valueSize);
   const float labelY = origin.y - rowSpacing / 2;

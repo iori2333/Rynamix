@@ -3,8 +3,9 @@
 
 namespace dnx::ui {
 void FittedLabel::setText(std::string_view text) {
-  if (text_ == text)
+  if (text_ == text) {
     return;
+  }
   text_ = text;
   invalidate();
 }

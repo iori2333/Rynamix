@@ -40,8 +40,9 @@ int testMain() {
       if (clipped) {
         auto clip = c.clip(full);
         c.fillRect(full, {0, 0, 0, .5f});
-      } else
+      } else {
         c.fillRect(full, {0, 0, 0, .5f});
+      }
       near(target->readPixel(x, y).r, .5, .015,
            "shade covers the first image pixel");
       near(target->readPixel(x + 1, y + 1).r, .5, .015,

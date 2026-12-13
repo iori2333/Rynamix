@@ -15,8 +15,9 @@ const ui::GradeBadge &GradeAssets::badge(ThemeLoader &loader, Grade grade) {
     badges_.clear();
     themeId_ = theme.id;
   }
-  if (const auto it = badges_.find(grade); it != badges_.end())
+  if (const auto it = badges_.find(grade); it != badges_.end()) {
     return it->second;
+  }
   const auto symbol = std::string(1, std::to_underlying(grade));
   auto loaded =
       theme.load("animations.grade." + symbol, [&](const ResourceId &file) {

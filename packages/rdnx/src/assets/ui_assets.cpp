@@ -21,8 +21,9 @@ void loadIcons(ui::IconCache &cache, const Theme &theme) {
     auto svg = theme.load(key, [&](const ResourceId &file) {
       auto data = resources().read(file);
       // Validate external overrides while the default slot is still available.
-      if (file != theme.defaults->at(key))
+      if (file != theme.defaults->at(key)) {
         render::Image::svg(data, {1, 1});
+      }
       return data;
     });
     cache.set(static_cast<ui::IconId>(i), std::move(svg));
@@ -37,8 +38,9 @@ void UiAssets::load(Renderer &renderer, const Theme &theme) {
   icons_ = std::move(icons);
   progress_ = {};
   const std::array paths{theme.file("fonts.text"), theme.file("fonts.title")};
-  if (paths == fontPaths_)
+  if (paths == fontPaths_) {
     return;
+  }
   ui::Fonts fonts;
   const auto readFont = [](const ResourceId &file) {
     return std::make_shared<ResourceBytes>(
@@ -87,8 +89,9 @@ float UiAssets::minimumTouch([[maybe_unused]] SDL_Window *window) {
   SDL_GetWindowSizeInPixels(window, &width, &height);
   const auto scale =
       std::min(width / float(canvas::width), height / float(canvas::height));
-  if (scale > 0)
+  if (scale > 0) {
     return 48 * SDL_GetWindowDisplayScale(window) / scale;
+  }
 #endif
   return 0;
 }

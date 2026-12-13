@@ -36,8 +36,9 @@ void gestures() {
   slider.onEdit = [&](Edit edit) { edits.push_back(edit); };
   column.add(slider);
   std::array<Button, 8> rows;
-  for (auto &row : rows)
+  for (auto &row : rows) {
     column.add(row);
+  }
   context.mount(form);
   context.layout(view, {});
   expect(column.bounds().w == form.bounds().w &&
@@ -102,8 +103,9 @@ void gestures() {
   context.unmount();
   Row strip(Justify::Start, Align::Stretch, Scroll::Enabled);
   std::array<Button, 10> items;
-  for (auto &item : items)
+  for (auto &item : items) {
     strip.add(item);
+  }
   context.mount(strip);
   context.layout(view, {});
   context.press({130, 20});
@@ -136,8 +138,9 @@ void popup() {
     return row;
   });
   std::vector<Option> options;
-  for (int i = 0; i < 12; ++i)
+  for (int i = 0; i < 12; ++i) {
     options.push_back({std::to_string(i), "Duplicate label"});
+  }
   select.setOptions(options);
   select.setSelectedKey("10");
   int calls = 0;
@@ -150,9 +153,11 @@ void popup() {
   constexpr Viewport v{{600, 400}, {0, 0, 430, 287}};
   auto layout = [&] { context.layout(v, std::ref(metrics)); };
   const auto selectedRow = [&]() -> CustomRow * {
-    for (auto *row : rows)
-      if (row->visibleBounds().h > 0 && row->detail.text() == "10")
+    for (auto *row : rows) {
+      if (row->visibleBounds().h > 0 && row->detail.text() == "10") {
         return row;
+      }
+    }
     return nullptr;
   };
   auto open = [&] {
@@ -205,8 +210,9 @@ void recycledOptions() {
     layout();
   };
   std::vector<Option> options;
-  for (int i = 0; i < 10000; ++i)
+  for (int i = 0; i < 10000; ++i) {
     options.push_back({std::to_string(i), "Duplicate", i != 0});
+  }
   std::string chosen;
   select.onChange = [&](std::string key) { chosen = key; };
   select.setOptions(options);
@@ -299,10 +305,12 @@ void checkDescenders(dnx::render::Device &device, Style style) {
     for (auto box : {choices.bounds(), button.bounds()}) {
       const auto center =
           canvas.viewport().toPixels({box.w / 2, box.y + box.h / 2});
-      for (int y = -25; y < 30; ++y)
-        for (int x = -86; x < 86; x += 2)
+      for (int y = -25; y < 30; ++y) {
+        for (int x = -86; x < 86; x += 2) {
           result.push_back(
               device.readPixel(int(center.x) + x, int(center.y) + y).r);
+        }
+      }
     }
     return result;
   };
@@ -310,10 +318,11 @@ void checkDescenders(dnx::render::Device &device, Style style) {
   context.draw(canvas);
   auto actual = pixels();
   canvas.clear({0, 0, 0, 1});
-  for (auto box : {choices.bounds(), button.bounds()})
+  for (auto box : {choices.bounds(), button.bounds()}) {
     canvas.text({(box.w - width) / 2,
                  box.y + (box.h - Style::size(TextSize::Body)) / 2},
                 run);
+  }
   expect(actual == pixels(),
          "buttons preserve the full descender at the same baseline");
 }
@@ -348,8 +357,9 @@ void checkControlText(dnx::render::Device &device, Style style) {
     while (
         h < 20 &&
         device.readPixel(int(bottom.x), int(std::round(bottom.y)) - 1 - h).r >
-            .95f)
+            .95f) {
       ++h;
+    }
     return h;
   };
   const int expected = int(std::round(3 * view.bounds.h / view.logical.height));
@@ -390,8 +400,9 @@ void checkMenuEdges(dnx::render::Device &device, Style style) {
   select.onChange = [&](std::string key) { chosen = key; };
   for (int count : {2, 20}) {
     std::vector<Option> options;
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < count; ++i) {
       options.push_back({std::to_string(i), "Entry"});
+    }
     select.setOptions(options);
     select.setSelectedKey("0");
     context.layout(canvas);
@@ -413,13 +424,15 @@ void checkMenuEdges(dnx::render::Device &device, Style style) {
       return device.readPixel(int(p.x), int(p.y));
     };
     bool leftText = false;
-    for (float y = row.y + 15; y < row.y + row.h - 15 && !leftText; y += 2)
+    for (float y = row.y + 15; y < row.y + row.h - 15 && !leftText; y += 2) {
       for (float x = row.x + style.buttonPadding;
-           x < row.x + style.buttonPadding + 60; x += 2)
+           x < row.x + style.buttonPadding + 60; x += 2) {
         if (pixel(x, y).b > .75f) {
           leftText = true;
           break;
         }
+      }
+    }
     expect(leftText, "menu label starts in the left padding area");
     const auto background = pixel(right - 3, row.y + 20);
     const auto underline = pixel(right - 3, row.y + row.h - 1.5f);
@@ -461,8 +474,9 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
     auto icons = std::make_shared<IconCache>(*device);
     constexpr std::string_view svg =
         R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>)";
-    for (auto id : {IconId::Close, IconId::ChevronDown})
+    for (auto id : {IconId::Close, IconId::ChevronDown}) {
       icons->set(id, {svg.begin(), svg.end()});
+    }
     style.icons = icons;
     // Restore the model after editing the slider.
     page.update(data);
@@ -496,10 +510,12 @@ void page() {
   labels.tutorial = "Tutorial";
   labels.reset = "Reset";
   viewData.fps = "60 FPS";
-  for (auto &c : labels.choices.values)
+  for (auto &c : labels.choices.values) {
     c = {"Title", {{"a", "First"}, {"b", "Second"}}};
-  for (auto &label : labels.levels.values)
+  }
+  for (auto &label : labels.levels.values) {
     label = "Volume";
+  }
   viewData.choices.values.fill("a");
   viewData.levels.values.fill(.4f);
   page.setLabels(labels);

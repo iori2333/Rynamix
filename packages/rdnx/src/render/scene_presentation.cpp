@@ -9,12 +9,15 @@ SceneBackground SceneBackground::forChart(const Library &library,
                                           const ChartMedia &media,
                                           BackgroundDisplay display) {
   SceneBackground source;
-  if (display == BackgroundDisplay::Off)
+  if (display == BackgroundDisplay::Off) {
     return source;
-  if (!media.cover.empty())
+  }
+  if (!media.cover.empty()) {
     source.cover = library.resolve(song, media.cover);
-  if (display == BackgroundDisplay::Bga && media.bga)
+  }
+  if (display == BackgroundDisplay::Bga && media.bga) {
     source.bga = {library.resolveBga(song, media.bga->file), media.bga->loop};
+  }
   return source;
 }
 
@@ -74,8 +77,9 @@ bool ScenePresentation::background(Renderer &renderer,
     current_.bga = source.bga;
   }
   const auto &frame = video_.frame(seconds);
-  if (!seconds)
+  if (!seconds) {
     video_.freeze();
+  }
   const bool ready = !video_.awaitingFirstFrame();
   const bool sameSource =
       blend < 1 && ready &&

@@ -47,8 +47,9 @@ public:
       }
       if (count < buffer.size()) {
         output.close();
-        if (!output)
+        if (!output) {
           throw std::runtime_error("Could not close the BGA cache file");
+        }
         return true;
       }
     }
@@ -65,8 +66,9 @@ struct DecodedFrame final : platform::VideoFrame {
   std::uint8_t *mapPixels(int width, int height, int stride,
                           platform::VideoFormat format) override {
     if (format != platform::VideoFormat::NV12 &&
-        format != platform::VideoFormat::P010)
+        format != platform::VideoFormat::P010) {
       throw std::invalid_argument("Unsupported video frame format");
+    }
     const auto planes = buffer.map(width, height, stride,
                                    format == platform::VideoFormat::P010
                                        ? render::VideoFormat::P010
@@ -83,8 +85,9 @@ class BgaDecoder final : public render::VideoDecoder {
 public:
   BgaDecoder(const ResourceId &path, BgaVideo::OpenDecoder open,
              const std::atomic_bool &stopping) {
-    if (!file_.copy(path, stopping) || !(decoder_ = open(file_.path)))
+    if (!file_.copy(path, stopping) || !(decoder_ = open(file_.path))) {
       throw std::runtime_error("Could not open BGA decoder");
+    }
   }
 
   double duration() const override { return decoder_->duration(); }
@@ -118,14 +121,16 @@ void BgaVideo::clear() {
 }
 
 void BgaVideo::setSource(const BgaSource &source, render::Device *device) {
-  if (source == source_)
+  if (source == source_) {
     return;
+  }
   if (source.path.empty()) {
     clear();
     return;
   }
-  if (!device)
+  if (!device) {
     throw std::invalid_argument("BGA playback requires a render device");
+  }
   player_.open(
       *device,
       {[path = source.path, open = open_](const std::atomic_bool &stopping) {
@@ -137,8 +142,9 @@ void BgaVideo::setSource(const BgaSource &source, render::Device *device) {
 
 const render::Texture &BgaVideo::frame(std::optional<double> seconds) {
   const auto &frame = player_.frame(seconds);
-  if (const auto error = player_.takeError(); !error.empty())
+  if (const auto error = player_.takeError(); !error.empty()) {
     dnx::println(stderr, "BGA {}: {}", source_.path.path(), error);
+  }
   return frame;
 }
 } // namespace dnx

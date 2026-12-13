@@ -18,10 +18,11 @@ int testMain() {
     const auto tag = dnx::languageTag(language);
     expect(chart.songName == data.at("song").at(tag).get<std::string>(),
            "localized tutorial title");
-    for (const auto &item : data.at("hints"))
+    for (const auto &item : data.at("hints")) {
       expect(hints.at(item.at("bar").get<double>()) ==
                  item.at("text").at(tag).get<std::string>(),
              "localized tutorial hint at its declared start bar");
+    }
   }
   return 0;
 }

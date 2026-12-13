@@ -14,18 +14,22 @@ constexpr unsigned maxFrames = 2048;
 
 void GameplayTiming::enableCapture(const std::filesystem::path &directory) {
   std::error_code error;
-  if (std::filesystem::is_directory(directory, error))
+  if (std::filesystem::is_directory(directory, error)) {
     directory_ = directory;
+  }
 }
 
 void GameplayTiming::capture(const char *mode, bool judged) {
-  if (directory_.empty() || index_ >= captureEnd_)
+  if (directory_.empty() || index_ >= captureEnd_) {
     return;
+  }
   samples_.push_back(frame_);
-  if (judged)
+  if (judged) {
     captureEnd_ = std::min(maxFrames, index_ + 13);
-  if (samples_.size() != captureEnd_)
+  }
+  if (samples_.size() != captureEnd_) {
     return;
+  }
 
   auto path = directory_ / (std::string(mode) + ".csv");
   writer_.start([path, samples = std::move(samples_)] {
@@ -67,8 +71,9 @@ void GameplayTiming::reset() {
 
 void GameplayTiming::begin(bool active) {
   active_ = active;
-  if (!active_)
+  if (!active_) {
     return;
+  }
   frame_ = {};
   start_ = last_ = SDL_GetTicksNS();
 }
@@ -79,8 +84,9 @@ void GameplayTiming::background(bool ready) {
 }
 
 double GameplayTiming::checkpoint() {
-  if (!active_)
+  if (!active_) {
     return 0;
+  }
   const auto now = SDL_GetTicksNS();
   const auto elapsed = now - last_;
   last_ = now;
@@ -89,8 +95,9 @@ double GameplayTiming::checkpoint() {
 
 void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
                             bool playingFrame) {
-  if (!active_ || !playingFrame)
+  if (!active_ || !playingFrame) {
     return;
+  }
   auto &frame = frame_;
   frame.present = checkpoint();
   active_ = false;
@@ -111,16 +118,18 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
   for (const auto &event : input.events()) {
     if (event.phase == PointerFrame::Phase::Down) {
       frame.down = true;
-      if (event.timestamp && event.timestamp <= last_)
+      if (event.timestamp && event.timestamp <= last_) {
         frame.eventAge = (last_ - event.timestamp) / 1.e6;
+      }
       break;
     }
   }
 
   // Include deferred work queued by the first hit, even at normal frame times.
   const bool firstDown = frame.down && !pressed_;
-  if (firstDown || judged || hit)
+  if (firstDown || judged || hit) {
     followup_ = 4;
+  }
   const bool milestone = !index_ || ready || started || followup_;
   const double fps = state.render.device().fps();
   const double threshold = fps >= 90 ? 12.5 : 25.0;
@@ -131,8 +140,9 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
                         : "auto";
   capture(mode, judged);
   if (milestone || (slow && last_ - lastSlowLog_ >= 250000000)) {
-    if (slow)
+    if (slow) {
       lastSlowLog_ = last_;
+    }
     SDL_Log("GameFrame %s #%u song=%.3f ready=%d start=%d down=%d age=%.2f "
             "firstJudge=%d firstHit=%d P/G/M=%d/%d/%d prev=%.2f total=%.2f "
             "input=%.2f setup=%.2f session=%.2f effects=%.2f bg=%.2f "
@@ -144,8 +154,9 @@ void GameplayTiming::finish(const AppState &state, const PointerFrame &input,
             frame.hud, frame.compose, frame.present);
   }
   ++index_;
-  if (followup_)
+  if (followup_) {
     --followup_;
+  }
   ready_ |= ready;
   playing_ |= started;
   pressed_ |= frame.down;

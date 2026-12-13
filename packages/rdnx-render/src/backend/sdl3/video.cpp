@@ -30,17 +30,19 @@ Texture createVideoTexture(Device &device, Size size, SDL_PixelFormat format) {
   auto *texture = SDL_CreateTextureWithProperties(
       detail::Backend::get(device).renderer, props);
   SDL_DestroyProperties(props);
-  if (texture)
+  if (texture) {
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
+  }
   return detail::Backend::adopt(device, texture);
 }
 
 bool uploadPlanes(SDL_Renderer *renderer, SDL_Texture *native,
                   SDL_GPUTransferBuffer *transfer, const Uint8 *pixels,
                   int pitch, Uint32 uvOffset, SDL_PixelFormat format) {
-  if (!transfer)
+  if (!transfer) {
     return pixels && SDL_UpdateNVTexture(native, nullptr, pixels, pitch,
                                          pixels + uvOffset, pitch);
+  }
   const auto rendererProps = SDL_GetRendererProperties(renderer);
   auto *const *frameCommands =
       static_cast<SDL_GPUCommandBuffer *const *>(SDL_GetPointerProperty(
@@ -50,12 +52,14 @@ bool uploadPlanes(SDL_Renderer *renderer, SDL_Texture *native,
       props, SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER, nullptr));
   auto *uv = static_cast<SDL_GPUTexture *>(SDL_GetPointerProperty(
       props, SDL_PROP_TEXTURE_GPU_TEXTURE_UV_POINTER, nullptr));
-  if (!frameCommands || !*frameCommands || !y || !uv)
+  if (!frameCommands || !*frameCommands || !y || !uv) {
     return false;
+  }
   // This runs before the frame queues any draw using the video texture.
   auto *pass = SDL_BeginGPUCopyPass(*frameCommands);
-  if (!pass)
+  if (!pass) {
     return false;
+  }
   const auto uploadPlane = [&](SDL_GPUTexture *plane, Uint32 offset,
                                Uint32 width, Uint32 height,
                                Uint32 bytesPerPixel) {
@@ -188,8 +192,9 @@ private:
     ~VulkanUpload() { reset(); }
 
     void reset() {
-      if (token)
+      if (token) {
         api->release(renderer, std::exchange(token, 0));
+      }
     }
   };
 
@@ -241,13 +246,15 @@ VideoFrame Device::createVideoFrame() {
 
 VideoPlanes VideoFrame::map(int width, int height, int pitch,
                             VideoFormat format) {
-  if (!impl_ || impl_->mapped)
+  if (!impl_ || impl_->mapped) {
     throw std::logic_error("Invalid video frame mapping");
+  }
   const auto bytes = format == VideoFormat::P010 ? 2 : 1;
   if (width <= 0 || height <= 0 ||
       pitch < ((std::int64_t(width) + 1) / 2) * 2 * bytes || pitch % bytes ||
-      std::int64_t(pitch) * height > std::numeric_limits<Uint32>::max() - 3)
+      std::int64_t(pitch) * height > std::numeric_limits<Uint32>::max() - 3) {
     throw std::invalid_argument("Invalid video frame dimensions");
+  }
   impl_->ready = false;
   auto *pixels =
       impl_->mapPixels(width, height, pitch,
@@ -258,26 +265,30 @@ VideoPlanes VideoFrame::map(int width, int height, int pitch,
 }
 
 void VideoFrame::unmap() {
-  if (!impl_ || !impl_->mapped)
+  if (!impl_ || !impl_->mapped) {
     throw std::logic_error("Video frame is not mapped");
+  }
   impl_->unmapPixels();
   impl_->mapped = false;
   impl_->ready = true;
 }
 
 void VideoFrame::recycle() {
-  if (!impl_)
+  if (!impl_) {
     return;
-  if (impl_->mapped)
+  }
+  if (impl_->mapped) {
     unmap();
+  }
   impl_->releaseVulkanUpload();
   impl_->ready = false;
 }
 
 bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
   if (!frame.impl_ || !frame.impl_->ready ||
-      frame.impl_->owner() != backend_->renderer)
+      frame.impl_->owner() != backend_->renderer) {
     return false;
+  }
   const auto &data = *frame.impl_;
   auto *native = detail::Backend::native(current.view(), backend_.get());
   const bool replace =
@@ -288,22 +299,26 @@ bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
   if (replace) {
     next = createVideoTexture(*this, {data.width, data.height}, data.format);
     native = detail::Backend::native(next.view(), backend_.get());
-    if (!native)
+    if (!native) {
       return false;
+    }
   }
   if (data.hasVulkanUpload()) {
     const auto result = data.uploadVulkan(native);
-    if (result == RDNX_VULKAN_UPLOAD_DISCARDED)
+    if (result == RDNX_VULKAN_UPLOAD_DISCARDED) {
       return true;
-    if (result != RDNX_VULKAN_UPLOAD_OK)
+    }
+    if (result != RDNX_VULKAN_UPLOAD_OK) {
       return false;
+    }
   } else if (!uploadPlanes(backend_->renderer, native, data.uploadBuffer(),
                            data.pixels.data(), data.pitch,
                            static_cast<Uint32>(data.uvOffset), data.format)) {
     return false;
   }
-  if (replace)
+  if (replace) {
     current = std::move(next);
+  }
   return true;
 }
 } // namespace dnx::render

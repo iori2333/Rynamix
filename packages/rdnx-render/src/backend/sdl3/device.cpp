@@ -16,15 +16,18 @@ Backend::~Backend() {
     image->owner = nullptr;
     image->texture = nullptr;
   }
-  if (renderer)
+  if (renderer) {
     SDL_DestroyRenderer(renderer);
-  if (surface)
+  }
+  if (surface) {
     SDL_DestroySurface(surface);
+  }
 }
 
 detail::Image::~Image() {
-  if (!owner)
+  if (!owner) {
     return;
+  }
   auto &images = owner->images;
   images[slot] = images.back();
   images[slot]->slot = slot;
@@ -41,8 +44,9 @@ std::unique_ptr<Device> Backend::create(SDL_Renderer *renderer, Size logical,
   if (!renderer ||
       !SDL_SetRenderLogicalPresentation(renderer, logical.width, logical.height,
                                         SDL_LOGICAL_PRESENTATION_LETTERBOX) ||
-      !SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND))
+      !SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND)) {
     return {};
+  }
   state.logical = logical;
   state.software = device->driverName() == "software";
   state.output = device->outputSize();
@@ -50,8 +54,9 @@ std::unique_ptr<Device> Backend::create(SDL_Renderer *renderer, Size logical,
 }
 
 Texture Backend::adopt(Device &device, SDL_Texture *texture) {
-  if (!texture)
+  if (!texture) {
     return {};
+  }
   std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> pending(
       texture, SDL_DestroyTexture);
   Texture result;
@@ -68,8 +73,9 @@ Texture Backend::adopt(Device &device, SDL_Texture *texture) {
 
 SDL_Texture *Backend::native(const TextureView &view, const Backend *owner) {
   const auto image = view.image_.lock();
-  if (!image || (owner && image->owner != owner))
+  if (!image || (owner && image->owner != owner)) {
     return nullptr;
+  }
   return image->texture;
 }
 
@@ -80,8 +86,9 @@ bool TextureView::valid() const {
 std::unique_ptr<Device> Device::offscreen(Size output, Size logical) {
   auto *surface =
       SDL_CreateSurface(output.width, output.height, SDL_PIXELFORMAT_RGBA32);
-  if (!surface)
+  if (!surface) {
     return {};
+  }
   return Backend::create(SDL_CreateSoftwareRenderer(surface), logical, surface);
 }
 
@@ -89,8 +96,9 @@ std::unique_ptr<Device> Device::open(std::uint32_t windowId,
                                      const std::string &requestedDriver,
                                      Size logical) {
   auto *win = SDL_GetWindowFromID(windowId);
-  if (!win)
+  if (!win) {
     return {};
+  }
   SDL_Renderer *renderer = nullptr;
   if (requestedDriver != "auto") {
     renderer = SDL_CreateRenderer(win, requestedDriver.c_str());
@@ -123,15 +131,17 @@ Texture Device::upload(Size size, std::span<const std::uint8_t> rgba) {
   if (size.width <= 0 || size.height <= 0 ||
       size.width > std::numeric_limits<int>::max() / 4 ||
       rgba.size() / 4 / static_cast<std::size_t>(size.width) <
-          static_cast<std::size_t>(size.height))
+          static_cast<std::size_t>(size.height)) {
     throw std::invalid_argument("Invalid RGBA image size");
+  }
   auto *texture =
       SDL_CreateTexture(backend_->renderer, SDL_PIXELFORMAT_RGBA32,
                         SDL_TEXTUREACCESS_STATIC, size.width, size.height);
   auto result = Backend::adopt(*this, texture);
   if (!texture ||
-      !SDL_UpdateTexture(texture, nullptr, rgba.data(), size.width * 4))
+      !SDL_UpdateTexture(texture, nullptr, rgba.data(), size.width * 4)) {
     throw std::runtime_error(SDL_GetError());
+  }
   SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND);
   SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_LINEAR);
   return result;
@@ -178,8 +188,10 @@ void Device::beginFrame(Color clear) {
 }
 
 void Device::setFrameMode(FrameMode mode) {
-  if (!SDL_SetRenderVSync(backend_->renderer, mode == FrameMode::VSync ? 1 : 0))
+  if (!SDL_SetRenderVSync(backend_->renderer,
+                          mode == FrameMode::VSync ? 1 : 0)) {
     throw std::runtime_error(SDL_GetError());
+  }
   backend_->pacer.reset(mode, SDL_GetTicksNS());
 }
 
@@ -205,8 +217,9 @@ public:
     if (!SDL_GetRenderLogicalPresentation(renderer, &width_, &height_,
                                           &mode_) ||
         !SDL_SetRenderLogicalPresentation(renderer, 0, 0,
-                                          SDL_LOGICAL_PRESENTATION_DISABLED))
+                                          SDL_LOGICAL_PRESENTATION_DISABLED)) {
       throw std::runtime_error(SDL_GetError());
+    }
   }
 
   ~OutputSpace() {
@@ -229,31 +242,36 @@ Color Device::readPixel(int x, int y) const {
       SDL_RenderReadPixels(backend_->renderer, &pixel), SDL_DestroySurface);
   Color value;
   if (!data || !SDL_ReadSurfacePixelFloat(data.get(), 0, 0, &value.r, &value.g,
-                                          &value.b, &value.a))
+                                          &value.b, &value.a)) {
     throw std::runtime_error(SDL_GetError());
+  }
   return value;
 }
 
 std::vector<std::uint8_t> Device::readPixels(int x, int y, Size size) const {
   const auto [width, height] = size;
   if (x < 0 || y < 0 || width <= 0 || height <= 0 ||
-      width > std::numeric_limits<int>::max() / 4)
+      width > std::numeric_limits<int>::max() / 4) {
     throw std::invalid_argument("Invalid readback region");
+  }
 
   OutputSpace output(backend_->renderer);
   const SDL_Rect region{x, y, width, height};
   const std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> data(
       SDL_RenderReadPixels(backend_->renderer, &region), SDL_DestroySurface);
-  if (!data)
+  if (!data) {
     throw std::runtime_error(SDL_GetError());
-  if (data->w != width || data->h != height)
+  }
+  if (data->w != width || data->h != height) {
     throw std::out_of_range("Clipped readback region");
+  }
 
   const int pitch = width * 4;
   std::vector<std::uint8_t> rgba(std::size_t(pitch) * height);
   if (!SDL_ConvertPixels(width, height, data->format, data->pixels, data->pitch,
-                         SDL_PIXELFORMAT_RGBA32, rgba.data(), pitch))
+                         SDL_PIXELFORMAT_RGBA32, rgba.data(), pitch)) {
     throw std::runtime_error(SDL_GetError());
+  }
   return rgba;
 }
 
@@ -261,8 +279,9 @@ Texture Device::createTarget(Size size) {
   auto *texture =
       SDL_CreateTexture(backend_->renderer, SDL_PIXELFORMAT_RGBA8888,
                         SDL_TEXTUREACCESS_TARGET, size.width, size.height);
-  if (!texture)
+  if (!texture) {
     throw std::runtime_error(SDL_GetError());
+  }
   SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_BLEND_PREMULTIPLIED);
   return Backend::adopt(*this, texture);
 }
@@ -274,8 +293,9 @@ Device::Target::Target(Device &device, const Texture &target, Size logical)
     : device_(device), target_(target), previous_(device.backend_->logical) {
   auto &state = *device_.backend_;
   auto *texture = Backend::native(target.view(), &state);
-  if (!texture || logical.width <= 0 || logical.height <= 0)
+  if (!texture || logical.width <= 0 || logical.height <= 0) {
     throw std::invalid_argument("Invalid target");
+  }
   state.targets.push_back(SDL_GetRenderTarget(state.renderer));
   if (!SDL_SetRenderTarget(state.renderer, texture) ||
       !SDL_SetRenderLogicalPresentation(state.renderer, logical.width,
@@ -297,8 +317,9 @@ Device::Target::~Target() {
 
 void Device::composite(const TextureView &target, float opacity) {
   auto *image = Backend::native(target, backend_.get());
-  if (!image)
+  if (!image) {
     return;
+  }
   OutputSpace output(backend_->renderer);
   // Render-target RGB is premultiplied. Scale both RGB and alpha once.
   canvas_.image(target, {0, 0, float(target.w), float(target.h)},

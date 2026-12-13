@@ -12,22 +12,25 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
   windows_ = windows;
   scheduled_.clear();
   // Keep enough scratch space for simultaneous presses and active fingers.
-  if (options.mode != AutoMode::FullAuto)
+  if (options.mode != AutoMode::FullAuto) {
     touches_.reserve(20);
+  }
   holds_.reserve(10);
   frameEvents_.reserve(10);
   for (const auto side : noteSides) {
     const auto notes = notesFor(chart, side);
     tracks_[static_cast<std::size_t>(side)].resize(notes.size());
     if ((side == NoteSide::Left && chart.leftRegion == RegionType::None) ||
-        (side == NoteSide::Right && chart.rightRegion == RegionType::None))
+        (side == NoteSide::Right && chart.rightRegion == RegionType::None)) {
       continue;
+    }
     const bool automatic = autoplay_.automatic(side);
     for (std::size_t index = 0; index < notes.size(); ++index) {
       const auto &note = notes[index];
       if (note.type != NoteType::Tap && note.type != NoteType::Chain &&
-          note.type != NoteType::Hold && note.type != NoteType::Sub)
+          note.type != NoteType::Hold && note.type != NoteType::Sub) {
         continue;
+      }
       const double time = note.time;
       scheduled_.push_back(
           {side, index, automatic ? Judgment::Perfect : Judgment::Miss,
@@ -59,8 +62,9 @@ void JudgmentRun::seek(double bars) {
 
 bool JudgmentRun::apply(const JudgmentEvent &event) {
   auto &note = tracks_[static_cast<std::size_t>(event.side)][event.index];
-  if (failed() || note.result)
+  if (failed() || note.result) {
     return false;
+  }
   note.result = event.result;
   note.time = event.time;
   if (bleed_) {
@@ -89,13 +93,15 @@ std::span<const JudgmentEvent>
 JudgmentRun::advance(double bars, const JudgmentInput *input) {
   frameEvents_.clear();
   // Timestamped samples in this frame may still beat a crossed deadline.
-  if (input && !failed() && autoplay_.mode != AutoMode::FullAuto)
+  if (input && !failed() && autoplay_.mode != AutoMode::FullAuto) {
     judge(*input, bars);
+  }
   while (!failed() && cursor_ < scheduled_.size()) {
     const auto &event = scheduled_[cursor_];
     if (event.time > bars ||
-        (event.result == Judgment::Miss && event.time == bars))
+        (event.result == Judgment::Miss && event.time == bars)) {
       break;
+    }
     ++cursor_;
     apply(event);
   }

@@ -85,8 +85,9 @@ SizeHint Tile::onMeasure(const Layout &layout, Extent available) {
 }
 
 void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
-  if (item_.title.empty())
+  if (item_.title.empty()) {
     return;
+  }
   const auto b = bounds();
   // A rule can be active even when the player cannot change it.
   const bool activeOption =
@@ -115,16 +116,18 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
     }
     x = b.x + 63;
   }
-  if (kind_ == TileKind::Option)
+  if (kind_ == TileKind::Option) {
     Card{fill}.draw(canvas, b);
+  }
   Icon::draw(canvas, style, item_.icon, {x - 46, center - 15, 30, 30}, title);
 
   const auto y = textPairY(first_, second_, center, TextSpacing::Compact);
   const auto second =
       secondFont_.view().valid() ? secondFont_.view() : style.font(secondSize_);
   canvas.text({x, y[0]}, {item_.title, firstFace_, title});
-  if (!item_.subtitle.empty())
+  if (!item_.subtitle.empty()) {
     canvas.text({x, y[1]}, {item_.subtitle, second, value});
+  }
 }
 
 namespace {
@@ -183,8 +186,9 @@ void Information::prepare(render::Device &device, float seconds) {
   headingContext_.advance(seconds);
   auto &canvas = device.canvas();
   const auto box = bounds();
-  if (box.w <= 0 || box.h <= 0)
+  if (box.w <= 0 || box.h <= 0) {
     return;
+  }
   const auto viewport = canvas.viewport();
   const auto pixels = viewport.pixelBounds({0, 0, box.w, headingHeight_});
   const render::Size size{int(pixels.w), int(pixels.h)};
@@ -194,8 +198,9 @@ void Information::prepare(render::Device &device, float seconds) {
     headingContext_.setStyle(style);
     author_.setColor(style.muted);
   }
-  if (!headingContext_.needsRedraw())
+  if (!headingContext_.needsRedraw()) {
     return;
+  }
 
   const render::Size logical{int(std::round(box.w)),
                              int(std::round(headingHeight_))};

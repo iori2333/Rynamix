@@ -116,10 +116,11 @@ int testMain() {
     };
     expect(count("good") == 1 && count("bad") == (retry ? 1 : 0),
            "retry reads repaired content and skip keeps only healthy packages");
-    if (!retry)
+    if (!retry) {
       test::waitFor(
           app, [&] { return app.stage() == dnx::Stage::SongSelect; },
           std::chrono::seconds(5), "skip continues to song selection");
+    }
     app.shutdown();
   }
   std::println("startup loading, input gates, audio and transitions passed");

@@ -6,8 +6,9 @@
 
 namespace dnx::ui {
 ScrollController::~ScrollController() {
-  if (bar_)
+  if (bar_) {
     bar_->controller_ = nullptr;
+  }
 }
 
 void ScrollController::setRange(float extent, float content) {
@@ -17,15 +18,18 @@ void ScrollController::setRange(float extent, float content) {
 }
 
 bool ScrollController::scrollTo(float next) {
-  if (!std::isfinite(next))
+  if (!std::isfinite(next)) {
     return false;
+  }
   next = std::clamp(next, 0.f, maximum_);
-  if (next == offset_)
+  if (next == offset_) {
     return false;
+  }
   offset_ = next;
   owner_.invalidatePlacement();
-  if (bar_)
+  if (bar_) {
     bar_->invalidatePaint();
+  }
   return true;
 }
 
@@ -33,14 +37,16 @@ ScrollBar::ScrollBar(ScrollController &controller, Placement placement)
     : controller_(&controller),
       vertical_(controller.owner_.axis_ == Axis::Vertical),
       placement_(placement) {
-  if (controller.bar_)
+  if (controller.bar_) {
     throw std::logic_error("Scroll bar already bound");
+  }
   controller.bar_ = this;
 }
 
 ScrollBar::~ScrollBar() {
-  if (controller_)
+  if (controller_) {
     controller_->bar_ = nullptr;
+  }
 }
 
 SizeHint ScrollBar::onMeasure(const Layout &l, Extent) {
@@ -51,10 +57,12 @@ SizeHint ScrollBar::onMeasure(const Layout &l, Extent) {
 }
 
 bool ScrollBar::acceptsPoint(Point point) const {
-  if (placement_ == Placement::Standalone)
+  if (placement_ == Placement::Standalone) {
     return true;
-  if (!interactive())
+  }
+  if (!interactive()) {
     return false;
+  }
   const auto t = thumb();
   return vertical_ ? point.y >= t.y && point.y < t.y + t.h
                    : point.x >= t.x && point.x < t.x + t.w;
@@ -82,8 +90,9 @@ Rect ScrollBar::thumb() const {
 }
 
 void ScrollBar::onDraw(render::Canvas &c, const Style &style) const {
-  if (!interactive())
+  if (!interactive()) {
     return;
+  }
   auto box = thumb();
   const float align = placement_ == Placement::Overlay ? 1.f : .5f;
   if (vertical_) {
@@ -101,18 +110,21 @@ bool ScrollBar::scrollBy(float delta) {
 }
 
 void ScrollBar::drag(Drag drag, Point p) {
-  if (!interactive() || drag == Drag::Cancel)
+  if (!interactive() || drag == Drag::Cancel) {
     return;
+  }
   const auto b = bounds(), t = thumb();
   const float at = vertical_ ? p.y : p.x;
   const float length = vertical_ ? t.h : t.w;
   const float space = (vertical_ ? b.h : b.w) - length;
-  if (space <= 0)
+  if (space <= 0) {
     return;
+  }
   if (drag == Drag::Begin) {
     grab_ = at - (vertical_ ? t.y : t.x);
-    if (grab_ < 0 || grab_ > length)
+    if (grab_ < 0 || grab_ > length) {
       grab_ = length / 2;
+    }
   }
   controller_->scrollTo((at - (vertical_ ? b.y : b.x) - grab_) / space *
                         controller_->maximum());

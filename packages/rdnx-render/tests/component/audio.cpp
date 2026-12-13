@@ -14,8 +14,9 @@ std::vector<std::uint8_t> tone(std::uint32_t rate = 8000) {
       ' ', 16,  0,   0,   0, 1, 0,   1,   0,   0,   0,   0,   0,   0,   0,
       0,   0,   1,   0,   8, 0, 'd', 'a', 't', 'a', 0,   0,   0,   0};
   const auto write32 = [&](int offset, std::uint32_t value) {
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 4; ++i) {
       bytes[offset + i] = static_cast<std::uint8_t>(value >> (8 * i));
+    }
   };
   write32(4, 36 + rate);
   write32(24, rate);

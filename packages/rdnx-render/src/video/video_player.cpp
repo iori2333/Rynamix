@@ -25,11 +25,13 @@ class VideoStream {
 public:
   VideoStream(const VideoSource &source, const std::atomic_bool &stopping)
       : decoder_(source.open(stopping)), loop_(source.loop) {
-    if (!decoder_)
+    if (!decoder_) {
       throw std::runtime_error("Could not open video decoder");
+    }
     if (loop_ && decoder_->duration() > 0 &&
-        loop_->end > decoder_->duration() + .002)
+        loop_->end > decoder_->duration() + .002) {
       throw std::invalid_argument("Video loop exceeds duration");
+    }
   }
 
   void seek(double seconds) {
@@ -54,8 +56,9 @@ public:
     while (!stopping.load()) {
       VideoRange range;
       range.first = first_ - timestampTolerance;
-      if (loop_)
+      if (loop_) {
         range.end = loop_->end - timestampTolerance;
+      }
       const double end = loop_ ? loop_->end : decoder_->duration();
       // The gap from the final sample to EOF can exceed the catch-up window.
       // After a seek past the end, decode through EOF and keep the last frame.
@@ -69,8 +72,9 @@ public:
       }
       const bool eos = result == VideoRead::End;
       if (loop_ && (eos || frame.seconds >= range.end)) {
-        if (rewound)
+        if (rewound) {
           break;
+        }
         rewound = true;
         first_ = loop_->start;
         offset_ += loop_->end - first_;
@@ -119,8 +123,9 @@ struct VideoPlayer::Worker {
 
   void recycle(DecodedFrame frame) {
     frame.buffer.recycle();
-    if (spareCount < spare.size())
+    if (spareCount < spare.size()) {
       spare[spareCount++] = std::move(frame);
+    }
   }
 
   void recycleReady() {
@@ -132,14 +137,16 @@ struct VideoPlayer::Worker {
 
   void clearFrames() {
     ready.clear();
-    while (spareCount)
+    while (spareCount) {
       spare[--spareCount] = {};
+    }
   }
 
   // One slot for each queued frame plus decoding and uploading in flight.
   void prepareFrames(render::Device &device) {
-    for (auto &frame : spare)
+    for (auto &frame : spare) {
       frame.buffer = device.createVideoFrame();
+    }
     spareCount = spare.size();
   }
 
@@ -161,8 +168,9 @@ struct VideoPlayer::Worker {
           break;
         }
         current = request;
-        if (spareCount)
+        if (spareCount) {
           frame = std::move(spare[--spareCount]);
+        }
       }
       const bool sourceChanged = previous.source != current.source;
       const bool seeked = previous.seek != current.seek;
@@ -232,15 +240,18 @@ void VideoPlayer::close() {
 void VideoPlayer::open(Device &device, VideoSource source) {
   if (!source.open || (source.loop && !(source.loop->start >= 0 &&
                                         source.loop->start < source.loop->end &&
-                                        std::isfinite(source.loop->end))))
+                                        std::isfinite(source.loop->end)))) {
     throw std::invalid_argument("Invalid video source");
-  if (device_ && device_ != &device)
+  }
+  if (device_ && device_ != &device) {
     close();
+  }
   device_ = &device;
   source_ = std::make_shared<VideoSource>(std::move(source));
   texture_ = {};
-  if (!worker_)
+  if (!worker_) {
     worker_ = std::make_unique<Worker>();
+  }
   {
     std::lock_guard lock(worker_->mutex);
     worker_->request.media = source_;
@@ -255,8 +266,9 @@ void VideoPlayer::open(Device &device, VideoSource source) {
 }
 
 std::string VideoPlayer::takeError() {
-  if (!worker_)
+  if (!worker_) {
     return {};
+  }
   std::lock_guard lock(worker_->mutex);
   return std::exchange(worker_->errorMessage, {});
 }
@@ -289,8 +301,9 @@ bool VideoPlayer::awaitingFirstFrame() const {
 }
 
 const Texture &VideoPlayer::frame(std::optional<double> seconds) {
-  if (seconds && !std::isfinite(*seconds))
+  if (seconds && !std::isfinite(*seconds)) {
     throw std::invalid_argument("Invalid playback time");
+  }
   if (!source_ || (!seconds && texture_.valid())) {
     return texture_;
   }
@@ -322,8 +335,9 @@ const Texture &VideoPlayer::frame(std::optional<double> seconds) {
     while (!worker_->ready.empty() &&
            (worker_->ready.front().seconds <= target + .001 ||
             (!texture_.valid() && !frame))) {
-      if (frame)
+      if (frame) {
         worker_->recycle(std::move(*frame));
+      }
       frame = std::move(worker_->ready.front());
       worker_->ready.pop_front();
       refill = true;

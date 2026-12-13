@@ -25,8 +25,9 @@ void imageCache(Device &device) {
   auto &cache = host.context().images();
   cache.setLoader([&](const std::string &id) {
     ++reads;
-    if (id == "missing")
+    if (id == "missing") {
       throw std::runtime_error("missing fixture");
+    }
     return dnx::render::Image::blank({64, 32});
   });
   expect(!cache.request("cover") && !cache.request("cover"),
@@ -139,13 +140,15 @@ void results(Device &device, Style style) {
   const auto grade = page.gradeBounds();
   near(grade.x + grade.w / 2, 495, 1, "grade anchor is stable");
   if (device.outputSize().width == 1920) {
-    for (int y = 167; y < 235; ++y)
+    for (int y = 167; y < 235; ++y) {
       expect(device.readPixel(1395, y).g < .02f,
              "long result title stays clear of the difficulty column");
+    }
     const auto sampleScore = [&] {
       float bright = 0;
-      for (int x = 980; x < 1750; x += 4)
+      for (int x = 980; x < 1750; x += 4) {
         bright = std::max(bright, device.readPixel(x, 469).g);
+      }
       return bright;
     };
     expect(sampleScore() > .7f, "eight-digit rank score is visible");
@@ -251,8 +254,9 @@ void startup(Device &device, Style style) {
   expect(!context.needsRedraw(), "activation stops prompt redraws");
 
   std::string errors;
-  for (int i = 0; i < 40; ++i)
+  for (int i = 0; i < 40; ++i) {
     errors += "package-" + std::to_string(i) + ".zip\nInvalid BGA\n";
+  }
   auto &dialog = page.dialog();
   dialog.show("Loading failed", errors, "Skip", "Retry", false);
   context.layout(device.canvas());

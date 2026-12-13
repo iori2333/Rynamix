@@ -75,8 +75,9 @@ public:
     extractor_.reset(AMediaExtractor_new());
     const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
     if (!extractor_ || file < 0) {
-      if (file >= 0)
+      if (file >= 0) {
         close(file);
+      }
       throw std::runtime_error("Could not open the Android BGA video");
     }
     const auto status = AMediaExtractor_setDataSourceFd(
@@ -107,8 +108,9 @@ public:
       check(AMediaExtractor_selectTrack(extractor_.get(), index),
             "Select the video track");
       codec_.reset(AMediaCodec_createCodecByName(name.c_str()));
-      if (!codec_)
+      if (!codec_) {
         break;
+      }
       AMediaFormat_setInt32(track.get(), "color-format", requestedFormat);
       readFormat(track.get());
       check(
@@ -134,32 +136,36 @@ public:
 
   VideoRead read(VideoFrame &frame, VideoFrameRange range) override {
     for (int attempt = 0; attempt < 250 && !outputEnded_; ++attempt) {
-      if (!inputEnded_)
+      if (!inputEnded_) {
         feed();
+      }
       AMediaCodecBufferInfo info{};
       const auto output =
           AMediaCodec_dequeueOutputBuffer(codec_.get(), &info, 4000);
       if (output == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
         const Format format(AMediaCodec_getOutputFormat(codec_.get()),
                             AMediaFormat_delete);
-        if (format)
+        if (format) {
           readFormat(format.get());
+        }
       } else if (output >= 0) {
         outputEnded_ =
             (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0;
         try {
           auto result = copy(frame, range, output, info);
           AMediaCodec_releaseOutputBuffer(codec_.get(), output, false);
-          if (result)
+          if (result) {
             return *result;
+          }
         } catch (...) {
           AMediaCodec_releaseOutputBuffer(codec_.get(), output, false);
           throw;
         }
       }
     }
-    if (!outputEnded_)
+    if (!outputEnded_) {
       throw std::runtime_error("Android BGA decode timed out");
+    }
     return VideoRead::End;
   }
 
@@ -179,20 +185,23 @@ private:
     const int bytesPerSample = color == p010 ? 2 : 1;
     const int minimumPitch = ((codedWidth_ + 1) / 2) * 2 * bytesPerSample;
     stride_ = value(format, "stride", minimumPitch);
-    if (color == p010 && stride_ >= codedWidth_ && stride_ < minimumPitch)
+    if (color == p010 && stride_ >= codedWidth_ && stride_ < minimumPitch) {
       stride_ *= bytesPerSample;
+    }
     stride_ = std::max(minimumPitch, stride_);
     rows_ = std::max(codedHeight_, value(format, "slice-height"));
   }
 
   void feed() {
     const auto index = AMediaCodec_dequeueInputBuffer(codec_.get(), 0);
-    if (index < 0)
+    if (index < 0) {
       return;
+    }
     std::size_t capacity = 0;
     auto *buffer = AMediaCodec_getInputBuffer(codec_.get(), index, &capacity);
-    if (!buffer)
+    if (!buffer) {
       throw std::runtime_error("Could not get an Android video input buffer");
+    }
     const auto bytes =
         AMediaExtractor_readSampleData(extractor_.get(), buffer, capacity);
     inputEnded_ = bytes < 0;
@@ -202,18 +211,21 @@ private:
               codec_.get(), index, 0, inputEnded_ ? 0 : bytes, timestamp,
               inputEnded_ ? AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM : 0),
           "Queue an Android video sample");
-    if (!inputEnded_)
+    if (!inputEnded_) {
       AMediaExtractor_advance(extractor_.get());
+    }
   }
 
   std::optional<VideoRead> copy(VideoFrame &frame, VideoFrameRange range,
                                 std::size_t index,
                                 const AMediaCodecBufferInfo &info) {
-    if (info.size <= 0 || (info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG))
+    if (info.size <= 0 || (info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG)) {
       return std::nullopt;
+    }
     frame.seconds = info.presentationTimeUs / timeUnits;
-    if (!range.has(frame.seconds))
+    if (!range.has(frame.seconds)) {
       return VideoRead::Discarded;
+    }
     std::size_t capacity = 0;
     const auto *buffer =
         AMediaCodec_getOutputBuffer(codec_.get(), index, &capacity);

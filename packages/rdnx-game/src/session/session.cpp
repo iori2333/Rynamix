@@ -41,8 +41,9 @@ void Session::restart() {
   leadIn_ = 0;
   playing_ = false;
   seek(chart().timeOffset);
-  if (options_.initialHealth)
+  if (options_.initialHealth) {
     judgments_.carryHealth(*options_.initialHealth);
+  }
   if (options_.record && !options_.tutorial &&
       options_.autoplay.mode == AutoMode::Off) {
     recording_.emplace();
@@ -77,27 +78,31 @@ void Session::beginLeadIn() {
 }
 
 bool Session::advanceLeadIn(double dt) {
-  if (!preparing())
+  if (!preparing()) {
     return false;
+  }
   leadIn_ = std::max(0., leadIn_ - dt);
   playing_ = !preparing();
   return playing_;
 }
 
 void Session::setPlaying(bool playing) {
-  if (!preparing() && !ending_.active())
+  if (!preparing() && !ending_.active()) {
     playing_ = playing;
+  }
 }
 
 std::optional<double> Session::backgroundTime() const {
-  if (ending_.active())
+  if (ending_.active()) {
     return std::nullopt;
+  }
   return audioSeconds(nowBars_, chart());
 }
 
 double Session::visualBars(ScrollTiming timing) const {
-  if (!preparing())
+  if (!preparing()) {
     return nowBars_;
+  }
   const double rate = chart().barPerMin / 60. * options_.rate;
   const double extra =
       std::max(0., timing.travelBars() - rate * leadInDuration);
@@ -110,20 +115,23 @@ void Session::beginEnding(EndingKind kind, StepOutput &out, bool musicPlaying) {
   ending_ = {kind};
   if (kind == EndingKind::Failed) {
     recording_.reset();
-    if (musicPlaying && !fading_)
+    if (musicPlaying && !fading_) {
       out.fadeOut = options_.durations.failed;
+    }
     out.playFailure = true;
   }
 }
 
 std::optional<RunResult> Session::takeResult() {
-  if (!ending_.active() || resultTaken_)
+  if (!ending_.active() || resultTaken_) {
     return std::nullopt;
+  }
   resultTaken_ = true;
   RunResult result{
       judgments_.score(), judgments_.health().current, ending_.failed(), {}};
-  if (recording_ && result.score.total > 0)
+  if (recording_ && result.score.total > 0) {
     result.recording = std::move(*recording_);
+  }
   recording_.reset();
   return result;
 }
@@ -133,8 +141,9 @@ StepOutput Session::step(const FrameInput &input) {
   const auto &audio = input.audio;
   const bool musicPlaying = audio && audio->playing;
   const auto fadeAtEnd = [&] {
-    if (!musicPlaying || fading_)
+    if (!musicPlaying || fading_) {
       return;
+    }
     const auto remaining = (audio->duration - audio->position) / options_.rate;
     if (remaining <= fadeDuration) {
       out.fadeOut = std::max(0., remaining);
@@ -143,13 +152,15 @@ StepOutput Session::step(const FrameInput &input) {
   };
   const double delta = input.dt * chart().barPerMin / 60. * options_.rate;
   if (ending_.active()) {
-    if (ending_.failed() && musicPlaying)
+    if (ending_.failed() && musicPlaying) {
       nowBars_ = chartBars(audio->position, chart());
-    else
+    } else {
       nowBars_ += delta;
+    }
     mixer_.advance(chart(), nowBars_, input.dt, options_.autoplay);
-    if (!ending_.failed())
+    if (!ending_.failed()) {
       fadeAtEnd();
+    }
     out.finished = ending_.advance(input.dt, !musicPlaying, options_.durations);
     return out;
   }
@@ -157,8 +168,9 @@ StepOutput Session::step(const FrameInput &input) {
     beginEnding(EndingKind::Failed, out, musicPlaying);
     return out;
   }
-  if (!playing_)
+  if (!playing_) {
     return out;
+  }
 
   if (audio) {
     playing_ = musicPlaying;
@@ -166,8 +178,9 @@ StepOutput Session::step(const FrameInput &input) {
     fadeAtEnd();
   } else {
     nowBars_ += delta;
-    if (nowBars_ > lastNoteBars_ + 1)
+    if (nowBars_ > lastNoteBars_ + 1) {
       playing_ = false;
+    }
   }
   processInput(input, out);
   mixer_.advance(chart(), nowBars_, input.dt, options_.autoplay);

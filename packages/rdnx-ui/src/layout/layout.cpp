@@ -14,8 +14,9 @@ Linear::Linear(Axis axis, Justify justify, Align align, Scroll scroll)
 }
 
 void Linear::setGap(float gap) {
-  if (!std::isfinite(gap) || gap < 0)
+  if (!std::isfinite(gap) || gap < 0) {
     throw std::invalid_argument("Invalid gap");
+  }
   if (gap_ != gap) {
     gap_ = gap;
     invalidate();
@@ -23,8 +24,9 @@ void Linear::setGap(float gap) {
 }
 
 float Linear::distribute(float space, float gap) {
-  if (items_.empty())
+  if (items_.empty()) {
     return 0;
+  }
   const float count = static_cast<float>(items_.size());
   float preferred = 0, minimum = 0, weight = 0;
   for (std::size_t i = 0; i < items_.size(); ++i) {
@@ -33,33 +35,37 @@ float Linear::distribute(float space, float gap) {
     weight += children()[i].weight;
   }
   // Drop gutters before compressing below the minimum operable size.
-  if (count > 1)
+  if (count > 1) {
     gap = std::min(gap, std::max(0.f, space - minimum) / (count - 1));
+  }
   const float available = std::max(0.f, space - gap * (count - 1));
   const float extra = available - preferred;
   for (std::size_t i = 0; i < items_.size(); ++i) {
     auto &item = items_[i];
-    if (justify_ == Justify::Equal)
+    if (justify_ == Justify::Equal) {
       item.length = available / count;
-    else if (available < minimum)
+    } else if (available < minimum) {
       item.length = item.minimum * (available / minimum);
-    else if (extra < 0)
+    } else if (extra < 0) {
       item.length = std::lerp(item.minimum, item.preferred,
                               (available - minimum) / (preferred - minimum));
-    else
+    } else {
       item.length = item.preferred +
                     (weight > 0 ? extra * (children()[i].weight / weight) : 0);
+    }
   }
-  if (justify_ == Justify::Between && weight == 0 && count > 1 && extra > 0)
+  if (justify_ == Justify::Between && weight == 0 && count > 1 && extra > 0) {
     gap += extra / (count - 1);
+  }
   return gap;
 }
 
 SizeHint Linear::onMeasure(const Layout &layout, Extent available) {
   const bool row = axis_ == Axis::Horizontal;
   const float gap = gap_.value_or(layout.style.gap);
-  if (scroll_ && !std::isfinite(row ? available.width : available.height))
+  if (scroll_ && !std::isfinite(row ? available.width : available.height)) {
     throw std::invalid_argument("Scrolling requires a finite viewport");
+  }
   items_.resize(children().size());
   float sum = 0, minSum = 0, cross = 0, minCross = 0;
   for (std::size_t i = 0; i < items_.size(); ++i) {
@@ -96,21 +102,24 @@ SizeHint Linear::onMeasure(const Layout &layout, Extent available) {
     sum *= items_.size();
     minSum *= items_.size();
   }
-  if (!items_.empty())
+  if (!items_.empty()) {
     sum += gap * (items_.size() - 1);
+  }
   content_ = sum;
   if (scroll_ && !items_.empty()) {
     const float cell = (sum - gap * (items_.size() - 1)) / items_.size();
     for (std::size_t i = 0; i < items_.size(); ++i) {
       auto &item = items_[i];
-      if (justify_ == Justify::Equal)
+      if (justify_ == Justify::Equal) {
         item.start = i * (cell + gap);
+      }
       item.length = justify_ == Justify::Equal ? cell : item.preferred;
     }
   }
-  if (!row)
+  if (!row) {
     return {{cross, scroll_ ? std::min(sum, available.height) : sum},
             {minCross, scroll_ ? 0 : minSum}};
+  }
 
   rowConstraint_ = available;
   // Wrapping can increase row height after widths have been allocated.
@@ -192,11 +201,13 @@ bool Linear::scrollBy(float delta) {
 }
 
 void Linear::reveal(const Component &child) {
-  if (!scroll_ || !scroll_->maximum())
+  if (!scroll_ || !scroll_->maximum()) {
     return;
+  }
   for (std::size_t i = 0; i < items_.size(); ++i) {
-    if (children()[i].node != &child)
+    if (children()[i].node != &child) {
       continue;
+    }
     const auto &item = items_[i];
     const float low = item.start + item.length - scroll_->extent();
     scroll_->scrollTo(
@@ -229,14 +240,16 @@ Page::Page() {
 void Page::setNavigation(Component &node) { navigation_.add(node); }
 
 void Page::setBody(Component &body) {
-  if (!body_.empty())
+  if (!body_.empty()) {
     throw std::logic_error("Page body already set");
+  }
   body_.add(body, 1);
 }
 
 void Page::setFooter(Component &footer) {
-  if (!footer_.empty())
+  if (!footer_.empty()) {
     throw std::logic_error("Page footer already set");
+  }
   footer_.add(footer, 1);
 }
 
@@ -294,7 +307,8 @@ void Page::onArrange(const Layout &layout, Rect area) {
 }
 
 void Page::onDraw(render::Canvas &canvas, const Style &style) const {
-  if (divider_.h > 0)
+  if (divider_.h > 0) {
     canvas.fillRect(divider_, style.divider);
+  }
 }
 } // namespace dnx::ui

@@ -122,8 +122,9 @@ public:
       return VideoRead::End;
     }
     frame.seconds = (timestamp - firstTimestamp_) / timeUnits;
-    if (!range.has(frame.seconds))
+    if (!range.has(frame.seconds)) {
       return VideoRead::Discarded;
+    }
     ComPtr<IMFMediaBuffer> buffer;
     check(sample->GetBufferByIndex(0, &buffer), "Get video sample buffer");
     ComPtr<IMFDXGIBuffer> dxgi;

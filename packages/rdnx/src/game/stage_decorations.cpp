@@ -33,8 +33,9 @@ void DecorationStage::enter(AppState &state, ui::Context &context,
     const auto *selected = selectedDecoration(entries, path);
     for (const auto &entry : entries) {
       group.items.push_back({entry.name, entry.thumbnail.path()});
-      if (&entry == selected)
+      if (&entry == selected) {
         group.selected = group.items.size();
+      }
     }
     labels.groups.push_back(std::move(group));
   }
@@ -60,8 +61,9 @@ void DecorationStage::apply(App &app, AppState &state) {
     const auto &entries = state.library.decorations.at(group);
     state.settings.decorations.paths.at(group) =
         item ? entries.at(item - 1).descriptor.path() : std::string{};
-    if (group == slotIndex(DecorationSlot::Character))
+    if (group == slotIndex(DecorationSlot::Character)) {
       updateEffects(state);
+    }
     app.saveSettings();
   }
 }

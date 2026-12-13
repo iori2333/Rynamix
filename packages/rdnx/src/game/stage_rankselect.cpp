@@ -48,8 +48,9 @@ void App::startRank(bool replay) {
   if (screens_.active() || selectedRank_ >= state_.library.ranks.size()) {
     return;
   }
-  if (state_.library.ranks[selectedRank_].stages.empty())
+  if (state_.library.ranks[selectedRank_].stages.empty()) {
     return;
+  }
   std::vector<std::pair<int, int>> stages;
   for (const auto &ref : state_.library.ranks[selectedRank_].stages) {
     const auto stage = resolveRankStage(ref);
@@ -84,20 +85,24 @@ void App::refreshRanks() {
   for (std::size_t i = 0; i < library.ranks.size(); ++i) {
     const auto &rank = library.ranks[i];
     if (std::ranges::find(rankPackages_, rank.packageIndex) ==
-        rankPackages_.end())
+        rankPackages_.end()) {
       rankPackages_.push_back(rank.packageIndex);
-    if (rankPackage_ && rank.packageIndex != *rankPackage_)
+    }
+    if (rankPackage_ && rank.packageIndex != *rankPackage_) {
       continue;
-    if (selectedRank_ == i)
+    }
+    if (selectedRank_ == i) {
       list.selected = rankRows_.size();
+    }
     rankRows_.push_back(i);
     const auto level = rank.level < 0 ? "" : std::format("Lv. {}", rank.level);
     list.rows.push_back(
         {.title = rank.name, .subtitle = level, .cover = rank.cover.path()});
   }
   for (auto index : rankPackages_) {
-    if (rankPackage_ == index)
+    if (rankPackage_ == index) {
       list.filterIndex = list.filters.size();
+    }
     list.filters.push_back({library.packages[index].name});
   }
   list.filter = list.filters[list.filterIndex].title;
@@ -108,8 +113,9 @@ void App::refreshRanks() {
 
 void App::updateRankDetail() {
   const auto &library = state_.library;
-  if (selectedRank_ >= library.ranks.size())
+  if (selectedRank_ >= library.ranks.size()) {
     return;
+  }
   const auto tr = state_.settings.texts();
   const auto &rank = library.ranks[selectedRank_];
   const auto key = rankKey();
@@ -123,16 +129,18 @@ void App::updateRankDetail() {
     }
   }
   if (rankCharts_.empty()) {
-    for (const auto &stage : rank.stages)
+    for (const auto &stage : rank.stages) {
       rankCharts_.push_back(resolveRankStage(stage));
+    }
   }
 
   ui::SelectionDetail detail;
   detail.key = selectedRank_;
   detail.title = rank.name;
   detail.author = library.packages[rank.packageIndex].name;
-  if (rank.level >= 0)
+  if (rank.level >= 0) {
     detail.metadata = std::format("Lv. {}", rank.level);
+  }
   detail.chart = selectedRankStage_;
   detail.start = tr(TextId::RankStart);
   detail.available = !rank.stages.empty();
@@ -177,8 +185,9 @@ void App::updateRankDetail() {
         {.playedAt = rankBest_->playedAt, .result = rankBest_->total});
   }
   ThemeLoader loader(state_.render, state_.theme());
-  if (score)
+  if (score) {
     selection_->score(detail, loader, tr, *score, JudgeMode::Default);
+  }
   selection_->replays(detail, loader, tr, replays);
   selection_->page.setDetail(std::move(detail));
 }
@@ -213,10 +222,11 @@ void App::handleRank(ui::SelectionEvent event) {
     selectedRankStage_.reset();
     break;
   case Action::Stage:
-    if (selectedRankStage_ == index)
+    if (selectedRankStage_ == index) {
       selectedRankStage_.reset();
-    else if (rankCharts_.at(index))
+    } else if (rankCharts_.at(index)) {
       selectedRankStage_ = index;
+    }
     break;
   case Action::Option: {
     GameOptions options{.backgroundDisplay = rankBackground_,

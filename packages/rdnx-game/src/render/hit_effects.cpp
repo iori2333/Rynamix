@@ -12,15 +12,17 @@ void burst(std::vector<render::Sprite> &particles,
   const int count = profile.burstCount(note.width);
   const auto seed = static_cast<unsigned>(note.id) * 7919u;
   particles.clear();
-  for (int i = 0; i < count; i += step)
+  for (int i = 0; i < count; i += step) {
     profile.append(particles, age, seed + i, emitter, scale);
+  }
 }
 } // namespace
 
 void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
                          const HitVisuals &visuals, ParticleDetail detail) {
-  if (detail == ParticleDetail::Off)
+  if (detail == ParticleDetail::Off) {
     return;
+  }
 
   // Prime both possible grades without simulating input or touching the score.
   // Build the same seed cache and sprite buffers used by the first real burst.
@@ -36,8 +38,9 @@ void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
   };
   for (const auto side : noteSides) {
     const auto notes = notesFor(chart, side);
-    if (notes.empty())
+    if (notes.empty()) {
       continue;
+    }
     const auto region =
         side == NoteSide::Left ? chart.leftRegion : chart.rightRegion;
     if (side != NoteSide::Center && region == RegionType::Mixer) {
@@ -90,14 +93,17 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       continue;
     }
     const double age = (now - state.time) * barTime / rate;
-    if (age < 0)
+    if (age < 0) {
       continue;
+    }
     if (layer == HitEffectLayer::Particles) {
-      if (state.result == Judgment::Miss)
+      if (state.result == Judgment::Miss) {
         continue;
+      }
       const auto &profile = profileFor(*state.result).profile;
-      if (age >= profile.maxLife || !profile.burstCount(note.width))
+      if (age >= profile.maxLife || !profile.burstCount(note.width)) {
         continue;
+      }
     } else if (age >= animation.duration()) {
       continue;
     }
@@ -129,13 +135,14 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       const auto &sprite = effect.sprites[static_cast<std::size_t>(result)];
       const float rootScale = mixer ? 1.f : width / effect.referenceWidth;
       Point origin;
-      if (mixer)
+      if (mixer) {
         origin = {sideX, *mixerY};
-      else if (center)
+      } else if (center) {
         origin = {start + width / 2, pianoY + sprite.pianoYOffset};
-      else
+      } else {
         origin = {sideX + sprite.padXOffset,
                   start + effect.padYOffset * rootScale};
+      }
       Point size = sprite.size;
       size.x *= rootScale * animation.sample("scaleX", age);
       float rotation = center ? 0 : -90;
@@ -181,8 +188,9 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       continue;
     }
     const auto tail = findNoteById(notes, note.subId);
-    if (tail == notes.end())
+    if (tail == notes.end()) {
       continue;
+    }
     const float age = static_cast<float>((now - state.time) * barTime / rate);
     const float duration =
         static_cast<float>((tail->time - state.time) * barTime / rate);
@@ -203,8 +211,9 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     }
     const float start = noteStart(note, side), width = noteWidth(note, side);
     const float emission = holding.emissionRate(note.width);
-    if (emission <= 0)
+    if (emission <= 0) {
       continue;
+    }
     const render::Point emitter =
         center ? render::Point{start + width / 2, pianoY}
                : render::Point{side == NoteSide::Left ? canvas::mirrorX(sideX)

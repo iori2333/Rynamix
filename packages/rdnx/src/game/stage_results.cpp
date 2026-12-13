@@ -51,9 +51,10 @@ void ResultsStage::prepare(AppState &st, Grade grade) {
   labels.modes = gameModeSummary(st);
   if (rank_) {
     labels.name = rank_->name;
-    if (rank_->level >= 0)
+    if (rank_->level >= 0) {
       labels.difficulty = {std::format("Rank {}", rank_->level),
                            ui::Style{}.accent};
+    }
     labels.stages.emplace_back(tr(TextId::RankSummary));
     for (std::size_t i = 0; i < rank_->stages.size(); ++i) {
       const auto *song = rankStageSong(st, i);
@@ -118,11 +119,13 @@ void ResultsStage::mount(ui::Context &context, UiAssets &assets) {
 }
 
 void ResultsStage::selectStage(AppState &state, std::size_t index) {
-  if (!rank_ || index > rank_->stages.size())
+  if (!rank_ || index > rank_->stages.size()) {
     return;
+  }
   const auto next = index ? std::optional{index - 1} : std::nullopt;
-  if (next == selectedStage_)
+  if (next == selectedStage_) {
     return;
+  }
   selectedStage_ = next;
   updateDetail(state);
 }

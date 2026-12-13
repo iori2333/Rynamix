@@ -6,8 +6,9 @@ constexpr float separatorGap = 9;
 }
 
 void ModeLabels::setModes(ModeSummary modes) {
-  if (modes_ == modes)
+  if (modes_ == modes) {
     return;
+  }
   modes_ = std::move(modes);
   invalidate();
 }
@@ -30,15 +31,17 @@ SizeHint ModeLabels::onMeasure(const Layout &layout, Extent) {
   std::array<TextLine, 4> options{};
   TextLine tallest;
   const auto include = [&](TextLine item) {
-    if (item.heightAboveBaseline() > tallest.heightAboveBaseline())
+    if (item.heightAboveBaseline() > tallest.heightAboveBaseline()) {
       tallest = item;
+    }
   };
   const auto slash = line("/");
   for (std::size_t i = 0; i < options.size(); ++i) {
     const auto &text = modes_.options[i].text;
     widths_[i] = text.empty() ? 0 : measure(text).width;
-    if (!widths_[i])
+    if (!widths_[i]) {
       continue;
+    }
     if (optionsWidth_ > 0) {
       optionsWidth_ += separatorWidth_ + 2 * separatorGap;
       include(slash);
@@ -53,8 +56,9 @@ SizeHint ModeLabels::onMeasure(const Layout &layout, Extent) {
     const float shift = statusWidth_ && optionsWidth_ ? (size_ + 16) / 2 : 0;
     statusY_ = status.centeredY(-shift);
     separatorY_ = slash.centeredY(shift);
-    for (std::size_t i = 0; i < options.size(); ++i)
+    for (std::size_t i = 0; i < options.size(); ++i) {
       origins_[i] = options[i].centeredY(shift);
+    }
   } else {
     const auto pair = textPairY(status, tallest, 0);
     statusY_ = pair[0];
@@ -62,8 +66,9 @@ SizeHint ModeLabels::onMeasure(const Layout &layout, Extent) {
     origins_.fill(pair[1]);
   }
   float height = statusWidth_ || optionsWidth_ ? size_ : 0;
-  if (statusWidth_ && optionsWidth_)
+  if (statusWidth_ && optionsWidth_) {
     height += size_ + 16;
+  }
   return {{std::max(statusWidth_, optionsWidth_), height}, {}};
 }
 
@@ -71,21 +76,25 @@ void ModeLabels::drawAt(render::Canvas &canvas, const Style &style,
                         Rect b) const {
   const float center = b.y + b.h / 2;
   const auto left = [&](float width) {
-    if (align_ == Align::End)
+    if (align_ == Align::End) {
       return b.x + b.w - width;
-    if (align_ == Align::Center)
+    }
+    if (align_ == Align::Center) {
       return b.x + (b.w - width) / 2;
+    }
     return b.x;
   };
   const auto &status = modes_.status;
-  if (statusWidth_)
+  if (statusWidth_) {
     canvas.text({left(statusWidth_), center + statusY_},
                 {status.text, font_, status.color});
+  }
   float x = left(optionsWidth_);
   bool first = true;
   for (std::size_t i = 0; i < widths_.size(); ++i) {
-    if (!widths_[i])
+    if (!widths_[i]) {
       continue;
+    }
     if (!first) {
       canvas.text({x + separatorGap, center + separatorY_},
                   {"/", font_, style.muted});

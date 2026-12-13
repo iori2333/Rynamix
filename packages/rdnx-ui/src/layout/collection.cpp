@@ -7,16 +7,18 @@ namespace dnx::ui {
 Grid::Grid(std::size_t columns, float height, float columnGap, float rowGap)
     : columns_(columns), height_(height), columnGap_(columnGap),
       rowGap_(rowGap) {
-  if (!columns || !(height > 0) || !(columnGap >= 0) || !(rowGap >= 0))
+  if (!columns || !(height > 0) || !(columnGap >= 0) || !(rowGap >= 0)) {
     throw std::invalid_argument("Invalid grid");
+  }
 }
 
 SizeHint Grid::onMeasure(const Layout &l, Extent e) {
   const float h = std::max(l.style.minTouch, height_);
   const float w =
       std::max(0.f, (e.width - columnGap_ * (columns_ - 1)) / columns_);
-  for (auto child : children())
+  for (auto child : children()) {
     child.node->measure(l, {w, h});
+  }
   const auto rows = (children().size() + columns_ - 1) / columns_;
   const float height = rows ? rows * h + (rows - 1) * rowGap_ : 0;
   return {{e.width, height}, {0, height}};
@@ -25,10 +27,11 @@ SizeHint Grid::onMeasure(const Layout &l, Extent e) {
 void Grid::onArrange(const Layout &l, Rect b) {
   const float h = std::max(l.style.minTouch, height_);
   const float w = std::max(0.f, (b.w - columnGap_ * (columns_ - 1)) / columns_);
-  for (std::size_t i = 0; i < children().size(); ++i)
+  for (std::size_t i = 0; i < children().size(); ++i) {
     children()[i].node->arrange(l,
                                 {b.x + (i % columns_) * (w + columnGap_),
                                  b.y + (i / columns_) * (h + rowGap_), w, h});
+  }
 }
 
 class VirtualList::Rows final : public Column {
@@ -36,8 +39,9 @@ public:
   Rows(std::optional<float> height, float gap, Factory factory)
       : Column(Scroll::Enabled), height(height), gap(gap),
         factory(std::move(factory)) {
-    if ((height && !(*height > 0)) || !(gap >= 0) || !this->factory)
+    if ((height && !(*height > 0)) || !(gap >= 0) || !this->factory) {
       throw std::invalid_argument("Invalid virtual list");
+    }
   }
 
   struct Slot {
@@ -58,8 +62,9 @@ public:
 
   void reload(std::size_t size) {
     count = size;
-    for (auto &s : pool)
+    for (auto &s : pool) {
       s.index.reset();
+    }
     first = end = 0;
     invalidate();
   }
@@ -70,8 +75,9 @@ public:
   }
 
   void setHeaderHeight(float value) {
-    if (!(value > 0))
+    if (!(value > 0)) {
       throw std::invalid_argument("Invalid header height");
+    }
     headerHeight = value;
     invalidate();
   }
@@ -79,16 +85,18 @@ public:
   SizeHint onMeasure(const Layout &, Extent e) override { return {e, {}}; }
 
   float contentHeight(float rowHeight) const {
-    if (!count)
+    if (!count) {
       return 0;
+    }
     return headerHeight.value_or(rowHeight) + (count - 1) * (rowHeight + gap);
   }
 
   void reserveRows(std::size_t capacity) {
     while (pool.size() < capacity) {
       auto item = factory();
-      if (!item)
+      if (!item) {
         throw std::logic_error("Missing virtual row");
+      }
       attach(*item);
       pool.push_back({std::move(item), std::nullopt});
     }
@@ -126,10 +134,12 @@ public:
 
     // Keep the same instance for each row that stays on screen.
     for (auto &slot : pool) {
-      if (slot.index && *slot.index >= first && *slot.index < end)
+      if (slot.index && *slot.index >= first && *slot.index < end) {
         continue;
-      if (slot.index || slot.row->visibleBounds().h > 0)
+      }
+      if (slot.index || slot.row->visibleBounds().h > 0) {
         slot.row->recycleRow();
+      }
       slot.index.reset();
     }
     for (auto index = first; index < end; ++index) {
@@ -170,14 +180,16 @@ std::pair<std::size_t, std::size_t> VirtualList::range() const {
 }
 
 VirtualList::Item *VirtualList::visible(std::size_t index) {
-  if (index < rows_->first || index >= rows_->end)
+  if (index < rows_->first || index >= rows_->end) {
     return nullptr;
+  }
   return rows_->pool[index % rows_->pool.size()].row.get();
 }
 
 void VirtualList::refresh(std::size_t index) {
-  if (auto *item = visible(index))
+  if (auto *item = visible(index)) {
     item->bindRow(index);
+  }
 }
 
 void VirtualList::setHeightLimit(float limit) {
@@ -189,8 +201,9 @@ SizeHint VirtualList::onMeasure(const Layout &l, Extent e) {
   auto hint = viewport_.measure(l, e);
   const float rowHeight = rows_->effectiveHeight(l.style);
   hint.preferred.height = std::min(e.height, rows_->contentHeight(rowHeight));
-  if (heightLimit_)
+  if (heightLimit_) {
     hint.preferred.height = std::min(hint.preferred.height, *heightLimit_);
+  }
   return hint;
 }
 

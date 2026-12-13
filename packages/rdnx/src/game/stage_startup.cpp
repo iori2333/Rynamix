@@ -18,8 +18,9 @@ StartupContent loadStartupContent(const ResourceId &index,
   } catch (const std::filesystem::filesystem_error &error) {
     content.errors.push_back({"music-packages", error.what()});
   }
-  for (const auto &error : content.errors)
+  for (const auto &error : content.errors) {
     dnx::println(stderr, "load {}: {}", error.source, error.reason);
+  }
   return content;
 }
 
@@ -50,8 +51,9 @@ std::optional<StartupContent> StartupStage::poll() {
     activated_ = true;
     return std::exchange(pending_, std::nullopt);
   }
-  if (!loading_.ready())
+  if (!loading_.ready()) {
     return {};
+  }
 
   try {
     pending_ = loading_.get();
@@ -60,15 +62,18 @@ std::optional<StartupContent> StartupStage::poll() {
     pending_->errors.push_back({index_.path(), error.what()});
   }
   const bool playable = !pending_->library.songs.empty();
-  if (playable && pending_->errors.empty())
+  if (playable && pending_->errors.empty()) {
     return std::exchange(pending_, std::nullopt);
+  }
 
   std::string message;
-  if (!playable)
+  if (!playable) {
     message = tr_(TextId::NoSongsAvailable);
+  }
   for (const auto &error : pending_->errors) {
-    if (!message.empty())
+    if (!message.empty()) {
       message += "\n\n";
+    }
     message += error.source + "\n" + error.reason;
   }
   dialog.show(tr_(TextId::PackageLoadError), message,

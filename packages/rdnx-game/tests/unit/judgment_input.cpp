@@ -288,8 +288,9 @@ int testMain() {
   for (bool slide : {false, true}) {
     start(.995);
     pointer(30, Phase::Down, slide ? 384 : 960, 940, now);
-    if (slide)
+    if (slide) {
       pointer(30, Phase::Move, 960, 940, now);
+    }
     pointer(30, Phase::Up, 960, 940, now);
     step(.995);
     const auto chain = run.track(NoteSide::Center);

@@ -13,11 +13,13 @@ void Session::judgeFrame(const PointerFrame &pointers, bool interactive,
        judgments_.advance(bars, interactive && playing ? &input : nullptr)) {
     // Only manually held tails have a release sound.
     if (event.result != Judgment::Miss &&
-        (event.type != NoteType::Sub || judgments_.manual(event.side)))
+        (event.type != NoteType::Sub || judgments_.manual(event.side))) {
       out.hits.push_back(event.type);
+    }
   }
-  if (!playing)
+  if (!playing) {
     judgments_.advance(lastNoteBars_ + windows().miss + 1);
+  }
 }
 
 void Session::processInput(const FrameInput &input, StepOutput &out) {
@@ -38,8 +40,9 @@ void Session::processInput(const FrameInput &input, StepOutput &out) {
   }
 
   const auto &pointers = input.pointers;
-  if (recording_ && recording_->size() == maxReplayFrames)
+  if (recording_ && recording_->size() == maxReplayFrames) {
     recording_.reset();
+  }
   if (recording_) {
     auto &frame = recording_->emplace_back();
     frame.bars = nowBars_;

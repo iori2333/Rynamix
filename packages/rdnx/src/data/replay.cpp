@@ -124,8 +124,9 @@ PointerFrame::Id readPointerId(const json &data) {
 
 void readPayload(ReplayData &result, const json &payload) {
   if (!payload.is_object() || !payload.contains("canvas") ||
-      payload.at("canvas") != json::array({canvas::width, canvas::height}))
+      payload.at("canvas") != json::array({canvas::width, canvas::height})) {
     throw std::runtime_error("Invalid replay canvas");
+  }
   const auto &frames = payload.at("frames");
   if (!frames.is_array() || frames.empty() || frames.size() > maxReplayFrames) {
     throw std::runtime_error("Invalid replay data");

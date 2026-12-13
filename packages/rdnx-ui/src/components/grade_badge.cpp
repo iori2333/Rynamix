@@ -18,8 +18,9 @@ render::Color GradeBadge::textColor() const {
 
 void GradeBadge::draw(render::Canvas &canvas, render::Rect box, double elapsed,
                       float opacity) const {
-  if (opacity <= 0 || !image.valid())
+  if (opacity <= 0 || !image.valid()) {
     return;
+  }
   const float size = box.w;
   const render::Point center{box.x + size / 2, box.y + box.h / 2};
   if (glowScale > 0 && profile.emission > 0) {
@@ -41,9 +42,11 @@ void GradeBadge::draw(render::Canvas &canvas, render::Rect box, double elapsed,
           static_cast<unsigned>(i + 17), emitter, {scaleFactor, scaleFactor},
           scaleFactor);
     }
-    if (opacity < 1)
-      for (auto &particle : particles_)
+    if (opacity < 1) {
+      for (auto &particle : particles_) {
         particle.tint.a *= opacity;
+      }
+    }
     canvas.sprites(glow.view(), particles_, blend);
   }
   Image{image.view(), {1, 1, 1, opacity}}.draw(

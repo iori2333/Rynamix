@@ -101,8 +101,9 @@ public:
                                const std::array<std::string_view, N> &parts) {
     return buildGroup(key, parts, [&](const auto &images) {
       std::array<Texture, N> result;
-      for (std::size_t i = 0; i < N; ++i)
+      for (std::size_t i = 0; i < N; ++i) {
         result[i] = device_.upload(images[i]);
+      }
       return result;
     });
   }
@@ -113,15 +114,17 @@ public:
                   const std::array<std::string_view, N> &parts, Build build) {
     try {
       std::array<render::Image, N> images;
-      if (readGroup(theme_.overrides, key, parts, images))
+      if (readGroup(theme_.overrides, key, parts, images)) {
         return build(images);
+      }
     } catch (const std::exception &error) {
       theme_.report(key, error);
     }
     std::array<render::Image, N> images;
-    if (!readGroup(*theme_.defaults, key, parts, images))
+    if (!readGroup(*theme_.defaults, key, parts, images)) {
       throw std::invalid_argument("incomplete default theme group: " +
                                   std::string(key));
+    }
     return build(images);
   }
 

@@ -14,8 +14,9 @@ PauseOverlay::PauseOverlay() {
 }
 
 void PauseOverlay::emit(HudAction action) {
-  if (action_ == HudAction::None)
+  if (action_ == HudAction::None) {
     action_ = action;
+  }
 }
 
 void PauseOverlay::setStyle(const HudStyle &style) {
@@ -35,8 +36,9 @@ void PauseOverlay::reset() {
 void PauseOverlay::update(HudMode mode, float seconds) {
   const bool paused = mode == HudMode::Paused;
   const bool interactive = mode != HudMode::ReadOnly;
-  if (!interactive)
+  if (!interactive) {
     action_ = HudAction::None;
+  }
   toggle_.setEnabled(interactive);
   back_.setEnabled(paused);
   retry_.setEnabled(paused);
@@ -45,16 +47,18 @@ void PauseOverlay::update(HudMode mode, float seconds) {
     toggleAction_ = action;
     toggle_.setIcon(paused ? IconId::Play : IconId::Pause);
   }
-  if (!interactive)
+  if (!interactive) {
     fade_.reset();
+  }
   const auto tint = opacity(tint_, fade_.advance(paused, seconds, Fade::pause));
   back_.setTint(tint);
   retry_.setTint(tint);
 }
 
 SizeHint PauseOverlay::onMeasure(const Layout &l, Extent available) {
-  for (auto *control : {&toggle_, &back_, &retry_})
+  for (auto *control : {&toggle_, &back_, &retry_}) {
     control->measure(l, available);
+  }
   return {available, {}};
 }
 
@@ -70,8 +74,9 @@ void PauseOverlay::onArrange(const Layout &l, Rect area) {
 }
 
 void PauseOverlay::drawShade(render::Canvas &canvas) const {
-  if (!fade_.hidden())
+  if (!fade_.hidden()) {
     canvas.fillRect(bounds(), opacity(shade_, fade_.opacity()));
+  }
 }
 
 } // namespace dnx::ui

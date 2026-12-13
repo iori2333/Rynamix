@@ -44,10 +44,11 @@ public:
 
   template <class Paint>
   void paint(render::Device &device, bool redraw, Paint &&paint) {
-    if (!fits(device))
+    if (!fits(device)) {
       target_ = device.createTarget(device.outputSize());
-    else if (!redraw)
+    } else if (!redraw) {
       return;
+    }
     render::Device::Target target(device, target_);
     device.canvas().clear({0, 0, 0, 0});
     paint();
@@ -69,8 +70,9 @@ public:
   void draw(render::Device &device, float seconds, std::uint64_t id,
             bool redraw, Paint &&paint) {
     if (id) {
-      if (id_ != id)
+      if (id_ != id) {
         fade_.reset();
+      }
       layer_.paint(device, redraw || id_ != id, paint);
       id_ = id;
     } else if (!id_) {
@@ -80,10 +82,11 @@ public:
       return;
     }
     const float opacity = fade_.advance(id != 0, seconds, Fade::overlay);
-    if (!id && fade_.hidden())
+    if (!id && fade_.hidden()) {
       reset();
-    else if (opacity > 0)
+    } else if (opacity > 0) {
       layer_.draw(device, opacity);
+    }
   }
 
   void reset() {

@@ -29,21 +29,25 @@ T mediaValue(const nlohmann::json &data, const char *field,
 }
 
 std::optional<BgaReference> readBga(const nlohmann::json &value) {
-  if (value.is_null())
+  if (value.is_null()) {
     return std::nullopt;
+  }
   if (!value.is_object() || !value.contains("file") ||
       !value.at("file").is_string() ||
-      value.at("file").get_ref<const std::string &>().empty())
+      value.at("file").get_ref<const std::string &>().empty()) {
     throw std::invalid_argument("BGA requires a non-empty file");
+  }
   BgaReference ref{value.at("file").get<std::string>(), {}};
   if (value.contains("loop")) {
     const auto &loop = value.at("loop");
     if (!loop.is_object() || !loop.contains("start") || !loop.contains("end") ||
-        !loop.at("start").is_number() || !loop.at("end").is_number())
+        !loop.at("start").is_number() || !loop.at("end").is_number()) {
       throw std::invalid_argument("BGA loop requires numeric start and end");
+    }
     const double start = loop.at("start"), end = loop.at("end");
-    if (!(start >= 0 && start < end && std::isfinite(end)))
+    if (!(start >= 0 && start < end && std::isfinite(end))) {
       throw std::invalid_argument("Invalid BGA loop interval");
+    }
     ref.loop = render::VideoLoop{start, end};
   }
   return ref;
@@ -94,18 +98,21 @@ void loadSource(Library &library, std::string source,
   const auto packages = library.packages.size();
   const auto ranks = library.ranks.size();
   std::array<std::size_t, decorationSlots.size()> decorations;
-  for (std::size_t i = 0; i < decorations.size(); ++i)
+  for (std::size_t i = 0; i < decorations.size(); ++i) {
     decorations[i] = library.decorations[i].size();
+  }
   try {
     load();
   } catch (const std::exception &error) {
     library.songs.resize(songs);
     library.packages.resize(packages);
     library.ranks.resize(ranks);
-    for (std::size_t i = 0; i < decorations.size(); ++i)
+    for (std::size_t i = 0; i < decorations.size(); ++i) {
       library.decorations[i].resize(decorations[i]);
-    if (!errors)
+    }
+    if (!errors) {
       throw;
+    }
     errors->push_back({std::move(source), error.what()});
   }
 }
@@ -223,8 +230,9 @@ void loadExternal(Library &library, const ResourceId &root) {
 Library loadLibrary(const ResourceId &indexFile,
                     std::vector<PackageError> *errors) {
   const auto index = readJson(indexFile);
-  if (index.at("version").get<int>() != 3)
+  if (index.at("version").get<int>() != 3) {
     throw std::invalid_argument("Unsupported library format");
+  }
   Library library{indexFile.parent(), {}, {}};
   for (const auto &manifest :
        index.at("packages").get_ref<const nlohmann::json::array_t &>()) {

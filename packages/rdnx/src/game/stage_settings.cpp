@@ -60,16 +60,18 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   auto &c = labels.choices;
   auto &language = c[Setting::Language];
   language.label = tr(TextId::LanguageLabel);
-  for (auto lang : languages)
+  for (auto lang : languages) {
     language.options.push_back(
         {std::string(languageTag(lang)), languageName(lang)});
+  }
   auto &frame = c[Setting::FrameRate];
   frame.label = tr(TextId::FrameRate);
   constexpr std::array rates{TextId::Unlimited, TextId::FrameRate120,
                              TextId::FrameRate60, TextId::VSync};
-  for (std::size_t i = 0; i < frameModes.size(); ++i)
+  for (std::size_t i = 0; i < frameModes.size(); ++i) {
     frame.options.push_back(
         {std::string(frameModeName(frameModes[i])), tr(rates[i])});
+  }
   const auto toggle = [&](TextId label) {
     return ui::ChoiceText{
         tr(label),
@@ -85,14 +87,16 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
                           {"off", tr(TextId::Disabled)}}};
   auto &theme = c[Setting::Theme];
   theme.label = tr(TextId::Theme);
-  for (const auto &entry : state.themes.entries)
+  for (const auto &entry : state.themes.entries) {
     theme.options.push_back({entry.id, entry.id == defaultThemeId
                                            ? tr(TextId::DefaultTheme)
                                            : entry.name});
+  }
   auto &backend = c[Setting::Renderer];
   backend = {tr(TextId::RendererBackend), {{"auto", tr(TextId::Automatic)}}};
-  for (const auto &driver : Renderer::availableDrivers())
+  for (const auto &driver : Renderer::availableDrivers()) {
     backend.options.push_back({driver, rendererLabel(driver, tr)});
+  }
   const auto current = rendererLabel(state.render.driverName(), tr);
   labels.automatic = tr.format(TextId::AutomaticBackend, current);
   labels.backendHint = tr.format(TextId::BackendRestartHint, current);
@@ -136,8 +140,9 @@ void choose(dnx::App &app, dnx::AppState &state,
   using namespace dnx;
   auto &s = state.settings;
   const auto &key = action.key;
-  if (viewOf(s, {}).choices[action.field] == key)
+  if (viewOf(s, {}).choices[action.field] == key) {
     return;
+  }
   switch (action.field) {
   case Setting::Language:
     s.language = parseLanguage(key);
@@ -186,32 +191,38 @@ void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
   switch (action.field) {
   case Level::Master:
     state.audio.setVolume(value);
-    if (commit)
+    if (commit) {
       s.volume = value;
+    }
     break;
   case Level::Music:
     state.audio.setBgmVolume(value);
-    if (commit)
+    if (commit) {
       s.bgmVolume = value;
+    }
     break;
   case Level::Sound:
     state.audio.setEffectsVolume(value);
-    if (commit)
+    if (commit) {
       s.hitSoundVolume = value;
+    }
     break;
   case Level::Background:
-    if (commit)
+    if (commit) {
       s.gameplayBackgroundTransparency = value;
+    }
     break;
   case Level::Speed:
-    if (commit)
+    if (commit) {
       s.scrollSpeed = value;
+    }
     break;
   case Level::Count:
     return;
   }
-  if (commit)
+  if (commit) {
     app.saveSettings();
+  }
 }
 
 void reset(dnx::App &app, dnx::ViewerSettings &s) {
@@ -227,11 +238,11 @@ void reset(dnx::App &app, dnx::ViewerSettings &s) {
 namespace dnx {
 void SettingsStage::apply(App &app, AppState &state) {
   for (const auto &action : page_.takeActions()) {
-    if (auto choice = std::get_if<ui::ChooseSetting>(&action))
+    if (auto choice = std::get_if<ui::ChooseSetting>(&action)) {
       choose(app, state, *choice);
-    else if (auto level = std::get_if<ui::EditLevel>(&action))
+    } else if (auto level = std::get_if<ui::EditLevel>(&action)) {
       editLevel(app, state, *level);
-    else
+    } else {
       switch (std::get<ui::SettingsCommand>(action)) {
       case ui::SettingsCommand::Close:
         app.closeSettings();
@@ -243,6 +254,7 @@ void SettingsStage::apply(App &app, AppState &state) {
         reset(app, state.settings);
         break;
       }
+    }
   }
 }
 

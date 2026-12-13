@@ -31,8 +31,9 @@ void Dialog::show(std::string_view title, std::string_view message,
 }
 
 std::optional<Dialog::Choice> Dialog::takeChoice() {
-  if (!choice_)
+  if (!choice_) {
     return {};
+  }
   open_ = false;
   setVisibleRange(0, 0);
   invalidate();
@@ -52,8 +53,9 @@ SizeHint Dialog::onMeasure(const Layout &layout, Extent available) {
 }
 
 void Dialog::onArrange(const Layout &layout, Rect area) {
-  if (!open_)
+  if (!open_) {
     return;
+  }
   panel_.x = area.x + (area.w - panel_.w) / 2;
   panel_.y = area.y + (area.h - panel_.h) / 2;
   const float padding = layout.style.titleGap;

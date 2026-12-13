@@ -21,8 +21,9 @@ struct Images {
 
   std::size_t index(const ResourceId &image) {
     const auto [it, inserted] = indices.try_emplace(image.path(), files.size());
-    if (inserted)
+    if (inserted) {
       files.push_back(image);
+    }
     return it->second;
   }
 
@@ -74,16 +75,17 @@ Transition transition(const Json &value) {
       } else {
         const auto &op = condition[1];
         Comparison comparison;
-        if (op == "==")
+        if (op == "==") {
           comparison = Comparison::Equal;
-        else if (op == ">")
+        } else if (op == ">") {
           comparison = Comparison::Greater;
-        else if (op == "<")
+        } else if (op == "<") {
           comparison = Comparison::Less;
-        else if (op == "!=")
+        } else if (op == "!=") {
           comparison = Comparison::Different;
-        else
+        } else {
           throw std::invalid_argument("Unknown decoration comparison");
+        }
         result.conditions.push_back(
             {name, comparison, condition[2].get<double>()});
       }
@@ -111,8 +113,9 @@ std::vector<Transition> transitions(const Json &data) {
 
 SpriteClip readSprites(const Json &data, Images &images) {
   SpriteClip result;
-  for (const auto &image : data.at("images"))
+  for (const auto &image : data.at("images")) {
     result.images.push_back(images.resolve(image.get<std::string>()));
+  }
   result.timeline = readAnimationClip(data);
   result.timeline.track("frame").validateFrames(result.images.size());
   return result;
@@ -126,8 +129,9 @@ Action readAction(const Json &data, Images &images,
   } else if (const auto clip = clips.find(data.value("clip", std::string{}));
              clip != clips.end()) {
     action.sprites = clip->second;
-    if (data.contains("loop"))
+    if (data.contains("loop")) {
       action.sprites.timeline.setLoop(data.at("loop"));
+    }
   }
   const double speed = data.value("speed", 1.0);
   action.speed = std::isfinite(speed) ? speed : 1.0;
@@ -190,8 +194,9 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
   Images images{entry.descriptor.parent(), {}, {}};
   DecorationClip data;
   std::optional<std::size_t> fallbackId;
-  if (!entry.thumbnail.empty())
+  if (!entry.thumbnail.empty()) {
     fallbackId = images.index(entry.thumbnail);
+  }
   std::vector<Layer> definitions;
   const auto loadAnchor = [&](const char *key, std::array<float, 3> &axes) {
     if (const auto value = definition.find(key); value != definition.end()) {

@@ -35,8 +35,9 @@ void ListItem::interactionChanged() {
 }
 
 void ListItem::activate() {
-  if (onSelect)
+  if (onSelect) {
     onSelect(index_);
+  }
 }
 
 SizeHint ListItem::onMeasure(const Layout &layout, Extent available) {
@@ -74,15 +75,17 @@ void ListItem::onArrange(const Layout &layout, Rect area) {
 }
 
 void ListItem::drawCover(render::Canvas &canvas, float opacity) const {
-  if (cover_.empty())
+  if (cover_.empty()) {
     return;
+  }
   const auto b = bounds();
   const Rect box{b.x + 12, b.y + (b.h - 75) / 2, 132, 75};
   const auto pixels = canvas.viewport().pixelBounds(box);
   const int size = std::bit_ceil(static_cast<unsigned>(std::ceil(pixels.w)));
   const auto texture = context()->images().preview(cover_, size);
-  if (!texture.valid() || opacity <= 0)
+  if (!texture.valid() || opacity <= 0) {
     return;
+  }
   auto clip = canvas.clip(visibleBounds());
   Image{texture, {1, 1, 1, opacity}}.draw(canvas, box);
 }
@@ -91,14 +94,16 @@ void ListItem::onDraw(render::Canvas &canvas, const Style &style) const {
   auto b = bounds();
   if (style_.framed) {
     b.w -= style_.trailingInset;
-    if (selected_ || hovered())
+    if (selected_ || hovered()) {
       SelectableCard{style.accent, selected_, hovered()}.draw(canvas, style, b);
+    }
   } else {
     const auto visual =
         style.buttonVisual({enabled(), pressed(), selected_, hovered(), false});
     canvas.fillRect(b, visual.background);
-    if (selected_)
+    if (selected_) {
       style.drawUnderline(canvas, b);
+    }
   }
   if (!suffix_.empty()) {
     const render::TextRun text{suffix_, suffixFont_,

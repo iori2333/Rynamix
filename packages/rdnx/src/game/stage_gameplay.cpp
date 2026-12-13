@@ -9,8 +9,9 @@
 namespace dnx {
 void GameplayStage::prepareVisuals(const Theme &theme) {
   if (loadedTheme_ == theme.id ||
-      (visualsTask_.valid() && pendingTheme_ == theme.id))
+      (visualsTask_.valid() && pendingTheme_ == theme.id)) {
     return;
+  }
   pendingTheme_ = theme.id;
   visualsTask_.start([theme] { return ThemeBatch::gameplay(theme); });
 }
@@ -82,8 +83,9 @@ void GameplayStage::resetPresentation(AppState &st) {
   const auto &chart = st.session.chart();
   hud_.reset();
   recording_.reset();
-  if (st.audio.isLoaded())
+  if (st.audio.isLoaded()) {
     st.audio.seek(audioSeconds(st.session.nowBars(), chart));
+  }
   playfield_.seek(st.session, st.settings.scrollSpeed);
   if (st.session.recording()) {
     const auto now = std::chrono::system_clock::now().time_since_epoch();
@@ -101,15 +103,17 @@ void GameplayStage::seek(AppState &st, double bars) {
   recording_.reset();
   st.session.seek(bars);
   const auto &chart = st.session.chart();
-  if (st.audio.isLoaded())
+  if (st.audio.isLoaded()) {
     st.audio.seek(audioSeconds(bars, chart));
+  }
   playfield_.seek(st.session, st.settings.scrollSpeed);
 }
 
 std::optional<Replay> GameplayStage::takeReplay(game::RunResult &result) {
   auto replay = std::exchange(recording_, std::nullopt);
-  if (!replay || result.recording.empty())
+  if (!replay || result.recording.empty()) {
     return std::nullopt;
+  }
   replay->data.frames = std::move(result.recording);
   const auto &score = result.score;
   replay->summary.result = {score.value(), score.perfect, score.good,
@@ -120,41 +124,51 @@ std::optional<Replay> GameplayStage::takeReplay(game::RunResult &result) {
 bool GameplayStage::update(AppState &st, const PointerFrame &input,
                            bool interactive, double dt) {
   auto &session = st.session;
-  if (!st.chartLoaded)
+  if (!st.chartLoaded) {
     return false;
+  }
   game::FrameInput frame{input,       dt, platform::ticks().count(),
                          interactive, {}, {}};
-  if (st.audio.isLoaded())
+  if (st.audio.isLoaded()) {
     frame.audio = {st.audio.position(), st.audio.duration(),
                    st.audio.isPlaying()};
-  if (st.replay)
+  }
+  if (st.replay) {
     frame.playback = st.replay->frames;
+  }
   const bool advancing = session.playing() || session.ending().active();
   RDNX_TRACE(timing.setup());
   const auto output = session.step(frame);
   RDNX_TRACE(timing.session());
-  if (advancing)
+  if (advancing) {
     playfield_.update(session, dt, st.settings.scrollSpeed);
-  for (auto hit : output.hits)
+  }
+  for (auto hit : output.hits) {
     st.audio.playHitSound(hit);
-  if (output.fadeOut)
+  }
+  if (output.fadeOut) {
     st.audio.fadeOut(*output.fadeOut);
-  if (output.playFailure)
+  }
+  if (output.playFailure) {
     st.audio.playFailureSound();
+  }
   RDNX_TRACE(timing.effects());
   return output.finished;
 }
 
 bool GameplayStage::consume(AppState &st, const PointerFrame::Event &event) {
-  if (!st.chartLoaded || st.session.preparing() || st.session.ending().active())
+  if (!st.chartLoaded || st.session.preparing() ||
+      st.session.ending().active()) {
     return true;
+  }
   return hud_.consume(st, event);
 }
 
 ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
   auto &r = st.render;
-  if (!st.chartLoaded)
+  if (!st.chartLoaded) {
     return ui::HudAction::None;
+  }
   const auto &session = st.session;
   RDNX_TRACE(timing.target());
   playfield_.draw(r.canvas(), session, assets_.visuals(), ending_.clips(),
@@ -165,10 +179,12 @@ ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
                    .chainCenterPattern = st.settings.chainCenterPattern,
                    .particleDetail = st.settings.particleDetail});
   RDNX_TRACE(timing.field());
-  if (session.ending().active())
+  if (session.ending().active()) {
     hud_.cancel();
-  if (session.ending().failed())
+  }
+  if (session.ending().failed()) {
     return ui::HudAction::None;
+  }
   hud_.draw(r, hudView(st), seconds);
   return hud_.takeAction();
 }

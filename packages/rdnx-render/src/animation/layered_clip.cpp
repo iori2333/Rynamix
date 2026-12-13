@@ -7,8 +7,9 @@
 namespace dnx::render {
 void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
   const auto &timeline = clip.timeline;
-  if (!timeline.loops() && elapsed >= timeline.duration())
+  if (!timeline.loops() && elapsed >= timeline.duration()) {
     return;
+  }
   const double time = timeline.localTime(elapsed);
   const float opacity =
       std::clamp(timeline.track("opacity").sample(time), 0.f, 1.f);
@@ -22,11 +23,13 @@ void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
   for (const auto &node : clip.layers) {
     auto color = node.color;
     color.a = opacity * std::clamp(node.opacity.sample(time), 0.f, 1.f);
-    if (!(color.a > 0))
+    if (!(color.a > 0)) {
       continue;
+    }
     const auto &texture = node.texture;
-    if (!texture.valid())
+    if (!texture.valid()) {
       continue;
+    }
     const Point origin{node.x.sample(time), node.y.sample(time)};
     const Point scale{node.scaleX.sample(time), node.scaleY.sample(time)};
     const float rotation = node.rotation.sample(time);
@@ -42,11 +45,13 @@ void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
     }
     const auto &mesh = clip.meshes.at(*node.geometry);
     if (!mesh.frames || mesh.uv.empty() ||
-        mesh.frames > mesh.vertices.size() / mesh.uv.size())
+        mesh.frames > mesh.vertices.size() / mesh.uv.size()) {
       continue;
+    }
     const float sample = timeline.track("frame").sample(time);
-    if (!std::isfinite(sample))
+    if (!std::isfinite(sample)) {
       continue;
+    }
     const float frame =
         std::clamp(sample, 0.f, static_cast<float>(mesh.frames - 1));
     const auto first = static_cast<std::size_t>(frame);

@@ -33,20 +33,24 @@ Options::Options(Linear &host, RowFactory factory)
     : host_(host), factory_(std::move(factory)) {}
 
 void Options::setOptions(std::span<const Option> options) {
-  if (std::ranges::equal(options_, options))
+  if (std::ranges::equal(options_, options)) {
     return;
+  }
   options_.assign(options.begin(), options.end());
-  while (buttons_.size() > options.size())
+  while (buttons_.size() > options.size()) {
     buttons_.pop_back();
+  }
   for (std::size_t i = 0; i < options_.size(); ++i) {
     if (i == buttons_.size()) {
       auto row = factory_();
-      if (!row)
+      if (!row) {
         throw std::logic_error("Missing option row");
+      }
       auto &button = *buttons_.emplace_back(std::move(row));
       button.onClick = [this, i] {
-        if (onChange)
+        if (onChange) {
           onChange(options_[i].key);
+        }
       };
       host_.add(button);
     }
@@ -59,15 +63,19 @@ void Options::setOptions(std::span<const Option> options) {
 }
 
 void Options::select(std::string_view key) {
-  if (selected() && key == key_)
+  if (selected() && key == key_) {
     return;
-  if (auto *old = selected())
+  }
+  if (auto *old = selected()) {
     old->setSelected(false);
-  if (key != key_)
+  }
+  if (key != key_) {
     key_ = key;
+  }
   index_ = std::ranges::find(options_, key_, &Option::key) - options_.begin();
-  if (auto *button = selected())
+  if (auto *button = selected()) {
     button->setSelected(true);
+  }
 }
 
 OptionRow *Options::selected() const {
@@ -83,8 +91,9 @@ class Select::Slot final : public VirtualList::Item {
 public:
   Slot(Select &owner, std::unique_ptr<OptionRow> row)
       : owner_(owner), row_(std::move(row)) {
-    if (!row_)
+    if (!row_) {
       throw std::logic_error("Missing menu row");
+    }
     attach(*row_);
     row_->onClick = [this] { owner_.menu_.choose(index_); };
   }
@@ -121,17 +130,20 @@ Select::Select(RowFactory factory)
     menu_.open(*context(), *this, options_.size(), popupWidth_, selected_);
   };
   menu_.onChoose = [this](std::size_t index) {
-    if (onChange)
+    if (onChange) {
       onChange(options_.at(index).key);
+    }
   };
 }
 
 void Select::setOptions(std::span<const Option> options) {
   setEnabled(!options.empty());
-  if (std::ranges::equal(options_, options))
+  if (std::ranges::equal(options_, options)) {
     return;
-  if (menu_.isOpen())
+  }
+  if (menu_.isOpen()) {
     context()->closePopup();
+  }
   options_.assign(options.begin(), options.end());
   updateSelection();
   setText(selected_ ? options_[*selected_].label : std::string_view{});
@@ -140,10 +152,12 @@ void Select::setOptions(std::span<const Option> options) {
 void Select::updateSelection() {
   const auto it = std::ranges::find(options_, key_, &Option::key);
   selected_.reset();
-  if (it != options_.end())
+  if (it != options_.end()) {
     selected_ = it - options_.begin();
-  if (menu_.isOpen())
+  }
+  if (menu_.isOpen()) {
     menu_.setSelected(selected_);
+  }
 }
 
 void Select::setSelectedKey(std::string_view key, std::string_view preview) {
@@ -151,8 +165,9 @@ void Select::setSelectedKey(std::string_view key, std::string_view preview) {
     key_ = key;
     updateSelection();
   }
-  if (preview.empty() && selected_)
+  if (preview.empty() && selected_) {
     preview = options_[*selected_].label;
+  }
   setText(preview);
 }
 } // namespace dnx::ui

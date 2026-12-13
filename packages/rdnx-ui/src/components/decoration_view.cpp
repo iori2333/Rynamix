@@ -22,8 +22,9 @@ std::array<render::Vertex, 4> vertices(const render::TextureView &texture,
 } // namespace
 
 void DecorationView::draw(render::Canvas &canvas, float opacity) const {
-  if (opacity <= 0)
+  if (opacity <= 0) {
     return;
+  }
   constexpr float scale = DecorationMotion::displayScale;
   auto front = anchors.background;
   front[2] *= -1;
@@ -37,16 +38,18 @@ void DecorationView::draw(render::Canvas &canvas, float opacity) const {
   // Preserve insertion order for equal depths without a per-frame allocation.
   for (std::size_t i = 1; i < placements.size(); ++i) {
     for (auto j = i;
-         j && placements[j].position[2] > placements[j - 1].position[2]; --j)
+         j && placements[j].position[2] > placements[j - 1].position[2]; --j) {
       std::swap(placements[j], placements[j - 1]);
+    }
   }
   for (const auto &[part, position] : placements) {
     const Point anchor{origin.x + position[0] * scale,
                        origin.y + position[1] * scale};
     for (const auto &sprite : part->sprites) {
       const float alpha = sprite.opacity * part->opacity * opacity;
-      if (alpha <= 0 || !sprite.image.valid())
+      if (alpha <= 0 || !sprite.image.valid()) {
         continue;
+      }
       const auto *quad = sprite.transform ? &*sprite.transform : nullptr;
       canvas.quad(
           sprite.image, vertices(sprite.image, quad, anchor, scale, alpha),

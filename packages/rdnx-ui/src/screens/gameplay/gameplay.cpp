@@ -13,15 +13,18 @@ constexpr std::string_view digits = "0123456789";
 void healthBar(render::Canvas &canvas, float width, float fraction,
                Color color) {
   const float half = width * .5f * std::clamp(fraction, 0.f, 1.f);
-  if (half <= 0)
+  if (half <= 0) {
     return;
+  }
   const float left = width * .5f - half, right = width - left;
   const float edge = std::min({96.f, left, half});
   const auto clear = opacity(color, 0);
-  if (half > edge)
+  if (half > edge) {
     canvas.gradient({left + edge, 0, 2 * (half - edge), 144}, color, clear);
-  if (edge <= 0)
+  }
+  if (edge <= 0) {
     return;
+  }
   // Split the feather vertically to approximate the product of the two fades.
   constexpr int bands = 16;
   for (int i = 0; i < bands; ++i) {
@@ -55,8 +58,9 @@ void GameplayHud::reset() {
 }
 
 void GameplayHud::Counter::set(int next) {
-  if (next == value)
+  if (next == value) {
     return;
+  }
   value = next;
   text = std::to_string(value);
 }
@@ -66,13 +70,14 @@ void GameplayHud::update(const HudView &view, float seconds) {
   combo_.set(view.combo);
   progress_ = std::clamp(view.progress, 0.f, 1.f);
   health_ = view.health;
-  if (!view.hint)
+  if (!view.hint) {
     hint_.reset();
-  else if (!hint_ || *hint_ != *view.hint) {
+  } else if (!hint_ || *hint_ != *view.hint) {
     hint_.emplace(*view.hint);
-    if (context() && !needsMeasure())
+    if (context() && !needsMeasure()) {
       hintLine_ = textLine(context()->style().font(TextSize::Caption), *hint_,
                            captionBaseline_);
+    }
   }
   pause_.update(view.mode, seconds);
   invalidatePaint();
@@ -86,8 +91,9 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
     for (std::size_t i = 0; i < digits.size(); ++i) {
       const auto box = face.inkBounds(digits.substr(i, 1));
       digits_[i] = box;
-      if (box.w > 0 && box.h > 0)
+      if (box.w > 0 && box.h > 0) {
         scale = std::min({scale, (step - 9) / box.w, 62 / box.h});
+      }
     }
     return scale;
   };
@@ -113,8 +119,9 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
   title_ = textLine(fittedTitle_.view().valid() ? fittedTitle_.view() : font,
                     info_.title, title.baseline);
   difficulty_ = captionLine(info_.difficulty.text);
-  if (hint_)
+  if (hint_) {
     hintLine_ = captionLine(*hint_);
+  }
   pause_.measure(l, available);
   return {available, {}};
 }
@@ -146,8 +153,9 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
   const auto area = bounds();
   canvas.gradient({0, 0, area.w, 144}, style_.topGradient,
                   opacity(style_.topGradient, 0));
-  if (health_)
+  if (health_) {
     healthBar(canvas, area.w, *health_, style_.healthGradient);
+  }
   constexpr float gap = 48, inset = 94 * .73f;
   number(canvas, score_,
          area.w - info_.rightLine + gap + inset +
@@ -176,8 +184,9 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
   // Paint directly over the field. The strip never takes part in layout.
   const float h = float(style_.body.h), w = float(style_.head.w);
   const float end = area.w * progress_ - w / 2;
-  if (end > 0)
+  if (end > 0) {
     Image{style_.body}.draw(canvas, {0, 0, end, h});
+  }
   Image{style_.head}.draw(canvas, {end, 0, w, h});
 }
 } // namespace dnx::ui

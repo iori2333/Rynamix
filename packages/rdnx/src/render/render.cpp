@@ -4,9 +4,10 @@
 namespace dnx {
 bool Renderer::init(SDL_Window *win, const std::string &requestedDriver) {
   win_ = win;
-  if (win)
+  if (win) {
     device_ = render::Device::open(SDL_GetWindowID(win), requestedDriver,
                                    {canvas::width, canvas::height});
+  }
   if (!device_) {
     dnx::println(stderr, "SDL_CreateRenderer: {}", SDL_GetError());
     return false;

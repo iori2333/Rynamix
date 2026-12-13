@@ -13,8 +13,9 @@ namespace {
 using Json = nlohmann::json;
 
 void require(bool valid) {
-  if (!valid)
+  if (!valid) {
     throw std::invalid_argument("invalid animation scene");
+  }
 }
 
 render::Point point(const Json &data) {
@@ -57,9 +58,10 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
       meshes != data.end() && !meshes->empty()) {
     require(!vertices.empty() && meshes->is_object() && meshes->size() <= 128);
     auto &buffer = cache.buffers[vertices];
-    if (!buffer)
+    if (!buffer) {
       buffer =
           std::make_shared<std::vector<render::Point>>(readPoints(vertices));
+    }
     scene.vertices_ = buffer;
     for (const auto &[name, definition] : meshes->items()) {
       require(!name.empty());
@@ -115,8 +117,9 @@ AnimationScene AnimationScene::read(const AnimationAssets &assets,
     } else {
       require(layer.at("type") == "sprite");
       node.size = point(layer.at("size"));
-      if (layer.contains("pivot"))
+      if (layer.contains("pivot")) {
         node.pivot = point(layer.at("pivot"));
+      }
     }
     const auto &tracks = layer.at("tracks");
     require(tracks.is_object());

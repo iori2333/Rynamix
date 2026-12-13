@@ -17,15 +17,17 @@ public:
                          : mode == BlendMode::Premultiplied
                              ? SDL_BLENDMODE_BLEND_PREMULTIPLIED
                              : SDL_BLENDMODE_BLEND;
-    if (desired != previous_)
+    if (desired != previous_) {
       SDL_SetTextureBlendMode(texture, desired);
-    else
+    } else {
       texture_ = nullptr;
+    }
   }
 
   ~Blend() {
-    if (texture_)
+    if (texture_) {
       SDL_SetTextureBlendMode(texture_, previous_);
+    }
   }
 
 private:
@@ -66,8 +68,9 @@ Viewport presentation(const detail::Backend &backend) {
 // after resolving the absolute edges shared by UI fills and clips.
 SDL_FRect alignedRect(const detail::Backend &backend, Rect rect, bool clip) {
   const auto view = presentation(backend);
-  if (!view.valid())
+  if (!view.valid()) {
     return {};
+  }
   auto pixels = view.pixelBounds(rect);
   pixels.x -= std::floor(view.bounds.x);
   pixels.y -= std::floor(view.bounds.y);
@@ -83,8 +86,9 @@ SDL_FRect alignedRect(const detail::Backend &backend, Rect rect, bool clip) {
   const auto logical = [&](float value, float scale) {
     const float result = value / scale;
     // The software renderer truncates each value after scaling it back.
-    if (backend.software && std::abs(result * scale) < std::abs(value))
+    if (backend.software && std::abs(result * scale) < std::abs(value)) {
       return std::nextafter(result, result * 2);
+    }
     return result;
   };
   return {logical(pixels.x, sx), logical(pixels.y, sy), logical(pixels.w, sx),
@@ -122,8 +126,9 @@ void Canvas::gradient(Rect r, Color tl, Color tr, Color br, Color bl) {
 void Canvas::image(const TextureView &view, Rect source, Rect target,
                    Color tint) {
   auto *texture = detail::Backend::native(view, &backend_);
-  if (!texture)
+  if (!texture) {
     return;
+  }
   const auto src = detail::rect(source), dst = detail::rect(target);
   SDL_FColor previous{};
   SDL_GetTextureColorModFloat(texture, &previous.r, &previous.g, &previous.b);
@@ -143,8 +148,9 @@ void Canvas::sprite(const TextureView &view, const Sprite &sprite,
 void Canvas::sprites(const TextureView &view, std::span<const Sprite> batch,
                      BlendMode mode) {
   auto *texture = detail::Backend::native(view, &backend_);
-  if (!texture || batch.empty())
+  if (!texture || batch.empty()) {
     return;
+  }
   Blend blend(texture, mode);
   auto &v = backend_.vertices;
   auto &idx = backend_.indices;
@@ -152,11 +158,14 @@ void Canvas::sprites(const TextureView &view, std::span<const Sprite> batch,
     const int count =
         static_cast<int>(std::min<std::size_t>(batch.size(), 4096));
     v.resize(count * 4);
-    for (int i = 0; i < count; ++i)
+    for (int i = 0; i < count; ++i) {
       expand(batch[i], v.data() + 4 * i);
-    for (int i = static_cast<int>(idx.size() / 6); i < count; ++i)
-      for (int j : quadIndices)
+    }
+    for (int i = static_cast<int>(idx.size() / 6); i < count; ++i) {
+      for (int j : quadIndices) {
         idx.push_back(i * 4 + j);
+      }
+    }
     SDL_RenderGeometry(backend_.renderer, texture, v.data(), count * 4,
                        idx.data(), count * 6);
     batch = batch.subspan(count);
@@ -165,8 +174,9 @@ void Canvas::sprites(const TextureView &view, std::span<const Sprite> batch,
 
 void Canvas::triangles(std::span<const Vertex> vertices,
                        std::span<const int> indices) {
-  if (vertices.empty() || indices.empty())
+  if (vertices.empty() || indices.empty()) {
     return;
+  }
   auto &v = backend_.vertices;
   v.resize(vertices.size());
   std::ranges::transform(vertices, v.begin(), convert);
@@ -178,8 +188,9 @@ void Canvas::triangles(std::span<const Vertex> vertices,
 void Canvas::mesh(const TextureView &view, std::span<const Vertex> vertices,
                   std::span<const int> indices, BlendMode mode) {
   auto *texture = detail::Backend::native(view, &backend_);
-  if (!texture || vertices.empty() || indices.empty())
+  if (!texture || vertices.empty() || indices.empty()) {
     return;
+  }
   Blend blend(texture, mode);
   auto &v = backend_.vertices;
   v.resize(vertices.size());
@@ -192,8 +203,9 @@ void Canvas::mesh(const TextureView &view, std::span<const Vertex> vertices,
 void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
                   BlendMode mode, AddressMode address) {
   auto *texture = detail::Backend::native(view, &backend_);
-  if (!texture)
+  if (!texture) {
     return;
+  }
   Blend blend(texture, mode);
   std::array<SDL_Vertex, 4> v;
   std::ranges::transform(vertices, v.begin(), convert);
@@ -203,16 +215,19 @@ void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
                            ? SDL_TEXTURE_ADDRESS_WRAP
                            : SDL_TEXTURE_ADDRESS_CLAMP;
   const bool changed = oldU != desired || oldV != desired;
-  if (changed)
+  if (changed) {
     SDL_SetRenderTextureAddressMode(backend_.renderer, desired, desired);
+  }
   // Software blits round origin and size separately. Separate triangles
   // round the shared endpoints consistently on fractional scales.
   const int count = backend_.software ? 3 : 6;
-  for (int i = 0; i < 6; i += count)
+  for (int i = 0; i < 6; i += count) {
     SDL_RenderGeometry(backend_.renderer, texture, v.data(), 4,
                        quadIndices.data() + i, count);
-  if (changed)
+  }
+  if (changed) {
     SDL_SetRenderTextureAddressMode(backend_.renderer, oldU, oldV);
+  }
 }
 
 Canvas::Clip::Clip(detail::Backend &backend, Rect bounds) : backend_(backend) {

@@ -12,8 +12,9 @@ SettingsPage::SettingsPage() {
   close_.onClick = [this] { actions_.push(SettingsCommand::Close); };
   tutorial_.onClick = [this] { actions_.push(SettingsCommand::Tutorial); };
   reset_.onClick = [this] { actions_.push(SettingsCommand::Reset); };
-  for (auto *label : {&display_, &audio_, &fps_, &hint_})
+  for (auto *label : {&display_, &audio_, &fps_, &hint_}) {
     label->setMuted(true);
+  }
   auto &form = form_.content();
   form.setGap(21);
   form.add(display_);
@@ -73,25 +74,29 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   for (std::size_t i = 0; i < choiceLabels_.values.size(); ++i) {
     const auto &field = labels.choices.values[i];
     choiceLabels_.values[i].setText(field.label);
-    if (i < groups_.size())
+    if (i < groups_.size()) {
       groups_[i].options.setOptions(field.options);
+    }
   }
   theme_.setOptions(labels.choices[Setting::Theme].options);
   renderer_.setOptions(labels.choices[Setting::Renderer].options);
-  for (std::size_t i = 0; i < levelLabels_.values.size(); ++i)
+  for (std::size_t i = 0; i < levelLabels_.values.size(); ++i) {
     levelLabels_.values[i].setText(labels.levels.values[i]);
+  }
 }
 
 void SettingsPage::update(const SettingsView &view) {
-  for (std::size_t i = 0; i < groups_.size(); ++i)
+  for (std::size_t i = 0; i < groups_.size(); ++i) {
     groups_[i].options.select(view.choices.values[i]);
+  }
   theme_.setSelectedKey(view.choices[Setting::Theme]);
   const auto backend = view.choices[Setting::Renderer];
   renderer_.setSelectedKey(backend, view.automaticRenderer
                                         ? std::string_view(automatic_)
                                         : std::string_view{});
-  for (std::size_t i = 0; i < sliders_.values.size(); ++i)
+  for (std::size_t i = 0; i < sliders_.values.size(); ++i) {
     sliders_.values[i]->setValue(view.levels.values[i]);
+  }
   fps_.setText(view.fps);
 }
 } // namespace dnx::ui

@@ -24,12 +24,14 @@ Ticks ticks() { return Ticks{SDL_GetTicksNS()}; }
 std::optional<LocalDateTime> localTime(std::chrono::milliseconds unixTime) {
   using namespace std::chrono;
   if (unixTime < duration_cast<milliseconds>(nanoseconds::min()) ||
-      unixTime > duration_cast<milliseconds>(nanoseconds::max()))
+      unixTime > duration_cast<milliseconds>(nanoseconds::max())) {
     return std::nullopt;
+  }
   SDL_DateTime date{};
   if (!SDL_TimeToDateTime(duration_cast<nanoseconds>(unixTime).count(), &date,
-                          true))
+                          true)) {
     return std::nullopt;
+  }
   return LocalDateTime{date.year, date.month,  date.day,
                        date.hour, date.minute, date.second};
 }
@@ -47,8 +49,9 @@ std::optional<WindowMetrics> windowMetrics(SDL_Window *window) {
   if (!SDL_GetWindowSize(window, &size.width, &size.height) ||
       !SDL_GetWindowSizeInPixels(window, &size.pixelWidth, &size.pixelHeight) ||
       size.width <= 0 || size.height <= 0 || size.pixelWidth <= 0 ||
-      size.pixelHeight <= 0)
+      size.pixelHeight <= 0) {
     return std::nullopt;
+  }
   return size;
 }
 

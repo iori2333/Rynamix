@@ -20,8 +20,9 @@ int testMain() {
   for (auto mode : {FrameMode::Unlimited, FrameMode::VSync}) {
     pacer.reset(mode, second);
     expect(!pacer.delay(second), "unlimited and vsync avoid extra waiting");
-    for (int i = 1; i <= 30; ++i)
+    for (int i = 1; i <= 30; ++i) {
       pacer.finish(second + i * second / 60);
+    }
     near(pacer.fps(), 60, .001, "measure actual completed frames");
   }
   return 0;

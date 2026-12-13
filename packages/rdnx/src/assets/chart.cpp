@@ -59,8 +59,9 @@ std::vector<Note> readNotes(const nlohmann::json &data) {
 std::string tutorialText(const nlohmann::json &translations,
                          Language language) {
   auto text = translations.at(languageTag(language)).get<std::string>();
-  if (text.empty() || text.contains('\0'))
+  if (text.empty() || text.contains('\0')) {
     throw std::invalid_argument("invalid tutorial text");
+  }
   return text;
 }
 
@@ -114,16 +115,19 @@ Chart parseChart(std::span<const std::uint8_t> bytes) {
 }
 
 TutorialHints::TutorialHints(const nlohmann::json &hints, Language language) {
-  if (!hints.is_array() || hints.empty())
+  if (!hints.is_array() || hints.empty()) {
     throw std::invalid_argument("expected a nonempty tutorial hint list");
+  }
   for (const auto &item : hints) {
     const auto &time = item.at("bar");
-    if (!time.is_number())
+    if (!time.is_number()) {
       throw std::invalid_argument("expected a numeric tutorial bar");
+    }
     const double bar = time.get<double>();
     if (!std::isfinite(bar) ||
-        (hints_.empty() ? bar != 0 : bar <= hints_.back().bar))
+        (hints_.empty() ? bar != 0 : bar <= hints_.back().bar)) {
       throw std::invalid_argument("tutorial hint bars must increase from zero");
+    }
     hints_.push_back({bar, tutorialText(item.at("text"), language)});
   }
 }

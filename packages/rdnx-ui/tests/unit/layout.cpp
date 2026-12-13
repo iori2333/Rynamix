@@ -18,8 +18,9 @@ struct FixedMetrics {
     ++calls;
     int glyphs = 0;
     for (unsigned char byte : run.text) {
-      if ((byte & 0xc0) != 0x80)
+      if ((byte & 0xc0) != 0x80) {
         ++glyphs;
+      }
     }
     return {glyphs * size / 2, size, size * .8f};
   }
@@ -37,8 +38,9 @@ struct SamplePage final : Page {
     setFooter(footer);
     footer.add(left);
     footer.add(right);
-    for (auto &option : options)
+    for (auto &option : options) {
       form.add(option);
+    }
     left.onClick = [this] { actions.push(1); };
     right.onClick = [this] { actions.push(2); };
   }
@@ -47,8 +49,9 @@ struct SamplePage final : Page {
     setTitle(title);
     left.setText("Back");
     right.setText("Next");
-    for (auto &option : options)
+    for (auto &option : options) {
       option.setText("Option");
+    }
   }
 };
 
@@ -161,22 +164,25 @@ void visibleRows() {
   Context context;
   Column list{Scroll::Enabled};
   std::array<Probe, 64> rows;
-  for (auto &row : rows)
+  for (auto &row : rows) {
     list.add(row);
+  }
   list.setGap(0);
   context.mount(list);
   constexpr Viewport small{{100, 80}, {0, 0, 100, 80}};
   context.layout(small, {});
-  for (std::size_t i = 0; i < rows.size(); ++i)
+  for (std::size_t i = 0; i < rows.size(); ++i) {
     expect(rows[i].measures == 1 && rows[i].placements == (i < 4),
            "only visible rows are placed on mount");
+  }
 
   expect(context.scroll({10, 10}, 1000), "jump to distant rows");
   context.layout(small, {});
-  for (std::size_t i = 0; i < rows.size(); ++i)
+  for (std::size_t i = 0; i < rows.size(); ++i) {
     expect(rows[i].measures == 1 &&
                rows[i].placements == (i < 4 || (i >= 50 && i < 54)),
            "scroll skips measurement and intermediate rows");
+  }
   expect(context.press({10, 10}) && rows[50].pressed(),
          "jump updates hit testing");
   context.cancel();
@@ -285,8 +291,9 @@ void columnsAndWidths() {
   near(next.bounds().y, 144, .01, "column follows measured lines");
   Row equal{Justify::Equal};
   std::array<Button, 3> buttons;
-  for (auto &button : buttons)
+  for (auto &button : buttons) {
     equal.add(button);
+  }
   equal.setGap(0);
   context.mount(equal);
   for (auto output : {Rect{0, 0, 1920, 1080}, Rect{0, 0, 1366, 768},

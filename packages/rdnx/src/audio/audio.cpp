@@ -44,8 +44,9 @@ struct Audio::Impl {
   Task<render::AudioClip> previewTask;
 
   void stopHits() {
-    if (hits)
+    if (hits) {
       hits->stop();
+    }
   }
 
   render::AudioClip
@@ -53,8 +54,9 @@ struct Audio::Impl {
             render::AudioDecode mode = render::AudioDecode::Preload) {
     return theme.load(key, [&](const ResourceId &file) {
       auto clip = decode(device, file, mode);
-      if (clip.duration() <= 0)
+      if (clip.duration() <= 0) {
         throw std::invalid_argument("empty theme audio");
+      }
       return clip;
     });
   }
@@ -117,8 +119,9 @@ void Audio::playPreview(const ResourceId &file, double fadeInSeconds) {
   impl_->requestedPreview = file;
   impl_->previewFade = fadeInSeconds;
   auto &[current, previous] = impl_->previews;
-  if (previous.path == file)
+  if (previous.path == file) {
     std::swap(current, previous);
+  }
   if (current.path == file) {
     impl_->startPreview();
     return;
@@ -130,8 +133,9 @@ void Audio::playPreview(const ResourceId &file, double fadeInSeconds) {
 }
 
 void Audio::updatePreview() {
-  if (!impl_->previewTask.ready())
+  if (!impl_->previewTask.ready()) {
     return;
+  }
   try {
     auto clip = impl_->previewTask.get();
     auto &[current, previous] = impl_->previews;
@@ -146,8 +150,9 @@ void Audio::updatePreview() {
 }
 
 void Audio::prepareSong(const ResourceId &file) {
-  if (file == impl_->songPath && (impl_->song || impl_->loading.valid()))
+  if (file == impl_->songPath && (impl_->song || impl_->loading.valid())) {
     return;
+  }
   impl_->loading.start(
       [&device = impl_->device, file] { return decode(device, file); });
   impl_->song = {};
@@ -175,9 +180,10 @@ void Audio::loadSong(const ResourceId &file, double previewFadeOut) {
     impl_->song = {};
     impl_->songPath = file;
   }
-  if (!impl_->song)
+  if (!impl_->song) {
     impl_->song = impl_->loading.valid() ? impl_->loading.get()
                                          : decode(impl_->device, file);
+  }
   impl_->music.attach(impl_->song);
   impl_->fadingPreview = std::move(preview);
 }
@@ -203,8 +209,9 @@ void Audio::pause() {
 }
 
 void Audio::playHitSound(NoteType type) {
-  if (impl_->effectsVolume > 0 && impl_->hits)
+  if (impl_->effectsVolume > 0 && impl_->hits) {
     impl_->hits->play(type);
+  }
 }
 
 void Audio::playFailureSound() {
@@ -232,14 +239,16 @@ void Audio::setVolume(float volume) { impl_->device.setVolume(volume); }
 void Audio::setBgmVolume(float volume) {
   impl_->bgmVolume = volume;
   impl_->music.setVolume(volume);
-  if (impl_->fadingPreview)
+  if (impl_->fadingPreview) {
     impl_->fadingPreview->setVolume(volume);
+  }
 }
 
 void Audio::setEffectsVolume(float volume) {
   impl_->effectsVolume = volume;
-  if (impl_->hits)
+  if (impl_->hits) {
     impl_->hits->setVolume(volume);
+  }
   impl_->failure.setVolume(volume);
 }
 

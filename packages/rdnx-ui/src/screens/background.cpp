@@ -28,8 +28,9 @@ void drawBackground(render::Canvas &canvas, render::TextureView previous,
     drawCover(canvas, previous, 1);
     // The previous image may itself be a premultiplied snapshot. Darken
     // the composite when fading to black, not the texture's alpha alone.
-    if (!current.valid())
+    if (!current.valid()) {
       shade += (1 - shade) * blend;
+    }
   }
   drawCover(canvas, current, blend);
   if (shade > 0) {
@@ -74,10 +75,11 @@ void Background::captureMix(render::Device &device) {
 
 void Background::setCover(render::Device &device, render::Texture cover,
                           bool animate) {
-  if (initialized_ && animate)
+  if (initialized_ && animate) {
     captureMix(device);
-  else if (!animate)
+  } else if (!animate) {
     fade_.reset();
+  }
   cover_ = std::move(cover);
 }
 
@@ -100,13 +102,15 @@ void Background::draw(render::Canvas &canvas, render::TextureView video,
       break;
     }
     blend = fade_->fade.opacity();
-    if (fade_->fade.visible())
+    if (fade_->fade.visible()) {
       fade_.reset();
+    }
   } else if (sameSource) {
     blend = 1;
   }
-  if (blend >= 1)
+  if (blend >= 1) {
     previous_ = {};
+  }
   drawBackground(canvas, previous_.view(),
                  video.valid() ? video : cover_.view(), blend, shade);
 }

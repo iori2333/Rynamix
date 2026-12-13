@@ -17,12 +17,14 @@ public:
 
   VideoRead read(VideoFrame &frame, double &seconds,
                  VideoRange range) override {
-    if (index_ >= 5)
+    if (index_ >= 5) {
       return VideoRead::End;
+    }
     const int index = index_++;
     seconds = index * .25;
-    if (seconds < range.first || seconds >= range.end)
+    if (seconds < range.first || seconds >= range.end) {
       return VideoRead::Discarded;
+    }
     auto pixels = frame.map(8, 8, 8, VideoFormat::NV12);
     std::fill_n(pixels.pixels, 64, 16 + index * 54);
     std::fill_n(pixels.pixels + pixels.uvOffset, 32, 128);
@@ -47,8 +49,9 @@ int testMain() {
     test::waitUntil(
         [&] {
           const auto &t = player.frame(time);
-          if (!t.valid())
+          if (!t.valid()) {
             return false;
+          }
           device->canvas().image(t.view(), {0, 0, 8, 8}, {0, 0, 8, 8});
           return std::abs(device->readPixel(4, 4).r - expected * .25f) < .05f;
         },

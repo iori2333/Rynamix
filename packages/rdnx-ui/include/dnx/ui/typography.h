@@ -22,10 +22,12 @@ struct TextLine {
 
 inline TextLine textLine(render::FontView font, std::string_view text,
                          float baseline) {
-  if (text.empty())
+  if (text.empty()) {
     return {};
-  if (!font.valid())
+  }
+  if (!font.valid()) {
     return {0, baseline};
+  }
   const auto ink = font.inkBounds(text);
   return ink.h > 0 ? TextLine{ink.y, baseline} : TextLine{};
 }
@@ -37,8 +39,9 @@ inline render::TextMetrics fitText(const Layout &layout, std::string_view text,
   fitted = {};
   const float size = Style::size(role);
   const auto metrics = layout.measureText({text, font}, size);
-  if (!font.valid() || metrics.width <= width || width <= 0)
+  if (!font.valid() || metrics.width <= width || width <= 0) {
     return metrics;
+  }
 
   const float smaller =
       std::max(1.f, size * overflowScale * width / metrics.width);
@@ -63,15 +66,17 @@ textPairY(TextLine first, TextLine second, float center,
 inline float drawLine(render::Canvas &canvas, Point anchor,
                       std::string_view text, render::FontView font,
                       render::Color color, Align align = Align::Start) {
-  if (text.empty() || !font.valid())
+  if (text.empty() || !font.valid()) {
     return 0;
+  }
   const render::TextRun run{text, font, color};
   const auto metrics = canvas.measure(run);
   const auto box = textLine(font, text, metrics.baseline);
-  if (align == Align::Center)
+  if (align == Align::Center) {
     anchor.x -= metrics.width / 2;
-  else if (align == Align::End)
+  } else if (align == Align::End) {
     anchor.x -= metrics.width;
+  }
   canvas.text({anchor.x, box.centeredY(anchor.y)}, run);
   return metrics.width;
 }

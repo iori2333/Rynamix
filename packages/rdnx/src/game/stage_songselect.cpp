@@ -180,8 +180,9 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
   filters_.clear();
   auto add = [&](MusicFilter scope, const std::string &name,
                  std::string id = {}) {
-    if (scope == filterScope_ && id == packageFilter_)
+    if (scope == filterScope_ && id == packageFilter_) {
       list.filterIndex = filters_.size();
+    }
     filters_.push_back({scope, std::move(id)});
     list.filters.push_back({name});
   };
@@ -193,8 +194,9 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
   for (bool builtIn : {true, false}) {
     bool first = true;
     for (const auto &package : state.library.packages) {
-      if (package.builtIn != builtIn)
+      if (package.builtIn != builtIn) {
         continue;
+      }
       if (first) {
         const auto label =
             builtIn ? TextId::BuiltInPackages : TextId::ExternalPackages;
@@ -211,8 +213,9 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
 }
 
 void SongSelectStage::readReplays(App &app, AppState &state) {
-  if (bestReplaySong_ == selectedLibraryIndex() && bestReplayChart_ == chart_)
+  if (bestReplaySong_ == selectedLibraryIndex() && bestReplayChart_ == chart_) {
     return;
+  }
   bestReplaySong_ = selectedLibraryIndex();
   bestReplayChart_ = chart_;
   replays_.clear();
@@ -228,8 +231,9 @@ void SongSelectStage::readReplays(App &app, AppState &state) {
 
 void SongSelectStage::updateDetail(App &app, AppState &state,
                                    SelectionScreen &screen) {
-  if (visible_.empty())
+  if (visible_.empty()) {
     return;
+  }
   readReplays(app, state);
   const auto tr = state.settings.texts();
   const auto &song = state.library.songs[selectedLibraryIndex()];
@@ -241,8 +245,9 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
   const auto seconds = static_cast<int>(media.duration);
   detail.metadata = tr.format(TextId::SongDurationAndBpm, seconds / 60,
                               seconds % 60, media.bpm);
-  if (!song.genre.empty())
+  if (!song.genre.empty()) {
     detail.metadata += "  /  " + song.genre;
+  }
   if (song.packageIndex) {
     const auto &package = state.library.packages[*song.packageIndex];
     detail.metadata +=
@@ -255,8 +260,9 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
     const auto chart =
         std::ranges::find(song.charts, name, &ChartRef::difficulty);
     const bool available = chart != song.charts.end() && chart->level >= 0;
-    if (available && chart - song.charts.begin() == chart_)
+    if (available && chart - song.charts.begin() == chart_) {
       detail.chart = detail.charts.size();
+    }
     const auto level = available ? std::format("{:02}", chart->level) : "—";
     detail.charts.push_back({difficultyDisplayName(name, tr),
                              level,
@@ -266,8 +272,9 @@ void SongSelectStage::updateDetail(App &app, AppState &state,
   }
   detail.start = tr(TextId::Start);
   screen.options(detail, state.settings.gameOptions, media.bga.has_value(), tr);
-  if (state.replayError)
+  if (state.replayError) {
     detail.error = tr(*state.replayError);
+  }
   ThemeLoader loader(state.render, state.theme());
   if (!replays_.empty()) {
     const auto &best = replays_.front();
@@ -313,8 +320,9 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
     return;
   }
   case Action::Select: {
-    if (index >= visible_.size() || int(index) == song_)
+    if (index >= visible_.size() || int(index) == song_) {
       return;
+    }
     const auto old = song_;
     song_ = static_cast<int>(index);
     chart_ = chartForDifficulty(state.library.songs[visible_[song_]],
@@ -329,8 +337,9 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
     const auto &song = state.library.songs.at(selectedLibraryIndex());
     const auto chart = std::ranges::find(song.charts, difficultyNames.at(index),
                                          &ChartRef::difficulty);
-    if (chart == song.charts.end() || chart - song.charts.begin() == chart_)
+    if (chart == song.charts.end() || chart - song.charts.begin() == chart_) {
       return;
+    }
     chart_ = static_cast<int>(chart - song.charts.begin());
     loadSelection(state);
     screen.page.setSubtitle(song_, subtitle(state, song_));
@@ -342,8 +351,9 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
     break;
   case Action::Replay:
     try {
-      if (app.startReplay(replays_.at(index).id))
+      if (app.startReplay(replays_.at(index).id)) {
         return;
+      }
       state.replayError = TextId::ReplayUnavailable;
     } catch (const std::exception &error) {
       dnx::println(stderr, "load replay: {}", error.what());
@@ -356,8 +366,9 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
   default:
     return;
   }
-  if (previousSong != selectedLibraryIndex() || previousChart != chart_)
+  if (previousSong != selectedLibraryIndex() || previousChart != chart_) {
     state.replayError.reset();
+  }
   updateDetail(app, state, screen);
 }
 

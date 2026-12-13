@@ -15,15 +15,17 @@ bool Viewport::contains(Point p) const {
 }
 
 Point Viewport::toLogical(Point p) const {
-  if (!valid())
+  if (!valid()) {
     throw std::logic_error("Empty viewport");
+  }
   return {(p.x - bounds.x) * logical.width / bounds.w,
           (p.y - bounds.y) * logical.height / bounds.h};
 }
 
 Point Viewport::toPixels(Point p) const {
-  if (!valid())
+  if (!valid()) {
     throw std::logic_error("Empty viewport");
+  }
   return {bounds.x + p.x * bounds.w / logical.width,
           bounds.y + p.y * bounds.h / logical.height};
 }
@@ -34,10 +36,12 @@ Rect Viewport::pixelBounds(Rect rect) const {
   // SDL rasterizes the presentation origin at floor(offset). Pin the
   // outer edges to that image, rounding shared interior edges normally.
   const auto edge = [](float p, float origin, float size) {
-    if (p == origin)
+    if (p == origin) {
       return std::floor(origin);
-    if (p == origin + size)
+    }
+    if (p == origin + size) {
       return std::floor(origin) + std::round(size);
+    }
     return std::round(p);
   };
   const float x = edge(a.x, bounds.x, bounds.w),

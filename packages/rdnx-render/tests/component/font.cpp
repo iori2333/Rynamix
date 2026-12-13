@@ -24,8 +24,9 @@ void checkBaseline(const Font &font, int scale) {
     canvas.clear({0, 0, 0, 1});
     canvas.text({4, 8}, {text, face});
     std::vector<float> column;
-    for (int y = 0; y < 56 * scale; ++y)
+    for (int y = 0; y < 56 * scale; ++y) {
       column.push_back(target->readPixel(14 * scale, y).r);
+    }
     return column;
   };
   const auto reference = draw("H");
@@ -58,16 +59,18 @@ void checkDensity(const Font &logical, const Font &native, int width,
              drawn.lineAdvance == metrics.lineAdvance,
          "output density preserves logical text metrics");
   int ink = 0;
-  for (int y = 0; y < 38 * factor; ++y)
+  for (int y = 0; y < 38 * factor; ++y) {
     for (int x = 0; x < 50 * factor; ++x) {
       const auto actual = scaled->readPixel(x, y);
       const auto expected = reference->readPixel(x, y);
-      if (expected.g > 0)
+      if (expected.g > 0) {
         ++ink;
+      }
       expect(actual.r == expected.r && actual.g == expected.g,
              "scaled canvas text matches native-size rasterization including "
              "clip edges");
     }
+  }
   expect(ink > 0, "reference text has visible glyphs");
 }
 } // namespace
@@ -107,9 +110,11 @@ int testMain() {
              run.font.inkBounds(" ").h == 0,
          "glyph bounds exclude transparent spaces and line padding");
   bool ink = false;
-  for (int y = 0; y < size.height && !ink; ++y)
-    for (int x = 0; x < size.width && !ink; ++x)
+  for (int y = 0; y < size.height && !ink; ++y) {
+    for (int x = 0; x < size.width && !ink; ++x) {
       ink = device->readPixel(x, y).r > 0;
+    }
+  }
   expect(ink, "SDL_ttf draws visible text within the measured bounds");
   checkBaseline(font, 1);
   checkBaseline(font, 2);

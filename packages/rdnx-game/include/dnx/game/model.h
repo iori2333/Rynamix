@@ -111,8 +111,9 @@ struct JudgeWindows {
 
   Judgment grade(double delta) const {
     const double distance = std::abs(delta);
-    if (distance <= perfect)
+    if (distance <= perfect) {
       return Judgment::Perfect;
+    }
     return distance <= good ? Judgment::Good : Judgment::Miss;
   }
 

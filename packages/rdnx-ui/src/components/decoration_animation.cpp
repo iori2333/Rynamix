@@ -10,8 +10,9 @@ namespace dnx::ui::decoration {
 namespace {
 struct Player : Layer {
   Player(Layer layer, std::mt19937 &rng) : Layer(std::move(layer)) {
-    if (starts.empty())
+    if (starts.empty()) {
       throw std::invalid_argument("Decoration layer without an initial action");
+    }
     enter(starts[std::uniform_int_distribution<std::size_t>(0, starts.size() -
                                                                    1)(rng)],
           rng);
@@ -201,8 +202,9 @@ Animation::Animation(std::vector<Layer> layers,
     : data_(std::make_unique<Data>()) {
   data_->fallback = fallback;
   data_->layers.reserve(layers.size());
-  for (auto &layer : layers)
+  for (auto &layer : layers) {
     data_->layers.emplace_back(std::move(layer), data_->rng);
+  }
   update(0);
 }
 

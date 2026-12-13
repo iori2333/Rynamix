@@ -38,8 +38,9 @@ void MixerState::advance(const Chart &chart, double now, double dt,
 void MixerState::seek(const Chart &chart, double bars,
                       AutoPlayOptions autoplay) {
   *this = {};
-  if (autoplay.mode == AutoMode::Off)
+  if (autoplay.mode == AutoMode::Off) {
     return;
+  }
   const double seconds = audioSeconds(bars, chart);
   constexpr double tick = 1.0 / 60;
   for (double elapsed = 0; elapsed < seconds; elapsed += tick) {

@@ -10,26 +10,30 @@ namespace dnx::ui {
 namespace {
 int iconPixels(float side, render::Viewport viewport) {
   const float pixels = side * viewport.bounds.w / viewport.logical.width;
-  if (!(pixels > 0 && pixels <= 16384))
+  if (!(pixels > 0 && pixels <= 16384)) {
     throw std::invalid_argument("Invalid icon size");
+  }
   return std::bit_ceil(static_cast<unsigned>(std::ceil(pixels)));
 }
 } // namespace
 
 void IconCache::warm(render::Viewport viewport, float side) {
   if (raster_.valid()) {
-    if (!raster_.ready())
+    if (!raster_.ready()) {
       return;
+    }
     auto &source = sources_[next_ - 1];
     auto image = raster_.get();
-    if (!source.sizes.contains(pendingSize_))
+    if (!source.sizes.contains(pendingSize_)) {
       source.sizes.emplace(pendingSize_, device_.upload(image));
+    }
   }
   while (next_ < sources_.size()) {
     const auto id = static_cast<IconId>(next_);
     const auto &source = sources_[next_++];
-    if (source.svg.empty())
+    if (source.svg.empty()) {
       continue;
+    }
     const bool small = id >= IconId::Narrow && id <= IconId::ChevronDown;
     pendingSize_ = iconPixels(small ? 30 : side, viewport);
     if (!source.sizes.contains(pendingSize_)) {
@@ -44,8 +48,9 @@ void IconCache::warm(render::Viewport viewport, float side) {
 void IconCache::invalidate() {
   raster_.cancel();
   next_ = 0;
-  for (auto &source : sources_)
+  for (auto &source : sources_) {
     source.sizes.clear();
+  }
 }
 
 void IconCache::set(IconId id, std::vector<std::uint8_t> svg) {
@@ -58,8 +63,9 @@ const render::Texture &IconCache::get(IconId id, float side,
                                       render::Viewport viewport) {
   auto &source = sources_.at(static_cast<std::size_t>(id));
   const int size = iconPixels(side, viewport);
-  if (auto it = source.sizes.find(size); it != source.sizes.end())
+  if (auto it = source.sizes.find(size); it != source.sizes.end()) {
     return it->second;
+  }
   auto texture = device_.upload(render::Image::svg(source.svg, {size, size}));
   return source.sizes.emplace(size, std::move(texture)).first->second;
 }
@@ -99,8 +105,9 @@ void Icon::onDraw(render::Canvas &canvas, const Style &style) const {
 void Icon::draw(render::Canvas &canvas, const Style &style, IconId id, Rect box,
                 render::Color tint) {
   const auto icons = style.icons.lock();
-  if (!icons || id == IconId::None || box.w <= 0 || box.h <= 0)
+  if (!icons || id == IconId::None || box.w <= 0 || box.h <= 0) {
     return;
+  }
   const auto &texture =
       icons->get(id, std::min(box.w, box.h), canvas.viewport());
   Image{texture.view(), tint}.draw(canvas, box, Image::Fit::Contain);

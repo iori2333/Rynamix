@@ -8,14 +8,16 @@
 namespace dnx::ui {
 Slider::Slider(float low, float high, float step)
     : low_(low), high_(high), step_(step), value_(low) {
-  if (!(high > low && step > 0))
+  if (!(high > low && step > 0)) {
     throw std::invalid_argument("Invalid slider range");
+  }
   update(low);
 }
 
 void Slider::setValue(float value) {
-  if (!editing_ && value != value_)
+  if (!editing_ && value != value_) {
     update(value);
+  }
 }
 
 void Slider::update(float value) {
@@ -41,8 +43,9 @@ void Slider::onDraw(render::Canvas &c, const Style &s) const {
   c.fillRect(thumb, s.selected);
   s.drawUnderline(c, thumb);
   const render::TextRun run{text_, s.font(TextSize::Body), s.primary};
-  if (!metrics_)
+  if (!metrics_) {
     metrics_ = c.measure(run);
+  }
   const auto &metrics = *metrics_;
   c.text({b.x + (b.w - metrics.width) / 2,
           b.y + (b.h - Style::lineHeight(TextSize::Body, metrics)) / 2},
@@ -54,13 +57,15 @@ void Slider::drag(Drag phase, Point p) {
     original_ = value_;
     editing_ = true;
   }
-  if (!editing_)
+  if (!editing_) {
     return;
+  }
   if (phase == Drag::Cancel) {
     editing_ = false;
     update(original_);
-    if (onEdit)
+    if (onEdit) {
       onEdit({value_, EditPhase::Cancel});
+    }
     return;
   }
   auto b = bounds();
@@ -71,13 +76,15 @@ void Slider::drag(Drag phase, Point p) {
       low_ + std::round(fraction * (high_ - low_) / step_) * step_;
   if (next != value_) {
     update(next);
-    if (onEdit)
+    if (onEdit) {
       onEdit({value_, EditPhase::Preview});
+    }
   }
   if (phase == Drag::End) {
     editing_ = false;
-    if (onEdit)
+    if (onEdit) {
       onEdit({value_, EditPhase::Commit});
+    }
   }
 }
 } // namespace dnx::ui

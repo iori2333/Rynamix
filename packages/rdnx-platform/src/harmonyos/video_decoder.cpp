@@ -40,8 +40,9 @@ struct OpenFile {
   int fd = -1;
 
   ~OpenFile() {
-    if (fd >= 0)
+    if (fd >= 0) {
       close(fd);
+    }
   }
 };
 
@@ -54,18 +55,21 @@ public:
     }
     source_.reset(
         OH_AVSource_CreateWithFD(file_.fd, 0, lseek(file_.fd, 0, SEEK_END)));
-    if (!source_)
+    if (!source_) {
       throw std::runtime_error("Could not open BGA video source");
+    }
     const Format sourceFormat(OH_AVSource_GetSourceFormat(source_.get()),
                               OH_AVFormat_Destroy);
-    if (!sourceFormat)
+    if (!sourceFormat) {
       throw std::runtime_error("Could not read BGA video format");
+    }
     int64_t length = 0;
     OH_AVFormat_GetLongValue(sourceFormat.get(), OH_MD_KEY_DURATION, &length);
     duration_ = length / timeUnits;
     demuxer_.reset(OH_AVDemuxer_CreateWithSource(source_.get()));
-    if (!demuxer_)
+    if (!demuxer_) {
       throw std::runtime_error("Could not create BGA demuxer");
+    }
     for (int index = 0;
          index < readInt(sourceFormat.get(), OH_MD_KEY_TRACK_COUNT); ++index) {
       const Format track(OH_AVSource_GetTrackFormat(source_.get(), index),
@@ -90,8 +94,9 @@ public:
       check(OH_AVDemuxer_SelectTrackByID(demuxer_.get(), videoTrack_),
             "Select the BGA video track");
       decoder_.reset(OH_VideoDecoder_CreateByName(name));
-      if (!decoder_)
+      if (!decoder_) {
         break;
+      }
       check(OH_VideoDecoder_RegisterCallback(
                 decoder_.get(), {onError, onFormat, onInput, onOutput}, this),
             "Register the HarmonyOS video callbacks");
@@ -139,8 +144,9 @@ public:
             })) {
           throw std::runtime_error("HarmonyOS BGA decode timed out");
         }
-        if (failed_)
+        if (failed_) {
           throw std::runtime_error("HarmonyOS BGA hardware decode failed");
+        }
         isOutput = !output_.empty();
         auto &queue = isOutput ? output_ : input_;
         buffer = queue.front();
@@ -166,8 +172,9 @@ public:
         }
         check(OH_VideoDecoder_FreeOutputBuffer(decoder_.get(), buffer.index),
               "Release the HarmonyOS video frame");
-        if (result)
+        if (result) {
           return *result;
+        }
       }
     }
     return VideoRead::End;
@@ -246,21 +253,25 @@ private:
     check(OH_AVBuffer_GetBufferAttr(buffer.data, &attr),
           "Read video output timestamps");
     outputEnded_ = (attr.flags & AVCODEC_BUFFER_FLAGS_EOS) != 0;
-    if (attr.size <= 0 || (attr.flags & AVCODEC_BUFFER_FLAGS_CODEC_DATA))
+    if (attr.size <= 0 || (attr.flags & AVCODEC_BUFFER_FLAGS_CODEC_DATA)) {
       return std::nullopt;
+    }
     frame.seconds = attr.pts / timeUnits;
-    if (!range.has(frame.seconds))
+    if (!range.has(frame.seconds)) {
       return VideoRead::Discarded;
+    }
     auto layout = buffer.layout;
     if (layout.format == VideoFormat::Unknown || layout.stride <= 0 ||
         layout.rows <= 0) {
       const Format format(OH_VideoDecoder_GetOutputDescription(decoder_.get()),
                           OH_AVFormat_Destroy);
-      if (format)
+      if (format) {
         layout = outputLayout(format.get());
+      }
     }
-    if (layout.format == VideoFormat::Unknown)
+    if (layout.format == VideoFormat::Unknown) {
       throw std::runtime_error("Unsupported HarmonyOS BGA output pixel format");
+    }
     const auto *data = OH_AVBuffer_GetAddr(buffer.data);
     const auto capacity = OH_AVBuffer_GetCapacity(buffer.data);
     if (!data || attr.offset < 0 || attr.offset > capacity) {

@@ -6,8 +6,9 @@
 namespace dnx::game {
 void PlayfieldRenderer::prepare(const Chart &chart, bool chordCue) {
   highlights_ = chordCue ? chordHighlights(chart) : ChordHighlights{};
-  for (auto side : noteSides)
+  for (auto side : noteSides) {
     notes_.prepareLane(side, notesFor(chart, side));
+  }
   notes_.prepareMeasureGuides(chart);
 }
 
@@ -35,16 +36,19 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   const double visualBars = session.visualBars(timing);
   field_.draw(canvas, visuals.field, chart, visualBars,
               judgments.score().worstJudgment(), options.apFcIndicator);
-  if (!session.preparing() && options.showMeasureGuides)
+  if (!session.preparing() && options.showMeasureGuides) {
     notes_.drawMeasureGuides(canvas, visuals.field.edges, chart,
                              session.nowBars(), timing, session.lastNoteBars());
+  }
 
   const auto eachLane = [&](auto draw) {
     draw(NoteSide::Center, RegionType::None);
-    if (chart.leftRegion != RegionType::None)
+    if (chart.leftRegion != RegionType::None) {
       draw(NoteSide::Left, chart.leftRegion);
-    if (chart.rightRegion != RegionType::None)
+    }
+    if (chart.rightRegion != RegionType::None) {
       draw(NoteSide::Right, chart.rightRegion);
+    }
   };
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
     eachLane([&](NoteSide side, RegionType) {
@@ -57,12 +61,14 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   }
   const auto &positions = session.mixer().positions;
   const auto effects = [&](HitEffectLayer layer) {
-    if (session.preparing())
+    if (session.preparing()) {
       return;
+    }
     eachLane([&](NoteSide side, RegionType region) {
       std::optional<float> mixerY;
-      if (region == RegionType::Mixer)
+      if (region == RegionType::Mixer) {
         mixerY = positions[side == NoteSide::Left ? 0 : 1];
+      }
       effects_.draw(canvas, visuals.hits, notesFor(chart, side), side, mixerY,
                     session.nowBars(), chart.barDurationSeconds(),
                     session.rate(), judgments.track(side), layer,
@@ -75,7 +81,8 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   effects(HitEffectLayer::Particles);
   field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Body,
                      positions);
-  if (session.ending().active())
+  if (session.ending().active()) {
     ending_.draw(canvas, endings, session.ending());
+  }
 }
 } // namespace dnx::game

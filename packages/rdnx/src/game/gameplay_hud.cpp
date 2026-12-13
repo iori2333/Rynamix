@@ -52,21 +52,26 @@ ui::ModeSummary gameModeSummary(const AppState &state) {
   }
   ui::ModeSummary result;
   result.status = {status, state.tutorial ? palette.muted : palette.gold};
-  if (state.tutorial)
+  if (state.tutorial) {
     return result;
-  if (options.mirror)
+  }
+  if (options.mirror) {
     result.options[0] = {tr(TextId::OptionMirror), palette.muted};
-  if (options.narrow != NarrowMode::Off)
+  }
+  if (options.narrow != NarrowMode::Off) {
     result.options[1] = {
         tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow))),
         palette.muted};
-  if (options.bleed)
+  }
+  if (options.bleed) {
     result.options[2] = {tr(TextId::OptionBleed), palette.warning};
-  if (options.judgeMode != JudgeMode::Default)
+  }
+  if (options.judgeMode != JudgeMode::Default) {
     result.options[3] = {tr(judgeModeText(options.judgeMode)),
                          options.judgeMode == JudgeMode::Fixed
                              ? palette.accent
                              : palette.warning};
+  }
   return result;
 }
 
@@ -77,18 +82,21 @@ ui::HudView hudView(const AppState &st) {
   ui::HudView view;
   view.score = judgments.score().value();
   view.combo = judgments.combo();
-  if (st.tutorial)
+  if (st.tutorial) {
     view.hint = st.tutorial->at(session.nowBars());
-  else if (st.gameOptions().bleed)
+  } else if (st.gameOptions().bleed) {
     view.health = judgments.health().fraction();
+  }
   const double duration = st.audio.isLoaded()
                               ? st.audio.duration()
                               : audioSeconds(chart.lastNoteTime(), chart);
-  if (duration > 0)
+  if (duration > 0) {
     view.progress =
         static_cast<float>(audioSeconds(session.nowBars(), chart) / duration);
-  if (!session.preparing() && !session.ending().active())
+  }
+  if (!session.preparing() && !session.ending().active()) {
     view.mode = session.playing() ? ui::HudMode::Playing : ui::HudMode::Paused;
+  }
   return view;
 }
 
@@ -137,22 +145,26 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
   const render::Point p{event.x, event.y};
   if (event.phase == Phase::Down) {
     prepare(st.render, hudView(st), 0);
-    if (!context_.hitTest(p))
+    if (!context_.hitTest(p)) {
       return paused;
-    if (!owner_ && context_.press(p))
+    }
+    if (!owner_ && context_.press(p)) {
       owner_ = event.id;
+    }
     return true;
   }
   // A pointer excluded on Down cannot enter the field on Move or Up.
-  if (owner_ != event.id)
+  if (owner_ != event.id) {
     return paused;
-  if (event.phase == Phase::Move)
+  }
+  if (event.phase == Phase::Move) {
     context_.move(p);
-  else {
-    if (event.phase == Phase::Up)
+  } else {
+    if (event.phase == Phase::Up) {
       context_.release(p);
-    else
+    } else {
       context_.cancel();
+    }
     owner_.reset();
   }
   return true;

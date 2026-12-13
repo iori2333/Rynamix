@@ -122,8 +122,9 @@ void checkField(dnx::AppState &state) {
          "a failed override leaves no glow on the default cores");
 
   // Scan across both joins between the piano caps and its middle.
-  for (float xPos = 4; xPos <= 1916; xPos += .5f)
+  for (float xPos = 4; xPos <= 1916; xPos += .5f) {
     expect(samplePixel(image, xPos, floorY) != 0, "continuous piano strip");
+  }
 
   assets = {};
   {
@@ -201,9 +202,10 @@ void checkProgress(dnx::AppState &state) {
   };
   load("effects");
   const auto middle = draw(.5);
-  for (int x = 880; x < 926; ++x)
+  for (int x = 880; x < 926; ++x) {
     expect(samplePixel(middle, x, 8) == 0xff0000,
            "core body continues inside the wider glow head");
+  }
   expect(samplePixel(middle, 840, 8) == 0xff0000 &&
              samplePixel(middle, 840, 32) == 0xff,
          "progress core covers only the top of its glow");
@@ -263,10 +265,13 @@ void checkHudColors(dnx::AppState &state) {
   };
   const auto has = [](const Frame &image, int left, int top, int right,
                       int bottom, int color) {
-    for (int y = top; y < bottom; ++y)
-      for (int x = left; x < right; ++x)
-        if (samplePixel(image, float(x), float(y)) == color)
+    for (int y = top; y < bottom; ++y) {
+      for (int x = left; x < right; ++x) {
+        if (samplePixel(image, float(x), float(y)) == color) {
           return true;
+        }
+      }
+    }
     return false;
   };
   const auto themed = draw(false);
@@ -501,10 +506,11 @@ int testMain() {
                "themes/visual/motion/light.json",
            "hit flash animation remains themeable");
     for (const auto key : {"grade.O", "grade.texture.light", "effects.perfect",
-                           "ending.texture.splash", "ending.vertices"})
+                           "ending.texture.splash", "ending.vertices"}) {
       expect(!builtin.defaults->contains(key) &&
                  !state.theme().overrides.contains(key),
              "standalone animation textures and buffers are not theme slots");
+    }
     const auto inherited =
         readAnimationJson(state.theme().file("animations.ending.fc"));
     expect(inherited.at("textures").at("splash") == "base/splash.png",

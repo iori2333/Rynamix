@@ -21,8 +21,9 @@ struct NoteCanvas {
     // Keep the signed endpoints, including a reversed middle on narrow notes.
     const float start = std::clamp(left, 0.f, span);
     const float end = std::clamp(right, 0.f, span);
-    if (start == end || bottom <= top)
+    if (start == end || bottom <= top) {
       return;
+    }
     const float u0 = (start - left) / (right - left);
     const float u1 = (end - left) / (right - left);
     drawStripPart(renderer, texture, side, origin, {start, top}, {end, bottom},
@@ -44,21 +45,24 @@ void NoteRenderer::prepareLane(NoteSide side, std::span<const Note> notes) {
   constexpr std::size_t blockSize = 64;
   for (std::size_t i = 0; i < notes.size(); ++i) {
     const auto &note = notes[i];
-    if (note.type == NoteType::Sub || note.type == NoteType::Bar)
+    if (note.type == NoteType::Sub || note.type == NoteType::Bar) {
       continue;
+    }
     const bool hold = note.type == NoteType::Hold;
     auto &layer = lane[static_cast<std::size_t>(hold ? NoteLayer::Hold
                                                      : NoteLayer::Regular)];
     std::size_t tail = i;
     if (hold) {
       const auto it = findNoteById(notes, note.subId);
-      if (it == notes.end())
+      if (it == notes.end()) {
         continue;
+      }
       tail = static_cast<std::size_t>(it - notes.begin());
     }
-    if (layer.entries.size() % blockSize == 0)
+    if (layer.entries.size() % blockSize == 0) {
       layer.blocks.push_back(
           {layer.entries.size(), 0, note.time, notes[tail].time});
+    }
     auto &block = layer.blocks.back();
     block.start = std::min(block.start, note.time);
     block.end = std::max(block.end, notes[tail].time);
@@ -86,8 +90,10 @@ void NoteRenderer::drawMeasureGuides(render::Canvas &renderer, LineEdges edges,
                                      const Chart &chart, double now,
                                      ScrollTiming timing,
                                      double lastNote) const {
-  if (!(timing.rate > 0) || !std::isfinite(timing.rate) || !std::isfinite(now))
+  if (!(timing.rate > 0) || !std::isfinite(timing.rate) ||
+      !std::isfinite(now)) {
     return;
+  }
   const auto piano = field::movement(NoteSide::Center, timing);
   const auto side = field::movement(NoteSide::Right, timing);
   const double visibleEnd = now + timing.travelBars();
@@ -153,20 +159,23 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
   const double first = now - .5 * perfectWindow - timing.travelBars();
   const double last = now + timing.travelBars();
   for (const auto &block : prepared.blocks) {
-    if (block.start > last || block.end < first)
+    if (block.start > last || block.end < first) {
       continue;
+    }
     for (const auto [index, tailIndex] :
          std::span(prepared.entries).subspan(block.first, block.count)) {
       const auto &note = notes[index];
       const auto &tail = notes[tailIndex];
-      if (note.time > last || tail.time < first)
+      if (note.time > last || tail.time < first) {
         continue;
+      }
       const auto result = judgments[index].result;
       const bool hit = result && *result != Judgment::Miss;
       const auto start = noteStart(note, side);
       const auto width = noteWidth(note, side);
-      if (!(width > 0))
+      if (!(width > 0)) {
         continue;
+      }
       const NoteJudgment *holdMiss = nullptr;
       if (hold) {
         const auto &tailState = judgments[tailIndex];
@@ -185,8 +194,9 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
       if (holdMiss) {
         const double age = std::max(0., (now - holdMiss->time) * 60 /
                                             barPerMin / playbackRate);
-        if (age >= holdMissSeconds)
+        if (age >= holdMissSeconds) {
           continue;
+        }
         color.a = static_cast<float>(1 - age / holdMissSeconds);
       } else if (!hold && now - .5 * perfectWindow > note.time) {
         color.a = 1 - timing.departure(now - note.time);
@@ -218,9 +228,10 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
           canvas.draw(strip.body, left, right, top, bottom, color);
         }
         canvas.draw(strip.right, right, width, top, bottom, color);
-        if (emblem)
+        if (emblem) {
           canvas.draw(*emblem, gap, gap + emblem->w, -emblem->h * .5f,
                       emblem->h * .5f, color);
+        }
       };
       if (!hold) {
         const bool chain = note.type == NoteType::Chain;
@@ -269,8 +280,9 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
           canvas.draw(rail, i == 0 ? 0 : width - rail.w,
                       i == 0 ? rail.w : width, -to, -from, color);
         };
-        if (accentEnd > railStart)
+        if (accentEnd > railStart) {
           drawRail(visuals.holdChordRails[i], railStart, accentEnd);
+        }
         drawRail(visuals.holdRails[i], accentEnd, railEnd);
       }
       drawStrip(visuals.holdTail, -distance - tailAnchor);

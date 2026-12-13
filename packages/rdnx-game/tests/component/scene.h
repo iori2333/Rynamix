@@ -25,12 +25,14 @@ struct Scene {
   dnx::render::TextureView texture(int width, int height, Paint paint) {
     std::vector<std::uint8_t> rgba;
     rgba.reserve(width * height * 4);
-    for (int y = 0; y < height; ++y)
+    for (int y = 0; y < height; ++y) {
       for (int x = 0; x < width; ++x) {
         const auto color = paint(x, y);
-        for (int shift : {24, 16, 8, 0})
+        for (int shift : {24, 16, 8, 0}) {
           rgba.push_back(static_cast<std::uint8_t>(color >> shift));
+        }
       }
+    }
     textures.push_back(device->upload({width, height}, rgba));
     return textures.back().view();
   }

@@ -84,8 +84,9 @@ void scrolledRemoval() {
   std::array<Button, 5> rest;
   list.setGap(0);
   list.add(*first);
-  for (auto &button : rest)
+  for (auto &button : rest) {
     list.add(button);
+  }
   context.mount(list);
   context.layout(view, {});
   list.scrollBy(144);
@@ -183,12 +184,15 @@ void squareCards() {
     canvas.clear({0, 0, 0, 1});
     Card{{0, 1, 0, 1}, {1, 0, 0, .5f}, thickness}.draw(canvas, card);
     const auto edge = device->readPixel(60, 30);
-    for (int x : {20, 99})
-      for (int y : {30, 69})
+    for (int x : {20, 99}) {
+      for (int y : {30, 69}) {
         expect(device->readPixel(x, y) == edge, "card corners match the edge");
+      }
+    }
     expect(device->readPixel(22, 32).g == 1, "fill meets the inner corner");
-    if (thickness > 0)
+    if (thickness > 0) {
       near(edge.r, .5f, .01f, "translucent border drawn once");
+    }
   }
 }
 

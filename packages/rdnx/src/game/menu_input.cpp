@@ -5,13 +5,15 @@
 
 namespace dnx {
 void App::syncSearchInput() {
-  if (!selection_)
+  if (!selection_) {
     return;
+  }
   auto *window = state_.render.window();
   auto &field = selection_->page.search();
   if (!field.focused()) {
-    if (SDL_TextInputActive(window))
+    if (SDL_TextInputActive(window)) {
       SDL_StopTextInput(window);
+    }
     return;
   }
   const auto viewport = state_.render.viewport();
@@ -23,8 +25,9 @@ void App::syncSearchInput() {
                        int(pixels.w * sx), int(pixels.h * sy)};
     SDL_SetTextInputArea(window, &box, 0);
   }
-  if (!SDL_TextInputActive(window))
+  if (!SDL_TextInputActive(window)) {
     SDL_StartTextInput(window);
+  }
 }
 
 void App::cancelMenuInput() {
@@ -48,8 +51,9 @@ void App::processMenuInput(const SDL_Event &event,
                            const PointerFrame::Event *input) {
   auto &r = state_.render;
   auto &context = screens_.context();
-  if (!r.viewport().valid())
+  if (!r.viewport().valid()) {
     return;
+  }
   if (input) {
     using Phase = PointerFrame::Phase;
     const ui::Point point{input->x, input->y};
@@ -60,12 +64,14 @@ void App::processMenuInput(const SDL_Event &event,
         auto &field = selection_->page.search();
         const auto box = field.bounds();
         if (point.x < box.x || point.x >= box.x + box.w || point.y < box.y ||
-            point.y >= box.y + box.h)
+            point.y >= box.y + box.h) {
           field.blur();
+        }
       }
       menuPointer_ = input->id;
-      if (input->id.source == PointerFrame::Source::Touch)
+      if (input->id.source == PointerFrame::Source::Touch) {
         context.hover({-1, -1});
+      }
       context.press(point, time);
     } else if (menuPointer_ == input->id) {
       if (input->phase == Phase::Move) {
@@ -77,8 +83,9 @@ void App::processMenuInput(const SDL_Event &event,
         context.layout(r.canvas());
         menuPointer_.reset();
         context.release(point, time);
-      } else if (input->phase == Phase::Cancel)
+      } else if (input->phase == Phase::Cancel) {
         cancelMenuInput();
+      }
     }
     syncSearchInput();
     return;
@@ -86,10 +93,12 @@ void App::processMenuInput(const SDL_Event &event,
   const auto window = SDL_GetWindowID(r.window());
   if (selection_ && selection_->page.search().focused()) {
     auto &field = selection_->page.search();
-    if (event.type == SDL_EVENT_TEXT_INPUT && event.text.windowID == window)
+    if (event.type == SDL_EVENT_TEXT_INPUT && event.text.windowID == window) {
       field.insert(event.text.text);
-    if (event.type == SDL_EVENT_TEXT_EDITING && event.edit.windowID == window)
+    }
+    if (event.type == SDL_EVENT_TEXT_EDITING && event.edit.windowID == window) {
       field.compose(event.edit.text ? event.edit.text : "");
+    }
     if (event.type == SDL_EVENT_KEY_DOWN && event.key.windowID == window) {
       switch (event.key.key) {
       case SDLK_BACKSPACE:
@@ -116,8 +125,9 @@ void App::processMenuInput(const SDL_Event &event,
   }
   const auto logical = [&](float x, float y) {
     const auto size = platform::windowMetrics(r.window());
-    if (!size)
+    if (!size) {
       return ui::Point{-1, -1};
+    }
     const auto pixel = size->toPixels(x, y);
     return r.viewport().toLogical({pixel.x, pixel.y});
   };
@@ -126,8 +136,9 @@ void App::processMenuInput(const SDL_Event &event,
     context.layout(r.canvas());
     context.hover(logical(event.motion.x, event.motion.y));
   }
-  if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
+  if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {
     context.hover({-1, -1});
+  }
   if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.windowID == window &&
       !menuPointer_) {
     context.layout(r.canvas());

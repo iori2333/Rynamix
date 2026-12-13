@@ -18,32 +18,37 @@ constexpr std::array autoLabels{TextId::OptionOff, TextId::ModeFullAuto,
 template <class T, std::size_t N>
 void next(T &value, const std::array<T, N> &choices) {
   const auto current = std::ranges::find(choices, value);
-  if (current == choices.end() || current + 1 == choices.end())
+  if (current == choices.end() || current + 1 == choices.end()) {
     value = choices.front();
-  else
+  } else {
     value = *(current + 1);
+  }
 }
 
 BackgroundDisplay displayed(BackgroundDisplay value, bool hasBga) {
-  if (!hasBga && value == BackgroundDisplay::Bga)
+  if (!hasBga && value == BackgroundDisplay::Bga) {
     return BackgroundDisplay::Image;
+  }
   return value;
 }
 
 std::optional<render::Color> judgeColor(JudgeMode mode) {
   const ui::Style palette;
-  if (mode == JudgeMode::Strict)
+  if (mode == JudgeMode::Strict) {
     return palette.warning;
-  if (mode == JudgeMode::Fixed)
+  }
+  if (mode == JudgeMode::Fixed) {
     return palette.accent;
+  }
   return {};
 }
 
 std::string timestamp(const ReplaySummary &replay, Texts tr) {
   const auto date =
       platform::localTime(std::chrono::milliseconds(replay.playedAt));
-  if (!date)
+  if (!date) {
     return tr(TextId::UnknownTime);
+  }
   return std::format("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", date->year,
                      date->month, date->day, date->hour, date->minute,
                      date->second);
@@ -82,8 +87,9 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
   auto add = [&](Option key, Icon icon, TextId name, TextId label, bool active,
                  std::optional<render::Color> color = {}) {
     const bool enabled = !rank || key == Option::Background;
-    if (active && !color)
+    if (active && !color) {
       color = palette.accent;
+    }
     options_.push_back(key);
     detail.options.push_back(
         {tr(name), tr(label), {}, enabled, color, {}, icon});
@@ -94,10 +100,12 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
 
   const auto background = displayed(value.backgroundDisplay, hasBga);
   auto label = TextId::OptionOff;
-  if (background == BackgroundDisplay::Image)
+  if (background == BackgroundDisplay::Image) {
     label = TextId::OptionImage;
-  if (background == BackgroundDisplay::Bga)
+  }
+  if (background == BackgroundDisplay::Bga) {
     label = TextId::OptionBga;
+  }
   add(Option::Background, Icon::Background, TextId::OptionBackground, label,
       background != BackgroundDisplay::Off);
   if (!rank) {
@@ -113,12 +121,14 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
         value.bleed,
         value.bleed ? std::optional{palette.warning} : std::nullopt);
   };
-  if (rank)
+  if (rank) {
     bleed();
+  }
   add(Option::Character, Icon::Character, TextId::OptionCharacter,
       toggle(value.characterHealth), value.characterHealth);
-  if (!rank)
+  if (!rank) {
     bleed();
+  }
   add(Option::Judge, Icon::Settings, TextId::OptionJudge,
       judgeModeText(value.judgeMode), value.judgeMode != JudgeMode::Default,
       judgeColor(value.judgeMode));
@@ -132,8 +142,9 @@ void SelectionScreen::options(ui::SelectionDetail &detail,
 
 void SelectionScreen::cycle(GameOptions &value, std::size_t index) const {
   const auto key = options_.at(index);
-  if (mode_ == ui::SelectionMode::Ranks && key != Option::Background)
+  if (mode_ == ui::SelectionMode::Ranks && key != Option::Background) {
     return;
+  }
 
   switch (key) {
   case Option::Background:
@@ -186,8 +197,9 @@ void SelectionScreen::score(ui::SelectionDetail &detail, ThemeLoader &loader,
   statistic(TextId::JudgmentPerfect, score.perfect, style.gold);
   statistic(TextId::JudgmentGood, score.good, style.success);
   statistic(TextId::JudgmentMiss, score.miss, style.warning);
-  if (const auto color = judgeColor(mode))
+  if (const auto color = judgeColor(mode)) {
     detail.statistics.push_back({tr(judgeModeText(mode)), {}, *color});
+  }
 }
 
 void SelectionScreen::replays(ui::SelectionDetail &detail, ThemeLoader &loader,

@@ -11,8 +11,9 @@
 namespace dnx::render {
 namespace {
 void require(bool success) {
-  if (!success)
+  if (!success) {
     throw std::runtime_error(SDL_GetError());
+  }
 }
 
 // MIX_Quit destroys all remaining native resources. Retain this initialization
@@ -41,8 +42,9 @@ struct AudioDevice::Impl {
     require(native != nullptr);
     mixer = {native,
              [lease = runtime](MIX_Mixer *value) { MIX_DestroyMixer(value); }};
-    if (spec)
+    if (spec) {
       channels = spec->channels;
+    }
   }
 };
 
@@ -61,8 +63,9 @@ double AudioClip::duration() const {
 AudioDevice::AudioDevice() : impl_(std::make_unique<Impl>(nullptr)) {}
 
 AudioDevice::AudioDevice(int sampleRate, int channels) {
-  if (sampleRate <= 0 || channels <= 0)
+  if (sampleRate <= 0 || channels <= 0) {
     throw std::invalid_argument("Invalid output format");
+  }
   const SDL_AudioSpec spec{SDL_AUDIO_F32, channels, sampleRate};
   impl_ = std::make_unique<Impl>(&spec);
 }
@@ -75,11 +78,13 @@ AudioDevice AudioDevice::offline(int sampleRate, int channels) {
 
 void AudioDevice::mix(std::span<float> samples) {
   if (!impl_->channels || samples.size() % impl_->channels ||
-      samples.size_bytes() > std::numeric_limits<int>::max())
+      samples.size_bytes() > std::numeric_limits<int>::max()) {
     throw std::invalid_argument(
         "Expected complete frames for an offline mixer");
-  if (samples.empty())
+  }
+  if (samples.empty()) {
     return;
+  }
   require(MIX_Generate(impl_->mixer.get(), samples.data(),
                        static_cast<int>(samples.size_bytes())) >= 0);
 }
@@ -90,8 +95,9 @@ void AudioDevice::setVolume(float volume) {
 
 AudioClip AudioDevice::decode(std::span<const std::uint8_t> encoded,
                               AudioDecode mode) const {
-  if (encoded.empty())
+  if (encoded.empty()) {
     throw std::invalid_argument("Empty audio data");
+  }
   auto data = std::make_shared<AudioClip::Data>();
   data->runtime = impl_->runtime;
   auto *stream = SDL_IOFromConstMem(encoded.data(), encoded.size());
@@ -103,8 +109,9 @@ AudioClip AudioDevice::decode(std::span<const std::uint8_t> encoded,
   require(MIX_GetAudioFormat(data->audio.get(), &source));
   data->sampleRate = source.freq;
   data->frames = MIX_GetAudioDuration(data->audio.get());
-  if (data->sampleRate <= 0 || data->frames < 0)
+  if (data->sampleRate <= 0 || data->frames < 0) {
     throw std::runtime_error("Invalid decoded audio format");
+  }
   AudioClip clip;
   clip.data_ = std::move(data);
   return clip;
@@ -127,16 +134,18 @@ struct AudioTrack::Impl {
     // Mixer fade frames advance in the track's time domain.
     const double ms = seconds * 1000 * rate;
     if (!(ms >= 0 &&
-          ms < static_cast<double>(std::numeric_limits<Sint64>::max())))
+          ms < static_cast<double>(std::numeric_limits<Sint64>::max()))) {
       throw std::invalid_argument("Invalid fade duration");
+    }
     return static_cast<Sint64>(ms);
   }
 };
 
 AudioTrack::AudioTrack(AudioDevice &device, AudioClip clip)
     : impl_(std::make_unique<Impl>(device.impl_->mixer)) {
-  if (clip)
+  if (clip) {
     attach(std::move(clip));
+  }
 }
 
 AudioTrack::~AudioTrack() = default;
@@ -151,8 +160,9 @@ void AudioTrack::attach(AudioClip clip) {
 }
 
 void AudioTrack::play(bool loop, double fadeInSeconds) {
-  if (!isLoaded() || isPlaying())
+  if (!isLoaded() || isPlaying()) {
     return;
+  }
   if (MIX_TrackPaused(impl_->track.get())) {
     resume();
     return;
@@ -170,8 +180,9 @@ void AudioTrack::play(bool loop, double fadeInSeconds) {
 }
 
 void AudioTrack::restart() {
-  if (!isLoaded())
+  if (!isLoaded()) {
     return;
+  }
   require(MIX_PlayTrack(impl_->track.get(), 0));
   impl_->startFrame = 0;
 }
@@ -179,8 +190,9 @@ void AudioTrack::restart() {
 void AudioTrack::pause() { require(MIX_PauseTrack(impl_->track.get())); }
 
 void AudioTrack::resume() {
-  if (MIX_TrackPaused(impl_->track.get()))
+  if (MIX_TrackPaused(impl_->track.get())) {
     require(MIX_ResumeTrack(impl_->track.get()));
+  }
 }
 
 void AudioTrack::stop() {
@@ -199,18 +211,21 @@ void AudioTrack::setVolume(float volume) {
 }
 
 void AudioTrack::setRate(double rate) {
-  if (!std::isfinite(rate) || rate <= 0)
+  if (!std::isfinite(rate) || rate <= 0) {
     throw std::invalid_argument("Invalid playback rate");
+  }
   require(
       MIX_SetTrackFrequencyRatio(impl_->track.get(), static_cast<float>(rate)));
   impl_->rate = rate;
 }
 
 void AudioTrack::seek(double seconds) {
-  if (!isLoaded())
+  if (!isLoaded()) {
     return;
-  if (!std::isfinite(seconds))
+  }
+  if (!std::isfinite(seconds)) {
     throw std::invalid_argument("Invalid seek position");
+  }
   const auto &data = *impl_->clip.data_;
   const auto frame =
       seconds >= duration()
@@ -221,8 +236,9 @@ void AudioTrack::seek(double seconds) {
 }
 
 double AudioTrack::position() const {
-  if (!isLoaded())
+  if (!isLoaded()) {
     return 0;
+  }
   return static_cast<double>(MIX_GetTrackPlaybackPosition(impl_->track.get())) /
          impl_->clip.data_->sampleRate;
 }

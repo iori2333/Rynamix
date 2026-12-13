@@ -156,13 +156,15 @@ bool Vfs::exists(const ResourceId &id) {
 struct ResourceStream::Impl {
   explicit Impl(const ResourceId &id)
       : file(PHYSFS_openRead(id.path().c_str()), PHYSFS_close) {
-    if (!file)
+    if (!file) {
       throw std::runtime_error(
           id.uri() + ": " + PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+    }
     const auto length = PHYSFS_fileLength(file.get());
     requirePhysics(length >= 0);
-    if (!std::in_range<std::size_t>(length))
+    if (!std::in_range<std::size_t>(length)) {
       throw std::length_error(id.uri() + ": resource too large");
+    }
     size = static_cast<std::size_t>(length);
   }
 
@@ -190,19 +192,22 @@ void ResourceStream::seek(std::int64_t offset, std::ios_base::seekdir origin) {
       static_cast<std::int64_t>(origin == std::ios_base::end   ? size()
                                 : origin == std::ios_base::cur ? tell()
                                                                : 0);
-  if (offset < -base || offset > static_cast<std::int64_t>(size()) - base)
+  if (offset < -base || offset > static_cast<std::int64_t>(size()) - base) {
     throw std::out_of_range("Resource seek outside entry");
+  }
   requirePhysics(PHYSFS_seek(impl_->file.get(), base + offset));
 }
 
 std::size_t ResourceStream::read(std::span<std::byte> buffer) {
-  if (buffer.empty())
+  if (buffer.empty()) {
     return 0;
+  }
   const auto count =
       PHYSFS_readBytes(impl_->file.get(), buffer.data(), buffer.size());
   requirePhysics(count >= 0);
-  if (static_cast<std::size_t>(count) < buffer.size() && tell() != size())
+  if (static_cast<std::size_t>(count) < buffer.size() && tell() != size()) {
     throw std::runtime_error("Truncated resource");
+  }
   return static_cast<std::size_t>(count);
 }
 
@@ -213,8 +218,9 @@ ResourceStream Vfs::open(const ResourceId &id) {
 
 ResourceBytes Vfs::read(const ResourceId &id, std::size_t limit) {
   auto stream = open(id);
-  if (stream.size() > limit)
+  if (stream.size() > limit) {
     throw std::length_error(id.uri() + ": resource exceeds size limit");
+  }
   ResourceBytes bytes(stream.size());
   stream.read(std::as_writable_bytes(std::span(bytes)));
   return bytes;

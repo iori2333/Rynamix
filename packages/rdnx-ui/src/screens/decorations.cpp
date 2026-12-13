@@ -26,8 +26,9 @@ public:
     scrollController().scrollTo(0);
     empty_ = std::move(empty);
     sections_.clear();
-    for (auto &group : groups)
+    for (auto &group : groups) {
       sections_.emplace_back(std::move(group));
+    }
     cells_.clear();
     visible.clear();
     invalidate();
@@ -49,8 +50,9 @@ private:
 
     void place(const Layout &l, DecorationItem key, bool header, Rect full,
                Rect visible) {
-      if (key != key_ || header != header_)
+      if (key != key_ || header != header_) {
         recycle();
+      }
       key_ = key;
       header_ = header;
       full_ = full;
@@ -95,10 +97,11 @@ private:
         Card{hovered() ? style.hover : style.card}.draw(canvas, b);
         drawLine(canvas, {b.x + 18, center}, group.title,
                  style.font(TextSize::Body), style.primary);
-        if (section.expandable())
+        if (section.expandable()) {
           Icon::draw(canvas, style,
                      section.expanded ? IconId::ChevronUp : IconId::ChevronDown,
                      {b.x + b.w - 49.5f, center - 13.5f, 27, 27}, style.muted);
+        }
         return;
       }
       const bool selected = group.selected == key_.item;
@@ -133,8 +136,9 @@ private:
   void choose(DecorationItem key, bool header) {
     auto &section = sections_[key.group];
     if (header) {
-      if (section.expanded && scrollController().offset() > section.top)
+      if (section.expanded && scrollController().offset() > section.top) {
         scrollController().scrollTo(section.top);
+      }
       section.expanded = !section.expanded;
       animate(true);
       invalidatePaint();
@@ -190,13 +194,16 @@ private:
       const auto &section = sections_[i];
       const float top = origin + section.top;
       const float end = top + header + section.height;
-      if (top >= bottom)
+      if (top >= bottom) {
         break;
-      if (end + layout.style.gap <= area.y)
+      }
+      if (end + layout.style.gap <= area.y) {
         continue;
+      }
       float pinned = std::max(area.y, top);
-      if (i + 1 < sections_.size())
+      if (i + 1 < sections_.size()) {
         pinned = std::min(pinned, origin + sections_[i + 1].top - header);
+      }
       const Rect title{area.x, pinned, area.w, header};
       nextCell().place(layout, {i, 0}, true, title, title);
 
@@ -208,25 +215,30 @@ private:
       const auto &group = section.group;
       for (auto row = first; row * columns <= group.items.size(); ++row) {
         const float y = firstY + row * stride;
-        if (y >= high)
+        if (y >= high) {
           break;
+        }
         const float clipped = std::max(low, y);
         const float h = std::min(high, y + tile) - clipped;
-        if (h <= 0)
+        if (h <= 0) {
           continue;
+        }
         for (std::size_t col = 0; col < columns; ++col) {
           auto index = row * columns + col;
-          if (index > group.items.size())
+          if (index > group.items.size()) {
             break;
+          }
           if (section.expansion.hidden() && col + 1 == columns &&
-              group.selected >= columns)
+              group.selected >= columns) {
             index = group.selected;
+          }
           const float x = area.x + col * (width + gap);
           const DecorationItem key{i, index};
           nextCell().place(layout, key, false, {x, y, width, tile},
                            {x, clipped, width, h});
-          if (index)
+          if (index) {
             visible.push_back(key);
+          }
         }
       }
     }
@@ -254,8 +266,9 @@ public:
   DecorationLabels labels;
 
   void setEffects(std::array<int, 4> effects) {
-    if (effects == effects_)
+    if (effects == effects_) {
       return;
+    }
     effects_ = effects;
     for (std::size_t i = 0; i < effects.size(); ++i) {
       const auto amount = effects[i];
@@ -353,8 +366,9 @@ DecorationMotion &DecorationsPage::motion() { return data_->body.motion; }
 void DecorationsPage::onDrawUnderlay(render::Canvas &canvas,
                                      float opacity) const {
   const auto area = previewBounds();
-  if (opacity <= 0 || area.w <= 0 || area.h <= 0)
+  if (opacity <= 0 || area.w <= 0 || area.h <= 0) {
     return;
+  }
   canvas.fillRect(area, ui::opacity(context()->style().previewPanel, opacity));
   const auto clip = canvas.clip(area);
   data_->body.view.draw(canvas, opacity);

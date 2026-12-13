@@ -11,16 +11,18 @@ void MarqueeLabel::reset() {
 }
 
 void MarqueeLabel::setText(std::string_view text) {
-  if (text_ == text)
+  if (text_ == text) {
     return;
+  }
   text_ = text;
   reset();
   invalidate();
 }
 
 void MarqueeLabel::setActive(bool active) {
-  if (active_ == active)
+  if (active_ == active) {
     return;
+  }
   active_ = active;
   interactionChanged();
 }
@@ -29,8 +31,9 @@ void MarqueeLabel::interactionChanged() {
   bool run =
       active_ && overflow_ && visibleBounds().w > 0 && visibleBounds().h > 0;
   animate(run);
-  if (!run && (offset_ != 0 || elapsed_ != 0))
+  if (!run && (offset_ != 0 || elapsed_ != 0)) {
     reset();
+  }
 }
 
 SizeHint MarqueeLabel::onMeasure(const Layout &l, Extent) {
@@ -70,13 +73,15 @@ void MarqueeLabel::onArrange(const Layout &l, Rect area) {
                 .width <= width) {
           preview_ = std::move(trial);
           lo = mid + 1;
-        } else if (!mid)
+        } else if (!mid) {
           break;
-        else
+        } else {
           hi = mid - 1;
+        }
       }
-      if (preview_.empty())
+      if (preview_.empty()) {
         preview_ = text_;
+      }
     }
   }
   interactionChanged();

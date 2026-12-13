@@ -79,8 +79,9 @@ std::uint64_t touchTimestamp(std::uint64_t timestamp) {
   // XComponent timestamps are boot-relative. Preserve the age at dispatch.
   const auto now = ticks().count();
   timespec nativeTime{};
-  if (!timestamp || clock_gettime(CLOCK_MONOTONIC, &nativeTime) != 0)
+  if (!timestamp || clock_gettime(CLOCK_MONOTONIC, &nativeTime) != 0) {
     return now;
+  }
   const std::uint64_t nativeNow =
       std::uint64_t(nativeTime.tv_sec) * SDL_NS_PER_SECOND + nativeTime.tv_nsec;
   const auto age = nativeNow - std::min(nativeNow, timestamp);

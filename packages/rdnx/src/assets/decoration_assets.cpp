@@ -10,30 +10,36 @@ bool DecorationAssets::process(ui::DecorationMotion &motion,
   using Phase = PointerFrame::Phase;
   if (event.phase == Phase::Down) {
     if (!allowGrab ||
-        std::ranges::none_of(parts_, [](const Part &p) { return p.entry; }))
+        std::ranges::none_of(parts_, [](const Part &p) { return p.entry; })) {
       return false;
-    if (!motion.process(ui::Drag::Begin, {event.x, event.y}, event.timestamp))
+    }
+    if (!motion.process(ui::Drag::Begin, {event.x, event.y}, event.timestamp)) {
       return false;
+    }
     owner_ = event.id;
     return true;
   }
-  if (owner_ != event.id)
+  if (owner_ != event.id) {
     return false;
+  }
   const auto phase = event.phase == Phase::Move ? ui::Drag::Move
                      : event.phase == Phase::Up ? ui::Drag::End
                                                 : ui::Drag::Cancel;
-  if (phase != ui::Drag::Move)
+  if (phase != ui::Drag::Move) {
     owner_.reset();
+  }
   return motion.process(phase, {event.x, event.y}, event.timestamp);
 }
 
 void DecorationAssets::Part::select(const DecorationEntry *next) {
-  if (entry == next)
+  if (entry == next) {
     return;
+  }
   *this = {};
   entry = next;
-  if (!entry)
+  if (!entry) {
     return;
+  }
   try {
     clip = readDecoration(*entry);
   } catch (const std::exception &error) {
@@ -52,8 +58,9 @@ void DecorationAssets::Part::prepare(ui::ImageCache &images,
   pendingSprites.clear();
   bool ready = true;
   const auto append = [&](const ui::decoration::Sprite &sprite) {
-    if (sprite.opacity <= 0 || out.opacity <= 0)
+    if (sprite.opacity <= 0 || out.opacity <= 0) {
       return;
+    }
     auto texture = images.request(clip.images.at(sprite.image).path());
     if (!texture) {
       ready = false;
@@ -67,13 +74,15 @@ void DecorationAssets::Part::prepare(ui::ImageCache &images,
   };
   if (clip.animation) {
     clip.animation->update(seconds, moving, edge);
-    for (const auto &sprite : clip.animation->sprites())
+    for (const auto &sprite : clip.animation->sprites()) {
       append(sprite);
+    }
   } else {
     append({0, 1, false});
   }
-  if (ready)
+  if (ready) {
     out.sprites.swap(pendingSprites);
+  }
 }
 
 void DecorationAssets::prepare(ui::ImageCache &images,
@@ -89,8 +98,9 @@ void DecorationAssets::prepare(ui::ImageCache &images,
     auto &part = parts_[index];
     const auto *entry = change.update(
         selectedDecoration(catalog[index], selection.paths[index]), seconds);
-    if (part.entry != entry)
+    if (part.entry != entry) {
       out.sprites.clear();
+    }
     part.select(entry);
     out.opacity = change.opacity();
     const bool body = slot == DecorationSlot::Character;

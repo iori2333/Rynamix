@@ -6,8 +6,9 @@ namespace dnx::ui {
 using render::Rect;
 
 void Card::draw(render::Canvas &canvas, Rect b) const {
-  if (b.w <= 0 || b.h <= 0)
+  if (b.w <= 0 || b.h <= 0) {
     return;
+  }
   if (thickness <= 0) {
     canvas.fillRect(b, fill);
     return;
@@ -31,8 +32,9 @@ void Card::draw(render::Canvas &canvas, Rect b) const {
 render::Color Card::tinted(render::Color base, render::Color tint,
                            float weight) {
   const float alpha = weight + base.a * (1 - weight);
-  if (alpha <= 0)
+  if (alpha <= 0) {
     return base;
+  }
   const float t = weight / alpha;
   return {std::lerp(base.r, tint.r, t), std::lerp(base.g, tint.g, t),
           std::lerp(base.b, tint.b, t), alpha};
@@ -41,8 +43,9 @@ render::Color Card::tinted(render::Color base, render::Color tint,
 void SelectableCard::draw(render::Canvas &canvas, const Style &style,
                           Rect b) const {
   auto base = style.card;
-  if (selected)
+  if (selected) {
     base.a = 215.f / 255;
+  }
   const float weight = (selected ? 46 : hovered ? 30 : 12) / 255.f;
   const auto fill = Card::tinted(base, tint, weight);
   Card{fill, tint, selected ? 2.25f : 0.f}.draw(canvas, b);

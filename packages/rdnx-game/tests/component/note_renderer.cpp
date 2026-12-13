@@ -35,10 +35,12 @@ int testMain() {
     const std::array notes{Note{NoteId{1}, type, time, start, width, NoteId{2}},
                            Note{NoteId{2}, NoteType::Sub, end, start, width}};
     std::array<NoteJudgment, 2> judgments{};
-    if (held)
+    if (held) {
       judgments[0] = {Judgment::Perfect, -breakAge / 2};
-    if (breakAge > 0)
+    }
+    if (breakAge > 0) {
       judgments[1] = {Judgment::Miss, -breakAge / 2};
+    }
     const std::array<std::uint8_t, 2> highlights{
         static_cast<std::uint8_t>(highlight), 0};
     scene.clear();
@@ -124,14 +126,16 @@ int testMain() {
           draw(type, width, hold, true, false, .25f);
           for (float x = -half + 4; x < half - 4; x += .5f) {
             expect(sample(x) != 0, "fractional-scale strip join");
-            if (hold)
+            if (hold) {
               expect(sample(x, distance) != 0, "fractional-scale Hold tail");
+            }
           }
           if (hold && half > 60) {
-            for (float y = 2; y < distance - 2; y += .5f)
+            for (float y = 2; y < distance - 2; y += .5f) {
               expect((sample(-half + 5, y) & red) &&
                          (sample(half - 5, y) & blue) && sample(0, y),
                      "continuous Hold rails, accent and tiled fill");
+            }
           }
         }
       }
@@ -157,9 +161,10 @@ int testMain() {
         expect(sample(-half - 4) == 0 && sample(half + 4) == 0 &&
                    sample(0) != 0,
                "oversized artwork stays within the chart width on every lane");
-        for (float x = -half + 3; x <= half - 3; x += 1)
+        for (float x = -half + 3; x <= half - 3; x += 1) {
           expect(sample(x) != 0, std::format("gap in lane {} type {} at {}/{}",
                                              int(lane), int(type), x, width));
+        }
       }
     }
   }
