@@ -5,8 +5,9 @@ bool test::initApp(dnx::App &app, const std::filesystem::path &settings,
                    const std::filesystem::path &themes) {
   mountAssets();
   const auto profile = settings.parent_path();
-  return app.init(catalog, settings, music.empty() ? profile / "music" : music,
-                  mode, themes.empty() ? profile / "themes" : themes);
+  return app.init(mode, catalog, settings,
+                  music.empty() ? profile / "music" : music,
+                  themes.empty() ? profile / "themes" : themes);
 }
 
 int sampleSong(dnx::App &app) {

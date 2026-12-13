@@ -4,7 +4,7 @@ add_dependencies(rdnx-app-test-resources rdnx-app-fixtures)
 target_include_directories(rdnx-app-test-resources INTERFACE support)
 target_compile_definitions(rdnx-app-test-resources INTERFACE DNX_TEST_ARCHIVE="${app_archive}")
 
-rdnx_test(rdnx-test-replay-storage component/replay_storage.cpp rdnx-app rdnx_replay_storage replay smoke rdnx_sqlite)
+rdnx_test(rdnx-test-replay-storage component/replay_storage.cpp rdnx-app rdnx_replay_storage replay smoke SQLite::SQLite3)
 rdnx_test(rdnx-test-tutorial component/tutorial.cpp rdnx-app rdnx_tutorial startup smoke rdnx-app-test-resources)
 rdnx_test(rdnx-test-tutorial-hints unit/tutorial.cpp rdnx-app rdnx_tutorial_hints startup smoke)
 rdnx_test(rdnx-test-song-features unit/song_features.cpp rdnx-app viewer_song_features library smoke)
@@ -25,7 +25,8 @@ add_dependencies(rdnx-test-music-packages rdnx-music-fixtures)
 rdnx_test(rdnx-test-packaged-content component/packaged_content.cpp rdnx-app rdnx_packaged_content resources full rdnx-app-test-resources)
 
 # Application-only fixtures never enter the shared test library.
-add_library(rdnx-app-test-fixture STATIC support/app.cpp)
+file(GLOB_RECURSE support_sources CONFIGURE_DEPENDS "support/*.cpp")
+add_library(rdnx-app-test-fixture STATIC ${support_sources})
 target_include_directories(rdnx-app-test-fixture PUBLIC support)
 target_link_libraries(rdnx-app-test-fixture PUBLIC rdnx-app rdnx-tests rdnx-app-test-resources)
 rdnx_target_defaults(rdnx-app-test-fixture)

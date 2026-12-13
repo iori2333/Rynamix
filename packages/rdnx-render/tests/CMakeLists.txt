@@ -11,11 +11,4 @@ rdnx_test(rdnx-test-canvas component/canvas.cpp rdnx-render rdnx_render_canvas r
 rdnx_test(rdnx-test-sdl3-state backend/sdl3/state.cpp rdnx-render rdnx_sdl3_state render smoke SDL3::SDL3)
 target_include_directories(rdnx-test-sdl3-state PRIVATE "$<TARGET_PROPERTY:rdnx-render,SOURCE_DIR>/src")
 
-file(GLOB headers CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/../include"
-  "../include/dnx/render/*.h")
-foreach(header IN LISTS headers)
-  string(MAKE_C_IDENTIFIER "${header}" name)
-  set(probe "${CMAKE_CURRENT_BINARY_DIR}/${name}.cpp")
-  file(GENERATE OUTPUT "${probe}" CONTENT "#include <${header}>\n")
-  target_sources(rdnx-test-viewport PRIVATE "${probe}")
-endforeach()
+rdnx_check_headers(rdnx-test-viewport)

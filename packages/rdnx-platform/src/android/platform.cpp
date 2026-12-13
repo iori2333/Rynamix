@@ -1,4 +1,4 @@
-#include "common/mobile.h"
+#include "mobile/mobile.h"
 #include "platform_internal.h"
 #include <algorithm>
 #include <jni.h>

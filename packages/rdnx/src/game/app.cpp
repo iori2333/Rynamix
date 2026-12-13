@@ -66,10 +66,9 @@ std::size_t chartCount(const Library &lib) {
 App::App() = default;
 App::~App() = default;
 
-bool App::init(const ResourceId &libraryIndex,
+bool App::init(StartupMode startup, const ResourceId &libraryIndex,
                const std::filesystem::path &settingsFile,
                const std::optional<std::filesystem::path> &musicPackages,
-               StartupMode startup,
                const std::optional<std::filesystem::path> &themes) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     dnx::println(stderr, "SDL_Init: {}", SDL_GetError());

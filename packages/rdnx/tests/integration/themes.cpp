@@ -25,7 +25,8 @@ struct Frame {
 
 int samplePixel(const Frame &image, float x, float y) {
   const auto pixel = image.viewport.toPixels({x, y});
-  const auto offset = (std::size_t(pixel.y) * image.size.width + int(pixel.x)) * 4;
+  const auto offset =
+      (std::size_t(pixel.y) * image.size.width + int(pixel.x)) * 4;
   const auto &rgba = image.pixels;
   return (rgba.at(offset) << 16) | (rgba.at(offset + 1) << 8) |
          rgba.at(offset + 2);

@@ -59,7 +59,7 @@
 
 以下颜色由各自的数据来源管理。
 
-- 难度由 [difficultyTint](../packages/rdnx-app/src/game/gameplay_hud.cpp) 统一选色。BASIC（含 CASUAL）为 `#66DE9C`，NORMAL 为 `#63B8FF`，HARD 为 `#FF6F7D`，MEGA 为 `#C48FFF`，其他难度为 `#B8C2CF`。
+- 难度由 [difficultyTint](../packages/rdnx/src/game/gameplay_hud.cpp) 统一选色。BASIC（含 CASUAL）为 `#66DE9C`，NORMAL 为 `#63B8FF`，HARD 为 `#FF6F7D`，MEGA 为 `#C48FFF`，其他难度为 `#B8C2CF`。
 - [游玩 HUD](themes.md#hud-配色) 的分数、连击、曲名、教学提示继续读取主题设定。普通谱面难度仍使用系统难度色。
 - 最佳成绩卡的数字颜色跟随评级动画。控件背景、图标悬停层、渐变和遮罩不属于文字预设。
 

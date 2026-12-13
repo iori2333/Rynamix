@@ -1,7 +1,7 @@
 // Library and chart loading through logical resource IDs.
 #pragma once
-#include "dnx/text.h"
 #include "dnx/render/video.h"
+#include "dnx/text.h"
 
 #include "dnx/resources.h"
 #include <cstdint>

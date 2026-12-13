@@ -9,12 +9,4 @@ rdnx_test(rdnx-test-ending component/ending.cpp rdnx-game rdnx_game_ending rende
 rdnx_test(rdnx-test-timing unit/timing.cpp rdnx-game rdnx_timing timing smoke)
 rdnx_test(rdnx-test-session unit/session.cpp rdnx-game rdnx_game_session judgment smoke)
 
-# Compile every public header in isolation.
-file(GLOB_RECURSE headers CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/../include"
-  "../include/dnx/game/*.h")
-foreach(header IN LISTS headers)
-  string(MAKE_C_IDENTIFIER "${header}" name)
-  set(probe "${CMAKE_CURRENT_BINARY_DIR}/${name}.cpp")
-  file(GENERATE OUTPUT "${probe}" CONTENT "#include <${header}>\n")
-  target_sources(rdnx-test-judgments PRIVATE "${probe}")
-endforeach()
+rdnx_check_headers(rdnx-test-judgments)

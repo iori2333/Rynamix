@@ -35,7 +35,6 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(rdnx_sqlite_source rdnx_picosha2_source)
 
-find_package(Threads REQUIRED)
 add_library(rdnx_sqlite STATIC "${rdnx_sqlite_source_SOURCE_DIR}/sqlite3.c")
 target_include_directories(rdnx_sqlite SYSTEM PUBLIC "${rdnx_sqlite_source_SOURCE_DIR}")
 target_compile_definitions(rdnx_sqlite PRIVATE SQLITE_OMIT_LOAD_EXTENSION)
@@ -43,8 +42,11 @@ target_link_libraries(rdnx_sqlite PRIVATE Threads::Threads)
 if(UNIX)
   target_link_libraries(rdnx_sqlite PRIVATE m)
 endif()
+add_library(SQLite::SQLite3 ALIAS rdnx_sqlite)
+
 add_library(rdnx_picosha2 INTERFACE)
 target_include_directories(rdnx_picosha2 SYSTEM INTERFACE "${rdnx_picosha2_source_SOURCE_DIR}")
+add_library(PicoSHA2::PicoSHA2 ALIAS rdnx_picosha2)
 
 # ---------------------------------------------------------------- SDL3
 # Built from source as a subproject so no package manager is required.
@@ -58,7 +60,8 @@ else()
   set(SDL_SHARED OFF CACHE BOOL "" FORCE)
   set(SDL_STATIC ON CACHE BOOL "" FORCE)
 endif()
-set(SDL_TEST OFF   CACHE BOOL "" FORCE)
+set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+set(SDL_TESTS OFF CACHE BOOL "" FORCE)
 set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
 add_subdirectory(sdl3 EXCLUDE_FROM_ALL)
@@ -119,24 +122,14 @@ set(SDLIMAGE_PNG_LIBPNG OFF)
 set(SDLIMAGE_SVG ON)
 add_subdirectory(sdl3_image EXCLUDE_FROM_ALL)
 
-# ---------------------------------------------------------------- SDL3_mixer
-# Audio playback. Same SDL3 family as the rest of the program, and vendored so
-# its ogg/vorbis path needs nothing installed. Songs use OGG and hit sounds use WAV; the
-# unused codecs are switched off to keep their submodules out of the build.
+# SDL_mixer ships stb_vorbis. Use it on every platform without libogg or libvorbisfile.
 set(SDLMIXER_VENDORED ON CACHE BOOL "" FORCE)
-set(SDLMIXER_INSTALL OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_TESTS OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_OPUS OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_FLAC OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_GME OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_MOD OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_MP3 OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_MIDI OFF CACHE BOOL "" FORCE)
-set(SDLMIXER_WAVPACK OFF CACHE BOOL "" FORCE)
-if(OHOS)
-  set(SDLMIXER_VORBIS_VORBISFILE_SHARED OFF CACHE BOOL "" FORCE)
-endif()
+set(SDLMIXER_VORBIS_STB ON CACHE BOOL "" FORCE)
+set(SDLMIXER_WAVE ON CACHE BOOL "" FORCE)
+foreach(feature INSTALL TESTS EXAMPLES DEPS_SHARED VORBIS_VORBISFILE VORBIS_TREMOR
+                OPUS FLAC GME MOD MP3 MIDI WAVPACK)
+  set(SDLMIXER_${feature} OFF CACHE BOOL "" FORCE)
+endforeach()
 add_subdirectory(sdl3_mixer EXCLUDE_FROM_ALL)
 
 # Resource archives and mount points.

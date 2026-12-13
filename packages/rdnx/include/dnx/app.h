@@ -46,10 +46,10 @@ public:
 
   // The default catalog is at the resource root.
   bool
-  init(const ResourceId &libraryIndex = ResourceId("packages/index.json"),
+  init(StartupMode startup,
+       const ResourceId &libraryIndex = ResourceId("packages/index.json"),
        const std::filesystem::path &settingsFile = {},
        const std::optional<std::filesystem::path> &musicPackages = std::nullopt,
-       StartupMode startup = StartupMode::Direct,
        const std::optional<std::filesystem::path> &themes = std::nullopt);
   void run();
   void shutdown();

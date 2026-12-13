@@ -54,13 +54,15 @@ int testMain() {
          "typing a query selects the matching fixture song");
   expect(SDL_TextInputActive(render.window()), "search owns text input");
   app.startSelected();
-  expect(!SDL_TextInputActive(render.window()), "leaving search stops text input");
+  expect(!SDL_TextInputActive(render.window()),
+         "leaving search stops text input");
   finger(app, SDL_EVENT_FINGER_DOWN, 360, 720, SDL_GetTicksNS());
   app.runFor(0);
   expect(app.input().active().empty() && app.input().events().empty(),
          "pending gameplay rejects menu touches");
-  test::waitFor(app, [&] { return !app.transitioning(); },
-                std::chrono::seconds(5), "enter gameplay");
+  test::waitFor(
+      app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),
+      "enter gameplay");
   expect(app.stage() == Stage::Gameplay && app.input().active().empty(),
          "gameplay begins without a captured pointer");
   finger(app, SDL_EVENT_FINGER_UP, 360, 720, SDL_GetTicksNS());

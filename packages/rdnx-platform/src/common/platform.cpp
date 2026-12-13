@@ -1,5 +1,5 @@
-#include "dnx/pathutil.h"
 #include "dnx/platform.h"
+#include "dnx/pathutil.h"
 #include "platform_internal.h"
 #include <algorithm>
 #include <initializer_list>

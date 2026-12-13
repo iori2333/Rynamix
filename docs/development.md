@@ -2,6 +2,19 @@
 
 构建命令默认在仓库根目录执行。Git 检出后先初始化子模块，再准备本地的 `assets/v1/`。移动端打包会读取这个目录，桌面开发构建也默认从这里加载。 [依赖初始化](../README.md#构建) · [素材准备](../tools/README.md)
 
+## 源码与格式检查
+
+各包通过 `rdnx_library` 收集 `src/` 内的 `.cpp` 文件。新增或移除文件后，下一次构建会自动更新清单。平台层只编译公共代码、桌面或移动端共用代码和当前系统的实现。渲染层显式选择后端目录。移动端入口与桌面入口分别编译，测试通过 `rdnx_test` 登记名称、标签和夹具。
+
+桌面和移动端构建默认先执行 `format-check`。宿主机的 `clang-format` 根据仓库根目录的 `.clang-format` 检查 `desktop/` 和各包的源码、头文件与测试。检查失败会阻止构建并保留源文件。成功后按文件缓存结果，修改样式配置会使所有结果失效。
+
+```sh
+cmake --build build --target format-check
+cmake --build build --target format
+```
+
+只有手动执行 `format` 会改写文件。可用 `-DRDNX_CLANG_FORMAT=<可执行文件路径>` 指定工具，或用 `-DRDNX_FORMAT_CHECK=OFF` 关闭构建前的自动检查。
+
 ## Windows 与 Linux
 
 使用支持 C++23 的编译器、CMake 3.24 或更高版本、Ninja 和 Python 3。若系统有多个 Python，可加 `-DPython3_EXECUTABLE=<解释器路径>`。下面以单配置 Ninja 生成器为例。
@@ -54,7 +67,12 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 
 ## 应用目录
 
-`packages/rdnx-app/src/` 按职责组织。判断一段 JSON 解析代码放在哪里，先看它读写的是哪一类内容。
+各平台构建目标均为 `rdnx`，共用 `packages/rdnx/` 中的静态库 `rdnx-app`。应用测试直接链接静态库。
+
+- 桌面端由 `desktop/main.cpp` 解析命令行参数。默认进入启动页，指定曲目或其他页面时可直接进入对应场景。
+- Android 和 HarmonyOS 共用 `packages/rdnx/src/entry.cpp`。Android 从 `librdnx.so` 加载 `SDL_main`，HarmonyOS 从 `libmain.so` 加载同名入口。两个平台均使用 `StartupMode::Interactive`，保留启动页与首次教程流程。移动端不编译桌面命令行。
+
+`packages/rdnx/src/` 按职责组织。判断一段 JSON 解析代码放在哪里，先看它读写的是哪一类内容。
 
 - `assets/` 读取主题、字体、图像、动画、曲包、谱面和教程，维护内置文案、封面和缩略图缓存。装扮目录解析还在这里，负责把资源声明转成可选项目。
 - `data/` 管理用户设置、游玩选项、曲库筛选与选择、装扮选择和回放存储。设置文件直接读写用户目录，资源清单使用虚拟资源路径。
@@ -69,7 +87,7 @@ hdc install -r harmonyos/entry/build/default/outputs/default/entry-default-signe
 - `src/session/input.cpp` 处理当前帧的指针输入、录制和重演。事件时间与帧时间使用同源的单调时钟纳秒值。回放保存帧内时间差，追赶时逐条保留原始帧的 `dt` 和输入顺序。
 - `src/rules/` 负责手动及自动判定、Hold、Mixer、计分与血量。模拟只读取传入的数据，可以在没有窗口、音频设备和资源包的环境下运行。
 - `src/render/` 中的 `PlayfieldRenderer` 在切换谱面时准备和弦标记、小节辅助线和各轨道的音符索引。按原谱面顺序分块，每块的时间范围覆盖 Hold 尾，跳转后仍能绘制跨过当前位置的长音符。绘制时依次提交场地、辅助线、Hold、普通音符、闪光、滑块边框、粒子、滑块本体和结束演出。
-- `rdnx-app/src/assets/` 中的 `PlayfieldAssets` 解析主题和动画、处理资源组回退、保有贴图。游戏按帧借用 `PlayfieldVisuals` 和结束演出数据。游戏包直接计算节拍光晕、侧轨提示和音符透明度，Hold 命中时切换填充贴图。应用最后绘制 HUD，失败演出期间隐藏 HUD。
+- `rdnx/src/assets/` 中的 `PlayfieldAssets` 解析主题和动画、处理资源组回退、保有贴图。游戏按帧借用 `PlayfieldVisuals` 和结束演出数据。游戏包直接计算节拍光晕、侧轨提示和音符透明度，Hold 命中时切换填充贴图。应用最后绘制 HUD，失败演出期间隐藏 HUD。
 - `Session::backgroundTime()` 提供歌曲时间，进入结束演出时返回空值以冻结视频。`rdnx-app` 从歌曲声明解析循环区间，准备视频源、处理首帧等待和转场资源。`rdnx-render` 的 `VideoPlayer` 管理工作线程、帧缓冲、循环和跳转。平台解码器由应用传入，游戏和渲染层均不读取曲包。应用根据实际显示的封面或视频判断背景是否相同。`ui::Background` 优先绘制就绪的视频帧，负责居中裁剪、背景混合和遮罩。切换时保留上一帧，连续选曲打断淡入时只保存一张当前混合画面。
 
 ## 界面组件与布局
@@ -188,7 +206,7 @@ ctest --test-dir build -L rdnx-ui --output-on-failure
 
 ## 音频设备与播放
 
-`rdnx-render` 的 `render::AudioDevice` 独立于绘制设备和窗口。SDL3 后端私有链接 SDL3_mixer，管理输出设备、解码和混音。测试可用 `AudioDevice::offline` 将合成音频混入内存，直接检查采样值和音轨位置。
+`rdnx-render` 的 `render::AudioDevice` 独立于绘制设备和窗口。SDL3 后端私有链接 SDL3_mixer，管理输出设备、解码和混音。各平台统一使用 SDL3_mixer 自带的 `stb_vorbis` 解码 Ogg Vorbis，无需另外构建 libogg 和 libvorbisfile。制作曲包时请使用单一逻辑流的 Ogg 文件。测试可用 `AudioDevice::offline` 将合成音频混入内存，直接检查采样值和音轨位置。
 
 - `rdnx-app` 读取资源字节，选择歌曲、试听和音效。应用在后台解码歌曲并缓存 `AudioClip`，切换到结算音乐后仍可在重试时复用。退出时先等解码任务结束，再释放音轨和设备。
 - `AudioTrack` 提供播放、暂停、跳转、循环、变速和淡入淡出。播放位置和时长按源音频的采样率换算为秒。应用将播放状态和位置传给 `rdnx-game`，判定层只消费这些数据。
@@ -212,7 +230,7 @@ ctest --test-dir build --output-on-failure -j 4
 | --- | --- |
 | 各包的 `tests/unit/` | 判定、谱面变换、时钟、排序、设置、动画和转场等纯计算。使用合成数据，无需初始化 SDL、加载素材或等待真实时间。 |
 | 各包的 `tests/component/` | SDL 内存绘制、资源和 VFS、曲包与谱面、平台 IO、音频播放与混音。 |
-| `rdnx-app/tests/integration/` | SDL 输入到判定、录制与重演、主题切换、启动、设置保存与重启、挂起恢复和暂停重试。 |
+| `rdnx/tests/integration/` | SDL 输入到判定、录制与重演、主题切换、启动、设置保存与重启、挂起恢复和暂停重试。 |
 
 不再保留粒子缓存像素等价、特效表现、装饰状态机、驱动回退、和弦高亮等单独的自动验证。独立的排序、语言/字形、曲包/单曲筛选、装饰、教程、系统音效和成功结算 UI 流程也已删除。这里明确放弃的是这些低优先级表现和逐控件验证；没有把它们转移到另一个默认执行标签或隐藏运行入口。
 
@@ -241,7 +259,7 @@ ctest --test-dir build --output-on-failure -j 4
 
 各包测试链接独立静态库 `rdnx-tests`，实现 `int testMain()`。公共头位于 `dnx/tests/`，提供源位置及数值断言、临时目录、有界等待和可选的 SDL 生命周期管理。需要平台初始化的测试在入口显式调用 `dnx::platform::initialize()`。共享入口不启动 SDL 或应用。
 
-`packages/rdnx-app/tests/support/` 提供应用夹具和输入注入。应用流程测试链接 `rdnx-app-test-fixture`，通过 `test::initApp` 初始化应用。设置、数据库和默认的外部曲包、主题搜索路径都限定在每个测试的临时目录。需要外部曲包或主题时，显式传入生成的测试目录。
+`packages/rdnx/tests/support/` 提供应用夹具和输入注入。应用流程测试链接 `rdnx-app-test-fixture`，通过 `test::initApp` 初始化应用。设置、数据库和默认的外部曲包、主题搜索路径都限定在每个测试的临时目录。需要外部曲包或主题时，显式传入生成的测试目录。
 
 真实音频条件使用 `waitUntil`，应用状态条件使用 `waitFor` 泵送帧，两者均有截止时间；暂停期间时钟不变化等负向断言保留必要观察间隔。非时间契约不通过固定长等待验证。
 
@@ -249,7 +267,7 @@ ctest --test-dir build --output-on-failure -j 4
 
 ### 测试资源
 
-应用流程测试通过公开命令操作页面，通过 `App::state() const` 读取结果。需要注入模拟数据或指定单局时钟时，使用 `rdnx-app/tests/support/app.h` 中的 `test::fixtureState`，其实现仅对应用测试目标可见。
+应用流程测试通过公开命令操作页面，通过 `App::state() const` 读取结果。需要注入模拟数据或指定单局时钟时，使用 `rdnx/tests/support/app.h` 中的 `test::fixtureState`，其实现仅对应用测试目标可见。
 
 应用组件测试需要虚拟文件系统时，链接 `rdnx-app-test-resources`，在首次读取前调用 `test::mountAssets()`。应用流程测试由 `test::initApp` 自动执行这一步。它用 `Vfs::useSource` 替换整个搜索路径，缺失的文件会直接报错。纯单元测试继续使用内存数据。
 

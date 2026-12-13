@@ -113,7 +113,8 @@ public:
 
   VideoRead read(VideoFrame &frame, VideoFrameRange range) override {
     LONGLONG timestamp = firstTimestamp_;
-    auto sample = firstSample_ ? std::move(firstSample_) : readSample(timestamp);
+    auto sample =
+        firstSample_ ? std::move(firstSample_) : readSample(timestamp);
     if (!sample) {
       return VideoRead::End;
     }
@@ -179,8 +180,9 @@ private:
     ComPtr<IMFSample> sample;
     while (!sample) {
       DWORD flags = 0;
-      check(reader_->ReadSample(stream, 0, nullptr, &flags, &timestamp, &sample),
-            "Decode BGA video frame");
+      check(
+          reader_->ReadSample(stream, 0, nullptr, &flags, &timestamp, &sample),
+          "Decode BGA video frame");
       if (flags & MF_SOURCE_READERF_ERROR) {
         throw std::runtime_error("BGA hardware decoding failed");
       }

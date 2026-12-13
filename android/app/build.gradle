@@ -58,7 +58,7 @@ android {
 tasks.register('packageResources', Exec) {
     workingDir repoRoot
     inputs.dir file("${repoRoot}/assets/v1")
-    inputs.files file("${repoRoot}/tools/assets/pack.py"), file("${repoRoot}/packages/rdnx-app/resources.json")
+    inputs.files file("${repoRoot}/tools/assets/pack.py"), file("${repoRoot}/packages/rdnx/resources.json")
     commandLine 'python', "${repoRoot}/tools/assets/pack.py",
             '--source', "${repoRoot}/assets/v1",
             '--output', resourcesPackage,

@@ -169,10 +169,9 @@ int main(int argc, char **argv) try {
   using dnx::Stage;
   const bool startup =
       opt.stage == Stage::Startup || (!opt.stage && opt.song < 0);
-  if (!app.init(opt.libraryIndex, {}, opt.musicPackages,
-                startup ? dnx::StartupMode::Interactive
-                        : dnx::StartupMode::Direct,
-                opt.themes)) {
+  const auto mode =
+      startup ? dnx::StartupMode::Interactive : dnx::StartupMode::Direct;
+  if (!app.init(mode, opt.libraryIndex, {}, opt.musicPackages, opt.themes)) {
     app.shutdown();
     return 1;
   }
@@ -230,9 +229,7 @@ int main(int argc, char **argv) try {
   }
   app.shutdown();
   return 0;
-}
-
-catch (const std::exception &error) {
+} catch (const std::exception &error) {
   dnx::println(stderr, "rdnx: {}", error.what());
   return 1;
 }

@@ -430,7 +430,7 @@ def build_music_package(source, output, package_id, name, author, version,
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=REPOSITORY / "assets/v1")
-    parser.add_argument("--manifest", type=Path, default=REPOSITORY / "packages/rdnx-app/resources.json")
+    parser.add_argument("--manifest", type=Path, default=REPOSITORY / "packages/rdnx/resources.json")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--bundles", type=Path)
     selection = parser.add_mutually_exclusive_group(required=True)

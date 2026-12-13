@@ -254,10 +254,11 @@ private:
     if (!data || attr.offset < 0 || attr.offset > capacity) {
       throw std::runtime_error("Invalid HarmonyOS BGA output buffer");
     }
-    copyVideoPlanes(frame,
+    copyVideoPlanes(
+        frame,
         {data + attr.offset, static_cast<std::size_t>(capacity - attr.offset)},
-        layout.format, layout.width, layout.height,
-        layout.left, layout.top, layout.stride, layout.rows);
+        layout.format, layout.width, layout.height, layout.left, layout.top,
+        layout.stride, layout.rows);
     return VideoRead::Frame;
   }
 
