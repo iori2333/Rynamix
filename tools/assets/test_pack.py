@@ -607,6 +607,33 @@ class PackTests(unittest.TestCase):
             prepare(source, output, manifest, bundles)
             self.assertEqual(json.loads((bundles / "unclassified/package.json").read_bytes())["ranks"], ["existing-rank"])
 
+    def test_prepare_shares_one_wave_video_across_the_group(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "staging"
+            songs = ["_song_anamnesis", "_song_EvilsWasComing", "_song_Ornament"]
+            entries = [{"dir": id, "defaultOrder": i, "charts": [{"id": id}]}
+                       for i, id in enumerate(songs)]
+            write_json(source / "library.json", {"songs": entries})
+            for id in songs:
+                write_json(source / "songs" / id / "song.json", {"id": id, "package": None})
+            videos = source / "songs/_song_Ornament/bga/video"
+            loop = {"start": 10, "end": 14}
+            name = "_bga_WaveTest_01.mp4"
+            write_json(videos / "manifest.json", {"charts": {
+                "_song_Ornament": {"file": name, "loop": loop}}})
+            (videos / name).write_bytes(b"wave")
+            write_json(root / "roots.json", {"resources": []})
+            with patch("prepare.new_backup", return_value=root / "backup"):
+                prepare(source, root / "runtime", root / "roots.json", root / "bundles")
+            package = root / "runtime/packages/dynamix.wave-test"
+            self.assertEqual((package / "bga" / name).read_bytes(), b"wave")
+            for id in songs:
+                song = package / "songs" / id
+                self.assertFalse((song / "bga").exists())
+                metadata = json.loads((song / "song.json").read_bytes())
+                self.assertEqual(metadata["bga"], {"file": f"package:bga/{name}", "loop": loop})
+
     def test_prepare_installs_a_rank_only_package(self):
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "staging"
