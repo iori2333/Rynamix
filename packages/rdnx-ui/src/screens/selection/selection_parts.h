@@ -38,6 +38,7 @@ private:
   bool selected_ = false;
   TextSize firstSize_ = TextSize::Body, secondSize_ = TextSize::Body;
   render::Font firstFont_, secondFont_;
+  render::FontView firstFace_;
   TextLine first_, second_;
 };
 

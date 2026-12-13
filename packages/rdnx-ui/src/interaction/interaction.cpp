@@ -64,10 +64,11 @@ bool Context::press(Point point, double time) {
   setHover(nullptr);
   if (popup_ && !inside(popup_->bounds(), point))
     return closePopup();
-  if (velocity_ != 0) {
+  // Touching a coasting list stops the fling. Keep tracking the same
+  // contact so it can immediately start a new drag in either direction.
+  suppressTap_ = velocity_ != 0;
+  if (suppressTap_)
     cancel();
-    return true;
-  }
   auto *target = pick(point);
   gesture_ = target;
   origin_ = previous_ = point;
@@ -77,7 +78,7 @@ bool Context::press(Point point, double time) {
   capture_ = target;
   if (target)
     redraw_ = true;
-  return target != nullptr;
+  return suppressTap_ || target != nullptr;
 }
 void Context::move(Point point, double time) {
   if (!gesture_)
@@ -103,6 +104,7 @@ void Context::move(Point point, double time) {
         gesture_ = nullptr;
         return;
       }
+      gesture_ = pan_;
       panning_ = true;
       setHover(nullptr);
     }
@@ -143,7 +145,7 @@ bool Context::release(Point point, double time) {
   redraw_ = true;
   if (std::exchange(dragging_, false))
     pressed->drag(Drag::End, point);
-  else if (!needsLayout() && inside(pressed->clip_, point)) {
+  else if (!suppressTap_ && !needsLayout() && inside(pressed->clip_, point)) {
     if (pressed->draggable(Axis::Horizontal) ||
         pressed->draggable(Axis::Vertical)) {
       pressed->drag(Drag::Begin, point);

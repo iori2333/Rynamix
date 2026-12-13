@@ -45,6 +45,17 @@ void scrollAndSelect() {
   context.advance(.06f);
   layout();
   expect(page.scrollOffset() > release, "song list keeps moving after a fling");
+  const auto caught = page.scrollOffset();
+  context.press({300, 780}, 1.12);
+  context.move({300, 540}, 1.17);
+  layout();
+  near(page.scrollOffset(), caught + 240, .01,
+       "a second swipe takes over the moving list without dropping distance");
+  context.release({300, 540}, 1.18);
+  context.advance(.03f);
+  layout();
+  expect(page.scrollOffset() > caught + 240 && page.takeEvents().empty(),
+         "the second swipe starts its own fling without selecting a row");
   click(context, {300, 618});
   const auto stopped = page.scrollOffset();
   context.advance(.06f);
@@ -227,6 +238,60 @@ void checkRankRows(Device &device, Style style) {
          "stage difficulty uses the title face");
 }
 
+void checkScore(Device &device, Style style, SelectionMode mode) {
+  SelectionPage page(mode);
+  Context context;
+  context.mount(page);
+  page.setList(library());
+  SelectionDetail detail;
+  detail.score = "0934123";
+  detail.scoreColor = style.gold;
+  detail.statistics = {{"Perfect", "1200", style.gold},
+                       {"Good", "23", style.success},
+                       {"Miss", "4", style.warning}};
+  page.setDetail(detail);
+  const auto draw = [&] {
+    page.prepare(device, 0);
+    auto &canvas = device.canvas();
+    canvas.clear({0, 0, 0, 1});
+    context.draw(canvas);
+  };
+  context.setStyle(style);
+  draw();
+  const auto normal = strip(device, 816, 930, 210, 80);
+  style.titleFonts[static_cast<std::size_t>(TextSize::Title)] =
+      style.font(TextSize::Heading);
+  context.setStyle(style);
+  draw();
+  expect(normal != strip(device, 816, 930, 210, 80),
+         "the high score uses the dedicated title font");
+  click(context, {900, 965});
+  draw();
+  expect(context.popupOpen() && device.readPixel(731, 700).g < .01f &&
+             device.readPixel(732, 700).g > .04f &&
+             device.readPixel(1055, 700).g > .04f &&
+             device.readPixel(1056, 700).g < .01f,
+         "score details align to both edges of the score tile");
+  int y = 722;
+  for (const auto &stat : detail.statistics) {
+    const auto hasInk = [&](int left, int right) {
+      for (int row = y - 20; row < y + 20; ++row) {
+        for (int x = left; x < right; ++x) {
+          const auto c = device.readPixel(x, row);
+          if (std::abs(c.r - stat.color.r) < .04f &&
+              std::abs(c.g - stat.color.g) < .04f &&
+              std::abs(c.b - stat.color.b) < .04f)
+            return true;
+        }
+      }
+      return false;
+    };
+    expect(hasInk(750, 910) && hasInk(925, 1035),
+           "each judgment and count share its judgment color");
+    y += 78;
+  }
+}
+
 void renderSelection() {
   auto device = Device::offscreen({1920, 1080}, {1920, 1080});
   expect(device != nullptr, "standalone selection canvas");
@@ -345,6 +410,8 @@ void renderSelection() {
   checkImmediateDetails(*device, style, SelectionMode::Songs);
   checkImmediateDetails(*device, style, SelectionMode::Ranks);
   checkRankRows(*device, style);
+  checkScore(*device, style, SelectionMode::Songs);
+  checkScore(*device, style, SelectionMode::Ranks);
 }
 } // namespace
 

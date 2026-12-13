@@ -182,15 +182,13 @@ void SelectionScreen::score(ui::SelectionDetail &detail, AppState &state,
   const auto tr = state.settings.texts();
   const ui::Style style;
   auto statistic = [&](TextId label, int count, render::Color ink) {
-    detail.statistics.push_back(
-        {tr(label), {}, std::to_string(count), false, ink});
+    detail.statistics.push_back({tr(label), std::to_string(count), ink});
   };
   statistic(TextId::JudgmentPerfect, score->perfect, style.gold);
   statistic(TextId::JudgmentGood, score->good, style.success);
   statistic(TextId::JudgmentMiss, score->miss, style.warning);
   if (const auto color = judgeColor(mode))
-    detail.statistics.push_back(
-        {tr(judgeModeText(mode)), {}, {}, false, color});
+    detail.statistics.push_back({tr(judgeModeText(mode)), {}, *color});
 }
 
 void SelectionScreen::replays(ui::SelectionDetail &detail, Texts tr,

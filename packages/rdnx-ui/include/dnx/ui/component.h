@@ -166,6 +166,7 @@ private:
   float velocity_ = 0;
   Axis axis_ = Axis::Vertical;
   bool dragging_ = false, panning_ = false;
+  bool suppressTap_ = false;
   Style style_;
   Viewport viewport_{};
   Component *root_ = nullptr, *capture_ = nullptr;

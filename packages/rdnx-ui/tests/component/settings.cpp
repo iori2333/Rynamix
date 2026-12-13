@@ -46,7 +46,16 @@ void gestures() {
   context.advance(.04f);
   expect(scroll.offset() > 50 && edits.empty() && slider.value() == .4f,
          "swipe from a slider scrolls and coasts without editing");
+  const auto caught = scroll.offset();
+  context.layout(view, {});
+  context.press({35, 60}, 1.08);
+  context.move({35, 90}, 1.1);
+  near(scroll.offset(), caught - 30, .01,
+       "a reverse swipe takes over inertia on a scroll view");
+  context.release({35, 90}, 1.11);
+  context.advance(.01f);
   const auto stopped = scroll.offset();
+  expect(stopped < caught - 30, "inertia follows the second swipe");
   context.layout(view, {});
   context.press({35, 60});
   context.release({35, 60});

@@ -50,12 +50,12 @@ void App::processMenuInput(const SDL_Event &event,
   auto &context = screens_.context();
   if (!r.viewport().valid())
     return;
-  context.layout(r.canvas());
   if (input) {
     using Phase = PointerFrame::Phase;
     const ui::Point point{input->x, input->y};
     const double time = input->timestamp * 1.e-9;
     if (input->phase == Phase::Down && !menuPointer_) {
+      context.layout(r.canvas());
       if (selection_) {
         auto &field = selection_->page.search();
         const auto box = field.bounds();
@@ -68,9 +68,13 @@ void App::processMenuInput(const SDL_Event &event,
         context.hover({-1, -1});
       context.press(point, time);
     } else if (menuPointer_ == input->id) {
-      if (input->phase == Phase::Move)
+      if (input->phase == Phase::Move) {
+        // Captured moves use deltas. Arrange once when drawing, even if
+        // several touch samples arrive in the same frame.
         context.move(point, time);
-      else if (input->phase == Phase::Up) {
+        return;
+      } else if (input->phase == Phase::Up) {
+        context.layout(r.canvas());
         menuPointer_.reset();
         context.release(point, time);
       } else if (input->phase == Phase::Cancel)
@@ -118,12 +122,15 @@ void App::processMenuInput(const SDL_Event &event,
     return r.viewport().toLogical({pixel.x, pixel.y});
   };
   if (event.type == SDL_EVENT_MOUSE_MOTION && event.motion.windowID == window &&
-      event.motion.which != SDL_TOUCH_MOUSEID && !menuPointer_)
+      event.motion.which != SDL_TOUCH_MOUSEID && !menuPointer_) {
+    context.layout(r.canvas());
     context.hover(logical(event.motion.x, event.motion.y));
+  }
   if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE)
     context.hover({-1, -1});
   if (event.type == SDL_EVENT_MOUSE_WHEEL && event.wheel.windowID == window &&
       !menuPointer_) {
+    context.layout(r.canvas());
     const auto &wheel = event.wheel;
     context.scroll(
         logical(wheel.mouse_x, wheel.mouse_y),

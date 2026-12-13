@@ -12,6 +12,33 @@ auto split(const Style &style, Rect area) {
   return Split{.35f, 2 * style.gap}.columns(Page::inset(area, style));
 }
 
+class ScoreBreakdown final : public Component {
+public:
+  explicit ScoreBreakdown(const SelectionDetail &detail) : detail_(detail) {}
+
+private:
+  SizeHint onMeasure(const Layout &, Extent available) override {
+    return {{available.width, rowHeight * detail_.statistics.size()}, {}};
+  }
+
+  void onDraw(render::Canvas &canvas, const Style &style) const override {
+    const auto box = bounds();
+    const auto label = style.titleFont(TextSize::Caption);
+    const auto count = style.titleFont(TextSize::Body);
+    float y = box.y + rowHeight / 2;
+    for (const auto &stat : detail_.statistics) {
+      drawLine(canvas, {box.x + style.buttonPadding, y}, stat.label, label,
+               stat.color);
+      drawLine(canvas, {box.x + box.w - style.buttonPadding, y}, stat.value,
+               count, stat.color, Align::End);
+      y += rowHeight;
+    }
+  }
+
+  static constexpr float rowHeight = 78;
+  const SelectionDetail &detail_;
+};
+
 class PackageFilter final : public ButtonBase {
 public:
   PackageFilter() { setContent(content_); }
@@ -122,9 +149,10 @@ struct SelectionPage::Impl {
   Tiles<Tile> options{4, 81};
   MarqueeLabel error{TextSize::Caption};
   PlayActions footer;
+  ScoreBreakdown breakdown{detail};
   Menu menu;
   std::span<const ListItemData> menuItems;
-  std::optional<SelectionAction> menuAction;
+  SelectionAction menuAction = SelectionAction::Sort;
   Extent navSize{};
   float previewHeight = 0;
   float footerHeight = 0;
@@ -135,8 +163,7 @@ struct SelectionPage::Impl {
         stages(60, 6, [this] { return stageRow(); }),
         menu([this] { return menuRow(); }, 78) {
     menu.onChoose = [this](std::size_t index) {
-      if (menuAction)
-        events.push({*menuAction, index});
+      events.push({menuAction, index});
     };
     stages.setHeightLimit(342);
     auto &body = preview.content();
@@ -200,8 +227,7 @@ struct SelectionPage::Impl {
     return row;
   }
 
-  void open(Context &context, Component &anchor,
-            std::optional<SelectionAction> action,
+  void open(Context &context, Component &anchor, SelectionAction action,
             std::span<const ListItemData> items, float width,
             std::optional<std::size_t> selected = {}) {
     if (items.empty())
@@ -244,7 +270,7 @@ SelectionPage::SelectionPage(SelectionMode mode)
   };
   d.footer.score.onClick = [this] {
     auto &d = *data_;
-    d.open(*context(), d.footer.score, std::nullopt, d.detail.statistics, 450);
+    context()->openPopup(d.footer.score, d.breakdown);
   };
 }
 

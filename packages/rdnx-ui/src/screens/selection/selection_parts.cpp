@@ -67,14 +67,16 @@ SizeHint Tile::onMeasure(const Layout &layout, Extent available) {
     break;
   }
   const float width = available.width - inset;
-  const auto firstFace = layout.style.font(firstSize_);
+  const bool score = kind_ == TileKind::Score;
+  const auto firstFace = score ? layout.style.titleFont(firstSize_)
+                               : layout.style.font(firstSize_);
   const auto secondFace = layout.style.font(secondSize_);
-  const auto first =
-      fitText(layout, item_.title, firstSize_, width, firstFace, firstFont_);
+  const auto first = fitText(layout, item_.title, firstSize_, width, firstFace,
+                             firstFont_, score ? 5.f / 6 : 1.f);
   const auto second = fitText(layout, item_.subtitle, secondSize_, width,
                               secondFace, secondFont_);
-  first_ = textLine(firstFont_.view().valid() ? firstFont_.view() : firstFace,
-                    item_.title, first.baseline);
+  firstFace_ = firstFont_.view().valid() ? firstFont_.view() : firstFace;
+  first_ = textLine(firstFace_, item_.title, first.baseline);
   second_ =
       textLine(secondFont_.view().valid() ? secondFont_.view() : secondFace,
                item_.subtitle, second.baseline);
@@ -116,11 +118,9 @@ void Tile::onDraw(render::Canvas &canvas, const Style &style) const {
   Icon::draw(canvas, style, item_.icon, {x - 46, center - 15, 30, 30}, title);
 
   const auto y = textPairY(first_, second_, center, TextSpacing::Compact);
-  const auto first =
-      firstFont_.view().valid() ? firstFont_.view() : style.font(firstSize_);
   const auto second =
       secondFont_.view().valid() ? secondFont_.view() : style.font(secondSize_);
-  canvas.text({x, y[0]}, {item_.title, first, title});
+  canvas.text({x, y[0]}, {item_.title, firstFace_, title});
   if (!item_.subtitle.empty())
     canvas.text({x, y[1]}, {item_.subtitle, second, value});
 }

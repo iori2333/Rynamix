@@ -26,7 +26,8 @@ void Fonts::addTitleFaces(Style &style, std::initializer_list<TextSize> roles) {
 }
 Style Fonts::selection() {
   auto style = menu();
-  addTitleFaces(style, {TextSize::Small, TextSize::Body, TextSize::Title});
+  addTitleFaces(style, {TextSize::Small, TextSize::Caption, TextSize::Body,
+                        TextSize::Title});
   return style;
 }
 Style Fonts::results() {
