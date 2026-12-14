@@ -113,7 +113,7 @@ ZIP 根目录直接放置 `theme.json`，`id` 与目录名或去除最后一个 
       "topGradient": "#00000090",
       "healthGradient": "#D2182660",
       "pauseOverlay": "#00000091",
-      "apGlow": "#FFDD99FF",
+      "apGlow": "#50E5F4FF",
       "fcGlow": "#8FEDACFF",
       "missGlow": "#B45C75FF"
     }
@@ -164,4 +164,4 @@ Hold 头部命中时，内部填充从 `notes.hold.pattern.normal` 切换到 `no
 
 ## 更新本地资源
 
-修改判定线或进度条生成代码后，先运行 `python -m tools.assets.generate_hud_strips`。然后从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅重绘现有默认主题的音符可用 `python tools/assets/prepare.py --notes-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`。使用 `resources.rpak` 的构建需要重新打包。
+修改判定线或进度条生成代码后，先运行 `python -m tools.assets.generate_default.hud_strips`。然后从 `work/asset-staging/` 重新生成默认主题可用 `python tools/assets/prepare.py --theme-only`。仅重绘现有默认主题的音符可用 `python tools/assets/prepare.py --notes-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`。使用 `resources.rpak` 的构建需要重新打包。

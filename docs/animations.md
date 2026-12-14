@@ -17,19 +17,19 @@
     "good": {"size": [384, 360], "pianoYOffset": 0, "padXOffset": 0},
     "miss": {"size": [384, 184], "pianoYOffset": 0, "padXOffset": 0}
   },
-  "duration": 0.26,
+  "duration": 0.4,
   "tracks": {
-    "scaleX": {"interpolation": "smoothStep", "keys": [[0, 1], [0.045, 1.09], [0.26, 0.76]]},
-    "opacity": {"keys": [[0, 1], [0.028, 1], [0.085, 0.66], [0.16, 0.19], [0.26, 0]]}
+    "scaleX": {"interpolation": "smoothStep", "keys": [[0, 1], [0.069, 1.09], [0.4, 0.76]]},
+    "opacity": {"keys": [[0, 1], [0.043, 1], [0.131, 0.66], [0.246, 0.19], [0.4, 0]]}
   }
 }
 ```
 
-示例在命中时立即亮起，45 毫秒时展开到原宽的 109%，随后收窄并淡出，260 毫秒时结束。闪光时长不影响粒子寿命。
+示例在命中时立即亮起，69 毫秒时展开到原宽的 109%，随后收窄并淡出，400 毫秒时结束。闪光时长不影响粒子寿命。
 
 - 普通闪光按判定选择贴图和 `judgments` 中的同名参数。宽度为 `size[0] × 音符实际宽度 / referenceWidth × scaleX`，高度为 `size[1]`。锚点 `pivot` 从贴图左上角算起，两项范围都是 0 到 1。
 - 底轨锚点对准音符中心，纵向相对判定线偏移 `pianoYOffset`。右轨相对判定线横向偏移 `padXOffset`，纵向从音符下端偏移 `padYOffset × 音符实际宽度 / referenceWidth`。左轨镜像。偏移使用游玩坐标，向右、向下为正。
-- `animations.flash.mixer` 使用自己的 `textures.mixer`、`size` 和 `pivot`，以及同样的两条轨道。默认尺寸为 `[384, 400]`，锚点为 `[0.5, 0.875]`。闪光跟随 Mixer 滑块中心移动，宽度只随 `scaleX` 变化，Miss 时不显示。
+- `animations.flash.mixer` 使用自己的 `textures.mixer`、`size` 和 `pivot`，以及同样的两条轨道。默认尺寸为 `[320, 584]`，锚点为 `[0.5, 0.958904]`。闪光跟随 Mixer 滑块中心移动，仅绘制光效、不绘制白色横条或直角框；横向向场内延伸 560，初始宽度为 320，远端收窄至 75%；向外侧延伸约 24，外侧末端藏在宽 53 的滑块后方，宽度只随 `scaleX` 变化，Miss 时不显示。
 
 ## 继承与覆盖
 
@@ -47,7 +47,7 @@
 - 对象按字段递归合并，数组和标量整体替换。`null` 删除对应字段。合并完成后校验片段，必需字段不能缺失。
 - 基础文件可以继续继承，每次都以引用方的目录为起点，最多包含 16 个文件。只允许本目录或子目录中的相对路径，不允许绝对路径、反斜杠、`.`、`..` 或循环引用。
 - 基础文件名可以自定。清单只需声明入口，导出 ZIP 和生成资源归档时会自动收集继承链。外部主题需要自带引用的基础文件。某个入口加载失败时，只有该项回退到内置主题。
-- 默认主题的十个评级各有一个文件。各级分别声明徽章和颜色，O 级还覆盖寿命、大小、渐变和发射速率。要改动所有评级，可以编辑它们共同引用的 `_common.json`。
+- 默认主题的十个评级各有一个文件，共用同目录的 `_common.json`，由 [generate_default/grades.py](../tools/assets/generate_default/grades.py) 绘制评级徽章贴图，并从提取素材的等级配色生成背景动画。背景动画使用旋转方框粒子；A–F 只保留外框和柔光底，S、X、Y、O 额外带有逐级增加的实心/空心方块粒子、发射密度和亮度，外框数量按 S < X < Y < O 递增。要调整所有评级，应修改生成器后重新运行 `python tools/assets/prepare.py --animations-only`。
 
 ## 动画资源
 
@@ -83,7 +83,7 @@
 | 字段 | 默认主题 | 作用 |
 | --- | --- | --- |
 | `referenceSize` | `540` | 用徽章显示尺寸除以参考尺寸，得到光效的缩放比例 |
-| `glowOffset` | `[0, -33]` | 光效相对徽章中心的偏移，使用游玩坐标，随徽章等比缩放 |
+| `glowOffset` | `[0, 0]` | 光效相对徽章中心的偏移，使用游玩坐标，随徽章等比缩放 |
 | `glowScale` | `0.8` | 在上述比例基础上缩放发射区域和粒子大小，设为 0 可隐藏光效 |
 | `textWhiteMix` | `0.55` | 成绩摘要文字从粒子起始色范围的中点向白色混合，0 保留原色，1 为白色 |
 | `prewarm` | `true` | 显示前预先模拟一个最长粒子寿命，让首帧就有完整光效 |
@@ -97,13 +97,16 @@
 
 | 默认动画 | 底轨 | 侧轨 | 随宽度变化 |
 | --- | --- | --- | --- |
-| Perfect、Good | 每次 20 | 每次 10 | 是 |
-| Mixer | — | 每次 20 | 否 |
-| Hold | 每秒 30 | 每秒 15 | 是 |
+| Perfect | 每次 20 | 每次 10 | 是 |
+| Good | 每次 20 | 每次 10 | 是 |
+| Mixer | — | 每次 12 | 否 |
+| Hold | 每秒 12 | 每秒 12 | 是 |
 
 Perfect、Good 的可选字段 `referenceWidth` 独立于闪光。填入后，发射位置沿音符宽度方向按 `音符实际宽度 / referenceWidth` 缩放，省略时保持原分布。默认主题两者均为 310。`scaleWithWidth` 只控制数量。
 
-底轨和 Mixer 在 `transform` 中填写 `position`、四元数 `rotation` 和可选的 `offset`。侧轨在 `pad` 中直接填写这组变换，还可以分别覆盖顶层发射参数。`position` 参与发射器的局部缩放，`offset` 使用游玩坐标单位，默认 `[0, 0]`，左轨会镜像横向偏移。例如默认 Hold 在底轨使用 `offset: [-37, 0]`，不同宽度的音符都会向左偏移 37 个单位。
+底轨和 Mixer 在 `transform` 中填写 `position`、四元数 `rotation` 和可选的 `offset`。侧轨在 `pad` 中直接填写这组变换，还可以分别覆盖顶层发射参数。`position` 参与发射器的局部缩放，`offset` 使用游玩坐标单位，默认 `[0, 0]`，左轨会镜像横向偏移。例如设置 `offset: [-37, 0]` 后，不同宽度的底轨音符都会向左偏移 37 个单位。
+
+默认主题的四份打击粒子定义位于 `tools/assets/authored/themes/default/animations/hit/`，统一使用由 [generate_default/hits.py](../tools/assets/generate_default/hits.py) 绘制的软边方形贴图 `textures/square.png`。Perfect、Mixer 使用 AP 青色，Good 使用绿色，Hold 使用蓝绿色。运行 `python tools/assets/prepare.py --animations-only` 可重建定义与贴图。
 
 Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范围为 0 至 30，省略时为 0。默认主题设为 0.5。成功完成 Hold 时立即停止。
 
@@ -130,7 +133,7 @@ Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范�
 
 ## 实时结算演出
 
-默认主题在 `animations/ending/` 下分别提供 `ap.json`、`fc.json` 和 `failed.json`。All Perfect 与 Full Combo 继承同目录的 `_common.json`，共用 3.2 秒时间轴、背景网格和图层，只覆盖文字网格与贴图。Failed 独立使用精灵图层播放 2.4 秒。成功演出结束后仍会等待音乐播放完毕。
+默认主题在 `animations/ending/` 下分别提供 `ap.json`、`fc.json` 和 `failed.json`，全部由 [generate_default/endings.py](../tools/assets/generate_default/endings.py) 根据 `authored/themes/default/animations/ending/` 下的 `success.json`、`failed.json` 时间轴和 Orbitron SemiBold 字体生成，使用首字母大写的 `All Perfect`、`Full Combo`、`Failed` 贴图。AP 与 FC 共用 3.2 秒演出：全屏半透明色带、对齐的竖线网格与标尺刻度、上下全屏横线及沿线滑过的高光、扫光、标题辉光和粒子。Failed 时长 2.4 秒，采用同一舞台但更克制：保留平整色带与全屏横线，去掉网格、刻度、高光与扫光，入场仅为淡入。全部贴图写入同目录的 `textures/`。成功演出结束后仍会等待音乐播放完毕。
 
 失败时，歌曲按实际加载的 `failed` 动画时长淡出。歌曲若已进入曲尾淡出，则继续原有淡出。歌曲先结束时，演出继续播放至片段结束，再进入成绩页。失败提示音独立播放。
 
@@ -159,7 +162,7 @@ Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范�
 - `layers` 用名称标识图层，子文件可只覆盖指定图层的某个字段。按 `order` 从小到大绘制，默认值为 0，同值按图层名排序。`texture` 引用本动画的 `textures` 中的名称。`blend` 可为 `alpha`（默认）或 `add`。`color` 为 RGB 乘数，默认全白。
 - 图层共用片段的秒数，可在 `tracks` 中设置 `x`、`y`、`scaleX`、`scaleY`、`rotation`（度，顺时针为正）和 `opacity`。坐标以 1920 × 1080 画布的左上角为原点，向右、向下为正。精灵用 `size` 指定宽高，`pivot` 从左上角起算，默认居中。
 - `mesh` 图层通过 `geometry` 引用场景顶层 `meshes` 中的条目。每项包含 `uv`、三角形索引 `indices`、字节偏移 `offset` 和帧数 `frames`。动画文件中的 `vertices` 指向按帧、按 UV 顶点顺序排列的小端 float32 坐标对。片段的 `frame` 轨道给出从零开始的连续帧号，渲染器在相邻帧间线性插值。
-- 更新原始素材时先运行 `python -m tools.extract.dynamix3.interface.extract_endings`，再运行 `python tools/assets/prepare.py --animations-only`。保留原装饰字体的小型大写字形。
+- 默认主题的结束演出由 `python tools/assets/prepare.py --animations-only` 重新生成；旧版提取工具产出的网格与装饰字体不再用于默认主题。
 
 ## 生成与播放
 

@@ -22,11 +22,23 @@ cmake --build build
 
 [教程定义](tutorial.json) 随代码维护，包含四语标题、提示文案、起始小节及校准偏移。已有 `work/asset-staging/tutorial.json` 和 `work/asset-staging/bgm/tutorial.ogg` 时，执行 `python tools/assets/prepare.py --tutorial-only` 即可单独更新[运行时教程](../../docs/resources.md#基础教程)。
 
-`python tools/assets/prepare.py --theme-only` 会生成完整默认主题。`theme.json` 的 `audio.effects` 和 `audio.music` 从提取目录的 `audio/` 和 `bgm/` 中按用途选取音频，`startup.logo` 使用 `images/sprites/name.png`，`icons` 的文件路径相对于 `tools/assets/authored/images/`。生成目录由主题清单指定。用 `python tools/assets/export_theme.py` 可导出完整示例 ZIP。
+`python tools/assets/prepare.py --theme-only` 会生成完整默认主题。`theme.json` 的 `audio.effects` 和 `audio.music` 从提取目录的 `audio/` 和 `bgm/` 中按用途选取音频，`icons` 的文件路径相对于 `tools/assets/authored/images/`。生成目录由主题清单指定。用 `python tools/assets/export_theme.py` 可导出完整示例 ZIP。
 
-默认主题的 Tap、Chain、Hold 及多押变体由 [generate_notes.py](generate_notes.py) 直接绘制。完整准备和 `--theme-only` 都会按清单生成这些贴图。已有 `assets/v1/themes/default/theme.json` 时，执行 `python tools/assets/prepare.py --notes-only` 可仅重绘其中声明的音符，无需提取素材。Hold 普通态和按住态共用纹理图案与透明度，按住后从金色切换为薄荷绿。
+默认主题的生成脚本统一放在 [generate_default](generate_default/) 目录，后续新增的生成器也放在这里。
 
-默认主题的闪光由 `tools/assets/authored/themes/default/animations/flash/` 下的 `normal.json` 和 `mixer.json` 定义。[generate_flashes.py](generate_flashes.py) 根据两份定义中的尺寸、锚点和贴图引用绘制四种闪光。运行 `python tools/assets/prepare.py --animations-only` 可重建主题动画。
+默认主题的 Mixer 滑块由 [generate_default/slider.py](generate_default/slider.py) 绘制，运行 `python tools/assets/prepare.py --slider-only` 可仅重绘滑块。
+
+默认主题的 Tap、Chain、Hold 及多押变体由 [generate_default/notes.py](generate_default/notes.py) 直接绘制。完整准备和 `--theme-only` 都会按清单生成这些贴图。已有 `assets/v1/themes/default/theme.json` 时，执行 `python tools/assets/prepare.py --notes-only` 可仅重绘其中声明的音符，无需提取素材。Hold 普通态和按住态共用纹理图案与透明度，按住后从浅蓝切换为更深的蓝绿色。
+
+默认主题的闪光由 `tools/assets/authored/themes/default/animations/flash/` 下的 `normal.json` 和 `mixer.json` 定义。[generate_default/flashes.py](generate_default/flashes.py) 根据两份定义中的尺寸、锚点和贴图引用绘制四种闪光。默认主题的打击粒子同样由 `tools/assets/authored/themes/default/animations/hit/` 下的四份 JSON 定义，[generate_default/hits.py](generate_default/hits.py) 生成其软边方形贴图。运行 `python tools/assets/prepare.py --animations-only` 可重建主题动画。
+
+默认主题的结束演出由 [generate_default/endings.py](generate_default/endings.py) 根据 `authored/themes/default/animations/ending/` 下的 `success.json`、`failed.json` 时间轴和 Orbitron 字体生成 `ap`、`fc`、`failed` 三个动画及其 `textures/` 贴图。运行 `python tools/assets/prepare.py --animations-only` 可重建主题动画。
+
+默认主题的评级徽章和背景动画由 [generate_default/grades.py](generate_default/grades.py) 生成：直接绘制十个评级的 512×512 徽章贴图，从 `work/asset-staging/hud/grade/common.json` 读取等级配色并绘制旋转方框与柔光底贴图 `textures/halo*.png`，同时写入 `_common.json` 及十个评级定义。A–F 仅保留外框，S、X、Y、O 逐级增加辅助粒子、发射密度和亮度。
+
+默认主题的标题字体由 [generate_default/fonts.py](generate_default/fonts.py) 从在线下载并缓存在 `work/fonts/` 的 `Orbitron-Variable.ttf` 提取 SemiBold ASCII 子集，正文及回退字体使用同源的 `NotoSansSC-Medium.otf`，两个 OFL 许可证也会写入输出的 `fonts/` 目录。字体首次使用时由 [generate_default/font_sources.py](generate_default/font_sources.py) 按固定 SHA-256 校验下载。运行 `python tools/assets/prepare.py --fonts-only` 可仅重建字体。
+
+默认主题的启动 Logo 由 [generate_default/startup.py](generate_default/startup.py) 使用 Orbitron SemiBold 排版 `Rynamix`，应用 12° 斜切、深青字色和青色硬阴影，输出透明背景 PNG。运行 `python tools/assets/prepare.py --startup-only` 可仅重绘启动 Logo。
 
 准备 FFmpeg（含 libx265）、vgmstream-cli 和 Il2CppDumper。APK 目录须包含 `base.apk`、
 `split_config.arm64_v8a.apk`、`split_UnityDataAssetPack.apk`。以下命令在仓库根目录执行；Windows 的渲染器加 `.exe`：

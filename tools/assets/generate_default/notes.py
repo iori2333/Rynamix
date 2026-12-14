@@ -6,7 +6,6 @@ from PIL import Image
 INK = "#071923"
 WHITE = "#F4FDFE"
 AQUA = "#95EDEF"
-GOLD = "#FFDD99"
 CORAL = "#FF8596"
 
 
@@ -21,25 +20,27 @@ def strip(left):
 
 def tap(chord):
     # An isolated end key and a dark timing edge stay legible against bright BGA.
+    # The 28px face left of the ink divider is split into equal bands.
     cap = Image.new("RGBA", (26, 32), INK)
-    cap.paste(WHITE if chord else "#65DEE7", (2, 2, 26, 30))
-    if not chord:
-        cap.paste(AQUA, (2, 6, 26, 14))
-    cap.paste(WHITE, (2, 2, 26, 6))
-    cap.paste("#45CAD7" if chord else "#209CAA", (2, 25, 26, 30))
-    cap.paste(INK, (11, 2, 14, 30))
-    cap.paste(AQUA if chord else WHITE, (2, 2, 11, 30))
     if chord:
-        cap.paste(INK, (20, 2, 23, 30))
+        colors = (WHITE, "#D4F8F9", "#B5F2F4", AQUA)
+    else:
+        colors = (AQUA, "#65DEE7", "#45CAD7", "#209CAA")
+    for index, color in enumerate(colors):
+        top = 2 + index * 7
+        cap.paste(color, (11, top, 26, top + 7))
+    cap.paste(rail_edge(chord).resize((11, 28)), (0, 2))
     return strip(cap)
 
 
 def chain():
-    cap = Image.new("RGBA", (16, 18), INK)
-    cap.paste("#FA516E", (2, 2, 16, 16))
-    cap.paste("#FFDCE1", (2, 5, 16, 10))
-    cap.paste(WHITE, (2, 2, 7, 16))
-    cap.paste(INK, (7, 2, 10, 16))
+    # Three equal 5px stripe bands between the 2px ink edges.
+    cap = Image.new("RGBA", (16, 19), INK)
+    cap.paste("#FA516E", (2, 2, 16, 7))
+    cap.paste("#FFDCE1", (2, 7, 16, 12))
+    cap.paste("#FA516E", (2, 12, 16, 17))
+    cap.paste(WHITE, (2, 2, 7, 17))
+    cap.paste(INK, (7, 2, 10, 17))
     return strip(cap)
 
 
@@ -47,7 +48,8 @@ def chain_emblem(body):
     # The badge replaces part of the bar. Continue its exact cross-section
     # right up to the badge on both sides, even with the central motif enabled.
     badge = Image.new("RGBA", (60, 42))
-    badge.paste(body.resize((60, body.height)), (0, 12))
+    top = (badge.height - body.height) // 2
+    badge.paste(body.resize((60, body.height)), (0, top))
     badge.paste(INK, (2, 0, 58, 42))
     badge.paste(CORAL, (4, 2, 56, 40))
     badge.paste("#C62949", (7, 5, 53, 37))
@@ -62,9 +64,9 @@ def chain_emblem(body):
 def rail_edge(chord):
     # The fill begins at x=8, half the rail width. Cover that edge.
     edge = Image.new("RGBA", (11, 1), INK)
-    edge.paste(WHITE if chord else GOLD, (2, 0, 9, 1))
+    edge.paste(WHITE if chord else "#65DEE7", (2, 0, 9, 1))
     if not chord:
-        edge.paste("#FFAF42", (6, 0, 9, 1))
+        edge.paste("#45CAD7", (6, 0, 9, 1))
     return edge
 
 
@@ -79,24 +81,25 @@ def rails(chord):
 
 
 def hold_head(chord):
-    cap = Image.new("RGBA", (30, 40), INK)
-    cap.paste(rail_edge(chord).resize((11, 6)), (0, 0))
-    cap.paste(WHITE if chord else GOLD, (2, 6, 30, 38))
-    cap.paste("#FFB23D", (2, 32, 30, 38))
-    cap.paste(WHITE, (2, 6, 30, 10))
-    cap.paste("#FFF6DF" if chord else "#FFCB6A", (2, 23, 30, 32))
-    cap.paste(INK, (2, 10, 23, 28))
-    cap.paste(WHITE if chord else GOLD, (2, 14, 18, 24))
+    # Continue both rails down the sides with the same 28px face as Tap.
+    cap = Image.new("RGBA", (30, 30), INK)
     if chord:
-        cap.paste(INK, (8, 14, 12, 24))
+        colors = (WHITE, "#D4F8F9", "#B5F2F4", AQUA)
+    else:
+        colors = (AQUA, "#65DEE7", "#45CAD7", "#209CAA")
+    for index, color in enumerate(colors):
+        top = index * 7
+        cap.paste(color, (11, top, 30, top + 7))
+    cap.paste(rail_edge(chord).resize((11, 30)), (0, 0))
+    cap.paste(INK, (0, 28, 30, 30))
     return strip(cap)
 
 
 def hold_tail():
     cap = Image.new("RGBA", (24, 20), INK)
-    cap.paste(GOLD, (2, 2, 24, 14))
+    cap.paste("#65DEE7", (2, 2, 24, 14))
     cap.paste(WHITE, (2, 2, 24, 5))
-    cap.paste("#FFAF42", (2, 10, 24, 14))
+    cap.paste("#45CAD7", (2, 10, 24, 14))
     cap.paste(rail_edge(False).resize((11, 6)), (0, 14))
     return strip(cap)
 
@@ -104,24 +107,23 @@ def hold_tail():
 def pattern(held):
     # Two equal intervals per 180-unit repeat. Keep all four edges tileable.
     if held:
-        base, light = "#18DA99", "#B2FFDA"
+        base, light = "#129C7C", "#82E8C4"
     else:
-        base, light = "#FFAE37", "#FFE5A0"
+        base, light = "#65DEE7", AQUA
     tile = Image.new("RGBA", (256, 180), base)
     # Translucent center, stronger tint next to the two rails.
     alpha = Image.new("L", (256, 1))
-    alpha.putdata([round(110 + 126 * (x / 127.5 - 1) ** 4) for x in range(256)])
+    alpha.putdata([round(165 + 85 * (x / 127.5 - 1) ** 4) for x in range(256)])
     tile.putalpha(alpha.resize(tile.size))
     for y in (0, 90):
-        for inset, offset, opacity in ((64, 24, 152), (80, 35, 200), (96, 46, 255)):
-            tile.paste(light + f"{opacity:02x}", (inset, y + offset, 256 - inset, y + offset + 6))
+        tile.paste(light, (96, y + 46, 160, y + 52))
         tile.paste(light, (0, y + 46, 16, y + 52))
         tile.paste(light, (240, y + 46, 256, y + 52))
     return tile
 
 
 def chord_fill():
-    fill = Image.new("RGBA", (1, 90), "#FFF2CF")
+    fill = Image.new("RGBA", (1, 90), "#EAFEFF")
     fill.putalpha(Image.linear_gradient("L").resize(fill.size).point(lambda level: level * .58))
     return fill
 
@@ -141,3 +143,23 @@ def note_parts():
             "chordFill": chord_fill(),
         },
     }
+
+
+def prepare_notes(root, definition):
+    """Write generated parts to the paths declared by the default theme."""
+    from pack import check_relative_path
+
+    written = set()
+
+    def write(group, art):
+        for key, value in group.items():
+            if isinstance(value, dict):
+                write(value, art[key])
+            elif isinstance(value, str):
+                path = root / check_relative_path(value)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                art[key].save(path)
+                written.add(value)
+
+    write(definition, note_parts())
+    return written
