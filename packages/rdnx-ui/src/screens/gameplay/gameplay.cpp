@@ -124,13 +124,19 @@ void GameplayHud::Counter::set(int next) {
 }
 
 void GameplayHud::update(const HudView &view, float seconds) {
+  const float progress = std::clamp(view.progress, 0.f, 1.f);
+  const bool hintChanged =
+      (!view.hint && hint_) || (view.hint && (!hint_ || *hint_ != *view.hint));
+  const bool changed = score_.value != view.score ||
+                       combo_.value != view.combo || progress_ != progress ||
+                       health_ != view.health || hintChanged;
   score_.set(view.score);
   combo_.set(view.combo);
-  progress_ = std::clamp(view.progress, 0.f, 1.f);
+  progress_ = progress;
   health_ = view.health;
   if (!view.hint) {
     hint_.reset();
-  } else if (!hint_ || *hint_ != *view.hint) {
+  } else if (hintChanged) {
     hint_.emplace(*view.hint);
     if (context() && !needsMeasure()) {
       hintLine_ = textLine(context()->style().font(TextSize::Caption), *hint_,
@@ -138,7 +144,9 @@ void GameplayHud::update(const HudView &view, float seconds) {
     }
   }
   pause_.update(view.mode, seconds);
-  invalidatePaint();
+  if (changed) {
+    invalidatePaint();
+  }
 }
 
 SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {

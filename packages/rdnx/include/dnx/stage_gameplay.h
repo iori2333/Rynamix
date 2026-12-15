@@ -33,6 +33,7 @@ public:
   void enter(AppState &state, UiAssets &assets);
   bool consume(AppState &state, const PointerFrame::Event &event);
   void cancelInput() { hud_.cancel(); }
+  void setMinimumTouch(float minimum) { hud_.setMinimumTouch(minimum); }
   bool update(AppState &state, const PointerFrame &input, bool interactive,
               double dt);
   ui::HudAction draw(AppState &state, float seconds);

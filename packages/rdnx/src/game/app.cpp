@@ -926,11 +926,6 @@ void App::drawFrame(float seconds) {
   state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
                                                     : Color::rgb(0, 0, 0));
 
-  if (stage_ != Stage::Gameplay) {
-    screens_.context().setMinimumTouch(
-        UiAssets::minimumTouch(state_.render.window()));
-  }
-
   if (stage_ == Stage::Startup) {
     startup_->update(state_.libraryLoaded, seconds);
     screens_.draw(state_.render.device());
@@ -1086,6 +1081,13 @@ void App::processEvents() {
       if (selection_) {
         selection_->page.invalidateHeading();
       }
+    }
+
+    if (event.type == SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED ||
+        event.type == SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED) {
+      uiAssets_.refreshTouch();
+      screens_.context().setMinimumTouch(uiAssets_.touchSize());
+      gameplay_->setMinimumTouch(uiAssets_.touchSize());
     }
 
     if (event.type == SDL_EVENT_QUIT) {

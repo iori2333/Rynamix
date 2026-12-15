@@ -94,52 +94,58 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
   p[1] = root.y + (p[1] + position[1]) * rootScale.y;
   float elapsed = 0;
 
-  while (elapsed < age) {
-    const float dt = std::min(1.f / 60.f, age - elapsed);
-    const float t = (elapsed + dt) / lifetime;
-    std::array<float, 3> added{};
+  // Static particles do not need per-frame integration.
+  if (startSpeed != 0 || hasVelocity || hasLimit) {
+    while (elapsed < age) {
+      const float dt = std::min(1.f / 60.f, age - elapsed);
+      const float t = (elapsed + dt) / lifetime;
+      std::array<float, 3> added{};
 
-    if (hasVelocity) {
-      for (int axis = 0; axis < 3; ++axis) {
-        added[axis] = velocity[axis].sample(t, r);
-      }
-      if (!worldVelocity) {
-        added = rotate(added, quaternion);
-      }
-    }
-
-    if (hasLimit) {
-      if (separateLimit) {
+      if (hasVelocity) {
         for (int axis = 0; axis < 3; ++axis) {
-          const float bound = std::abs(limit[axis].sample(t, r));
-          const float total = v[axis] + added[axis];
-          if (std::abs(total) > bound) {
-            v[axis] += (std::copysign(bound, total) - total) *
-                       (1 - std::pow(1 - dampen, dt * 60));
+          added[axis] = velocity[axis].sample(t, r);
+        }
+        if (!worldVelocity) {
+          added = rotate(added, quaternion);
+          if (rootScale.x < 0) {
+            added[0] = -added[0];
           }
         }
-      } else {
-        float length = 0;
-        for (int axis = 0; axis < 3; ++axis) {
-          length += (v[axis] + added[axis]) * (v[axis] + added[axis]);
-        }
-        length = std::sqrt(length);
-        const float bound = magnitude.sample(t, r);
-        if (length > bound) {
-          const float factor =
-              std::lerp(1.f, bound / length, 1 - std::pow(1 - dampen, dt * 60));
+      }
+
+      if (hasLimit) {
+        if (separateLimit) {
           for (int axis = 0; axis < 3; ++axis) {
-            v[axis] = (v[axis] + added[axis]) * factor - added[axis];
+            const float bound = std::abs(limit[axis].sample(t, r));
+            const float total = v[axis] + added[axis];
+            if (std::abs(total) > bound) {
+              v[axis] += (std::copysign(bound, total) - total) *
+                         (1 - std::pow(1 - dampen, dt * 60));
+            }
+          }
+        } else {
+          float length = 0;
+          for (int axis = 0; axis < 3; ++axis) {
+            length += (v[axis] + added[axis]) * (v[axis] + added[axis]);
+          }
+          length = std::sqrt(length);
+          const float bound = magnitude.sample(t, r);
+          if (length > bound) {
+            const float factor = std::lerp(1.f, bound / length,
+                                           1 - std::pow(1 - dampen, dt * 60));
+            for (int axis = 0; axis < 3; ++axis) {
+              v[axis] = (v[axis] + added[axis]) * factor - added[axis];
+            }
           }
         }
       }
-    }
 
-    for (int axis = 0; axis < 3; ++axis) {
-      p[axis] += (v[axis] + added[axis]) * dt;
-    }
+      for (int axis = 0; axis < 3; ++axis) {
+        p[axis] += (v[axis] + added[axis]) * dt;
+      }
 
-    elapsed += dt;
+      elapsed += dt;
+    }
   }
 
   Color color{

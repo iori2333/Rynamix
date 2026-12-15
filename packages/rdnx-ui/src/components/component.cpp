@@ -144,6 +144,10 @@ void Component::recycle() {
   }
 }
 
+bool Component::overlayEnabled() const {
+  return context_ && context_->overlaysEnabled_;
+}
+
 void Component::animate(bool active) {
   if (!context_ || animating_ == active) {
     return;

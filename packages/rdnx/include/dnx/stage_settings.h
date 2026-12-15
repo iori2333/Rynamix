@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <optional>
+#include <string>
 
 #include <dnx/text.h>
 #include <dnx/ui/screens/settings.h>
@@ -24,5 +26,11 @@ private:
   std::optional<Language> language_;
   std::string theme_, fps_;
   int fpsValue_ = -1;
+  std::array<std::string, static_cast<std::size_t>(ui::Setting::Count)>
+      choices_;
+  std::array<float, static_cast<std::size_t>(ui::Level::Count)> levels_{};
+  std::string fpsText_;
+  bool automaticRenderer_ = false;
+  bool viewValid_ = false;
 };
 } // namespace dnx

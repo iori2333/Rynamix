@@ -6,6 +6,7 @@
 #include <dnx/ui/controls.h>
 #include <dnx/ui/layout.h>
 #include <dnx/ui/screen_host.h>
+#include <dnx/ui/screens/startup.h>
 
 namespace {
 using namespace dnx::ui;
@@ -113,6 +114,52 @@ private:
     marker.arrange(layout, box);
   }
 };
+
+void startupPaint() {
+  std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
+  auto bytes = std::make_shared<std::vector<std::uint8_t>>(
+      std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  Style style;
+  dnx::render::Font font = dnx::render::Font::load(bytes, 30);
+  style.fonts[std::size_t(TextSize::Body)] = font.view();
+  style.onLight = {1, 1, 1, 1};
+  auto device = dnx::render::Device::offscreen({640, 360}, {1920, 1080});
+  ScreenHost host;
+  auto &context = host.context();
+  context.setStyle(style);
+  StartupPage page;
+  page.setContent({}, "Loading", "Tap to start");
+  context.mount(page);
+  const auto frame = [&] {
+    device->canvas().clear({0, 0, 0, 1});
+    host.draw(*device);
+  };
+  frame();
+  page.update(false, false, .1f);
+  frame();
+  expect(!context.needsRedraw(), "loading prompt stays cached");
+  page.update(true, false, .1f);
+  frame();
+  expect(!context.needsRedraw(), "pulsing ready prompt is drawn as an overlay");
+  const auto pixels = device->readPixels(0, 0, {640, 360});
+  bool ink = false;
+
+  for (int y = 240; y < 320 && !ink; ++y) {
+    for (int x = 160; x < 480; ++x) {
+      if (pixels[(std::size_t(y) * 640 + x) * 4] > 64) {
+        ink = true;
+        break;
+      }
+    }
+  }
+
+  expect(ink, "ready prompt remains visible");
+  page.update(true, false, .1f);
+  expect(!context.needsRedraw(),
+         "prompt pulse does not invalidate the foreground");
+  page.update(true, true, .1f);
+  expect(context.needsRedraw(), "activation invalidates the prompt");
+}
 
 void marqueePaint() {
   std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
@@ -338,6 +385,7 @@ void partialPaint() {
 int testMain() {
   partialPaint();
   scrollPaint();
+  startupPaint();
   marqueePaint();
   ContentSwitch<int> details;
   constexpr float quarter = Fade::selection / 4;

@@ -22,6 +22,8 @@ public:
   ui::Style gameplayStyle() { return bind(fonts_.gameplay()); }
   render::FontView digits() const { return fonts_.digits(); }
   const ui::ProgressStrip &progress(Renderer &, const Theme &);
+  void refreshTouch();
+  float touchSize() const { return minimumTouch_; }
   static float minimumTouch(SDL_Window *window);
 
 private:
@@ -31,5 +33,6 @@ private:
   std::shared_ptr<ui::IconCache> icons_;
   std::array<ResourceId, 2> fontPaths_;
   SDL_Window *window_ = nullptr;
+  float minimumTouch_ = 0;
 };
 } // namespace dnx

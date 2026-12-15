@@ -96,6 +96,7 @@ protected:
   void animate(bool active);
   void recycle();
   Context *context() const { return context_; }
+  bool overlayEnabled() const;
 
 private:
   friend class Context;

@@ -20,6 +20,7 @@ public:
   void enter(const AppState &state);
   void reset();
   void cancel();
+  void setMinimumTouch(float minimum);
   bool consume(AppState &state, const PointerFrame::Event &event);
   void draw(Renderer &renderer, const ui::HudView &view, float seconds);
   ui::HudAction takeAction() { return hud_.takeAction(); }

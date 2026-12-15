@@ -33,6 +33,7 @@ void loadIcons(ui::IconCache &cache, const Theme &theme) {
 
 void UiAssets::load(Renderer &renderer, const Theme &theme) {
   window_ = renderer.window();
+  refreshTouch();
   auto icons = std::make_shared<ui::IconCache>(renderer.device());
   loadIcons(*icons, theme);
   icons_ = std::move(icons);
@@ -71,9 +72,11 @@ const ui::ProgressStrip &UiAssets::progress(Renderer &renderer,
 
 ui::Style UiAssets::bind(ui::Style style) {
   style.icons = icons_;
-  style.minTouch = minimumTouch(window_);
+  style.minTouch = minimumTouch_;
   return style;
 }
+
+void UiAssets::refreshTouch() { minimumTouch_ = minimumTouch(window_); }
 
 void UiAssets::clear() {
   progress_ = {};
@@ -81,6 +84,7 @@ void UiAssets::clear() {
   fonts_ = {};
   fontPaths_ = {};
   window_ = nullptr;
+  minimumTouch_ = 0;
 }
 
 float UiAssets::minimumTouch([[maybe_unused]] SDL_Window *window) {

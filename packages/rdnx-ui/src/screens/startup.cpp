@@ -16,34 +16,44 @@ void StartupPage::setContent(render::TextureView logo, std::string loading,
 
 void StartupPage::update(bool loaded, bool activated, float seconds) {
   elapsed_ += seconds;
-  if (loaded_ != loaded || activated_ != activated || (loaded && !activated)) {
+  const bool pulsesInForeground = loaded && !activated && !overlayEnabled();
+  if (loaded_ != loaded || activated_ != activated || pulsesInForeground) {
     invalidatePaint();
   }
   loaded_ = loaded;
   activated_ = activated;
 }
 
-void StartupPage::onDrawOverlay(render::Canvas &canvas, float) const {
+void StartupPage::onDrawOverlay(render::Canvas &canvas, float fade) const {
+  const auto &style = context()->style();
   // Use the library scan to warm native font atlases in small batches.
   // The SDL text engine and device textures belong to the render thread.
-  if (loaded_ || dialog_.open()) {
-    return;
-  }
-  const auto &style = context()->style();
-  constexpr std::array roles{TextSize::Caption, TextSize::Body, TextSize::Small,
-                             TextSize::Display, TextSize::Title};
-  constexpr std::array<std::string_view, 3> batches{
-      "0123456789:./-() ", "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-      "abcdefghijklmnopqrstuvwxyz"};
-  constexpr auto glyphSteps = roles.size() * batches.size();
-  if (warmup_ < glyphSteps) {
-    const auto step = warmup_++;
-    auto face = style.font(roles[step / batches.size()]);
-    if (face.valid()) {
-      canvas.prepareText({batches[step % batches.size()], face});
+  if (!loaded_ && !dialog_.open()) {
+    constexpr std::array roles{TextSize::Caption, TextSize::Body,
+                               TextSize::Small, TextSize::Display,
+                               TextSize::Title};
+    constexpr std::array<std::string_view, 3> batches{
+        "0123456789:./-() ", "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "abcdefghijklmnopqrstuvwxyz"};
+    constexpr auto glyphSteps = roles.size() * batches.size();
+
+    if (warmup_ < glyphSteps) {
+      const auto step = warmup_++;
+      auto face = style.font(roles[step / batches.size()]);
+      if (face.valid()) {
+        canvas.prepareText({batches[step % batches.size()], face});
+      }
+    } else if (auto icons = style.icons.lock()) {
+      icons->warm(canvas.viewport(), style.iconSize);
     }
-  } else if (auto icons = style.icons.lock()) {
-    icons->warm(canvas.viewport(), style.iconSize);
+  }
+
+  if (loaded_ && !activated_ && !dialog_.open() && overlayEnabled()) {
+    const auto b = bounds();
+    const float pulse = .7f + .2f * std::sin(elapsed_ * 2.5f);
+    drawLine(canvas, {b.x + b.w / 2, b.y + 802.5f}, prompt_,
+             style.font(TextSize::Body),
+             opacity(opacity(style.onLight, pulse), fade), Align::Center);
   }
 }
 
@@ -57,6 +67,10 @@ void StartupPage::onDraw(render::Canvas &canvas, const Style &style) const {
     return;
   }
   const float pulse = loaded_ ? .7f + .2f * std::sin(elapsed_ * 2.5f) : .65f;
+
+  if (loaded_ && overlayEnabled()) {
+    return;
+  }
   drawLine(canvas, {center, b.y + 802.5f}, loaded_ ? prompt_ : loading_,
            style.font(TextSize::Body), opacity(style.onLight, pulse),
            Align::Center);

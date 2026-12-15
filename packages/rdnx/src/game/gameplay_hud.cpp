@@ -205,9 +205,12 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
   return true;
 }
 
+void HudPresenter::setMinimumTouch(float minimum) {
+  context_.setMinimumTouch(minimum);
+}
+
 void HudPresenter::prepare(Renderer &r, const ui::HudView &view,
                            float seconds) {
-  context_.setMinimumTouch(UiAssets::minimumTouch(r.window()));
   hud_.update(view, seconds);
   context_.layout(r.canvas());
 }

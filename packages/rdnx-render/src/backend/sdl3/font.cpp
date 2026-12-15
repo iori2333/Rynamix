@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -55,12 +56,19 @@ struct FontFace {
     return {float(w), float(h), baseline, lineHeight, lineAdvance};
   }
 
+  struct Measured {
+    int width = 0, height = 0;
+    std::uint64_t stamp = 0;
+  };
+
+  static constexpr std::size_t measuredLimit = 512;
+
   // Keep logical metrics stable. Only the drawing face follows the target
   // density, with one reusable copy per face even during continuous resizing.
   Face raster{nullptr, TTF_CloseFont};
-  mutable std::unordered_map<std::string, std::pair<int, int>, StringHash,
-                             StringEqual>
+  mutable std::unordered_map<std::string, Measured, StringHash, StringEqual>
       measured;
+  mutable std::uint64_t measuredClock = 0;
 
   TTF_Font *atScale(float scale) {
     if (scale == 1) {
@@ -334,15 +342,30 @@ TextMetrics Canvas::measure(const TextRun &run) const {
   const auto cached = face->measured.find(run.text);
 
   if (cached != face->measured.end()) {
-    w = cached->second.first;
-    h = cached->second.second;
+    cached->second.stamp = ++face->measuredClock;
+    w = cached->second.width;
+    h = cached->second.height;
   } else {
     if (!run.text.empty() &&
         !TTF_GetStringSize(face->font.get(), run.text.data(), run.text.size(),
                            &w, &h)) {
       throw std::runtime_error(SDL_GetError());
     }
-    face->measured.emplace(std::string(run.text), std::pair{w, h});
+
+    if (face->measured.size() >= detail::FontFace::measuredLimit) {
+      auto oldest = face->measured.begin();
+
+      for (auto it = std::next(oldest); it != face->measured.end(); ++it) {
+        if (it->second.stamp < oldest->second.stamp) {
+          oldest = it;
+        }
+      }
+      face->measured.erase(oldest);
+    }
+
+    face->measured.emplace(
+        std::string(run.text),
+        detail::FontFace::Measured{w, h, ++face->measuredClock});
   }
   return face->metrics(w, h);
 }

@@ -294,19 +294,59 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
     page_.setLabels(labelsFor(state));
     language_ = s.language;
     fpsValue_ = -1;
+    viewValid_ = false;
   }
   const auto fps = int(std::round(app.fps()));
   if (fpsValue_ != fps) {
     fps_ = s.texts().format(TextId::FrameRateValue, app.fps());
     fpsValue_ = fps;
   }
-  page_.update(viewOf(s, fps_));
+  const auto view = viewOf(s, fps_);
+  bool changed = !viewValid_;
+
+  if (!changed) {
+    for (std::size_t i = 0; i < choices_.size(); ++i) {
+      if (choices_[i] != view.choices.values[i]) {
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  if (!changed) {
+    for (std::size_t i = 0; i < levels_.size(); ++i) {
+      if (levels_[i] != view.levels.values[i]) {
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  changed |=
+      automaticRenderer_ != view.automaticRenderer || fpsText_ != view.fps;
+  if (!changed) {
+    return;
+  }
+
+  for (std::size_t i = 0; i < choices_.size(); ++i) {
+    choices_[i] = view.choices.values[i];
+  }
+
+  for (std::size_t i = 0; i < levels_.size(); ++i) {
+    levels_[i] = view.levels.values[i];
+  }
+
+  automaticRenderer_ = view.automaticRenderer;
+  fpsText_ = view.fps;
+  viewValid_ = true;
+  page_.update(view);
 }
 
 void SettingsStage::enter(App &app, UiAssets &assets) {
   context_.mount(page_);
   theme_.clear();
   language_.reset();
+  viewValid_ = false;
   prepare(app, assets);
 }
 
