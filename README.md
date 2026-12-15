@@ -10,6 +10,7 @@ Rynamix 是对 C4Cat 三轨下落式音游 Dynamix 的非官方复刻，面向�
 
 ```sh
 git submodule update --init
+git -C third_party/sdl3_ttf submodule update --init --depth 1 -- external/freetype
 git -C third_party/sdl3_image submodule update --init --depth 1 -- external/jpeg external/libwebp
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release

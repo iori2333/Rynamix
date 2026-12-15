@@ -67,39 +67,14 @@ set(SDL_DISABLE_INSTALL ON CACHE BOOL "" FORCE)
 add_subdirectory(sdl3 EXCLUDE_FROM_ALL)
 include(cmake/SdlVulkanWorkaround.cmake)
 
-# SDL_ttf's release archive omits its FreeType submodule. Supply that
-# dependency to its find_package call without requiring a host installation.
-function(rdnx_add_sdl_ttf)
-  foreach(dependency ZLIB BZIP2 PNG HARFBUZZ BROTLI)
-    set(FT_DISABLE_${dependency} ON CACHE BOOL "" FORCE)
-  endforeach()
-  set(SKIP_INSTALL_ALL ON)
-  FetchContent_Declare(
-    Freetype
-    URL https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-14-1
-    URL_HASH SHA256=44bd69d1f0750603410cfd4f26f1c5523c5a3a087a2dfa8639b757dc7c6677be
-    TLS_VERIFY TRUE
-    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
-    OVERRIDE_FIND_PACKAGE
-  )
-  FetchContent_MakeAvailable(Freetype)
-  add_library(Freetype::Freetype ALIAS freetype)
-
-  set(SDLTTF_VENDORED OFF)
-  set(SDLTTF_INSTALL OFF)
-  set(SDLTTF_SAMPLES OFF)
-  set(SDLTTF_HARFBUZZ OFF)
-  set(SDLTTF_PLUTOSVG OFF)
-  FetchContent_Declare(
-    rdnx_sdl_ttf
-    URL https://github.com/libsdl-org/SDL_ttf/releases/download/release-3.2.2/SDL3_ttf-3.2.2.tar.gz
-    URL_HASH SHA256=63547d58d0185c833213885b635a2c0548201cc8f301e6587c0be1a67e1e045d
-    TLS_VERIFY TRUE
-    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
-  )
-  FetchContent_MakeAvailable(rdnx_sdl_ttf)
-endfunction()
-rdnx_add_sdl_ttf()
+# SDL_ttf builds its vendored FreeType submodule alongside the library.
+set(SKIP_INSTALL_ALL ON)
+set(SDLTTF_VENDORED ON)
+set(SDLTTF_INSTALL OFF)
+set(SDLTTF_SAMPLES OFF)
+set(SDLTTF_HARFBUZZ OFF)
+set(SDLTTF_PLUTOSVG OFF)
+add_subdirectory(sdl3_ttf EXCLUDE_FROM_ALL)
 
 # SDL_image decodes cover art and rasterizes the UI's SVG icons.
 set(SDLIMAGE_VENDORED ON)
