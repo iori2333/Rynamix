@@ -48,7 +48,7 @@ struct OpenFile {
 
 class HarmonyVideo final : public VideoDecoder {
 public:
-  explicit HarmonyVideo(const std::filesystem::path &path) {
+  HarmonyVideo(const std::filesystem::path &path, VideoFormat preferred) {
     file_.fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
 
     if (file_.fd < 0) {
@@ -328,7 +328,7 @@ private:
 } // namespace
 
 std::unique_ptr<VideoDecoder>
-openHardwareVideo(const std::filesystem::path &path) {
-  return std::make_unique<HarmonyVideo>(path);
+openHardwareVideo(const std::filesystem::path &path, VideoFormat preferred) {
+  return std::make_unique<HarmonyVideo>(path, preferred);
 }
 } // namespace dnx::platform

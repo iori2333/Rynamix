@@ -18,7 +18,7 @@ public final class RynamixActivity extends SDLActivity {
     private static native void setTouchEventAge(long ageMillis);
     private static native void configureAudio(String sampleRate, String framesPerBurst);
 
-    public static String bgaHardwareDecoder(String mime, int profile) {
+    public static String bgaHardwareDecoder(String mime, int profile, int allowP010) {
         if (Build.VERSION.SDK_INT < 29) {
             return null;
         }
@@ -43,7 +43,9 @@ public final class RynamixActivity extends SDLActivity {
                         nv12 = color;
                     }
                 }
-                int selected = p010 != 0 && (highBitDepth || nv12 == 0) ? p010 : nv12;
+                int selected = allowP010 == 0
+                    ? nv12
+                    : (p010 != 0 && (highBitDepth || nv12 == 0) ? p010 : nv12);
                 if (selected != 0) {
                     return info.getName() + "\t" + selected;
                 }

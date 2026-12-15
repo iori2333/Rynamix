@@ -19,6 +19,7 @@ public:
   static std::unique_ptr<Device> offscreen(Size output, Size logical);
   static std::vector<std::string> drivers();
   std::string driverName() const;
+  bool supportsVideoFormat(VideoFormat format) const;
   ~Device();
   Device(const Device &) = delete;
   Device &operator=(const Device &) = delete;

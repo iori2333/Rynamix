@@ -40,10 +40,11 @@ int testMain() {
   test::mountAssets();
   auto device = render::Device::offscreen({8, 8}, {8, 8});
   expect(device != nullptr, "offscreen BGA device");
-  BgaVideo video([](const std::filesystem::path &)
-                     -> std::unique_ptr<platform::VideoDecoder> {
-    return std::make_unique<Decoder>();
-  });
+  BgaVideo video(
+      [](const std::filesystem::path &,
+         platform::VideoFormat) -> std::unique_ptr<platform::VideoDecoder> {
+        return std::make_unique<Decoder>();
+      });
 
   expect(!video.awaitingFirstFrame(), "no BGA never blocks");
   // Only the application's resource copy is exercised. The decoder synthesizes

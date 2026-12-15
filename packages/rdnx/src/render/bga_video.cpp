@@ -84,8 +84,10 @@ struct DecodedFrame final : platform::VideoFrame {
 class BgaDecoder final : public render::VideoDecoder {
 public:
   BgaDecoder(const ResourceId &path, BgaVideo::OpenDecoder open,
-             const std::atomic_bool &stopping) {
-    if (!file_.copy(path, stopping) || !(decoder_ = open(file_.path))) {
+             const std::atomic_bool &stopping,
+             platform::VideoFormat preferred) {
+    if (!file_.copy(path, stopping) ||
+        !(decoder_ = open(file_.path, preferred))) {
       throw std::runtime_error("Could not open BGA decoder");
     }
   }
@@ -131,12 +133,15 @@ void BgaVideo::setSource(const BgaSource &source, render::Device *device) {
   if (!device) {
     throw std::invalid_argument("BGA playback requires a render device");
   }
-  player_.open(
-      *device,
-      {[path = source.path, open = open_](const std::atomic_bool &stopping) {
-         return std::make_unique<BgaDecoder>(path, open, stopping);
-       },
-       source.loop});
+  const auto preferred = device->supportsVideoFormat(render::VideoFormat::P010)
+                             ? platform::VideoFormat::P010
+                             : platform::VideoFormat::NV12;
+  player_.open(*device, {[path = source.path, open = open_,
+                          preferred](const std::atomic_bool &stopping) {
+                           return std::make_unique<BgaDecoder>(
+                               path, open, stopping, preferred);
+                         },
+                         source.loop});
   source_ = source;
 }
 

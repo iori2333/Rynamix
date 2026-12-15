@@ -41,7 +41,7 @@ struct MediaFoundation {
 
 class WindowsVideo final : public VideoDecoder {
 public:
-  explicit WindowsVideo(const std::filesystem::path &path) {
+  WindowsVideo(const std::filesystem::path &path, VideoFormat preferred) {
     check(D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr,
                             D3D11_CREATE_DEVICE_VIDEO_SUPPORT, nullptr, 0,
                             D3D11_SDK_VERSION, &device_, nullptr, &context_),
@@ -76,14 +76,20 @@ public:
     check(MFCreateMediaType(&output), "Create decoded video format");
     check(output->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video),
           "Set video as the decoded media type");
-    check(output->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_P010),
-          "Set P010 as the decoded pixel format");
-
-    if (FAILED(reader_->SetCurrentMediaType(stream, nullptr, output.Get()))) {
+    if (preferred == VideoFormat::NV12) {
       check(output->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12),
             "Set NV12 as the decoded pixel format");
       check(reader_->SetCurrentMediaType(stream, nullptr, output.Get()),
             "Start hardware video decoding");
+    } else {
+      check(output->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_P010),
+            "Set P010 as the decoded pixel format");
+      if (FAILED(reader_->SetCurrentMediaType(stream, nullptr, output.Get()))) {
+        check(output->SetGUID(MF_MT_SUBTYPE, MFVideoFormat_NV12),
+              "Set NV12 as the decoded pixel format");
+        check(reader_->SetCurrentMediaType(stream, nullptr, output.Get()),
+              "Start hardware video decoding");
+      }
     }
 
     updateFormat();
@@ -251,7 +257,7 @@ private:
 } // namespace
 
 std::unique_ptr<VideoDecoder>
-openHardwareVideo(const std::filesystem::path &path) {
-  return std::make_unique<WindowsVideo>(path);
+openHardwareVideo(const std::filesystem::path &path, VideoFormat preferred) {
+  return std::make_unique<WindowsVideo>(path, preferred);
 }
 } // namespace dnx::platform

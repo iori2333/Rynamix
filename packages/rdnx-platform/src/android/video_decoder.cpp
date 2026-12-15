@@ -25,7 +25,7 @@ void check(media_status_t status, const char *operation) {
   }
 }
 
-std::string hardwareDecoder(const char *mime, int profile) {
+std::string hardwareDecoder(const char *mime, int profile, bool allowP010) {
   auto *env = static_cast<JNIEnv *>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
 
@@ -35,11 +35,11 @@ std::string hardwareDecoder(const char *mime, int profile) {
 
   const auto cls = env->GetObjectClass(activity);
   const auto method = env->GetStaticMethodID(
-      cls, "bgaHardwareDecoder", "(Ljava/lang/String;I)Ljava/lang/String;");
+      cls, "bgaHardwareDecoder", "(Ljava/lang/String;II)Ljava/lang/String;");
   auto mediaType = env->NewStringUTF(mime);
   auto name = method && mediaType
                   ? static_cast<jstring>(env->CallStaticObjectMethod(
-                        cls, method, mediaType, profile))
+                        cls, method, mediaType, profile, allowP010 ? 1 : 0))
                   : nullptr;
 
   if (env->ExceptionCheck()) {
@@ -81,7 +81,7 @@ int value(AMediaFormat *format, const char *key, int fallback = 0) {
 
 class AndroidVideo final : public VideoDecoder {
 public:
-  explicit AndroidVideo(const std::filesystem::path &path) {
+  AndroidVideo(const std::filesystem::path &path, VideoFormat preferred) {
     extractor_.reset(AMediaExtractor_new());
     const int file = open(path.c_str(), O_RDONLY | O_CLOEXEC);
 
@@ -108,8 +108,8 @@ public:
           !std::string_view(mime).starts_with("video/")) {
         continue;
       }
-      const auto selection =
-          hardwareDecoder(mime, value(track.get(), "profile"));
+      const auto selection = hardwareDecoder(
+          mime, value(track.get(), "profile"), preferred != VideoFormat::NV12);
       const auto split = selection.find('\t');
       if (split == std::string::npos) {
         throw std::runtime_error("Invalid Android video decoder selection");
@@ -268,7 +268,7 @@ private:
 } // namespace
 
 std::unique_ptr<VideoDecoder>
-openHardwareVideo(const std::filesystem::path &path) {
-  return std::make_unique<AndroidVideo>(path);
+openHardwareVideo(const std::filesystem::path &path, VideoFormat preferred) {
+  return std::make_unique<AndroidVideo>(path, preferred);
 }
 } // namespace dnx::platform

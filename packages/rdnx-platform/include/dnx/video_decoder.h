@@ -39,5 +39,6 @@ public:
 };
 
 std::unique_ptr<VideoDecoder>
-openHardwareVideo(const std::filesystem::path &path);
+openHardwareVideo(const std::filesystem::path &path,
+                  VideoFormat preferred = VideoFormat::Unknown);
 } // namespace dnx::platform
