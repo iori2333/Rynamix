@@ -109,16 +109,38 @@ void ScreenHost::draw(render::Device &device, bool ready) {
     root->onDrawUnderlay(device.canvas(), opacity);
   }
   const bool uploaded = context_.images().upload(device);
-  const bool dirty =
-      context_.needsRedraw() || (uploaded && context_.waitingForImage_);
-  foreground_.paint(device, dirty, [&] { context_.drawPage(device.canvas()); });
+  const bool uploadedDirty = uploaded && context_.waitingForImage_;
+  const bool fullRedraw = context_.needsFullRedraw();
+  const bool foregroundFull =
+      !foreground_.fits(device) || uploadedDirty || fullRedraw;
+  const auto regions = context_.paintRegions();
+  const bool popupRedraw =
+      fullRedraw || uploadedDirty || !context_.popupRegions().empty();
+
+  if (foregroundFull) {
+    foreground_.paint(device, true,
+                      [&] { context_.drawPage(device.canvas()); });
+  } else if (!regions.empty()) {
+    context_.waitingForImage_ = false;
+    foreground_.repaint(device, regions, [&] {
+      for (const auto &region : regions) {
+        context_.drawPageRegion(device.canvas(), region);
+      }
+    });
+  }
   foreground_.draw(device, opacity);
+  context_.drawOverlays(device.canvas(), opacity);
   if (root) {
     root->onDrawOverlay(device.canvas(), opacity);
   }
-  popup_.draw(device, std::exchange(seconds_, 0.f),
-              context_.popup_ ? context_.popup_->id() : 0, dirty,
-              [&] { context_.drawPopup(device.canvas()); });
+  popup_.draw(
+      device, std::exchange(seconds_, 0.f),
+      context_.popup_ ? context_.popup_->id() : 0, popupRedraw,
+      [&] { context_.drawPopup(device.canvas()); },
+      [&](float overlayOpacity) {
+        context_.drawPopupOverlays(device.canvas(), overlayOpacity);
+      });
+  context_.clearRedraw();
   transition_.frameDrawn(ready);
 }
 } // namespace dnx::ui

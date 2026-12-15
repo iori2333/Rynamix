@@ -17,6 +17,7 @@ void Context::forget(Component &node) {
   }
   if (popup_ == &node) {
     popup_ = nullptr;
+    popupOverlays_.clear();
     anchor_ = pendingReveal_ = nullptr;
   }
   if (hover_ == &node) {
@@ -57,7 +58,7 @@ void Context::setHover(Component *target) {
   if (target) {
     target->interactionChanged();
   }
-  redraw_ = true;
+  invalidateAll();
 }
 
 void Context::hover(Point point) {
@@ -108,7 +109,7 @@ bool Context::press(Point point, double time) {
   capture_ = target;
 
   if (target) {
-    redraw_ = true;
+    invalidateAll();
   }
 
   return suppressTap_ || target != nullptr;
@@ -141,7 +142,7 @@ void Context::move(Point point, double time) {
       }
 
       capture_ = nullptr;
-      redraw_ = true;
+      invalidateAll();
 
       if (!pan_) {
         gesture_ = nullptr;
@@ -198,7 +199,7 @@ bool Context::release(Point point, double time) {
     return false;
   }
 
-  redraw_ = true;
+  invalidateAll();
 
   if (std::exchange(dragging_, false)) {
     pressed->drag(Drag::End, point);
@@ -221,7 +222,7 @@ void Context::cancel() {
   panning_ = false;
   velocity_ = 0;
   if (captured) {
-    redraw_ = true;
+    invalidateAll();
   }
   if (std::exchange(dragging_, false) && captured) {
     captured->drag(Drag::Cancel, previous_);

@@ -107,6 +107,14 @@ void Canvas::clear(Color c) {
   SDL_RenderClear(backend_.renderer);
 }
 
+void Canvas::clear(Rect rect, Color c) {
+  SDL_BlendMode previous = SDL_BLENDMODE_BLEND;
+  SDL_GetRenderDrawBlendMode(backend_.renderer, &previous);
+  SDL_SetRenderDrawBlendMode(backend_.renderer, SDL_BLENDMODE_NONE);
+  fillRect(rect, c);
+  SDL_SetRenderDrawBlendMode(backend_.renderer, previous);
+}
+
 void Canvas::fillRect(Rect rect, Color c) {
   SDL_SetRenderDrawColorFloat(backend_.renderer, c.r, c.g, c.b, c.a);
   const auto bounds = alignedRect(backend_, rect, false);

@@ -7,6 +7,7 @@
 namespace dnx::ui {
 void MarqueeLabel::reset() {
   offset_ = elapsed_ = 0;
+  overlayPainted_ = false;
   invalidatePaint();
 }
 
@@ -99,7 +100,10 @@ void MarqueeLabel::tick(float dt) {
   const float next = std::clamp((elapsed_ - hold) * speed, 0.f, distance);
   if (next != offset_) {
     offset_ = next;
-    invalidatePaint();
+
+    if (!overlayPainted_ || offset_ == 0) {
+      invalidatePaint();
+    }
   }
 }
 
@@ -114,5 +118,18 @@ void MarqueeLabel::onDraw(render::Canvas &c, const Style &style) const {
   c.text({x, b.y + (b.h - height_) / 2},
          {offset_ > 0 ? std::string_view(text_) : preview(), style.font(role_),
           ink});
+}
+
+void MarqueeLabel::drawOverlay(render::Canvas &c, const Style &style,
+                               float opacity) const {
+  const auto b = bounds();
+  const float spare = std::max(0.f, b.w - width_);
+  const float x = b.x - offset_ +
+                  spare * (align_ == Align::Center ? .5f
+                           : align_ == Align::End  ? 1.f
+                                                   : 0);
+  auto ink = color_.value_or(style.primary);
+  ink.a *= opacity;
+  c.text({x, b.y + (b.h - height_) / 2}, {text_, style.font(role_), ink});
 }
 } // namespace dnx::ui

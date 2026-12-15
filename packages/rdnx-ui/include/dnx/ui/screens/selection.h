@@ -79,7 +79,6 @@ public:
   std::vector<SelectionEvent> takeEvents();
   void prepare(render::Device &, float seconds);
   void invalidateHeading();
-  render::TextureView headingTexture() const;
   DecorationView &decoration();
   float scrollOffset() const;
 

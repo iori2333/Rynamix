@@ -146,24 +146,19 @@ Information::Information() {
   heading_.setGap(informationLeading);
   heading_.add(title_);
   heading_.add(author_);
-  headingContext_.mount(heading_);
+  attach(heading_);
   attach(metadata_);
   title_.setActive(true);
   author_.setActive(true);
+  author_.setColor(Style{}.muted);
   metadata_.setActive(true);
 }
 
-void Information::clear() {
-  cache_ = {};
-  invalidate();
-}
+void Information::clear() { invalidate(); }
 
 void Information::update(const SelectionDetail &detail) {
-  if (title_.text() != detail.title || author_.text() != detail.author) {
-    title_.setText(detail.title);
-    author_.setText(detail.author);
-    cache_ = {};
-  }
+  title_.setText(detail.title);
+  author_.setText(detail.author);
   metadata_.setText(detail.metadata);
 }
 
@@ -177,6 +172,7 @@ SizeHint Information::onMeasure(const Layout &layout, Extent available) {
   };
   headingHeight_ = lineHeight(TextSize::Display) + lineHeight(TextSize::Body) +
                    2 * informationLeading;
+  heading_.measure(layout, available);
   metadata_.measure(layout, available);
   const float height =
       headingHeight_ + lineHeight(TextSize::Caption) + informationLeading;
@@ -184,46 +180,9 @@ SizeHint Information::onMeasure(const Layout &layout, Extent available) {
 }
 
 void Information::onArrange(const Layout &layout, Rect b) {
+  heading_.arrange(layout, {b.x, b.y, b.w, headingHeight_});
   metadata_.arrange(layout, {b.x, b.y + headingHeight_, b.w,
                              b.h - headingHeight_ - informationLeading});
-}
-
-void Information::prepare(render::Device &device, float seconds) {
-  headingContext_.advance(seconds);
-  auto &canvas = device.canvas();
-  const auto box = bounds();
-
-  if (box.w <= 0 || box.h <= 0) {
-    return;
-  }
-
-  const auto viewport = canvas.viewport();
-  const auto pixels = viewport.pixelBounds({0, 0, box.w, headingHeight_});
-  const render::Size size{int(pixels.w), int(pixels.h)};
-
-  if (!cache_.valid() || size.width != cache_.w || size.height != cache_.h) {
-    cache_ = device.createTarget(size);
-    const auto &style = context()->style();
-    headingContext_.setStyle(style);
-    author_.setColor(style.muted);
-  }
-
-  if (!headingContext_.needsRedraw()) {
-    return;
-  }
-
-  const render::Size logical{int(std::round(box.w)),
-                             int(std::round(headingHeight_))};
-  render::Device::Target target(device, cache_, logical);
-  canvas.clear({0, 0, 0, 0});
-  headingContext_.layout(canvas);
-  headingContext_.draw(canvas);
-  invalidatePaint();
-}
-
-void Information::onDraw(render::Canvas &canvas, const Style &) const {
-  const auto b = bounds();
-  Image{cache_.view()}.draw(canvas, {b.x, b.y, b.w, headingHeight_});
 }
 
 Navigation::Navigation(SelectionMode mode, ActionQueue<SelectionEvent> &events)

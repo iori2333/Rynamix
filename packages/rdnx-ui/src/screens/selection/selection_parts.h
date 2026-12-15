@@ -47,22 +47,18 @@ class Information final : public Component {
 public:
   Information();
   void update(const SelectionDetail &);
-  void prepare(render::Device &, float seconds);
   void clear();
-  render::TextureView texture() const { return cache_.view(); }
 
 private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
-  void onDraw(render::Canvas &, const Style &) const override;
+  bool hasContent() const override { return false; }
 
   Column heading_;
-  Context headingContext_;
   MarqueeLabel title_{TextSize::Display};
   MarqueeLabel author_{TextSize::Body};
   MarqueeLabel metadata_{TextSize::Caption};
   float headingHeight_ = 0;
-  render::Texture cache_;
 };
 
 class Navigation final : public Linear {

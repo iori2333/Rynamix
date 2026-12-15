@@ -24,6 +24,7 @@ public:
   Canvas &operator=(const Canvas &) = delete;
   Viewport viewport() const;
   void clear(Color color);
+  void clear(Rect rect, Color color);
   void fillRect(Rect rect, Color color);
   void gradient(Rect rect, Color top, Color bottom);
   void gradient(Rect rect, Color topLeft, Color topRight, Color bottomRight,

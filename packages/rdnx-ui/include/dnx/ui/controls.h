@@ -100,6 +100,11 @@ private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
   bool hasContent() const override { return !text_.empty(); }
+  bool drawsOverlay() const override { return offset_ > 0; }
+  void drawOverlay(render::Canvas &, const Style &, float) const override;
+  void setOverlayPainted(bool painted) const override {
+    overlayPainted_ = painted;
+  }
   void onDraw(render::Canvas &, const Style &) const override;
   void interactionChanged() override;
   void tick(float) override;
@@ -108,6 +113,7 @@ private:
   std::string text_, preview_;
   std::optional<render::Color> color_;
   bool active_ = false, overflow_ = false;
+  mutable bool overlayPainted_ = false;
   float width_ = 0, height_ = 0, limit_ = -1, offset_ = 0, elapsed_ = 0;
 };
 

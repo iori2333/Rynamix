@@ -488,19 +488,12 @@ std::vector<SelectionEvent> SelectionPage::takeEvents() {
 void SelectionPage::prepare(render::Device &device, float seconds) {
   auto &d = *data_;
   context()->layout(device.canvas());
-  if (!d.list.rows.empty()) {
-    d.information.prepare(device, seconds);
-    if (d.detail.grade) {
-      d.gradeTime += seconds;
-    }
+  if (!d.list.rows.empty() && d.detail.grade) {
+    d.gradeTime += seconds;
   }
 }
 
 void SelectionPage::invalidateHeading() { data_->information.clear(); }
-
-render::TextureView SelectionPage::headingTexture() const {
-  return data_->information.texture();
-}
 
 DecorationView &SelectionPage::decoration() { return data_->decoration; }
 

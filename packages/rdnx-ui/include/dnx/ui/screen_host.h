@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 #include <dnx/render/animation.h>
 #include <dnx/render/device.h>
 #include <dnx/ui/component.h>
@@ -54,6 +56,18 @@ public:
     paint();
   }
 
+  template <class Paint>
+  void repaint(render::Device &device, std::span<const Rect> regions,
+               Paint &&paint) {
+    render::Device::Target target(device, target_);
+    auto &canvas = device.canvas();
+
+    for (const auto &region : regions) {
+      canvas.clear(region, {0, 0, 0, 0});
+    }
+    paint();
+  }
+
   void draw(render::Device &device, float opacity) const {
     device.composite(target_.view(), opacity);
   }
@@ -66,9 +80,9 @@ private:
 // frame survives until fade-out ends, never an input target or a borrowed row.
 class PopupLayer {
 public:
-  template <class Paint>
+  template <class Paint, class Overlay>
   void draw(render::Device &device, float seconds, std::uint64_t id,
-            bool redraw, Paint &&paint) {
+            bool redraw, Paint &&paint, Overlay &&overlay) {
     if (id) {
       if (id_ != id) {
         fade_.reset();
@@ -86,6 +100,7 @@ public:
       reset();
     } else if (opacity > 0) {
       layer_.draw(device, opacity);
+      overlay(opacity);
     }
   }
 
@@ -105,6 +120,7 @@ private:
 // tree and an immediate screen use the same foreground and transition clock.
 class ScreenHost {
 public:
+  ScreenHost() { context_.overlaysEnabled_ = true; }
   Context &context() { return context_; }
   const Transition &transition() const { return transition_; }
   bool active() const { return transition_.active(); }

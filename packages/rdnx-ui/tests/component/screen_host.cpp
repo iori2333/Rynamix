@@ -1,5 +1,10 @@
+#include <array>
+#include <fstream>
+#include <iterator>
+
 #include <dnx/tests/test.h>
 #include <dnx/ui/controls.h>
+#include <dnx/ui/layout.h>
 #include <dnx/ui/screen_host.h>
 
 namespace {
@@ -44,9 +49,296 @@ struct Screen final : Component {
     canvas.fillRect(bounds(), {1, 0, 0, 1});
   }
 };
+
+struct Block final : Component {
+  explicit Block(dnx::render::Color color) : color_(color) {}
+  mutable int paints = 0;
+
+  void setColor(dnx::render::Color color) {
+    if (color_ != color) {
+      color_ = color;
+      invalidatePaint();
+    }
+  }
+
+private:
+  SizeHint onMeasure(const Layout &, Extent) override { return {{1, 1}, {}}; }
+  void onDraw(dnx::render::Canvas &canvas, const Style &) const override {
+    ++paints;
+    canvas.fillRect(bounds(), color_);
+  }
+  dnx::render::Color color_;
+};
+
+struct MarqueeScreen final : Component {
+  Block marker{{0, 1, 0, 1}};
+  MarqueeLabel label{TextSize::Body};
+  MarqueeScreen() {
+    attach(marker);
+    attach(label);
+  }
+
+  bool hasContent() const override { return false; }
+
+private:
+  SizeHint onMeasure(const Layout &layout, Extent available) override {
+    label.measure(layout, available);
+    marker.measure(layout, available);
+    return {available, {}};
+  }
+  void onArrange(const Layout &layout, Rect box) override {
+    label.arrange(layout, {10, 10, 80, 40});
+    marker.arrange(layout, {box.w - 100, box.h - 60, 80, 40});
+  }
+};
+
+struct PopupMarquee final : Component {
+  Block marker{{0, 0, 1, 1}};
+  MarqueeLabel label{TextSize::Body};
+  PopupMarquee() {
+    attach(marker);
+    attach(label);
+  }
+
+  bool hasContent() const override { return false; }
+
+private:
+  SizeHint onMeasure(const Layout &layout, Extent available) override {
+    label.measure(layout, available);
+    marker.measure(layout, available);
+    return {available, {}};
+  }
+  void onArrange(const Layout &layout, Rect box) override {
+    label.arrange(layout, {box.x + 10, box.y + 10, 80, 30});
+    marker.arrange(layout, box);
+  }
+};
+
+void marqueePaint() {
+  std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
+  auto bytes = std::make_shared<std::vector<std::uint8_t>>(
+      std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  Style style;
+  dnx::render::Font font = dnx::render::Font::load(bytes, 30);
+  style.fonts[std::size_t(TextSize::Body)] = font.view();
+  style.primary = {1, 1, 1, 1};
+
+  for (auto [output, logical] :
+       {std::pair{dnx::render::Size{320, 200}, dnx::render::Size{320, 200}},
+        std::pair{dnx::render::Size{641, 361}, dnx::render::Size{320, 180}}}) {
+    auto device = dnx::render::Device::offscreen(output, logical);
+    ScreenHost host;
+    auto &context = host.context();
+    context.setStyle(style);
+    MarqueeScreen page;
+    page.label.setText("ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789");
+    page.label.setActive(true);
+    context.mount(page);
+    const auto frame = [&] {
+      device->canvas().clear({0, 0, 0, 1});
+      host.draw(*device);
+    };
+    frame();
+    expect(page.marker.paints == 1, "marker paints once");
+
+    for (int i = 0; i < 12; ++i) {
+      host.advance(.08f);
+      frame();
+    }
+
+    expect(page.label.offset() > 0 && page.marker.paints == 1,
+           "marquee scrolling starts without repainting other components");
+    const auto earlier = device->readPixels(0, 0, output);
+    host.advance(.08f);
+    frame();
+    const auto partial = device->readPixels(0, 0, output);
+    const bool ink = std::ranges::any_of(
+        partial, [](std::uint8_t value) { return value > 128; });
+    expect(partial != earlier && ink && !context.needsRedraw() &&
+               page.marker.paints == 1,
+           "scrolling text moves through the overlay without repainting the "
+           "retained page");
+    host.invalidate();
+    frame();
+    expect(page.marker.paints == 2 &&
+               partial == device->readPixels(0, 0, output),
+           "scrolled marquee matches a full redraw");
+  }
+
+  {
+    auto device = dnx::render::Device::offscreen({320, 200}, {320, 200});
+    ScreenHost host;
+    auto &context = host.context();
+    context.setStyle(style);
+    Screen page;
+    context.mount(page);
+    const auto frame = [&] {
+      device->canvas().clear({0, 0, 0, 1});
+      host.draw(*device);
+    };
+    frame();
+    PopupMarquee popup;
+    popup.label.setText("ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789");
+    popup.label.setActive(true);
+    context.openPopup(page.control, popup);
+    host.advance(Fade::overlay);
+    frame();
+    const int pagePaints = page.paints;
+
+    for (int i = 0; i < 12; ++i) {
+      host.advance(.08f);
+      frame();
+    }
+
+    const int popupPaints = popup.marker.paints;
+    const auto earlier = device->readPixels(0, 0, {320, 200});
+    host.advance(.08f);
+    frame();
+    const auto later = device->readPixels(0, 0, {320, 200});
+    const bool ink = std::ranges::any_of(
+        later, [](std::uint8_t value) { return value > 128; });
+    expect(popup.label.offset() > 0 && page.paints == pagePaints &&
+               popupPaints <= 2 && popup.marker.paints == popupPaints &&
+               earlier != later && ink && !context.needsRedraw(),
+           "popup marquee scrolls in an overlay without repainting layers");
+  }
+}
+
+struct PartialScreen final : Component {
+  Block left{{1, 0, 0, 1}}, right{{0, 0, 1, 1}};
+  mutable int paints = 0;
+  PartialScreen() {
+    attach(left);
+    attach(right);
+  }
+
+private:
+  SizeHint onMeasure(const Layout &layout, Extent available) override {
+    left.measure(layout, available);
+    right.measure(layout, available);
+    return {available, {}};
+  }
+  void onArrange(const Layout &layout, Rect box) override {
+    const float half = box.w / 2;
+    left.arrange(layout, {box.x, box.y, half, box.h});
+    right.arrange(layout, {box.x + half, box.y, box.w - half, box.h});
+  }
+  void onDraw(dnx::render::Canvas &canvas, const Style &) const override {
+    ++paints;
+    canvas.fillRect(bounds(), {1, 1, 1, 1});
+  }
+};
+
+struct RowBlock final : Component {
+  dnx::render::Color color{1, 0, 0, 1};
+  mutable int paints = 0;
+
+private:
+  SizeHint onMeasure(const Layout &, Extent available) override {
+    return {{available.width, 40}, {}};
+  }
+  void onDraw(dnx::render::Canvas &canvas, const Style &) const override {
+    ++paints;
+    canvas.fillRect(bounds(), color);
+  }
+};
+
+struct ScrollScreen final : Component {
+  Column list{Scroll::Enabled};
+  std::array<RowBlock, 6> rows;
+  Block marker{{0, 1, 0, 1}};
+  ScrollScreen() {
+    list.setGap(0);
+
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+      rows[i].color = {float(i % 2), .5f, float(i % 3) / 2.f, 1};
+      list.add(rows[i]);
+    }
+    attach(list);
+    attach(marker);
+  }
+
+  bool hasContent() const override { return false; }
+
+private:
+  SizeHint onMeasure(const Layout &layout, Extent available) override {
+    list.measure(layout, {80, 120});
+    marker.measure(layout, available);
+    return {available, {}};
+  }
+  void onArrange(const Layout &layout, Rect box) override {
+    list.arrange(layout, {0, 0, 80, 120});
+    marker.arrange(layout, {box.w - 120, 20, 40, 40});
+  }
+};
+
+void scrollPaint() {
+  for (auto [output, logical] :
+       {std::pair{dnx::render::Size{320, 200}, dnx::render::Size{320, 200}},
+        std::pair{dnx::render::Size{641, 361}, dnx::render::Size{320, 180}}}) {
+    auto device = dnx::render::Device::offscreen(output, logical);
+    ScreenHost host;
+    auto &context = host.context();
+    ScrollScreen page;
+    context.mount(page);
+    const auto frame = [&] {
+      device->canvas().clear({0, 0, 0, 1});
+      host.draw(*device);
+    };
+    frame();
+    const int markerPaints = page.marker.paints;
+    expect(markerPaints == 1, "scroll marker paints once");
+    expect(page.list.scrollController().scrollTo(60),
+           "virtual viewport scrolls");
+    frame();
+    expect(page.marker.paints == markerPaints && !context.needsRedraw(),
+           "scrolling repaints only the scroll viewport");
+    const auto partial = device->readPixels(0, 0, output);
+    host.invalidate();
+    frame();
+    expect(partial == device->readPixels(0, 0, output),
+           "scrolled viewport matches a full redraw");
+  }
+}
+
+void partialPaint() {
+  for (auto [output, logical] :
+       {std::pair{dnx::render::Size{320, 200}, dnx::render::Size{320, 200}},
+        std::pair{dnx::render::Size{641, 361}, dnx::render::Size{320, 180}}}) {
+    auto device = dnx::render::Device::offscreen(output, logical);
+    ScreenHost host;
+    auto &context = host.context();
+    PartialScreen page;
+    context.mount(page);
+    const auto frame = [&] {
+      device->canvas().clear({0, 0, 0, 1});
+      host.draw(*device);
+    };
+    frame();
+    frame();
+    expect(page.paints == 1 && page.left.paints == 1 && page.right.paints == 1,
+           "retained foreground reuses every component");
+    page.left.setColor({0, 1, 0, 1});
+    expect(context.needsRedraw() && !context.needsLayout(),
+           "changed component marks part of the page dirty");
+    frame();
+    expect(page.paints == 2 && page.left.paints == 2 && page.right.paints == 1,
+           "partial repaint redraws only the affected subtree");
+    const auto partial = device->readPixels(0, 0, output);
+    host.invalidate();
+    frame();
+    expect(page.paints == 3 && page.left.paints == 3 &&
+               page.right.paints == 2 &&
+               partial == device->readPixels(0, 0, output),
+           "partial repaint matches a full redraw");
+  }
+}
 } // namespace
 
 int testMain() {
+  partialPaint();
+  scrollPaint();
+  marqueePaint();
   ContentSwitch<int> details;
   constexpr float quarter = Fade::selection / 4;
   expect(details.update(1, 0) == 1 && details.opacity() == 1,

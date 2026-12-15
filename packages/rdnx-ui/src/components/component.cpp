@@ -158,19 +158,30 @@ void Component::animate(bool active) {
 
 void Component::invalidatePaint() {
   if (context_) {
-    context_->redraw_ = true;
+    context_->invalidatePaint(*this);
   }
 }
 
 void Component::markDirty(Dirty level) {
-  invalidatePaint();
+  if (context_) {
+    context_->invalidatePaint(*this);
+  }
   for (auto *node = this; node && node->dirty_ < level; node = node->parent_) {
     node->dirty_ = level;
   }
 }
 
 void Component::invalidate() { markDirty(Dirty::Measure); }
-void Component::invalidatePlacement() { markDirty(Dirty::Placement); }
+
+void Component::invalidatePlacement() {
+  if (context_) {
+    context_->invalidatePaint(*this);
+  }
+  for (auto *node = this; node && node->dirty_ < Dirty::Placement;
+       node = node->parent_) {
+    node->dirty_ = Dirty::Placement;
+  }
+}
 
 void Component::resetLayout(Dirty level) {
   dirty_ = std::max(dirty_, level);
@@ -191,11 +202,24 @@ SizeHint Component::measure(const Layout &layout, Extent available) {
 
 void Component::arrange(const Layout &layout, Rect area) {
   const auto previous = clip_;
-  bounds_ = layout.snap(area);
-  clip_ = parent_
-              ? intersect(bounds_, parent_->clip_)
-              : intersect(bounds_, {0, 0, float(layout.viewport.logical.width),
-                                    float(layout.viewport.logical.height)});
+  const auto previousBounds = bounds_;
+  const auto nextBounds = layout.snap(area);
+  const auto nextClip =
+      parent_
+          ? intersect(nextBounds, parent_->clip_)
+          : intersect(nextBounds, {0, 0, float(layout.viewport.logical.width),
+                                   float(layout.viewport.logical.height)});
+  const bool moved =
+      !same(previous, nextClip) || !same(previousBounds, nextBounds);
+
+  if (context_ && moved && previous.w > 0 && previous.h > 0) {
+    context_->invalidatePaint(*this);
+  }
+  bounds_ = nextBounds;
+  clip_ = nextClip;
+  if (context_ && moved && clip_.w > 0 && clip_.h > 0) {
+    context_->invalidatePaint(*this);
+  }
   if (context_ && dirty_ == Dirty::Clean && same(area_, area) &&
       same(previous, clip_)) {
     return;
@@ -212,6 +236,9 @@ std::span<const Component::Child> Component::visibleChildren() const {
 void Component::hide() {
   if (clip_.w <= 0 || clip_.h <= 0) {
     return;
+  }
+  if (context_) {
+    context_->invalidatePaint(*this);
   }
   clip_ = {};
   interactionChanged();
@@ -249,19 +276,114 @@ void Component::paint(render::Canvas &canvas, const Style &style) const {
   if (clip_.w <= 0 || clip_.h <= 0) {
     return;
   }
+  const auto *active = context_ ? context_->paintRegion_ : nullptr;
+  auto visible = clip_;
+
+  if (parent_ && !clipToOwnHeight()) {
+    visible.y = parent_->clip_.y;
+    visible.h = parent_->clip_.h;
+  }
+
+  if (active && !(visible.x < active->x + active->w &&
+                  active->x < visible.x + visible.w &&
+                  visible.y < active->y + active->h &&
+                  active->y < visible.y + visible.h)) {
+    return;
+  }
   // Each child's clip already includes all ancestors.
   if (hasContent()) {
-    auto region = clip_;
-    if (parent_ && !clipToOwnHeight()) {
-      region.y = parent_->clip_.y;
-      region.h = parent_->clip_.h;
+    if (context_ && context_->allowOverlays_ && drawsOverlay()) {
+      auto &target = context_->paintIntoPopup_ ? context_->popupOverlays_
+                                               : context_->overlays_;
+      target.push_back({this, visible});
+      setOverlayPainted(true);
+    } else {
+      setOverlayPainted(false);
+      auto clip = canvas.clip(visible);
+      onDraw(canvas, style);
     }
-    auto clip = canvas.clip(region);
-    onDraw(canvas, style);
   }
   for (auto child : visibleChildren()) {
     child.node->paint(canvas, style);
   }
+}
+
+void Context::invalidateAll() {
+  redraw_ = true;
+  paintDirty_.clear();
+  popupDirty_.clear();
+}
+
+void Context::clearRedraw() {
+  redraw_ = false;
+  paintDirty_.clear();
+  popupDirty_.clear();
+}
+
+void Context::invalidatePaint(const Component &node) {
+  if (redraw_ || node.clip_.w <= 0 || node.clip_.h <= 0) {
+    return;
+  }
+  auto region = node.clip_;
+
+  if (!node.clipToOwnHeight() && node.parent_) {
+    region.y = node.parent_->clip_.y;
+    region.h = node.parent_->clip_.h;
+  }
+  invalidateRegion(node, region);
+}
+
+void Context::invalidateRegion(const Component &node, render::Rect region) {
+  if (redraw_ || region.w <= 0 || region.h <= 0) {
+    return;
+  }
+  if (!root_) {
+    invalidateAll();
+    return;
+  }
+  bool inPopup = false;
+
+  if (popup_) {
+    const Component *top = &node;
+    while (top->parent_) {
+      top = top->parent_;
+    }
+    inPopup = top == popup_;
+  }
+
+  if (!inPopup && !node.parent_) {
+    invalidateAll();
+    return;
+  }
+  auto &dirty = inPopup ? popupDirty_ : paintDirty_;
+  static constexpr std::size_t maxRegions = 16;
+
+  for (bool merged = true; merged;) {
+    merged = false;
+
+    for (std::size_t i = 0; i < dirty.size(); ++i) {
+      auto &other = dirty[i];
+
+      if (region.x < other.x + other.w && other.x < region.x + region.w &&
+          region.y < other.y + other.h && other.y < region.y + region.h) {
+        const float x = std::min(region.x, other.x);
+        const float y = std::min(region.y, other.y);
+        region.w = std::max(region.x + region.w, other.x + other.w) - x;
+        region.h = std::max(region.y + region.h, other.y + other.h) - y;
+        region.x = x;
+        region.y = y;
+        dirty.erase(dirty.begin() + static_cast<std::ptrdiff_t>(i));
+        merged = true;
+        break;
+      }
+    }
+  }
+
+  if (dirty.size() >= maxRegions) {
+    invalidateAll();
+    return;
+  }
+  dirty.push_back(region);
 }
 
 Context::~Context() { unmount(); }
@@ -276,7 +398,7 @@ void Context::mount(Component &root) {
   unmount();
   root_ = &root;
   root_->bind(this);
-  redraw_ = true;
+  invalidateAll();
 }
 
 void Context::unmount() {
@@ -286,7 +408,8 @@ void Context::unmount() {
   if (root_) {
     root_->bind(nullptr);
     root_ = nullptr;
-    redraw_ = true;
+    overlays_.clear();
+    invalidateAll();
   }
 }
 
@@ -297,7 +420,7 @@ void Context::setStyle(Style style) {
   }
   if (root_) {
     root_->resetLayout(Component::Dirty::Measure);
-    redraw_ = true;
+    invalidateAll();
   }
 }
 
@@ -335,7 +458,7 @@ void Context::layout(Viewport viewport, const MeasureText &measure) {
       root_->resetLayout(resized ? Component::Dirty::Measure
                                  : Component::Dirty::Placement);
     }
-    redraw_ = true;
+    invalidateAll();
   }
 
   if (root_->needsMeasure()) {
@@ -378,20 +501,82 @@ render::TextureView Context::image(const std::string &id, int maxSide) {
   return {};
 }
 
+void Context::paintPage(render::Canvas &canvas, const render::Rect *region) {
+  paintRegion_ = region;
+  allowOverlays_ = overlaysEnabled_;
+  paintIntoPopup_ = false;
+
+  if (region) {
+    std::erase_if(overlays_, [&](const OverlayEntry &entry) {
+      const auto &clip = entry.clip;
+      return clip.x < region->x + region->w && region->x < clip.x + clip.w &&
+             clip.y < region->y + region->h && region->y < clip.y + clip.h;
+    });
+    auto clip = canvas.clip(*region);
+    root_->paint(canvas, style_);
+  } else {
+    overlays_.clear();
+    root_->paint(canvas, style_);
+  }
+  allowOverlays_ = false;
+  paintRegion_ = nullptr;
+}
+
+void Context::drawOverlays(render::Canvas &canvas, float opacity) const {
+  if (!overlaysEnabled_ || opacity <= 0 || !root_) {
+    return;
+  }
+  for (const auto &entry : overlays_) {
+    auto clip = canvas.clip(entry.clip);
+    entry.node->drawOverlay(canvas, style_, opacity);
+  }
+}
+
+void Context::drawPopupOverlays(render::Canvas &canvas, float opacity) const {
+  if (!overlaysEnabled_ || opacity <= 0) {
+    return;
+  }
+  for (const auto &entry : popupOverlays_) {
+    auto clip = canvas.clip(entry.clip);
+    entry.node->drawOverlay(canvas, style_, opacity);
+  }
+}
+
 void Context::drawPage(render::Canvas &canvas) {
   waitingForImage_ = false;
   if (root_) {
     if (needsLayout() || !same(viewport_, canvas.viewport())) {
       throw std::logic_error("Layout required before drawing");
     }
-    root_->paint(canvas, style_);
+    paintPage(canvas, nullptr);
+  } else {
+    overlays_.clear();
   }
-  redraw_ = false;
+  clearRedraw();
 }
 
-void Context::drawPopup(render::Canvas &canvas) const {
+void Context::drawPageRegion(render::Canvas &canvas, render::Rect region) {
+  if (!root_) {
+    return;
+  }
+  if (needsLayout() || !same(viewport_, canvas.viewport())) {
+    throw std::logic_error("Layout required before drawing");
+  }
+  paintPage(canvas, &region);
+}
+
+void Context::drawPopup(render::Canvas &canvas) {
+  if (!popup_) {
+    return;
+  }
+  allowOverlays_ = overlaysEnabled_;
+  paintIntoPopup_ = true;
+  popupDirty_.clear();
+  popupOverlays_.clear();
   canvas.fillRect(popup_->bounds(), style_.panel);
   popup_->paint(canvas, style_);
+  allowOverlays_ = false;
+  paintIntoPopup_ = false;
 }
 
 void Context::layoutPopup(const Layout &pass) {
@@ -437,7 +622,7 @@ void Context::openPopup(Component &anchor, Component &content,
   popup_ = &content;
   popup_->bind(this);
   pendingReveal_ = selected;
-  redraw_ = true;
+  invalidateAll();
 }
 
 bool Context::closePopup() {
@@ -448,8 +633,9 @@ bool Context::closePopup() {
   setHover(nullptr);
   auto *popup = std::exchange(popup_, nullptr);
   popup->bind(nullptr);
+  popupOverlays_.clear();
   anchor_ = pendingReveal_ = nullptr;
-  redraw_ = true;
+  invalidateAll();
   return true;
 }
 } // namespace dnx::ui

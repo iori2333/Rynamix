@@ -474,7 +474,6 @@ void renderSelection() {
     context.draw(canvas);
   };
   draw();
-  const auto heading = page.headingTexture();
   const auto optionValue = [&] {
     return std::ranges::max(strip(*device, 795, 666, 60, 24));
   };
@@ -528,7 +527,6 @@ void renderSelection() {
   draw();
   near(device->readPixel(750, 660).g, off.g, .01,
        "turning an option off restores the original surface");
-  expect(heading.valid(), "song heading cached at device resolution");
   expect(device->readPixel(96, 275).g > .6f &&
              device->readPixel(98, 400).g < .01f,
          "only the selected song has a framed surface");
@@ -545,13 +543,10 @@ void renderSelection() {
   detail.chart = 1;
   detail.metadata = "180 BPM";
   draw();
-  expect(heading.valid(), "chart changes reuse the title and author");
   expect(device->readPixel(732, 500).g < .6f, "old chart border cleared");
   ++detail.key;
   detail.title = "Another song";
   draw();
-  expect(!heading.valid() && page.headingTexture().valid(),
-         "changing songs replaces the cached heading");
   checkInformation(*device, page, context, detail);
   checkImmediateDetails(*device, style, SelectionMode::Songs);
   checkImmediateDetails(*device, style, SelectionMode::Ranks);

@@ -1,6 +1,13 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <functional>
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
 
 #include <SDL3_ttf/SDL_textengine.h>
 #include <SDL3_ttf/SDL_ttf.h>
@@ -9,6 +16,21 @@
 
 namespace dnx::render {
 namespace detail {
+struct StringHash {
+  using is_transparent = void;
+  std::size_t operator()(std::string_view text) const noexcept {
+    return std::hash<std::string_view>{}(text);
+  }
+};
+
+struct StringEqual {
+  using is_transparent = void;
+  bool operator()(std::string_view left,
+                  std::string_view right) const noexcept {
+    return left == right;
+  }
+};
+
 // SDL_ttf reference-counts initialization. Fonts and devices can outlive each
 // other.
 struct TtfRuntime {
@@ -36,6 +58,9 @@ struct FontFace {
   // Keep logical metrics stable. Only the drawing face follows the target
   // density, with one reusable copy per face even during continuous resizing.
   Face raster{nullptr, TTF_CloseFont};
+  mutable std::unordered_map<std::string, std::pair<int, int>, StringHash,
+                             StringEqual>
+      measured;
 
   TTF_Font *atScale(float scale) {
     if (scale == 1) {
@@ -60,15 +85,99 @@ struct FontFace {
 };
 
 struct TextEngine {
+  struct CachedText {
+    std::weak_ptr<FontFace> face;
+    std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text{nullptr,
+                                                               TTF_DestroyText};
+    std::uint64_t stamp = 0;
+  };
+
+  static constexpr std::size_t cacheLimit = 128;
   TtfRuntime runtime;
   std::unique_ptr<TTF_TextEngine, decltype(&TTF_DestroyRendererTextEngine)>
       engine;
+  std::unordered_map<
+      const TTF_Font *,
+      std::unordered_map<std::string, CachedText, StringHash, StringEqual>>
+      cache;
+  std::size_t entries = 0;
+  std::uint64_t clock = 0;
 
   explicit TextEngine(SDL_Renderer *renderer)
       : engine(TTF_CreateRendererTextEngine(renderer),
                TTF_DestroyRendererTextEngine) {
     if (!engine) {
       throw std::runtime_error(SDL_GetError());
+    }
+  }
+
+  TTF_Text *get(const std::shared_ptr<FontFace> &face, TTF_Font *font,
+                std::string_view value) {
+    auto fontIt = cache.find(font);
+
+    if (fontIt != cache.end()) {
+      auto textIt = fontIt->second.find(value);
+
+      if (textIt != fontIt->second.end()) {
+        if (!textIt->second.face.expired()) {
+          textIt->second.stamp = ++clock;
+          return textIt->second.text.get();
+        }
+
+        fontIt->second.erase(textIt);
+        --entries;
+
+        if (fontIt->second.empty()) {
+          cache.erase(fontIt);
+        }
+      }
+    }
+
+    if (entries >= cacheLimit) {
+      evict();
+    }
+
+    std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> created(
+        TTF_CreateText(engine.get(), font, value.data(), value.size()),
+        TTF_DestroyText);
+
+    if (!created) {
+      throw std::runtime_error(SDL_GetError());
+    }
+
+    auto &entry = cache[font][std::string(value)];
+    entry.face = face;
+    entry.text = std::move(created);
+    entry.stamp = ++clock;
+    ++entries;
+    return entry.text.get();
+  }
+
+  void evict() {
+    const TTF_Font *oldFont = nullptr;
+    std::string oldText;
+    std::uint64_t oldest = ~std::uint64_t{0};
+
+    for (const auto &[font, bucket] : cache) {
+      for (const auto &[text, entry] : bucket) {
+        if (entry.stamp < oldest) {
+          oldest = entry.stamp;
+          oldFont = font;
+          oldText = text;
+        }
+      }
+    }
+
+    if (!oldFont) {
+      return;
+    }
+
+    auto fontIt = cache.find(oldFont);
+    fontIt->second.erase(oldText);
+    --entries;
+
+    if (fontIt->second.empty()) {
+      cache.erase(fontIt);
     }
   }
 };
@@ -222,9 +331,18 @@ TextMetrics Canvas::measure(const TextRun &run) const {
     throw std::invalid_argument("Expired font");
   }
   int w = 0, h = 0;
-  if (!run.text.empty() && !TTF_GetStringSize(face->font.get(), run.text.data(),
-                                              run.text.size(), &w, &h)) {
-    throw std::runtime_error(SDL_GetError());
+  const auto cached = face->measured.find(run.text);
+
+  if (cached != face->measured.end()) {
+    w = cached->second.first;
+    h = cached->second.second;
+  } else {
+    if (!run.text.empty() &&
+        !TTF_GetStringSize(face->font.get(), run.text.data(), run.text.size(),
+                           &w, &h)) {
+      throw std::runtime_error(SDL_GetError());
+    }
+    face->measured.emplace(std::string(run.text), std::pair{w, h});
   }
   return face->metrics(w, h);
 }
@@ -242,11 +360,8 @@ void Canvas::prepareText(const TextRun &run) {
     text_ = std::make_unique<detail::TextEngine>(backend_.renderer);
   }
   auto *font = face->atScale(view.bounds.h / view.logical.height);
-  std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text(
-      TTF_CreateText(text_->engine.get(), font, run.text.data(),
-                     run.text.size()),
-      TTF_DestroyText);
-  if (!text || !TTF_UpdateText(text.get())) {
+  auto *text = text_->get(face, font, run.text);
+  if (!TTF_UpdateText(text)) {
     throw std::runtime_error(SDL_GetError());
   }
 }
@@ -275,28 +390,25 @@ TextMetrics Canvas::text(Point topLeft, const TextRun &run) {
   const float sx = view.bounds.w / view.logical.width,
               sy = view.bounds.h / view.logical.height;
   auto *font = face->atScale(sy);
-  std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text(
-      TTF_CreateText(text_->engine.get(), font, run.text.data(),
-                     run.text.size()),
-      TTF_DestroyText);
+  auto *text = text_->get(face, font, run.text);
   const auto c = run.color;
 
-  if (!text || !TTF_SetTextColorFloat(text.get(), c.r, c.g, c.b, c.a)) {
+  if (!TTF_SetTextColorFloat(text, c.r, c.g, c.b, c.a)) {
     throw std::runtime_error(SDL_GetError());
   }
 
   if (sx != 1 || sy != 1) {
-    if (!drawPixels(backend_.renderer, text.get(), topLeft, sx, sy)) {
+    if (!drawPixels(backend_.renderer, text, topLeft, sx, sy)) {
       throw std::runtime_error(SDL_GetError());
     }
     return measure(run);
   }
 
   int w, h;
-  const float y = topLeft.y - lineOffset(text.get());
+  const float y = topLeft.y - lineOffset(text);
 
-  if (!TTF_GetTextSize(text.get(), &w, &h) ||
-      !TTF_DrawRendererText(text.get(), topLeft.x, y)) {
+  if (!TTF_GetTextSize(text, &w, &h) ||
+      !TTF_DrawRendererText(text, topLeft.x, y)) {
     throw std::runtime_error(SDL_GetError());
   }
 

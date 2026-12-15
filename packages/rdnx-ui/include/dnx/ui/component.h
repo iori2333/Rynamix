@@ -75,6 +75,10 @@ protected:
   virtual bool hasContent() const { return true; }
   virtual bool clipToOwnHeight() const { return true; }
   virtual void onDraw(render::Canvas &, const Style &) const {}
+  // Active animations can be drawn by ScreenHost outside the retained layer.
+  virtual bool drawsOverlay() const { return false; }
+  virtual void drawOverlay(render::Canvas &, const Style &, float) const {}
+  virtual void setOverlayPainted(bool) const {}
   // ScreenHost draws these only on the mounted root, outside its cached layer.
   virtual void onDrawUnderlay(render::Canvas &, float) const {}
   virtual void onDrawOverlay(render::Canvas &, float) const {}
@@ -138,7 +142,9 @@ public:
   }
 
   // Only a retained target can reuse a previous draw. Fresh frames always draw.
-  bool needsRedraw() const { return redraw_; }
+  bool needsRedraw() const {
+    return redraw_ || !paintDirty_.empty() || !popupDirty_.empty();
+  }
   void layout(Viewport viewport, const MeasureText &measure);
   void layout(render::Canvas &canvas);
   void draw(render::Canvas &canvas);
@@ -161,8 +167,19 @@ public:
 private:
   friend class Component;
   friend class ScreenHost;
+  void invalidatePaint(const Component &node);
+  void invalidateRegion(const Component &node, render::Rect region);
+  void invalidateAll();
+  void clearRedraw();
+  bool needsFullRedraw() const { return redraw_; }
+  const std::vector<render::Rect> &paintRegions() const { return paintDirty_; }
+  const std::vector<render::Rect> &popupRegions() const { return popupDirty_; }
   void drawPage(render::Canvas &canvas);
-  void drawPopup(render::Canvas &canvas) const;
+  void drawPageRegion(render::Canvas &canvas, render::Rect region);
+  void paintPage(render::Canvas &canvas, const render::Rect *region);
+  void drawOverlays(render::Canvas &canvas, float opacity) const;
+  void drawPopupOverlays(render::Canvas &canvas, float opacity) const;
+  void drawPopup(render::Canvas &canvas);
   Component *pick(Point point) const;
   void forget(Component &);
   void setHover(Component *);
@@ -184,6 +201,16 @@ private:
   std::uint64_t nextId_ = 1;
   ImageCache images_;
   bool waitingForImage_ = false;
+  struct OverlayEntry {
+    const Component *node;
+    render::Rect clip;
+  };
+
+  std::vector<render::Rect> paintDirty_, popupDirty_;
+  std::vector<OverlayEntry> overlays_, popupOverlays_;
+  const render::Rect *paintRegion_ = nullptr;
+  bool overlaysEnabled_ = false, allowOverlays_ = false,
+       paintIntoPopup_ = false;
   bool redraw_ = false, inputEnabled_ = true;
 };
 
