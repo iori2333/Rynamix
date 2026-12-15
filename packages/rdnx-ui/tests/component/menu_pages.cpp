@@ -134,6 +134,7 @@ void results(Device &device, Style style) {
   labels.title = "Result";
   labels.combo = "HHH";
   labels.name = std::string(60, 'W') + " 長い曲名";
+  labels.difficulty = {"Normal 5", style.accent};
   labels.stages = {"Summary", "First", "Second"};
   labels.retry = "Retry";
   labels.next = "Continue";
@@ -158,6 +159,19 @@ void results(Device &device, Style style) {
       expect(device.readPixel(1395, y).g < .02f,
              "long result title stays clear of the difficulty column");
     }
+
+    int rightInk = -1;
+
+    for (int y = 100; y < 300; ++y) {
+      for (int x = 1790; x < 1824; ++x) {
+        if (device.readPixel(x, y).g > .3f) {
+          rightInk = std::max(rightInk, x);
+        }
+      }
+    }
+
+    expect(rightInk >= 1790 && rightInk <= 1821,
+           "difficulty label leaves margin at the right edge");
 
     const auto sampleScore = [&] {
       float bright = 0;

@@ -101,6 +101,9 @@ void initializeNativeProcess() {
   SDL_SetHint(SDL_HINT_AUDIO_DEVICE_STREAM_ROLE, "Game");
   // OHAudio's fast playback path requires 48 kHz on supported devices.
   SDL_SetHint(SDL_HINT_AUDIO_FREQUENCY, "48000");
+  // The ArkTS window layer keeps the screen on; SDL's OpenHarmony screensaver
+  // hook toggles that state in reverse during video initialization.
+  SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
 }
 
 void reportGameScene(GameScene scene) {

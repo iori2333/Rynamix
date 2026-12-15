@@ -7,8 +7,29 @@
 namespace dnx::ui {
 namespace {
 using render::Color;
-constexpr float margin = 36, step = 61;
+constexpr float margin = 36, step = 61, rowGap = 16;
 constexpr std::string_view digits = "0123456789";
+
+ModeSummary singleLabel(HudLabel label) {
+  ModeSummary row;
+  row.options[0] = std::move(label);
+  return row;
+}
+
+template <std::size_t N>
+ModeSummary optionRow(const std::array<HudLabel, N> &labels) {
+  ModeSummary row;
+  std::copy(labels.begin(), labels.end(), row.options.begin());
+  return row;
+}
+
+bool hasLabel(const ModeSummary &row) {
+  if (!row.status.text.empty()) {
+    return true;
+  }
+  return std::ranges::any_of(
+      row.options, [](const HudLabel &label) { return !label.text.empty(); });
+}
 
 void healthBar(render::Canvas &canvas, float width, float fraction,
                Color color) {
@@ -39,6 +60,42 @@ void healthBar(render::Canvas &canvas, float width, float fraction,
 
 GameplayHud::GameplayHud() { attach(pause_); }
 
+GameplayHud::FooterColumn::FooterColumn(Align align)
+    : align_(align), top_{align, Typeface::Body, HudStyle::captionSize},
+      bottom_{align, Typeface::Body, HudStyle::captionSize} {
+  column_.setGap(rowGap);
+  column_.add(top_);
+  column_.add(bottom_);
+}
+
+void GameplayHud::FooterColumn::setRows(ModeSummary top, ModeSummary bottom) {
+  const bool gap = hasLabel(top) && hasLabel(bottom);
+  top_.setModes(std::move(top));
+  bottom_.setModes(std::move(bottom));
+  column_.setGap(gap ? rowGap : 0);
+}
+
+void GameplayHud::FooterColumn::measure(const Layout &l, Extent available) {
+  size_ = column_.measure(l, available).preferred;
+}
+
+void GameplayHud::FooterColumn::arrange(const Layout &l, Rect footer) {
+  float x = footer.x;
+  if (align_ == Align::End) {
+    x = footer.x + footer.w - size_.width;
+  } else if (align_ == Align::Center) {
+    x = footer.x + (footer.w - size_.width) / 2;
+  }
+  const float y = footer.y + (footer.h - size_.height) / 2;
+  column_.arrange(l, {x, y, size_.width, size_.height});
+}
+
+void GameplayHud::FooterColumn::draw(render::Canvas &canvas,
+                                     const Style &style) const {
+  top_.drawAt(canvas, style, top_.bounds());
+  bottom_.drawAt(canvas, style, bottom_.bounds());
+}
+
 void GameplayHud::setStyle(HudStyle style) {
   style_ = std::move(style);
   pause_.setStyle(style_);
@@ -46,7 +103,8 @@ void GameplayHud::setStyle(HudStyle style) {
 }
 
 void GameplayHud::setInfo(HudInfo info) {
-  modes_.setModes(std::move(info.modes));
+  leftColumn_.setRows(singleLabel(info.status), singleLabel(info.difficulty));
+  rightColumn_.setRows(optionRow(info.upperModes), optionRow(info.lowerModes));
   info_ = std::move(info);
   reset();
   invalidate();
@@ -106,21 +164,29 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
     measureDigits(fittedDigits_.view());
   }
 
-  const auto summary = modes_.measure(l, available).preferred;
+  leftColumn_.measure(l, available);
+  rightColumn_.measure(l, available);
   const auto &caption = l.style.font(TextSize::Caption);
   captionBaseline_ =
       l.measureText({{}, caption}, HudStyle::captionSize).baseline;
   const auto captionLine = [&](std::string_view text) {
     return textLine(caption, text, captionBaseline_);
   };
-  footerWidth_ = std::max(0.f, available.width - 3 * margin - summary.width);
+  constexpr float footerGap = 48;
+  const float sideWidth = std::max(leftColumn_.width(), rightColumn_.width());
+  centerWidth_ =
+      std::max(0.f, available.width - 2 * (margin + sideWidth + footerGap));
   const auto &font = l.style.font(TextSize::Title);
   const auto title =
-      fitText(l, info_.title, TextSize::Title, std::min(1425.f, footerWidth_),
+      fitText(l, info_.title, TextSize::Title, std::min(1425.f, centerWidth_),
               font, fittedTitle_);
   title_ = textLine(fittedTitle_.view().valid() ? fittedTitle_.view() : font,
                     info_.title, title.baseline);
-  difficulty_ = captionLine(info_.difficulty.text);
+  authorFont_ = l.style.font(TextSize::Title).resized(HudStyle::captionSize);
+  const auto authorFace = authorFont_.view();
+  const auto authorBaseline =
+      l.measureText({{}, authorFace}, HudStyle::captionSize).baseline;
+  author_ = textLine(authorFace, info_.author, authorBaseline);
 
   if (hint_) {
     hintLine_ = captionLine(*hint_);
@@ -133,6 +199,10 @@ SizeHint GameplayHud::onMeasure(const Layout &l, Extent available) {
 void GameplayHud::onArrange(const Layout &l, Rect area) {
   prepareDigits_ = true;
   pause_.arrange(l, area);
+  const Rect footer{margin, info_.bottomLine, area.w - 2 * margin,
+                    area.h - info_.bottomLine};
+  leftColumn_.arrange(l, footer);
+  rightColumn_.arrange(l, footer);
 }
 
 void GameplayHud::number(render::Canvas &canvas, const Counter &counter,
@@ -171,21 +241,29 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
   number(canvas, combo_, info_.rightLine - gap - 94 + inset, style_.combo);
   const auto &font = s.font(TextSize::Caption);
   const float center = (info_.bottomLine + area.h) / 2;
-  modes_.drawAt(canvas, s,
-                {margin, info_.bottomLine, area.w - 2 * margin,
-                 area.h - info_.bottomLine});
-  {
-    auto clip = canvas.clip(
-        {margin, info_.bottomLine, footerWidth_, area.h - info_.bottomLine});
+  leftColumn_.draw(canvas, s);
+  rightColumn_.draw(canvas, s);
+
+  if (centerWidth_ > 0) {
+    auto clip = canvas.clip({(area.w - centerWidth_) / 2, info_.bottomLine,
+                             centerWidth_, area.h - info_.bottomLine});
+    const auto subtitle = hint_ ? hintLine_ : author_;
+    const auto [titleY, subtitleY] = textPairY(title_, subtitle, center);
     const auto fitted = fittedTitle_.view();
-    const auto [titleY, subtitleY] =
-        textPairY(title_, hint_ ? hintLine_ : difficulty_, center);
-    canvas.text({margin, titleY},
-                {info_.title, fitted.valid() ? fitted : s.font(TextSize::Title),
-                 s.primary});
-    canvas.text({margin, subtitleY},
-                {hint_ ? *hint_ : info_.difficulty.text, font,
-                 hint_ ? style_.subtitle : info_.difficulty.color});
+    const auto &titleFace = fitted.valid() ? fitted : s.font(TextSize::Title);
+    const auto inkCenter = [](float origin, const TextLine &line) {
+      return origin - line.heightAboveBaseline() / 2 + line.baseline;
+    };
+    drawLine(canvas, {area.w / 2, inkCenter(titleY, title_)}, info_.title,
+             titleFace, s.primary, Align::Center);
+
+    if (hint_) {
+      drawLine(canvas, {area.w / 2, inkCenter(subtitleY, hintLine_)}, *hint_,
+               font, style_.subtitle, Align::Center);
+    } else if (!info_.author.empty()) {
+      drawLine(canvas, {area.w / 2, inkCenter(subtitleY, author_)},
+               info_.author, authorFont_.view(), s.muted, Align::Center);
+    }
   }
   pause_.drawShade(canvas);
   // Paint directly over the field. The strip never takes part in layout.

@@ -83,7 +83,7 @@ private:
     const auto count = style.titleFont(TextSize::Title);
     drawLine(canvas, {b.x + 3, b.y + 84}, detail.subtitle,
              style.font(TextSize::Caption), muted);
-    drawLine(canvas, {b.x + b.w, b.y + 36}, labels.difficulty.text,
+    drawLine(canvas, {b.x + b.w - 3, b.y + 36}, labels.difficulty.text,
              style.titleFont(TextSize::Body), labels.difficulty.color,
              Align::End);
     drawLine(canvas, {grade.x + grade.w / 2, p.y + 423}, detail.status.text,

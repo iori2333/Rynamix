@@ -56,11 +56,16 @@ void exercise(Size size,
   context.mount(hud);
   context.setStyle(style);
   hud.setStyle(skin);
-  HudInfo info{
-      std::string(120, 'W'), {"Normal 5", style.accent}, {}, 1810, 940};
-  info.modes.status = {"Auto", style.gold};
-  info.modes.options[1] = {"Mirror", style.muted};
-  info.modes.options[2] = {"Bleed", style.warning};
+  HudInfo info{std::string(120, 'W'),
+               "Author",
+               {"Normal 5", style.accent},
+               {"Auto", style.gold},
+               {},
+               {},
+               1810,
+               940};
+  info.lowerModes[0] = {"Mirror", style.muted};
+  info.upperModes[0] = {"Bleed", style.warning};
   hud.setInfo(info);
   HudView view{.score = 12345,
                .combo = 222,
@@ -130,54 +135,126 @@ void exercise(Size size,
          "ending keeps the HUD visible and cancels the previous capture");
   {
     info.title = "H";
+    info.author = "H";
     info.difficulty.text = "H H";
     view.hint.reset();
     view.score = 8888888;
     skin.score = {0, 1, 0, 1};
     style.primary = {1, 0, 0, 1};
+    style.muted = {1, 0, 1, 1};
     info.difficulty.color = {0, 0, 1, 1};
-    info.modes = {};
-    info.modes.status = {"H", style.primary};
-    info.modes.options[0] = {"H", info.difficulty.color};
+    info.status = {"H", {0, 1, 0, 1}};
+    info.upperModes = {HudLabel{"H", {1, 0, 0, 1}},
+                       HudLabel{"H", {1, 1, 0, 1}}};
+    info.lowerModes = {HudLabel{"H", {0, 0, 1, 1}}, HudLabel{"H", {0, 1, 0, 1}},
+                       HudLabel{}};
     hud.setInfo(info);
     context.setStyle(style);
     hud.setStyle(skin);
     draw();
-    // Probe the same initial H in both titles to locate its baseline.
-    auto footer = [&](int left, int right) {
-      int lastH = 0, firstCaption = 1080, lastLetter = 0;
-      for (int y = 945; y < 1079; ++y) {
-        for (int x = left; x < right; x += 3) {
-          const auto color = pixel({float(x), float(y)});
-          if (color.r > .8f && color.g < .2f) {
-            if (x < left + 30) {
-              lastH = y;
-            }
-            lastLetter = y;
-          }
-          if (color.b > .8f && color.g < .2f) {
-            firstCaption = std::min(firstCaption, y);
+    struct Box {
+      int minX = 1920, maxX = -1, minY = 1080, maxY = -1;
+      bool any() const { return maxX >= 0; }
+      float centerX() const { return (minX + maxX) / 2.f; }
+    };
+    struct Shot {
+      std::vector<std::uint8_t> pixels;
+      Size size;
+    };
+    const auto capture = [&]() {
+      const auto shotSize = device->outputSize();
+      return Shot{device->readPixels(0, 0, shotSize), shotSize};
+    };
+    const auto scan = [&](const Shot &shot, int left, int top, int right,
+                          int bottom, auto match) {
+      Box box;
+
+      for (int y = top; y < bottom; ++y) {
+        for (int x = left; x < right; ++x) {
+          const auto p = canvas.viewport().toPixels({float(x), float(y)});
+          const auto offset =
+              (std::size_t(int(p.y)) * shot.size.width + int(p.x)) * 4;
+          const Color color{shot.pixels.at(offset) / 255.f,
+                            shot.pixels.at(offset + 1) / 255.f,
+                            shot.pixels.at(offset + 2) / 255.f,
+                            shot.pixels.at(offset + 3) / 255.f};
+
+          if (match(color)) {
+            box = {std::min(box.minX, x), std::max(box.maxX, x),
+                   std::min(box.minY, y), std::max(box.maxY, y)};
           }
         }
       }
-      expect(lastH > 945 && firstCaption < 1079 &&
-                 std::abs(firstCaption - lastH - 1 - 16) <= 2,
-             "lower HUD line starts 16 units below the upper baseline");
-      return std::array{lastH, firstCaption, lastLetter};
+      return box;
     };
-    const auto plain = footer(36, 140);
-    footer(1860, 1884);
+    const auto red = [](Color c) {
+      return c.r > .8f && c.g < .2f && c.b < .2f;
+    };
+    const auto green = [](Color c) {
+      return c.g > .8f && c.r < .2f && c.b < .2f;
+    };
+    const auto blue = [](Color c) {
+      return c.b > .8f && c.r < .2f && c.g < .2f;
+    };
+    const auto yellow = [](Color c) {
+      return c.r > .8f && c.g > .8f && c.b < .2f;
+    };
+    const auto magenta = [](Color c) {
+      return c.r > .8f && c.b > .8f && c.g < .2f;
+    };
+    const auto footer = [&](const Shot &shot, int left, int right) {
+      return std::array{scan(shot, left, 945, right, 1079, red),
+                        scan(shot, left, 945, right, 1079, green),
+                        scan(shot, left, 945, right, 1079, blue),
+                        scan(shot, left, 945, right, 1079, yellow),
+                        scan(shot, left, 945, right, 1079, magenta)};
+    };
+
+    const auto left = footer(capture(), 30, 220);
+    expect(left[2].any() && left[1].any() &&
+               std::abs(left[2].minY - left[1].minY - 36) <= 2,
+           "left HUD mode and difficulty stack in a column");
+    const auto right = footer(capture(), 1700, 1890);
+    expect(right[0].any() && right[3].any() && right[2].any() &&
+               right[1].any() && right[0].maxX < right[3].minX &&
+               right[2].maxX < right[1].minX &&
+               std::abs(right[3].minY - right[0].minY) <= 2 &&
+               std::abs(right[1].minY - right[2].minY) <= 2 &&
+               std::abs(right[2].minY - right[0].minY - 36) <= 2 &&
+               right[3].maxX > 1850 && right[1].maxX > 1850,
+           "right HUD columns group Bleed/Strict above right-aligned "
+           "Mirror/Narrow");
+    const auto center = footer(capture(), 880, 1040);
+    expect(center[0].any() && center[4].any() &&
+               std::abs(center[0].centerX() - 960) <= 4 &&
+               std::abs(center[4].minY - center[0].maxY - 1 - 16) <= 2,
+           "title and author stay centered with the footer line spacing");
+
     info.title = "Hgy";
     hud.setInfo(info);
     draw();
-    const auto extended = footer(36, 140);
-    expect(plain[0] == extended[0] && plain[1] == extended[1] &&
-               extended[2] > extended[0],
+    const auto extended = footer(capture(), 880, 1040);
+    expect(extended[0].minY == center[0].minY &&
+               extended[4].minY == center[4].minY &&
+               extended[0].maxY > center[0].maxY,
            "descenders extend into the gap without moving either line");
+
     info.title = std::string(95, 'H');
     hud.setInfo(info);
     draw();
-    footer(36, 140);
+    const auto fitted = footer(capture(), 300, 1620);
+    expect(fitted[0].any() && std::abs(fitted[0].centerX() - 960) <= 6,
+           "long titles fit inside the centered footer block");
+
+    info.title = "H";
+    info.author.clear();
+    info.upperModes = {};
+    info.lowerModes = {};
+    info.lowerModes[2] = {"Accel", style.muted};
+    hud.setInfo(info);
+    draw();
+    const auto accel = footer(capture(), 1500, 1890);
+    expect(accel[4].any(), "Accel stays visible in the lower-right row");
   }
 
   if (size.width == 1920) {

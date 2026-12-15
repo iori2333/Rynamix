@@ -7,6 +7,7 @@
 #include <dnx/render/image.h>
 #include <dnx/ui/component.h>
 #include <dnx/ui/fade.h>
+#include <dnx/ui/layout.h>
 #include <dnx/ui/mode_summary.h>
 #include <dnx/ui/typography.h>
 
@@ -30,9 +31,10 @@ struct HudStyle {
 
 // Fixed for a run. The anchors are supplied by the playfield's owner.
 struct HudInfo {
-  std::string title;
-  HudLabel difficulty;
-  ModeSummary modes;
+  std::string title, author;
+  HudLabel difficulty, status;
+  std::array<HudLabel, 2> upperModes;
+  std::array<HudLabel, 3> lowerModes;
   float rightLine, bottomLine;
 };
 
@@ -83,6 +85,22 @@ private:
     void set(int next);
   };
 
+  class FooterColumn {
+  public:
+    explicit FooterColumn(Align align);
+    void setRows(ModeSummary top, ModeSummary bottom);
+    void measure(const Layout &, Extent available);
+    void arrange(const Layout &, Rect footer);
+    void draw(render::Canvas &, const Style &) const;
+    float width() const { return size_.width; }
+
+  private:
+    Align align_;
+    ModeLabels top_, bottom_;
+    Column column_;
+    Extent size_;
+  };
+
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
   void onDraw(render::Canvas &, const Style &) const override;
@@ -90,7 +108,7 @@ private:
               render::Color) const;
   HudStyle style_;
   HudInfo info_;
-  render::Font fittedTitle_, fittedDigits_;
+  render::Font fittedTitle_, fittedDigits_, authorFont_;
   float progress_ = 0;
   PauseOverlay pause_;
   Counter score_, combo_;
@@ -98,8 +116,8 @@ private:
   std::optional<std::string> hint_;
   std::array<Rect, 10> digits_{};
   mutable bool prepareDigits_ = true;
-  ModeLabels modes_{Align::End, Typeface::Body, HudStyle::captionSize};
-  TextLine title_, difficulty_, hintLine_;
-  float captionBaseline_ = 0, footerWidth_ = 0;
+  FooterColumn leftColumn_{Align::Start}, rightColumn_{Align::End};
+  TextLine title_, author_, hintLine_;
+  float captionBaseline_ = 0, centerWidth_ = 0;
 };
 } // namespace dnx::ui

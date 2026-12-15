@@ -289,9 +289,11 @@ void checkHudColors(dnx::AppState &state) {
   expect(has(themed, 110, 15, 390, 140, 0x111213) &&
              has(themed, 1490, 15, 1810, 140, 0x212223),
          "themed score and combo appear at the playfield edges");
-  expect(has(themed, 36, 940, 1400, 1030, 0x313233) &&
-             has(themed, 36, 1000, 400, 1080, 0x63b8ff),
-         "theme title and global difficulty colors reach the rendered footer");
+  expect(has(themed, 700, 940, 1220, 1040, 0x313233) &&
+             has(themed, 30, 940, 400, 1080, 0x63b8ff) &&
+             has(themed, 700, 995, 1220, 1080, 0x97b2c0),
+         "theme title, author and global difficulty colors reach the rendered "
+         "footer");
   expect(samplePixel(themed, 500, 55) != 0 &&
              samplePixel(themed, 500, 155) == 0,
          "the HUD gradient ends above the field");
@@ -305,8 +307,8 @@ void checkHudColors(dnx::AppState &state) {
       nlohmann::json::parse(R"([{"bar":0,"text":{"en":"Demo"}}])"),
       Language::English);
   expect(!hudView(state).health && hudView(state).hint == "Demo" &&
-             has(draw(false), 36, 1000, 400, 1080, 0x414243),
-         "tutorial hint replaces difficulty with the theme subtitle color and "
+             has(draw(false), 700, 1000, 1220, 1080, 0x414243),
+         "tutorial hint replaces the author with the theme subtitle color and "
          "suppresses health");
 
   state.settings.gameOptions.bleed = savedBleed;
@@ -477,6 +479,7 @@ int testMain() {
   Chart chart;
   chart.barPerMin = 30;
   chart.songName = std::string(90, 'W') + " 長い曲名";
+  chart.author = "Test";
   chart.difficulty = "NORMAL";
   chart.notes.push_back({NoteId{1}, NoteType::Tap, .1f, 2.f, 1.f});
   state.session = game::Session(prepareChart(

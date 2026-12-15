@@ -10,6 +10,7 @@ struct Index {
       return;
     }
     window.getLastWindow(context).then(async mainWindow => {
+      await mainWindow.setWindowKeepScreenOn(true);
       mainWindow.setWindowBackgroundColor('#000000');
       await mainWindow.setWindowLayoutFullScreen(true);
       await mainWindow.setWindowSystemBarEnable([]);

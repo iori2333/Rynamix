@@ -279,6 +279,7 @@ bool App::activateChart(int songIndex, int chartIndex,
 
   prepared.chart.mapId = ref.mapId;
   prepared.chart.songName = song.name;
+  prepared.chart.author = song.author;
   prepared.chart.level = ref.level;
   prepared.chart.bpm = ref.media.bpm;
   state_.session = game::Session(std::move(prepared));

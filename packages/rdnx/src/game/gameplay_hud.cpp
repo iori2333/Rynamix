@@ -23,7 +23,12 @@ render::Color difficultyTint(std::string_view name) {
   return tint(Color::rgb(184, 194, 207));
 }
 
-ui::ModeSummary gameModeSummary(const AppState &state) {
+namespace {
+struct GameModes {
+  ui::HudLabel status, mirror, narrow, bleed, accel, judge;
+};
+
+GameModes gameModes(const AppState &state) {
   const ui::Style palette;
   const auto &options = state.gameOptions();
   const auto tr = state.settings.texts();
@@ -52,34 +57,46 @@ ui::ModeSummary gameModeSummary(const AppState &state) {
     }
   }
 
-  ui::ModeSummary result;
-  result.status = {status, state.tutorial ? palette.muted : palette.gold};
+  GameModes modes;
+  modes.status = {status, state.tutorial ? palette.muted : palette.gold};
 
   if (state.tutorial) {
-    return result;
+    return modes;
   }
 
   if (options.mirror) {
-    result.options[0] = {tr(TextId::OptionMirror), palette.muted};
+    modes.mirror = {tr(TextId::OptionMirror), palette.muted};
   }
 
   if (options.narrow != NarrowMode::Off) {
-    result.options[1] = {
+    modes.narrow = {
         tr.format(TextId::ModeNarrow, tr(narrowText(options.narrow))),
         palette.muted};
   }
 
+  if (options.accel) {
+    modes.accel = {tr(TextId::OptionAccel), palette.muted};
+  }
+
   if (options.bleed) {
-    result.options[2] = {tr(TextId::OptionBleed), palette.warning};
+    modes.bleed = {tr(TextId::OptionBleed), palette.warning};
   }
 
   if (options.judgeMode != JudgeMode::Default) {
-    result.options[3] = {tr(judgeModeText(options.judgeMode)),
-                         options.judgeMode == JudgeMode::Fixed
-                             ? palette.accent
-                             : palette.warning};
+    modes.judge = {tr(judgeModeText(options.judgeMode)),
+                   options.judgeMode == JudgeMode::Fixed ? palette.accent
+                                                         : palette.warning};
   }
 
+  return modes;
+}
+} // namespace
+
+ui::ModeSummary gameModeSummary(const AppState &state) {
+  const auto modes = gameModes(state);
+  ui::ModeSummary result;
+  result.status = modes.status;
+  result.options = {modes.mirror, modes.narrow, modes.bleed, modes.judge};
   return result;
 }
 
@@ -125,15 +142,21 @@ void HudPresenter::load(Renderer &renderer, const Theme &theme,
 
 void HudPresenter::enter(const AppState &st) {
   const auto &chart = st.session.chart();
-  hud_.setInfo({chart.songName,
-                {std::format("{} {}",
-                             difficultyDisplayName(chart.difficulty,
-                                                   st.settings.texts()),
-                             chart.level),
-                 difficultyTint(chart.difficulty)},
-                gameModeSummary(st),
-                game::field::sideX,
-                game::field::pianoY});
+  const auto modes = gameModes(st);
+  ui::HudInfo info;
+  info.title = chart.songName;
+  info.author = chart.author;
+  info.difficulty = {
+      std::format("{} {}",
+                  difficultyDisplayName(chart.difficulty, st.settings.texts()),
+                  chart.level),
+      difficultyTint(chart.difficulty)};
+  info.status = modes.status;
+  info.upperModes = {modes.bleed, modes.judge};
+  info.lowerModes = {modes.mirror, modes.narrow, modes.accel};
+  info.rightLine = game::field::sideX;
+  info.bottomLine = game::field::pianoY;
+  hud_.setInfo(std::move(info));
 }
 
 void HudPresenter::reset() {
