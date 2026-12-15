@@ -4,9 +4,8 @@ import json
 from pathlib import Path
 import zipfile
 
-from pack import theme_files
+from theme import REPOSITORY, theme_files
 
-REPOSITORY = Path(__file__).resolve().parents[2]
 
 
 def main():

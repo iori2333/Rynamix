@@ -46,8 +46,7 @@ def hit_texture(name):
 def prepare_hit(source, outputs):
     import json
 
-    from animations import write_definition
-    from pack import check_relative_path
+    from theme import check_relative_path, write_definition
 
     textures = {}
     for kind, path in outputs.items():

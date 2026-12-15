@@ -484,7 +484,7 @@ def _common_definition():
 
 
 def prepare_grades(source, outputs):
-    from animations import write_definition
+    from theme import write_definition
 
     base = next(iter(outputs.values())).parent
     if any(path.parent != base for path in outputs.values()):

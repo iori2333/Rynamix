@@ -318,8 +318,8 @@ ctest --test-dir build --output-on-failure -j 4
 
 应用组件测试需要虚拟文件系统时，链接 `rdnx-app-test-resources`，在首次读取前调用 `test::mountAssets()`。应用流程测试由 `test::initApp` 自动执行这一步。它用 `Vfs::useSource` 替换整个搜索路径，缺失的文件会直接报错。纯单元测试继续使用内存数据。
 
-`tools/assets/fixtures/make_app.py` 在构建目录生成 `fixtures/app.zip`，包含测试曲库、教学、布局、默认主题、简单图形和合成音频。字体取自 ImGui 自带的 Roboto 示例。系统音效沿用应用要求的虚拟文件名，内容为合成 WAV，由混音器识别流格式。测试覆盖资源读取、谱面关联、渲染和播放行为。正式曲库完整性、字体覆盖和 Ogg 编码需在发布资源验收时另行检查。
+`tools/fixtures/make_app.py` 在构建目录生成 `fixtures/app.zip`，包含测试曲库、教学、布局、默认主题、简单图形和合成音频。字体取自 ImGui 自带的 Roboto 示例。系统音效沿用应用要求的虚拟文件名，内容为合成 WAV，由混音器识别流格式。测试覆盖资源读取、谱面关联、渲染和播放行为。正式曲库完整性、字体覆盖和 Ogg 编码需在发布资源验收时另行检查。
 
-离线工具的构建开关统一由 `tools/CMakeLists.txt` 管理。资源打包、`rdnx_asset_pack` 工具测试及资源夹具生成在 `tools/assets/`，BGA 渲染器及其测试在 `tools/bga/`。
+离线工具的构建开关统一由 `tools/CMakeLists.txt` 管理。主题生成与 `rdnx_theme_assets` 测试在 `tools/assets/`；曲包与 BGA 提取整理工具、资源打包、`rdnx_asset_pack` 测试在 `tools/extract/`；BGA 转换、渲染与安装工具及其测试在 `tools/bga/`；测试夹具生成在 `tools/fixtures/`。
 
 原始素材提取、转换和版本对齐实验留在 `tools/`，不由主 CTest 注册。例如，具备缓存及依赖时独立运行 `python -m tools.extract.dynamix3.bga.test_bga_profiles`。

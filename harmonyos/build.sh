@@ -36,8 +36,8 @@ fi
 if [[ "$product" == default ]]; then
   raw_dir="$project_dir/entry/src/main/resources/rawfile"
   mkdir -p "$raw_dir"
-  "${PYTHON:-python}" "$repo_dir/tools/assets/pack.py" --source "$repo_dir/assets/v1" \
-    --output "$raw_dir/resources.rpak" --core-only
+  (cd "$repo_dir" && "${PYTHON:-python}" -m tools.extract.pack --source "$repo_dir/assets/v1" \
+    --output "$raw_dir/resources.rpak" --core-only)
 fi
 
 if [[ "$mode" == --assets-only ]]; then

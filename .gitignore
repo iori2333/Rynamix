@@ -32,7 +32,7 @@ work/
 
 # Authored asset inputs are supplied separately from the source repository.
 /tools/assets/authored/
-/tools/assets/ranks/
+/tools/extract/ranks/
 
 # ---- editor --------------------------------------------------------------
 .vscode/

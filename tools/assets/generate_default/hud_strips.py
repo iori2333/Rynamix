@@ -6,26 +6,6 @@ from pathlib import Path
 from PIL import Image
 
 
-def hud_image_path(name):
-    for prefix, directory in (
-        ("note-tap-", "notes/tap"), ("note-chain-", "notes/chain"),
-        ("note-hold-", "notes/hold"),
-        ("mixer-slider.", "layout"), ("_mp_noteEffect_", "notes"),
-        ("_mp_note_effect_particle.", "notes"), ("grade_", "grade"),
-    ):
-        if name.startswith(prefix):
-            return Path(directory) / name
-    return Path(name)
-
-
-def save_hud_image(output, name, image):
-    path = hud_image_path(name)
-    target = output / path
-    target.parent.mkdir(parents=True, exist_ok=True)
-    image.save(target)
-    return path.as_posix()
-
-
 def write_progress(output):
     # Keep the square tip on the completed side of the progress point.
     width = 45
@@ -38,9 +18,11 @@ def write_progress(output):
     directory.mkdir(parents=True, exist_ok=True)
     body.save(directory / "body.png")
     head.save(directory / "head.png")
+    return ("layout/progress/core/body.png", "layout/progress/core/head.png")
 
 
 def write_hud_strips(output):
+    written = []
     for name, ends, thickness in (
         ("piano", ("left", "right"), 7),
         ("side", ("bottom", "top"), 5),
@@ -49,13 +31,17 @@ def write_hud_strips(output):
         directory.mkdir(parents=True, exist_ok=True)
         body = Image.new("RGBA", (1, thickness), "white")
         body.save(directory / "body.png")
+        written.append(f"layout/{name}/core/body.png")
         cap = Image.new("RGBA", (16, thickness), "white")
         for part in ends:
             cap.save(directory / f"{part}.png")
-    write_progress(output)
+            written.append(f"layout/{name}/core/{part}.png")
+    written.extend(write_progress(output))
+    return tuple(written)
 
 
 if __name__ == "__main__":
+    repository = Path(__file__).resolve().parents[3]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=Path("work/asset-staging/hud"))
+    parser.add_argument("--out", type=Path, default=repository / "assets/v1/themes/default")
     write_hud_strips(parser.parse_args().out)

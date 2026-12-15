@@ -38,7 +38,7 @@ bundles/
 
 `hints` 是非空数组，每条记录包含起始小节 `bar` 和 `text`。首项从 0 开始，之后严格递增，可用小数。到达起始小节时立即切换，最后一条保持到结束。负偏移期间显示首条提示，跳转和重试时按当前小节重新取值。
 
-编辑 [tools/assets/tutorial.json](../tools/assets/tutorial.json) 后，运行 `python tools/assets/prepare.py --tutorial-only` 将其与 `work/asset-staging/tutorial.json` 中的谱面合并。同一命令会把 `work/asset-staging/bgm/tutorial.ogg` 复制到定义指定的位置。
+编辑 [tools/extract/tutorial.json](../tools/extract/tutorial.json) 后，运行 `python -m tools.extract.prepare --tutorial-only` 将其与 `work/asset-staging/tutorial.json` 中的谱面合并。同一命令会把 `work/asset-staging/bgm/tutorial.ogg` 复制到定义指定的位置。
 
 ### HUD 贴图目录
 
@@ -83,7 +83,7 @@ bundles/
 
 ## 生成 resources.rpak
 
-`packages/rdnx/resources.json` 只声明 `tutorial/tutorial.json` 和 `themes/default/theme.json` 两个公共资源入口。`tools/assets/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
+`packages/rdnx/resources.json` 只声明 `tutorial/tutorial.json` 和 `themes/default/theme.json` 两个公共资源入口。`tools/extract/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
 
 桌面 `pack-assets`、Android 的 `packageResources` 和 HarmonyOS 的 `harmonyos/build.sh` 均使用 `--core-only` 生成公共资源和空曲包索引。曲包从 `bundles/` 单独分发。移动端加载 `resources.rpak`，Android 从生成的 assets 目录打包，HarmonyOS 从 `entry/src/main/resources/rawfile/` 打包。仅重新链接原生库不会更新已有的移动端资源归档。
 
@@ -96,7 +96,7 @@ cmake --build build --target pack-assets
 也可以只打包指定曲目。将命令里的 `example.song` 换成自己的歌曲 ID。
 
 ```sh
-python tools/assets/pack.py --bundles bundles --song example.song --output build/bin/resources.rpak
+python -m tools.extract.pack --bundles bundles --song example.song --output build/bin/resources.rpak
 build/bin/rdnx --assets resources.rpak --packages build/empty-packages
 ```
 
@@ -123,4 +123,4 @@ const auto bytes = resources().read(id);
 auto stream = resources().open(ResourceId::fromUri("res://tutorial/tutorial.ogg"));
 ```
 
-`read()` 适合图片、字体和 JSON。`open()` 返回支持读取和定位的资源流，音频可通过 `MIX_LoadAudio_IO` 使用。资源 IO、挂载和依赖收集的定向测试为 `rdnx_resources` 与 `rdnx_asset_pack`。
+`read()` 适合图片、字体和 JSON。`open()` 返回支持读取和定位的资源流，音频可通过 `MIX_LoadAudio_IO` 使用。资源 IO、挂载和依赖收集的定向测试为 `rdnx_resources`、`rdnx_theme_assets` 与 `rdnx_asset_pack`。

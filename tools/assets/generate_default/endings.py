@@ -551,7 +551,7 @@ def _build_scenes(timing, textures_dir, atlas):
 
 
 def prepare_endings(timing, outputs):
-    from animations import write_definition
+    from theme import write_definition
 
     base = outputs["ap"].parent
     if any(path.parent != base for path in outputs.values()):

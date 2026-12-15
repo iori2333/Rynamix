@@ -1,4 +1,14 @@
+include(CMakeDependentOption)
+cmake_dependent_option(RDNX_ASSET_TOOLS "Enable resource packaging tools" ON "RDNX_WITH_ASSETS" OFF)
+if(RDNX_ASSET_TOOLS OR BUILD_TESTING)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+endif()
+
 add_subdirectory(assets)
+add_subdirectory(extract)
+if(BUILD_TESTING)
+  add_subdirectory(fixtures)
+endif()
 
 option(RDNX_BUILD_BGA_TOOL "Build the offline BGA renderer" OFF)
 if(RDNX_BUILD_BGA_TOOL AND NOT CMAKE_CROSSCOMPILING)

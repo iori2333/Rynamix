@@ -65,8 +65,8 @@ if (withAssets == 'ON') {
         workingDir repoRoot
         inputs.dir file("${repoRoot}/assets/v1/themes")
         inputs.dir file("${repoRoot}/assets/v1/tutorial")
-        inputs.files file("${repoRoot}/tools/assets/pack.py"), file("${repoRoot}/packages/rdnx/resources.json")
-        commandLine 'python', "${repoRoot}/tools/assets/pack.py",
+        inputs.files file("${repoRoot}/tools/extract/pack.py"), file("${repoRoot}/packages/rdnx/resources.json")
+        commandLine 'python', '-m', 'tools.extract.pack',
                 '--source', "${repoRoot}/assets/v1",
                 '--output', resourcesPackage,
                 '--core-only'

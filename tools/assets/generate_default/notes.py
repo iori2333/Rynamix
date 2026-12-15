@@ -147,7 +147,7 @@ def note_parts():
 
 def prepare_notes(root, definition):
     """Write generated parts to the paths declared by the default theme."""
-    from pack import check_relative_path
+    from theme import check_relative_path
 
     written = set()
 
