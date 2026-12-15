@@ -1,7 +1,9 @@
+#include <SDL3/SDL.h>
 #include <physfs.h>
 
 #include <dnx/pathutil.h>
 #include <dnx/resources.h>
+#include "app_icon_data.inc"
 #include "platform_internal.h"
 
 namespace dnx::platform {
@@ -29,6 +31,12 @@ SDL_Window *createWindow(std::string_view title, int width, int height) {
       SDL_CreateWindow(name.c_str(), width, height,
                        SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
   if (window) {
+    if (auto *icon = SDL_CreateSurface(app_icon::kSize, app_icon::kSize,
+                                       SDL_PIXELFORMAT_RGBA32)) {
+      SDL_memcpy(icon->pixels, app_icon::kRgba, sizeof(app_icon::kRgba));
+      SDL_SetWindowIcon(window, icon);
+      SDL_DestroySurface(icon);
+    }
     SDL_SetWindowMinimumSize(window, 640, 360);
     SDL_SetWindowAspectRatio(window, 16.f / 9, 16.f / 9);
   }

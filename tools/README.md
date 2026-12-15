@@ -15,6 +15,7 @@
 | 从早期 Mono APK 提取谱面并与当前版本对照 | [旧版谱面工具](extract/legacy/README.md) |
 | 提取原版素材、整理曲包、安装装扮与打包 | [提取与曲包整理](extract/README.md) |
 | 生成默认与 Dynamix 主题、导出主题 ZIP | [主题素材](assets/README.md) |
+| 生成并同步各平台应用图标 | `python -m tools.app_icon` |
 | 从本地场景生成和安装 BGA 视频 | [离线 BGA 工具](bga/README.md) |
 | 重新生成原创打击音 | `python tools/assets/generate_default/create_hitsound.py` |
 
