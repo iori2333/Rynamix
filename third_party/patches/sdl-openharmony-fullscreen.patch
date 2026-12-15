@@ -1,0 +1,14 @@
+--- a/src/video/openharmony/SDL_openharmonywindow.c
++++ b/src/video/openharmony/SDL_openharmonywindow.c
+@@ -136,8 +136,9 @@
+         if (!SDL_OpenHarmonyToggleSystemBars(show_bars, show_bars)) {
+             return SDL_FULLSCREEN_FAILED;
+         }
+-        // !!! FIXME: make sure this causes an XComponent resize event, that we can pick up later.
+-        return SDL_FULLSCREEN_PENDING;
++        // There is no native callback for the asynchronous bar change. Report
++        // success so SDL tracks the fullscreen flag across window recreation.
++        return SDL_FULLSCREEN_SUCCEEDED;
+     }
+     return SDL_FULLSCREEN_FAILED;
+ }
