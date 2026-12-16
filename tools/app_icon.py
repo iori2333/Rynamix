@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from tools.assets.generate_default.font_sources import font_source
+from tools.assets.generate.font_sources import font_source
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 ANDROID_RES = REPOSITORY / "android/app/src/main/res"

@@ -47,7 +47,7 @@
 - 对象按字段递归合并，数组和标量整体替换。`null` 删除对应字段。合并完成后校验片段，必需字段不能缺失。
 - 基础文件可以继续继承，每次都以引用方的目录为起点，最多包含 16 个文件。只允许本目录或子目录中的相对路径，不允许绝对路径、反斜杠、`.`、`..` 或循环引用。
 - 基础文件名可以自定。清单只需声明入口，导出 ZIP 和生成资源归档时会自动收集继承链。外部主题需要自带引用的基础文件。某个入口加载失败时，只有该项回退到内置主题。
-- 默认主题的十个评级各有一个文件，共用同目录的 `_common.json`，由 [generate_default/grades.py](../tools/assets/generate_default/grades.py) 绘制评级徽章贴图，并从提取素材的等级配色生成背景动画。背景动画使用旋转方框粒子；A–F 只保留外框和柔光底，S、X、Y、O 额外带有逐级增加的实心/空心方块粒子、发射密度和亮度，外框数量按 S < X < Y < O 递增。要调整所有评级，应修改生成器后重新运行 `python tools/assets/prepare.py --animations-only`。
+- 默认主题的十个评级各有一个文件，共用同目录的 `_common.json`，由 [generate/grades.py](../tools/assets/generate/grades.py) 绘制评级徽章贴图，并从提取素材的等级配色生成背景动画。背景动画使用旋转方框粒子；A–F 只保留外框和柔光底，S、X、Y、O 额外带有逐级增加的实心/空心方块粒子、发射密度和亮度，外框数量按 S < X < Y < O 递增。要调整所有评级，应修改生成器后重新运行 `python -m tools.assets.generate --animations-only`。
 
 ## 动画资源
 
@@ -106,7 +106,7 @@ Perfect、Good 的可选字段 `referenceWidth` 独立于闪光。填入后，�
 
 底轨和 Mixer 在 `transform` 中填写 `position`、四元数 `rotation` 和可选的 `offset`。侧轨在 `pad` 中直接填写这组变换，还可以分别覆盖顶层发射参数。`position` 参与发射器的局部缩放，`offset` 使用游玩坐标单位，默认 `[0, 0]`，左轨会镜像横向偏移。例如设置 `offset: [-37, 0]` 后，不同宽度的底轨音符都会向左偏移 37 个单位。
 
-默认主题的四份打击粒子定义位于 `tools/assets/authored/themes/default/animations/hit/`，统一使用由 [generate_default/hits.py](../tools/assets/generate_default/hits.py) 绘制的软边方形贴图 `textures/square.png`。Perfect、Mixer 使用 AP 青色，Good 使用绿色，Hold 使用蓝绿色。运行 `python tools/assets/prepare.py --animations-only` 可重建定义与贴图。
+默认主题的四份打击粒子定义位于 `tools/assets/authored/themes/default/animations/hit/`，统一使用由 [generate/hits.py](../tools/assets/generate/hits.py) 绘制的软边方形贴图 `textures/square.png`。Perfect、Mixer 使用 AP 青色，Good 使用绿色，Hold 使用蓝绿色。运行 `python -m tools.assets.generate --animations-only` 可重建定义与贴图。
 
 Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范围为 0 至 30，省略时为 0。默认主题设为 0.5。成功完成 Hold 时立即停止。
 
@@ -133,7 +133,7 @@ Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范�
 
 ## 实时结算演出
 
-默认主题在 `animations/ending/` 下分别提供 `ap.json`、`fc.json` 和 `failed.json`，全部由 [generate_default/endings.py](../tools/assets/generate_default/endings.py) 根据 `authored/themes/default/animations/ending/` 下的 `success.json`、`failed.json` 时间轴和 Orbitron SemiBold 字体生成，使用首字母大写的 `All Perfect`、`Full Combo`、`Failed` 贴图。AP 与 FC 共用 3.2 秒演出：全屏半透明色带、对齐的竖线网格与标尺刻度、上下全屏横线及沿线滑过的高光、扫光、标题辉光和粒子。Failed 时长 2.4 秒，采用同一舞台但更克制：保留平整色带与全屏横线，去掉网格、刻度、高光与扫光，入场仅为淡入。全部贴图写入同目录的 `textures/`。成功演出结束后仍会等待音乐播放完毕。
+默认主题在 `animations/ending/` 下分别提供 `ap.json`、`fc.json` 和 `failed.json`，全部由 [generate/endings.py](../tools/assets/generate/endings.py) 根据 `authored/themes/default/animations/ending/` 下的 `success.json`、`failed.json` 时间轴和 Orbitron SemiBold 字体生成，使用首字母大写的 `All Perfect`、`Full Combo`、`Failed` 贴图。AP 与 FC 共用 3.2 秒演出：全屏半透明色带、对齐的竖线网格与标尺刻度、上下全屏横线及沿线滑过的高光、扫光、标题辉光和粒子。Failed 时长 2.4 秒，采用同一舞台但更克制：保留平整色带与全屏横线，去掉网格、刻度、高光与扫光，入场仅为淡入。全部贴图写入同目录的 `textures/`。成功演出结束后仍会等待音乐播放完毕。
 
 失败时，歌曲按实际加载的 `failed` 动画时长淡出。歌曲若已进入曲尾淡出，则继续原有淡出。歌曲先结束时，演出继续播放至片段结束，再进入成绩页。失败提示音独立播放。
 
@@ -162,10 +162,10 @@ Hold 的 `releaseDuration` 指定断连后继续发射和显示的秒数，范�
 - `layers` 用名称标识图层，子文件可只覆盖指定图层的某个字段。按 `order` 从小到大绘制，默认值为 0，同值按图层名排序。`texture` 引用本动画的 `textures` 中的名称。`blend` 可为 `alpha`（默认）或 `add`。`color` 为 RGB 乘数，默认全白。
 - 图层共用片段的秒数，可在 `tracks` 中设置 `x`、`y`、`scaleX`、`scaleY`、`rotation`（度，顺时针为正）和 `opacity`。坐标以 1920 × 1080 画布的左上角为原点，向右、向下为正。精灵用 `size` 指定宽高，`pivot` 从左上角起算，默认居中。
 - `mesh` 图层通过 `geometry` 引用场景顶层 `meshes` 中的条目。每项包含 `uv`、三角形索引 `indices`、字节偏移 `offset` 和帧数 `frames`。动画文件中的 `vertices` 指向按帧、按 UV 顶点顺序排列的小端 float32 坐标对。片段的 `frame` 轨道给出从零开始的连续帧号，渲染器在相邻帧间线性插值。
-- 默认主题的结束演出由 `python tools/assets/prepare.py --animations-only` 重新生成；旧版提取工具产出的网格与装饰字体不再用于默认主题。
+- 默认主题的结束演出由 `python -m tools.assets.generate --animations-only` 重新生成；旧版提取工具产出的网格与装饰字体不再用于默认主题。
 
 ## 生成与播放
 
-从已有的 `work/asset-staging/` 运行 `python tools/assets/prepare.py --animations-only`，可更新默认主题动画和清单。使用资源归档的构建还需重新打包。主题中的动画按完整片段加载。无法解析的覆盖项会回退到默认主题。
+从已有的 `work/asset-staging/` 运行 `python -m tools.assets.generate --animations-only`，可更新默认主题动画和清单。使用资源归档的构建还需重新打包。主题中的动画按完整片段加载。无法解析的覆盖项会回退到默认主题。
 
 装扮提取工具直接将精灵的显示时长写入 `tracks.frame`。安装和打包工具读取同一份 `decoration.json`，不再转换动画格式。

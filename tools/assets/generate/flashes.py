@@ -54,7 +54,7 @@ def flash_image(kind, size, pivot, span):
 
 
 def prepare_flashes(source, outputs):
-    from theme import check_relative_path, write_definition
+    from ..theme import check_relative_path, write_definition
 
     for kind, path in outputs.items():
         data = json.loads((source / f"{kind}.json").read_bytes())

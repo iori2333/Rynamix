@@ -6,7 +6,7 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-from generate_default.font_sources import font_source
+from .font_sources import font_source
 
 LICENSES = ("OFL-Orbitron.txt", "OFL-NotoSansSC.txt")
 

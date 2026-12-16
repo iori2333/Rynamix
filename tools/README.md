@@ -14,12 +14,13 @@
 | 从 Dynamix 3.20.01 准备歌曲、谱面和公共素材 | [3.20.01 提取流程](extract/dynamix3/README.md) |
 | 从早期 Mono APK 提取谱面并与当前版本对照 | [旧版谱面工具](extract/legacy/README.md) |
 | 提取原版素材、整理曲包、安装装扮与打包 | [提取与曲包整理](extract/README.md) |
-| 生成默认与 Dynamix 主题、导出主题 ZIP | [主题素材](assets/README.md) |
+| 生成默认主题、导出主题 ZIP | [主题素材](assets/README.md) |
+| 提取并生成原版 Dynamix 主题 | `python -m tools.extract.generate_dynamix` |
 | 生成并同步各平台应用图标 | `python -m tools.app_icon` |
 | 从本地场景生成和安装 BGA 视频 | [离线 BGA 工具](bga/README.md) |
-| 重新生成原创打击音 | `python tools/assets/generate_default/create_hitsound.py` |
+| 重新生成原创打击音 | `python tools/assets/generate/create_hitsound.py` |
 
-原始输入、完整提取素材和转换结果放在 `work/asset-staging/`，CDN 缓存放在 `work/cdn/`。游戏公共资源存放在 `assets/v1/`，所有曲包存放在 `bundles/`。内置主题位于 `assets/v1/themes/`：默认主题用 `python tools/assets/prepare.py` 生成，原版 Dynamix 主题用 `python tools/assets/prepare.py --dynamix-only` 或 `python -m tools.assets.generate_dynamix` 提取。详见[游戏主题包](../docs/themes.md)。提取目录可保留未收录的曲目、音轨和图像。这些目录不纳入 Git。按用途更新已有资料时，优先使用增量安装脚本，避免用整套重新整理的输出覆盖已有曲包。
+原始输入、完整提取素材和转换结果放在 `work/asset-staging/`，CDN 缓存放在 `work/cdn/`。游戏公共资源存放在 `assets/v1/`，所有曲包存放在 `bundles/`。内置主题位于 `assets/v1/themes/`：默认主题用 `python -m tools.assets.generate` 生成，原版 Dynamix 主题用 `python -m tools.extract.generate_dynamix` 生成。详见[游戏主题包](../docs/themes.md)。提取目录可保留未收录的曲目、音轨和图像。这些目录不纳入 Git。按用途更新已有资料时，优先使用增量安装脚本，避免用整套重新整理的输出覆盖已有曲包。
 
 游戏接受的文件格式与运行行为见 [游戏文档](../docs/README.md)。
 

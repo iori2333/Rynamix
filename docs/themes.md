@@ -164,4 +164,4 @@ Hold 头部命中时，内部填充从 `notes.hold.pattern.normal` 切换到 `no
 
 ## 更新本地资源
 
-修改判定线或进度条生成代码后，运行 `python -m tools.assets.generate_default.hud_strips` 重绘现有默认主题的对应贴图。从 `work/asset-staging/` 重新生成完整默认主题可用 `python tools/assets/prepare.py`。仅重绘现有默认主题的音符可用 `python tools/assets/prepare.py --notes-only`。仅更新动画和默认主题清单可用 `python tools/assets/prepare.py --animations-only`。原版 Dynamix 主题可用 `python tools/assets/prepare.py --dynamix-only` 或 `python -m tools.assets.generate_dynamix` 提取。使用 `resources.rpak` 的构建需要重新打包。
+修改判定线或进度条生成代码后，运行 `python -m tools.assets.generate.hud_strips` 重绘现有默认主题的对应贴图。从 `work/asset-staging/` 重新生成完整默认主题可用 `python -m tools.assets.generate`。仅重绘现有默认主题的音符可用 `python -m tools.assets.generate --notes-only`。仅更新动画和默认主题清单可用 `python -m tools.assets.generate --animations-only`。原版 Dynamix 主题可用 `python -m tools.extract.generate_dynamix` 提取。使用 `resources.rpak` 的构建需要重新打包。

@@ -7,7 +7,7 @@ import random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from generate_default.font_sources import font_source
+from .font_sources import font_source
 
 LINE_W = 1960
 FONT_PX = 142
@@ -551,7 +551,7 @@ def _build_scenes(timing, textures_dir, atlas):
 
 
 def prepare_endings(timing, outputs):
-    from theme import write_definition
+    from ..theme import write_definition
 
     base = outputs["ap"].parent
     if any(path.parent != base for path in outputs.values()):

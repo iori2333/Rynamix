@@ -5,7 +5,7 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from generate_default.font_sources import font_source
+from .font_sources import font_source
 
 TEXT = "Rynamix"
 FONT_SIZE = 240
