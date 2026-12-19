@@ -34,11 +34,9 @@ bundles/
 
 ### 基础教程
 
-`tutorial/tutorial.json` 保存教程谱面、标题、提示时间轴以及音乐的相对路径 `audio`。默认值为 `tutorial.ogg`，加载器和打包工具均从 JSON 所在目录解析。标题 `song` 和每条提示的 `text` 都用语言标签 `en`、`zh-Hans`、`zh-Hant`、`ja` 映射到文案。进入教程时按界面语言读取。普通歌曲谱面的 `song` 仍是字符串。
+`tutorial/tutorial.json`（及可选的 `tutorial/advanced.json`）保存教程谱面、标题、提示时间轴以及音乐的相对路径 `audio`。教程资源为可选项：若当前资源源中不包含对应教程文件，首次启动将直接跳过教程进入选曲界面，设置界面的对应教程按钮也会禁用不可进入。默认值为 `tutorial.ogg`，加载器和打包工具均从 JSON 所在目录解析。标题 `song` 和每条提示的 `text` 都用语言标签 `en`、`zh-Hans`、`zh-Hant`、`ja` 映射到文案。进入教程时按界面语言读取。普通歌曲谱面的 `song` 仍是字符串。
 
 `hints` 是非空数组，每条记录包含起始小节 `bar` 和 `text`。首项从 0 开始，之后严格递增，可用小数。到达起始小节时立即切换，最后一条保持到结束。负偏移期间显示首条提示，跳转和重试时按当前小节重新取值。
-
-编辑 [tools/extract/tutorial.json](../tools/extract/tutorial.json) 后，运行 `python -m tools.extract.prepare --tutorial-only` 将其与 `work/asset-staging/tutorial.json` 中的谱面合并。同一命令会把 `work/asset-staging/bgm/tutorial.ogg` 复制到定义指定的位置。
 
 ### HUD 贴图目录
 
@@ -83,7 +81,7 @@ bundles/
 
 ## 生成 resources.rpak
 
-`packages/rdnx/resources.json` 只声明 `tutorial/tutorial.json` 和 `themes/default/theme.json` 两个公共资源入口。`tools/extract/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
+`packages/rdnx/resources.json` 声明 `themes/default/theme.json` 为必选公共资源入口，并将 `tutorial/tutorial.json`、`tutorial/advanced.json` 声明为可选入口（仅在源文件存在时打包）。`tools/assets/pack.py` 展开 JSON 中的 `res://` 引用，并收集选定曲目的封面、音乐、试听、谱面、视频与装扮资源。归档中的内置索引按所选内容重建。资源归档采用固定文件顺序和元数据，`resource-index.json` 记录 URI、长度及 SHA-256。音频、图片等已压缩素材按打包规则直接存储。
 
 桌面 `pack-assets`、Android 的 `packageResources` 和 HarmonyOS 的 `harmonyos/build.sh` 均使用 `--core-only` 生成公共资源和空曲包索引。曲包从 `bundles/` 单独分发。移动端加载 `resources.rpak`，Android 从生成的 assets 目录打包，HarmonyOS 从 `entry/src/main/resources/rawfile/` 打包。仅重新链接原生库不会更新已有的移动端资源归档。
 
@@ -96,7 +94,7 @@ cmake --build build --target pack-assets
 也可以只打包指定曲目。将命令里的 `example.song` 换成自己的歌曲 ID。
 
 ```sh
-python -m tools.extract.pack --bundles bundles --song example.song --output build/bin/resources.rpak
+python -m tools.assets.pack --bundles bundles --song example.song --output build/bin/resources.rpak
 build/bin/rdnx --assets resources.rpak --packages build/empty-packages
 ```
 
@@ -104,7 +102,6 @@ build/bin/rdnx --assets resources.rpak --packages build/empty-packages
 
 | 配置 | 行为 |
 | --- | --- |
-| `RDNX_WITH_ASSETS` | 默认开启。关闭后禁用游戏资源打包，桌面默认路径相对于可执行文件，见[无素材构建](development.md#无素材构建) |
 | `RDNX_ASSET_DIR` | CMake 资源打包输入，默认 `assets/v1/` |
 | `RDNX_RESOURCE_SOURCE` | 编译时默认资源源，桌面默认开发目录，移动端默认 `resources.rpak` |
 | `--assets SOURCE` | 覆盖本次运行的资源源，接受目录或归档 |
@@ -123,4 +120,23 @@ const auto bytes = resources().read(id);
 auto stream = resources().open(ResourceId::fromUri("res://tutorial/tutorial.ogg"));
 ```
 
-`read()` 适合图片、字体和 JSON。`open()` 返回支持读取和定位的资源流，音频可通过 `MIX_LoadAudio_IO` 使用。资源 IO、挂载和依赖收集的定向测试为 `rdnx_resources`、`rdnx_theme_assets` 与 `rdnx_asset_pack`。
+`read()` 适合图片、字体和 JSON。`open()` 返回支持读取和定位的资源流，音频可通过 `MIX_LoadAudio_IO` 使用。资源 IO、挂载和依赖收集的定向测试为 `rdnx_resources`、`rdnx_theme_assets`、`rdnx_asset_pack` 与 `rdnx_json_schemas`。
+
+## JSON Schema
+
+仓库根目录的 [`schemas/v1/`](../schemas/v1/) 按格式版本提供 JSON Schema（Draft 2020-12）定义，用于编辑器自动补全、校验和自动化测试。各模式通过 Draft 2020-12 的 `allOf` + `unevaluatedProperties: false` 复用公共基类（如 `versionedDocument`、`chartCore`、`particleBase` 等），允许顶层可选的 `$schema` 字段，且已在 `.vscode/settings.json` 中自动按文件路径关联。
+
+| Schema 文件 | 对应资源文件 |
+| --- | --- |
+| `schemas/v1/common.schema.json` | 公共定义（文档基类、相对路径、`res://` URI、装扮声明、评级、颜色与动画轨道等） |
+| `schemas/v1/resources.schema.json` | `packages/rdnx/resources.json`（打包资源入口清单） |
+| `schemas/v1/resource-index.schema.json` | `resource-index.json`（资源归档与曲包校验索引） |
+| `schemas/v1/packages-index.schema.json` | `packages/index.json`（内置曲包索引） |
+| `schemas/v1/package.schema.json` | `package.json`（曲包清单） |
+| `schemas/v1/song.schema.json` | `song.json`（歌曲清单） |
+| `schemas/v1/rank.schema.json` | `rank.json`（段位清单） |
+| `schemas/v1/decoration.schema.json` | `decoration.json`（装扮清单与状态机动画） |
+| `schemas/v1/chart.schema.json` | `maps/*.json`（游玩谱面） |
+| `schemas/v1/tutorial.schema.json` | `tutorial/*.json`（交互式教程谱面与提示，继承 `chartCore`） |
+| `schemas/v1/theme.schema.json` | `theme.json`（主题包清单） |
+| `schemas/v1/animation.schema.json` | `animations/**/*.json`（闪光、粒子、评级徽章、结算演出及 `_base` 补丁） |

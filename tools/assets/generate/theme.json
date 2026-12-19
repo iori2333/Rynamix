@@ -1,0 +1,172 @@
+{
+  "id": "default",
+  "name": "Default",
+  "author": "Rynamix",
+  "version": "1.0.0",
+  "formatVersion": 1,
+  "notes": {
+    "tap": {
+      "normal": {
+        "left": "notes/tap/note-tap-left.png",
+        "body": "notes/tap/note-tap-body.png",
+        "right": "notes/tap/note-tap-right.png"
+      },
+      "chord": {
+        "left": "notes/tap/note-tap-left-chord.png",
+        "body": "notes/tap/note-tap-body-chord.png",
+        "right": "notes/tap/note-tap-right-chord.png"
+      }
+    },
+    "chain": {
+      "normal": {
+        "left": "notes/chain/note-chain-left.png",
+        "body": "notes/chain/note-chain-body.png",
+        "right": "notes/chain/note-chain-right.png"
+      },
+      "emblem": "notes/chain/note-chain-emblem.png"
+    },
+    "hold": {
+      "head": {
+        "left": "notes/hold/note-hold-head-left.png",
+        "body": "notes/hold/note-hold-head-body.png",
+        "right": "notes/hold/note-hold-head-right.png"
+      },
+      "headChord": {
+        "left": "notes/hold/note-hold-head-left-chord.png",
+        "body": "notes/hold/note-hold-head-body-chord.png",
+        "right": "notes/hold/note-hold-head-right-chord.png"
+      },
+      "tail": {
+        "left": "notes/hold/note-hold-tail-left.png",
+        "body": "notes/hold/note-hold-tail-body.png",
+        "right": "notes/hold/note-hold-tail-right.png"
+      },
+      "rails": {
+        "left": "notes/hold/note-hold-rail-left.png",
+        "right": "notes/hold/note-hold-rail-right.png"
+      },
+      "railsChord": {
+        "left": "notes/hold/note-hold-rail-left-chord.png",
+        "right": "notes/hold/note-hold-rail-right-chord.png"
+      },
+      "pattern": {
+        "normal": "notes/hold/note-hold-pattern.png",
+        "holding": "notes/hold/note-hold-pattern-holding.png"
+      },
+      "chordFill": "notes/hold/note-hold-fill-chord.png"
+    }
+  },
+  "layout": {
+    "piano": {
+      "core": {
+        "left": "layout/piano/core/left.png",
+        "body": "layout/piano/core/body.png",
+        "right": "layout/piano/core/right.png"
+      }
+    },
+    "side": {
+      "core": {
+        "bottom": "layout/side/core/bottom.png",
+        "body": "layout/side/core/body.png",
+        "top": "layout/side/core/top.png"
+      }
+    },
+    "progress": {
+      "core": {
+        "body": "layout/progress/core/body.png",
+        "head": "layout/progress/core/head.png"
+      }
+    },
+    "slider": {
+      "body": "layout/slider/body.png",
+      "frame": "layout/slider/frame.png"
+    }
+  },
+  "hud": {
+    "colors": {
+      "score": "#FFFFFFFF",
+      "combo": "#FFFFFFFF",
+      "title": "#EFF7FBFF",
+      "subtitle": "#A3BCC9FF",
+      "icon": "#EFF7FBFF",
+      "topGradient": "#00000090",
+      "healthGradient": "#D2182660",
+      "pauseOverlay": "#00000091",
+      "apGlow": "#50E5F4FF",
+      "fcGlow": "#8FEDACFF",
+      "missGlow": "#B45C75FF"
+    }
+  },
+  "fonts": {
+    "text": "fonts/NotoSansSC-Medium.otf",
+    "title": "fonts/Orbitron-SemiBold.ttf"
+  },
+  "animations": {
+    "grade": {
+      "O": "animations/grade/O.json",
+      "Y": "animations/grade/Y.json",
+      "X": "animations/grade/X.json",
+      "S": "animations/grade/S.json",
+      "A": "animations/grade/A.json",
+      "B": "animations/grade/B.json",
+      "C": "animations/grade/C.json",
+      "D": "animations/grade/D.json",
+      "E": "animations/grade/E.json",
+      "F": "animations/grade/F.json"
+    },
+    "flash": {
+      "normal": "animations/flash/normal.json",
+      "mixer": "animations/flash/mixer.json"
+    },
+    "hit": {
+      "perfect": "animations/hit/perfect.json",
+      "good": "animations/hit/good.json",
+      "hold": "animations/hit/hold.json",
+      "mixer": "animations/hit/mixer.json"
+    },
+    "ending": {
+      "ap": "animations/ending/ap.json",
+      "fc": "animations/ending/fc.json",
+      "failed": "animations/ending/failed.json"
+    }
+  },
+  "audio": {
+    "effects": {
+      "hit": "audio/effects/hit.ogg",
+      "chain": "audio/effects/chain.ogg",
+      "failed": "audio/effects/failed.ogg"
+    },
+    "music": {
+      "startup": "audio/music/startup.ogg",
+      "empty": "audio/music/empty.ogg",
+      "result": "audio/music/result.ogg",
+      "rankPass": "audio/music/rank-pass.ogg",
+      "rankFail": "audio/music/rank-fail.ogg"
+    }
+  },
+  "icons": {
+    "accel": "icons/accel.svg",
+    "auto": "icons/auto.svg",
+    "back": "icons/back.svg",
+    "background": "icons/background.svg",
+    "bleed": "icons/bleed.svg",
+    "character": "icons/character.svg",
+    "chevronDown": "icons/chevron-down.svg",
+    "chevronUp": "icons/chevron-up.svg",
+    "close": "icons/close.svg",
+    "forward": "icons/forward.svg",
+    "mirror": "icons/mirror.svg",
+    "narrow": "icons/narrow.svg",
+    "pause": "icons/pause.svg",
+    "play": "icons/play.svg",
+    "replay": "icons/replay.svg",
+    "retry": "icons/retry.svg",
+    "settings": "icons/settings.svg",
+    "sort": "icons/sort.svg",
+    "rank": "icons/rank.svg",
+    "songs": "icons/songs.svg"
+  },
+  "startup": {
+    "logo": "startup/logo.png"
+  }
+}

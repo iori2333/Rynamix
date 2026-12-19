@@ -22,9 +22,9 @@ def note(index, bar, kind=0, tail=-1):
 def library(archive):
     # Enough entries to exercise inertial scrolling without a shipped catalog.
     ids = [f"song-{i:02}" for i in range(24)]
-    write(archive, "catalog.json", {"version": 3, "packages": ["res://sample/package.json"]})
-    write(archive, "sample/package.json", {"id": "sample", "name": "Fixture", "author": "Test",
-                                           "version": "1", "songs": ids})
+    write(archive, "catalog.json", {"formatVersion": 1, "packages": ["res://sample/package.json"]})
+    write(archive, "sample/package.json", {"formatVersion": 1, "id": "sample", "name": "Fixture",
+                                           "author": "Test", "version": "1", "songs": ids})
     chart = {"mapId": "map", "difficulty": "NORMAL", "level": 1, "barPerMin": 60,
              "timeOffset": 0, "leftRegion": 1, "rightRegion": 2,
              "notes": [note(0, 2), note(1, 3, 2, 2), note(2, 4, 3)],
@@ -33,7 +33,7 @@ def library(archive):
     for index, key in enumerate(ids):
         root = f"sample/songs/{key}/"
         write(archive, root + "song.json", {
-            "id": key, "name": key, "author": "Test", "genre": "Test", "bpm": 240,
+            "formatVersion": 1, "id": key, "name": key, "author": "Test", "genre": "Test", "bpm": 240,
             "duration": 8, "defaultOrder": index, "cover": "", "preview": "song.wav",
             "audio": "song.wav", "charts": [{"file": "map.json", "id": "map",
                                              "difficulty": "NORMAL", "level": 1}]})

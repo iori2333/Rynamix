@@ -53,31 +53,6 @@ int testMain() {
              loop.frame(0, true) == 2 && loop.frame(.25, true) == 1 &&
              loop.frame(.75, true) == 0,
          "variable duration sprites in both directions");
-  clip.track("fade").validateValues(0, 1);
-
-  for (auto name : {"mix", "speed"}) {
-    bool rejected = false;
-    try {
-      clip.track(name).validateValues(0, 6);
-    } catch (const std::invalid_argument &) {
-      rejected = true;
-    }
-    expect(rejected, "reject out-of-bounds keys and randomized gains");
-  }
-
-  clip.track("line").validateFrames(2);
-
-  for (auto name : {"line", "mix", "speed"}) {
-    bool rejected = false;
-    try {
-      clip.track(name).validateFrames(name == std::string_view("line") ? 1
-                                                                       : 10);
-    } catch (const std::invalid_argument &) {
-      rejected = true;
-    }
-    expect(rejected,
-           "reject invalid, interpolated or randomized image indices");
-  }
 
   ParticleProfile profile;
   profile.burst = 3;

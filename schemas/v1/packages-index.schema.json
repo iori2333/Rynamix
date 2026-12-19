@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/packages-index.schema.json",
+  "title": "Rynamix Built-in Package Index (v1)",
+  "description": "Built-in music package catalog index (res://packages/index.json).",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/versionedDocument" }],
+  "required": ["packages"],
+  "properties": {
+    "packages": {
+      "type": "array",
+      "description": "List of res:// URIs pointing to built-in package.json manifests.",
+      "items": { "$ref": "common.schema.json#/$defs/resUri" },
+      "uniqueItems": true
+    }
+  },
+  "unevaluatedProperties": false
+}

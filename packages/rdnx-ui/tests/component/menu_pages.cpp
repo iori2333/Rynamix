@@ -155,17 +155,19 @@ void results(Device &device, Style style) {
   near(grade.x + grade.w / 2, 495, 1, "grade anchor is stable");
 
   if (device.outputSize().width == 1920) {
-    for (int y = 167; y < 235; ++y) {
-      expect(device.readPixel(1395, y).g < .02f,
+    const auto headerGap = device.readPixels(1395, 167, {1, 68});
+    for (int y = 0; y < 68; ++y) {
+      expect(headerGap[static_cast<std::size_t>(y) * 4 + 1] < 5,
              "long result title stays clear of the difficulty column");
     }
 
+    const auto rightBand = device.readPixels(1790, 100, {34, 200});
     int rightInk = -1;
 
-    for (int y = 100; y < 300; ++y) {
-      for (int x = 1790; x < 1824; ++x) {
-        if (device.readPixel(x, y).g > .3f) {
-          rightInk = std::max(rightInk, x);
+    for (int y = 0; y < 200; ++y) {
+      for (int x = 0; x < 34; ++x) {
+        if (rightBand[(static_cast<std::size_t>(y) * 34 + x) * 4 + 1] > 76) {
+          rightInk = std::max(rightInk, 1790 + x);
         }
       }
     }
@@ -174,11 +176,12 @@ void results(Device &device, Style style) {
            "difficulty label leaves margin at the right edge");
 
     const auto sampleScore = [&] {
-      float bright = 0;
-      for (int x = 980; x < 1750; x += 4) {
-        bright = std::max(bright, device.readPixel(x, 469).g);
+      const auto row = device.readPixels(980, 469, {770, 1});
+      std::uint8_t bright = 0;
+      for (int x = 0; x < 770; x += 4) {
+        bright = std::max(bright, row[static_cast<std::size_t>(x) * 4 + 1]);
       }
-      return bright;
+      return bright / 255.f;
     };
     expect(sampleScore() > .7f, "eight-digit rank score is visible");
     detail.score = "8888888";
@@ -186,11 +189,14 @@ void results(Device &device, Style style) {
     draw();
     expect(sampleScore() > .7f,
            "new score is fully visible on the first frame");
+    const auto comboBand = device.readPixels(975, 730, {505, 90});
     const auto inkCenter = [&](int left, int right) {
       int top = 820, bottom = 730;
       for (int y = 730; y < 820; ++y) {
         for (int x = left; x < right; x += 2) {
-          if (device.readPixel(x, y).g > .4f) {
+          const std::size_t idx =
+              (static_cast<std::size_t>(y - 730) * 505 + (x - 975)) * 4 + 1;
+          if (comboBand[idx] > 102) {
             top = std::min(top, y);
             bottom = std::max(bottom, y);
             break;
@@ -231,12 +237,15 @@ void results(Device &device, Style style) {
     labels.retry = labels.next = "HHH";
     page.setLabels(labels);
     draw();
+    const auto buttonsBand = device.readPixels(1354, 938, {382, 72});
     const auto labelHeight = [&](int center, bool lightText) {
       int height = 0;
       for (int y = 938; y < 1010; ++y) {
         for (int x = center - 35; x < center + 35; ++x) {
-          const auto green = device.readPixel(x, y).g;
-          if (lightText ? green > .5f : green < .5f) {
+          const std::size_t idx =
+              (static_cast<std::size_t>(y - 938) * 382 + (x - 1354)) * 4 + 1;
+          const auto green = buttonsBand[idx];
+          if (lightText ? green > 127 : green < 127) {
             ++height;
             break;
           }
@@ -314,11 +323,16 @@ int testMain() {
     fonts[i] = Font::load(bytes, Style::sizes[i]);
     style.fonts[i] = fonts[i].view();
   }
+  {
+    auto tiny = Device::offscreen({64, 64}, {64, 64});
+    imageCache(*tiny);
+  }
   for (Size size : {Size{1920, 1080}, Size{1366, 768}}) {
     auto device = Device::offscreen(size, {1920, 1080});
     style.minTouch = size.width == 1920 ? 0 : 96;
-    imageCache(*device);
-    startup(*device, style);
+    if (size.width == 1920) {
+      startup(*device, style);
+    }
     catalog(*device, style);
     results(*device, style);
   }

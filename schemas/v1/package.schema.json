@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/package.schema.json",
+  "title": "Rynamix Music Package Manifest (v1)",
+  "description": "Manifest for a music package directory or ZIP archive (package.json).",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/packageHeader" }],
+  "required": ["songs"],
+  "properties": {
+    "songs": {
+      "type": "array",
+      "description": "Song IDs resolved under songs/<id>/song.json.",
+      "items": { "$ref": "common.schema.json#/$defs/segmentId" },
+      "uniqueItems": true
+    },
+    "ranks": {
+      "type": "array",
+      "description": "Optional rank/course IDs resolved under ranks/<id>/rank.json.",
+      "items": { "$ref": "common.schema.json#/$defs/segmentId" },
+      "uniqueItems": true
+    },
+    "decorations": {
+      "$ref": "common.schema.json#/$defs/decorations"
+    }
+  },
+  "unevaluatedProperties": false
+}

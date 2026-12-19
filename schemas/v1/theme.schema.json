@@ -1,0 +1,278 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/theme.schema.json",
+  "title": "Rynamix Theme Manifest (v1)",
+  "description": "Manifest for the built-in default theme or an external theme pack (theme.json).",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/packageHeader" }],
+  "properties": {
+    "notes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tap": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "normal": { "$ref": "#/$defs/horizontalStrip" },
+            "chord": { "$ref": "#/$defs/horizontalStrip" }
+          }
+        },
+        "chain": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "normal": { "$ref": "#/$defs/horizontalStrip" },
+            "emblem": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        },
+        "hold": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "head": { "$ref": "#/$defs/horizontalStrip" },
+            "headChord": { "$ref": "#/$defs/horizontalStrip" },
+            "tail": { "$ref": "#/$defs/horizontalStrip" },
+            "rails": { "$ref": "#/$defs/railPair" },
+            "railsChord": { "$ref": "#/$defs/railPair" },
+            "pattern": {
+              "type": "object",
+              "required": ["normal", "holding"],
+              "additionalProperties": false,
+              "properties": {
+                "normal": { "$ref": "common.schema.json#/$defs/relativePath" },
+                "holding": { "$ref": "common.schema.json#/$defs/relativePath" }
+              }
+            },
+            "chordFill": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "tailPivot": { "type": "number", "minimum": 0, "maximum": 1 },
+            "patternLength": { "type": "number", "minimum": 1, "maximum": 65536 },
+            "patternOpacity": { "type": "number", "minimum": 0, "maximum": 1 },
+            "chordLength": { "type": "number", "minimum": 0, "maximum": 65536 }
+          }
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "piano": {
+          "type": "object",
+          "required": ["core"],
+          "additionalProperties": false,
+          "properties": {
+            "core": { "$ref": "#/$defs/horizontalStrip" },
+            "glow": { "$ref": "#/$defs/horizontalStrip" }
+          }
+        },
+        "side": {
+          "type": "object",
+          "required": ["core"],
+          "additionalProperties": false,
+          "properties": {
+            "core": { "$ref": "#/$defs/sideStrip" },
+            "glow": { "$ref": "#/$defs/sideStrip" }
+          }
+        },
+        "progress": {
+          "type": "object",
+          "required": ["core"],
+          "additionalProperties": false,
+          "properties": {
+            "core": { "$ref": "#/$defs/progressStrip" },
+            "glow": { "$ref": "#/$defs/progressStrip" }
+          }
+        },
+        "slider": {
+          "type": "object",
+          "required": ["body", "frame"],
+          "additionalProperties": false,
+          "properties": {
+            "body": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "frame": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        }
+      }
+    },
+    "hud": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "score": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "combo": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "title": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "subtitle": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "icon": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "topGradient": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "healthGradient": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "apGlow": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "fcGlow": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "missGlow": { "$ref": "common.schema.json#/$defs/rgbaHex" },
+            "pauseOverlay": { "$ref": "common.schema.json#/$defs/rgbaHex" }
+          }
+        }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "title": { "$ref": "common.schema.json#/$defs/relativePath" }
+      }
+    },
+    "animations": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grade": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "O": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "Y": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "X": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "S": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "A": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "B": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "C": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "D": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "E": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "F": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        },
+        "flash": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "normal": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "mixer": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        },
+        "hit": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "perfect": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "good": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "hold": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "mixer": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        },
+        "ending": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ap": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "fc": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "failed": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "effects": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "hit": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "chain": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "failed": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        },
+        "music": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "startup": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "empty": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "result": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "rankPass": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "rankFail": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        }
+      }
+    },
+    "icons": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accel": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "auto": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "back": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "background": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "bleed": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "character": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "chevronDown": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "chevronUp": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "close": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "forward": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "mirror": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "narrow": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "pause": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "play": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "rank": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "replay": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "retry": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "settings": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "songs": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "sort": { "$ref": "common.schema.json#/$defs/relativePath" }
+      }
+    },
+    "startup": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "logo": { "$ref": "common.schema.json#/$defs/relativePath" }
+      }
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "horizontalStrip": {
+      "type": "object",
+      "required": ["left", "body", "right"],
+      "additionalProperties": false,
+      "properties": {
+        "left": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "body": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "right": { "$ref": "common.schema.json#/$defs/relativePath" }
+      }
+    },
+    "sideStrip": {
+      "type": "object",
+      "required": ["bottom", "body", "top"],
+      "additionalProperties": false,
+      "properties": {
+        "bottom": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "body": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "top": { "$ref": "common.schema.json#/$defs/relativePath" }
+      }
+    },
+    "progressStrip": {
+      "type": "object",
+      "required": ["body", "head"],
+      "additionalProperties": false,
+      "properties": {
+        "body": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "head": { "$ref": "common.schema.json#/$defs/relativePath" }
+      }
+    },
+    "railPair": {
+      "type": "object",
+      "required": ["left", "right"],
+      "additionalProperties": false,
+      "properties": {
+        "left": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "right": { "$ref": "common.schema.json#/$defs/relativePath" }
+      }
+    }
+  }
+}

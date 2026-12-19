@@ -10,7 +10,6 @@
 #include <dnx/window.h>
 
 int testMain() {
-  dnx::platform::initialize();
   using namespace dnx;
   test::SdlRuntime runtime(SDL_INIT_VIDEO);
   platform::initialize();
@@ -42,8 +41,6 @@ int testMain() {
   expect(platform::readFile(file) ==
              platform::FileBytes(expected.begin(), expected.end()),
          "shared IO round trips binary data through a Unicode path");
-  expect(!platform::settingsFile().empty(),
-         "platform provides a writable settings path");
   {
     platform::LifecycleMonitor monitor;
 

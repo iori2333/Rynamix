@@ -50,6 +50,8 @@ struct SettingsView {
   Fields<Level, float> levels;
   std::string_view fps;
   bool automaticRenderer = false;
+  bool tutorialAvailable = true;
+  bool advancedTutorialAvailable = true;
 };
 
 struct ChooseSetting {

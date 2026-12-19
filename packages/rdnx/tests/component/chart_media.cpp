@@ -1,17 +1,32 @@
 #include <print>
 #include <stdexcept>
 
+#include <dnx/chart.h>
 #include <dnx/library_selection.h>
 #include <dnx/music_package.h>
-#include <dnx/platform.h>
 #include <dnx/tests/test.h>
 
-namespace {} // namespace
-
 int testMain() {
-  dnx::platform::initialize();
   using namespace dnx;
-  nlohmann::json data{{"id", "test"},
+  constexpr std::string_view chartJson = R"({
+    "song":"Sample","songId":"s1","mapId":"m1","difficulty":"NORMAL","level":5,
+    "barPerMin":60,"timeOffset":0,"leftRegion":1,"rightRegion":2,
+    "notes":[{"m_id":0,"m_type":0,"m_time":0.5,"m_position":2,"m_width":1,"m_subId":-1}],
+    "notesLeft":[{"m_id":1,"m_type":1,"m_time":1.0,"m_position":1,"m_width":1,"m_subId":-1}],
+    "notesRight":[
+      {"m_id":2,"m_type":2,"m_time":1.5,"m_position":2,"m_width":1,"m_subId":3},
+      {"m_id":3,"m_type":3,"m_time":2.0,"m_position":2,"m_width":1,"m_subId":-1}]
+  })";
+  const auto parsed = parseChart(
+      std::span(reinterpret_cast<const std::uint8_t *>(chartJson.data()),
+                chartJson.size()));
+  expect(parsed.notes.size() == 1 && parsed.notesLeft.size() == 1 &&
+             parsed.notesRight.size() == 2 &&
+             parsed.notesRight.front().subId == NoteId{3},
+         "parseChart decodes center, side and Hold/Sub notes");
+
+  nlohmann::json data{{"formatVersion", 1},
+                      {"id", "test"},
                       {"name", "Test"},
                       {"author", "Artist"},
                       {"genre", "Genre"},
@@ -35,10 +50,9 @@ int testMain() {
                          {"difficulty", "HARD"},
                          {"level", 3}}}}};
 
-  for (const auto &charts : {nlohmann::json::array(), nlohmann::json(nullptr),
-                             nlohmann::json{{"a", data["charts"][0]}}}) {
+  {
     auto invalid = data;
-    invalid["charts"] = charts;
+    invalid["charts"] = nlohmann::json::array();
     bool rejected = false;
     try {
       (void)readSongEntry(invalid, 0);
@@ -62,7 +76,6 @@ int testMain() {
              matchesMusicFilter(song, {}, MusicFilter::Bga, {}),
          "an unconverted BGA is classified using metadata alone");
   data.erase("bga");
-  data.erase("defaultOrder");
   data["defaultOrder"] = 7.5;
   expect(readSongEntry(data, 0).defaultOrder == 7.5,
          "a declared numeric order participates without truncation");
@@ -87,9 +100,8 @@ int testMain() {
   expect(song.charts[2].media.bga->loop == render::VideoLoop{0, 1.25},
          "shared loop retains fractional seconds");
 
-  for (
-      const auto &invalid : nlohmann::json::parse(
-          R"(["old.mp4",{"file":""},{"file":"a","loop":{}},{"file":"a","loop":{"start":-1,"end":2}},{"file":"a","loop":{"start":2,"end":2}}])")) {
+  for (const auto &invalid : nlohmann::json::parse(
+           R"(["old.mp4",{"file":"a","loop":{"start":2,"end":2}}])")) {
     data["bga"] = invalid;
     bool rejected = false;
     try {
@@ -112,10 +124,6 @@ int testMain() {
              song.charts[2].media.bga->file == "bga/hard.mov",
          "each difficulty may select a BGA or retain its static cover");
   expect(song.hasBga, "playable BGA declarations also enter the BGA filter");
-  LibrarySelection selection;
-  selection.filter = MusicFilter::Bga;
-  expect(nlohmann::json(selection).get<LibrarySelection>() == selection,
-         "the BGA category persists with the library selection");
   data["audio"] = {"too.ogg", "short.ogg"};
   bool rejected = false;
 

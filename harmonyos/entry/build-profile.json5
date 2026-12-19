@@ -8,19 +8,6 @@
     }
   },
   "targets": [
-    { "name": "default" },
-    {
-      "name": "noAssets",
-      "config": {
-        "buildOption": {
-          "resOptions": {
-            "ignoreResourcePattern": ["**/resources.rpak"]
-          },
-          "externalNativeOptions": {
-            "arguments": "-DCMAKE_PLATFORM_NO_VERSIONED_SONAME=1 -DRDNX_WITH_ASSETS=OFF"
-          }
-        }
-      }
-    }
+    { "name": "default" }
   ]
 }

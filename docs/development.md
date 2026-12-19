@@ -1,27 +1,6 @@
 # 构建与安装
 
-构建命令默认在仓库根目录执行。Git 检出后先初始化子模块。运行游戏或生成带素材的移动端安装包时，还需准备本地的 `assets/v1/`。 [依赖初始化](../README.md#构建) · [素材准备](../tools/README.md)
-
-## 无素材构建
-
-`RDNX_WITH_ASSETS` 默认为 `ON`。关闭后可以在没有 `assets/`、`bundles/`、`themes/` 的源码目录中编译。测试使用构建目录里生成的临时资源，仍可独立启用。下面的命令仅运行资源挂载和主题加载两项测试。
-
-```sh
-cmake -S . -B build/check -G Ninja -DRDNX_WITH_ASSETS=OFF
-cmake --build build/check --target rdnx rdnx-test-resources rdnx-test-themes
-ctest --test-dir build/check -R '^rdnx_(resources|gameplay_themes)$' --output-on-failure
-```
-
-此模式不生成 `pack-assets` 目标。桌面程序按可执行文件所在目录查找 `resources.rpak`、`bundles/` 和 `themes/`，也可用命令行指定路径。仅编译时可再加 `-DBUILD_TESTING=OFF`，无需为打包和测试安装 Python。
-
-移动端可用下面的命令验证原生编译和安装包生成。两者都跳过游戏资源打包，并排除之前生成的 `resources.rpak`。这些安装包缺少进入游戏所需的素材。Android 在 Windows 上使用 `gradlew.bat`，HarmonyOS 使用 Git Bash。
-
-```sh
-(cd android && ./gradlew -PRDNX_WITH_ASSETS=OFF :app:assembleDebug)
-RDNX_WITH_ASSETS=OFF bash harmonyos/build.sh debug
-```
-
-HarmonyOS 使用独立的 `noAssets` 产品和目标，生成未签名 HAP。常规构建仍使用 `default`。仅生成资源的 `--assets-only` 与无素材构建互斥。
+构建命令默认在仓库根目录执行。Git 检出后先初始化子模块。运行游戏或生成移动端安装包前，若尚未准备 `assets/v1/`，先执行 `python -m tools.assets.generate` 生成默认主题素材。 [依赖初始化](../README.md#构建) · [素材准备](../tools/README.md)
 
 ## 源码与格式检查
 
@@ -320,6 +299,4 @@ ctest --test-dir build --output-on-failure -j 4
 
 `tools/fixtures/make_app.py` 在构建目录生成 `fixtures/app.zip`，包含测试曲库、教学、布局、默认主题、简单图形和合成音频。字体取自 ImGui 自带的 Roboto 示例。系统音效沿用应用要求的虚拟文件名，内容为合成 WAV，由混音器识别流格式。测试覆盖资源读取、谱面关联、渲染和播放行为。正式曲库完整性、字体覆盖和 Ogg 编码需在发布资源验收时另行检查。
 
-离线工具的构建开关统一由 `tools/CMakeLists.txt` 管理。主题生成与 `rdnx_theme_assets` 测试在 `tools/assets/`；曲包与 BGA 提取整理工具、资源打包、`rdnx_asset_pack` 测试在 `tools/extract/`；BGA 转换、渲染与安装工具及其测试在 `tools/bga/`；测试夹具生成在 `tools/fixtures/`。
-
-原始素材提取、转换和版本对齐实验留在 `tools/`，不由主 CTest 注册。例如，具备缓存及依赖时独立运行 `python -m tools.extract.dynamix3.bga.test_bga_profiles`。
+离线工具的构建开关统一由 `tools/CMakeLists.txt` 管理。默认主题生成、资源打包（`pack-assets`）以及 `rdnx_theme_assets` / `rdnx_asset_pack` 测试位于 `tools/assets/`；测试夹具生成位于 `tools/fixtures/`。

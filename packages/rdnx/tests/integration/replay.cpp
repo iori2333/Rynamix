@@ -29,11 +29,11 @@ int testMain() {
   TestDirectory directory;
   const auto pack = directory.path / "music" / "replay.test";
   write(pack / "package.json", R"({
-    "id":"replay.test", "name":"Replay test", "author":"Test",
+    "formatVersion":1, "id":"replay.test", "name":"Replay test", "author":"Test",
     "version":"1.0", "songs":["sample"], "ranks":["test-rank"]
   })");
   write(pack / "songs/sample/song.json", R"({
-    "id":"sample", "name":"Replay Test", "author":"Test", "genre":"Test",
+    "formatVersion":1, "id":"sample", "name":"Replay Test", "author":"Test", "genre":"Test",
     "bpm":240, "duration":1, "defaultOrder":1000,
     "cover":"", "preview":"", "audio":"",
     "charts":[{"file":"maps/chart.json", "id":"replay-map","difficulty":"NORMAL","level":1}]
@@ -62,7 +62,7 @@ int testMain() {
          {"decorations", {{"titles", {id}}}}});
   }
 
-  write(rankRoot / "rank.json", nlohmann::json{{"schemaVersion", 1},
+  write(rankRoot / "rank.json", nlohmann::json{{"formatVersion", 1},
                                                {"id", "test-rank"},
                                                {"name", "Test rank"},
                                                {"cover", ""},
@@ -93,6 +93,7 @@ int testMain() {
 
   App app;
   expect(test::initApp(app, settingsPath), "app initializes");
+  app.setFrameMode(FrameMode::Unlimited, false);
   expect(app.state().settings.unlockedDecorations.size() == 4 &&
              ViewerSettings::load(settingsPath).unlockedDecorations.size() == 4,
          "startup awards and persists every tier earned by historical rank "
@@ -178,12 +179,9 @@ int testMain() {
          "resize playback window");
   expect(app.startReplay(records.front().id),
          "saved recording starts playback");
-  // Each runFor resets its frame clock. Pump longer slices so the software
-  // renderer can advance the ending even when one frame takes over 100 ms.
-  test::waitUntil(
-      [&] { return app.stage() == Stage::Results && app.state().replay; },
-      std::chrono::seconds(8), [&] { app.runFor(1); },
-      "recorded input plays through to results");
+  test::waitStep(
+      app, [&] { return app.stage() == Stage::Results && app.state().replay; },
+      std::chrono::seconds(8), "recorded input plays through to results", .05);
   expect(app.stage() == dnx::Stage::Results && app.state().replay &&
              app.state().effectiveAutoplayOptions().mode == AutoMode::Off &&
              std::abs(app.state().session.windows().perfectSec(60) - .040f) <
@@ -211,7 +209,7 @@ int testMain() {
   fixture.replay.reset();
 
   expect(app.startReplay(ReplayId{-1}), "request an unavailable replay by ID");
-  app.runFor(.65);
+  test::waitTransition(app);
   expect(app.stage() == dnx::Stage::SongSelect && !app.state().replay &&
              app.state().replayError == TextId::ReplayChartUnavailable,
          "unavailable recordings return to selection during chart loading");
@@ -238,7 +236,9 @@ int testMain() {
   fixture.audio.seek(.54);
   fixture.audio.play();
   session.setPlaying(true);
-  app.runFor(.3);
+  test::waitFor(
+      app, [&] { return app.judgments().failed(); }, std::chrono::seconds(2),
+      "bleed misses fail the chart");
   expect(app.stage() == dnx::Stage::Gameplay && app.judgments().failed() &&
              app.state().audio.isPlaying() && app.state().audio.isFading(),
          "failure starts fading the song while the ending plays");

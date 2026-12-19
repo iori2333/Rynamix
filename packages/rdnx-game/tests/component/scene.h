@@ -43,6 +43,25 @@ struct Scene {
 
   void clear() { device->canvas().clear({0, 0, 0, 1}); }
 
+  struct Snapshot {
+    dnx::render::Viewport viewport;
+    dnx::render::Size size;
+    std::vector<std::uint8_t> rgba;
+
+    int pixel(float x, float y) const {
+      const auto p = viewport.toPixels({x, y});
+      const int px = int(p.x), py = int(p.y);
+      const std::size_t i =
+          (static_cast<std::size_t>(py) * size.width + px) * 4;
+      return (int(rgba[i]) << 16) | (int(rgba[i + 1]) << 8) | int(rgba[i + 2]);
+    }
+  };
+
+  Snapshot capture() const {
+    const auto size = device->outputSize();
+    return {device->canvas().viewport(), size, device->readPixels(0, 0, size)};
+  }
+
   int pixel(float x, float y) const {
     const auto p = device->canvas().viewport().toPixels({x, y});
     const auto c = device->readPixel(int(p.x), int(p.y));

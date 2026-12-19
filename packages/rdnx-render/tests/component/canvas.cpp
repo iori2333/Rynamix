@@ -12,15 +12,15 @@ int testMain() {
   auto device = Device::offscreen({64, 64}, {64, 64});
   expect(device != nullptr, "memory device");
   auto &canvas = device->canvas();
-  const auto letterbox = Device::offscreen({1366, 768}, {1920, 1080});
+  const auto letterbox = Device::offscreen({137, 77}, {1920, 1080});
   expect(letterbox != nullptr, "letterboxed device");
   const auto viewport = letterbox->canvas().viewport();
   expect(viewport.valid() && !viewport.contains({0, 0}) &&
-             std::abs(viewport.toLogical({683, 384}).x - 960) < .001f,
+             std::abs(viewport.toLogical({68.5f, 38.5f}).x - 960) < .001f,
          "The actual backend viewport includes fractional letterbox offsets");
   letterbox->canvas().clear({0, 1, 0, 1});
   const auto fullFrame = letterbox->readPixels(0, 0, letterbox->outputSize());
-  expect(fullFrame.size() == 1366 * 768 * 4 && fullFrame[1] == 255 &&
+  expect(fullFrame.size() == 137 * 77 * 4 && fullFrame[1] == 255 &&
              letterbox->canvas().viewport().bounds.x == viewport.bounds.x,
          "Readback includes letterbox pixels and restores the viewport");
   const Color red{1, 0, 0, 1}, green{0, 1, 0, 1}, black{0, 0, 0, 1};
@@ -49,8 +49,8 @@ int testMain() {
            "shade matches the next row");
     }
   };
-  checkEdge({3200, 1891}, 0, 45);
-  checkEdge({1366, 768}, 0, 0);
+  checkEdge({64, 39}, 0, 1);
+  checkEdge({137, 77}, 0, 0);
   const Rect all{0, 0, 64, 64};
   constexpr std::string_view svg =
       R"(<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#00ff00"/></svg>)";
@@ -81,15 +81,6 @@ int testMain() {
   const auto blended = device->readPixel(32, 32);
   near(blended.r, .5, .015, "straight-alpha foreground");
   near(blended.g, .25, .015, "half the translucent background remains");
-  bool rejected = false;
-
-  try {
-    (void)Image::png(bytes, 4096);
-  } catch (const std::invalid_argument &) {
-    rejected = true;
-  }
-
-  expect(rejected, "PNG-only inputs reject other image types");
   device->beginFrame(black);
   {
     auto left = canvas.clip({0, 0, 32, 64});

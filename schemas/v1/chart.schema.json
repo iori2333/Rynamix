@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/chart.schema.json",
+  "title": "Rynamix Gameplay Chart (v1)",
+  "description": "Gameplay chart definition (maps/*.json).",
+  "allOf": [
+    { "$ref": "common.schema.json#/$defs/document" },
+    { "$ref": "#/$defs/chartCore" }
+  ],
+  "required": ["song"],
+  "properties": {
+    "song": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Display title of the song."
+    },
+    "appendedVia": {
+      "type": "string",
+      "description": "Optional metadata indicating an appended difficulty source."
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "chartCore": {
+      "type": "object",
+      "required": [
+        "songId",
+        "mapId",
+        "difficulty",
+        "level",
+        "barPerMin",
+        "timeOffset",
+        "leftRegion",
+        "rightRegion",
+        "notes",
+        "notesLeft",
+        "notesRight"
+      ],
+      "properties": {
+        "songId": { "$ref": "common.schema.json#/$defs/segmentId" },
+        "mapId": { "$ref": "common.schema.json#/$defs/nonEmptyString" },
+        "difficulty": {
+          "$ref": "common.schema.json#/$defs/nonEmptyString",
+          "description": "Uppercase difficulty name (e.g. BASIC, CASUAL, NORMAL, HARD, MEGA, GIGA, TERA, WAVE_TEST)."
+        },
+        "level": { "$ref": "common.schema.json#/$defs/level" },
+        "combo": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Optional precomputed note/combo count metadata."
+        },
+        "internalName": {
+          "type": "string",
+          "description": "Optional internal chart title metadata."
+        },
+        "barPerMin": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Bars per minute (typically BPM / 4)."
+        },
+        "timeOffset": {
+          "type": "number",
+          "description": "Calibrated bar offset: chartBar = audioSec * barPerMin / 60 + timeOffset."
+        },
+        "leftRegion": { "$ref": "#/$defs/regionType" },
+        "rightRegion": { "$ref": "#/$defs/regionType" },
+        "notes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/note" }
+        },
+        "notesLeft": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/note" }
+        },
+        "notesRight": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/note" }
+        }
+      }
+    },
+    "regionType": {
+      "type": "integer",
+      "enum": [0, 1, 2],
+      "description": "Side lane type: 0 = None, 1 = Mixer, 2 = Pad."
+    },
+    "note": {
+      "type": "object",
+      "required": ["m_id", "m_type", "m_time", "m_position", "m_width", "m_subId"],
+      "additionalProperties": false,
+      "properties": {
+        "m_id": { "type": "integer" },
+        "m_type": {
+          "type": "integer",
+          "enum": [0, 1, 2, 3, 4],
+          "description": "Note type: 0 = Tap, 1 = Chain, 2 = Hold, 3 = Sub, 4 = Bar."
+        },
+        "m_time": { "type": "number", "description": "Note timestamp in bars." },
+        "m_position": { "type": "number", "description": "Continuous lateral position." },
+        "m_width": { "type": "number", "description": "Note width." },
+        "m_subId": { "type": "integer", "description": "Linked tail note ID, or -1 if none." }
+      }
+    }
+  }
+}

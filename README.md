@@ -17,7 +17,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ```
 
-没有游戏素材时，可用 `-DRDNX_WITH_ASSETS=OFF` 编译并用合成数据验证。Android 和 HarmonyOS 也可生成不带游戏资源的安装包，见[无素材构建](docs/development.md#无素材构建)。
+运行前若尚未生成默认主题素材，先执行 `python -m tools.assets.generate` 生成 `assets/v1/`，详见[素材准备](tools/README.md)。
 
 | 平台 | 构建与运行 |
 | --- | --- |
@@ -41,5 +41,5 @@ SDK 版本、构建产物、安装和测试命令见 [构建与安装](docs/deve
 | `packages/rdnx-tests/` | 共享测试库，提供入口、断言、夹具和 CTest 登记函数 |
 | `android/`、`harmonyos/` | 移动端应用工程 |
 | `third_party/`、`cmake/` | 第三方依赖与构建配置 |
-| `tools/` | [素材整理、打包与离线渲染工具](tools/README.md) |
+| `tools/` | [默认主题生成、资源打包与测试夹具工具](tools/README.md) |
 | `docs/` | [项目文档](docs/README.md) |

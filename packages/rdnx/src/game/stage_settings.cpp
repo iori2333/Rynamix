@@ -327,7 +327,10 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
     fps_ = s.texts().format(TextId::FrameRateValue, app.fps());
     fpsValue_ = fps;
   }
-  const auto view = viewOf(s, fps_);
+  auto view = viewOf(s, fps_);
+  view.tutorialAvailable = app.tutorialAvailable(TutorialKind::Basic);
+  view.advancedTutorialAvailable =
+      app.tutorialAvailable(TutorialKind::Advanced);
   bool changed = !viewValid_;
 
   if (!changed) {
@@ -348,8 +351,10 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
     }
   }
 
-  changed |=
-      automaticRenderer_ != view.automaticRenderer || fpsText_ != view.fps;
+  changed |= automaticRenderer_ != view.automaticRenderer ||
+             tutorialAvailable_ != view.tutorialAvailable ||
+             advancedTutorialAvailable_ != view.advancedTutorialAvailable ||
+             fpsText_ != view.fps;
   if (!changed) {
     return;
   }
@@ -363,6 +368,8 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
   }
 
   automaticRenderer_ = view.automaticRenderer;
+  tutorialAvailable_ = view.tutorialAvailable;
+  advancedTutorialAvailable_ = view.advancedTutorialAvailable;
   fpsText_ = view.fps;
   viewValid_ = true;
   page_.update(view);

@@ -1,0 +1,379 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/animation.schema.json",
+  "title": "Rynamix Theme Animation Definition (v1)",
+  "description": "Definition or _base inheritance patch for flash, hit particle, grade badge, or ending scene theme animations.",
+  "if": {
+    "type": "object",
+    "required": ["_base"]
+  },
+  "then": { "$ref": "#/$defs/inheritancePatch" },
+  "else": {
+    "oneOf": [
+      { "$ref": "#/$defs/flashNormal" },
+      { "$ref": "#/$defs/flashMixer" },
+      { "$ref": "#/$defs/hitParticles" },
+      { "$ref": "#/$defs/gradeBadge" },
+      { "$ref": "#/$defs/endingScene" }
+    ]
+  },
+  "$defs": {
+    "pivot01": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "positiveSize": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 1, "maximum": 65536 },
+        { "type": "number", "minimum": 1, "maximum": 65536 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "spriteSize": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "exclusiveMinimum": 0, "maximum": 65536 },
+        { "type": "number", "exclusiveMinimum": 0, "maximum": 65536 }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "textureMap": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 64,
+      "additionalProperties": { "$ref": "common.schema.json#/$defs/relativePath" }
+    },
+    "flashJudgment": {
+      "type": "object",
+      "required": ["size", "pianoYOffset", "padXOffset"],
+      "additionalProperties": false,
+      "properties": {
+        "size": { "$ref": "#/$defs/positiveSize" },
+        "pianoYOffset": { "type": "number", "minimum": -65536, "maximum": 65536 },
+        "padXOffset": { "type": "number", "minimum": -65536, "maximum": 65536 }
+      }
+    },
+    "flashBase": {
+      "allOf": [{ "$ref": "common.schema.json#/$defs/document" }],
+      "required": ["pivot", "duration", "tracks"],
+      "properties": {
+        "pivot": { "$ref": "#/$defs/pivot01" },
+        "duration": { "type": "number", "exclusiveMinimum": 0, "maximum": 5 },
+        "loop": { "const": false },
+        "tracks": {
+          "type": "object",
+          "required": ["scaleX", "opacity"],
+          "additionalProperties": { "$ref": "common.schema.json#/$defs/animationTrack" }
+        }
+      }
+    },
+    "flashNormal": {
+      "allOf": [{ "$ref": "#/$defs/flashBase" }],
+      "required": ["textures", "referenceWidth", "padYOffset", "judgments"],
+      "properties": {
+        "textures": {
+          "allOf": [{ "$ref": "#/$defs/textureMap" }],
+          "required": ["perfect", "good", "miss"]
+        },
+        "referenceWidth": { "type": "number", "minimum": 1, "maximum": 65536 },
+        "padYOffset": { "type": "number", "minimum": -65536, "maximum": 65536 },
+        "judgments": {
+          "type": "object",
+          "required": ["perfect", "good", "miss"],
+          "additionalProperties": false,
+          "properties": {
+            "perfect": { "$ref": "#/$defs/flashJudgment" },
+            "good": { "$ref": "#/$defs/flashJudgment" },
+            "miss": { "$ref": "#/$defs/flashJudgment" }
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "flashMixer": {
+      "allOf": [{ "$ref": "#/$defs/flashBase" }],
+      "required": ["textures", "size"],
+      "properties": {
+        "textures": {
+          "allOf": [{ "$ref": "#/$defs/textureMap" }],
+          "required": ["mixer"]
+        },
+        "size": { "$ref": "#/$defs/positiveSize" }
+      },
+      "unevaluatedProperties": false
+    },
+    "particleTransformBase": {
+      "type": "object",
+      "required": ["position", "rotation"],
+      "properties": {
+        "position": { "$ref": "common.schema.json#/$defs/point3" },
+        "rotation": { "$ref": "common.schema.json#/$defs/quaternion" },
+        "offset": { "$ref": "common.schema.json#/$defs/point2" }
+      }
+    },
+    "particleTransform": {
+      "allOf": [{ "$ref": "#/$defs/particleTransformBase" }],
+      "unevaluatedProperties": false
+    },
+    "particlePadVariant": {
+      "allOf": [{ "$ref": "#/$defs/particleTransformBase" }],
+      "properties": {
+        "scaleWithWidth": { "type": "boolean" },
+        "burst": { "type": "number", "minimum": 0, "maximum": 4096 },
+        "emission": { "type": "number", "minimum": 0, "maximum": 4096 },
+        "referenceWidth": { "type": "number", "minimum": 1, "maximum": 65536 },
+        "releaseDuration": { "type": "number", "minimum": 0, "maximum": 30 }
+      },
+      "unevaluatedProperties": false
+    },
+    "particleTracks": {
+      "type": "object",
+      "required": [
+        "life",
+        "speed",
+        "size",
+        "rotation",
+        "sizeScale",
+        "spin",
+        "magnitude",
+        "velocity.x",
+        "velocity.y",
+        "velocity.z",
+        "limit.x",
+        "limit.y",
+        "limit.z",
+        "color.r",
+        "color.g",
+        "color.b",
+        "color.a"
+      ],
+      "additionalProperties": { "$ref": "common.schema.json#/$defs/animationTrack" }
+    },
+    "particleBase": {
+      "allOf": [{ "$ref": "common.schema.json#/$defs/document" }],
+      "required": [
+        "duration",
+        "tracks",
+        "transform",
+        "shape",
+        "startColor",
+        "velocityEnabled",
+        "worldVelocity",
+        "limitEnabled",
+        "separateLimit",
+        "dampen"
+      ],
+      "properties": {
+        "duration": { "const": 1 },
+        "loop": { "const": false },
+        "tracks": { "$ref": "#/$defs/particleTracks" },
+        "transform": { "$ref": "#/$defs/particleTransform" },
+        "shape": { "$ref": "common.schema.json#/$defs/point3" },
+        "startColor": { "$ref": "common.schema.json#/$defs/rgbaFloat" },
+        "startColorMinimum": { "$ref": "common.schema.json#/$defs/rgbaFloat" },
+        "velocityEnabled": { "type": "boolean" },
+        "worldVelocity": { "type": "boolean" },
+        "limitEnabled": { "type": "boolean" },
+        "separateLimit": { "type": "boolean" },
+        "dampen": { "type": "number" },
+        "scaleWithWidth": { "type": "boolean" },
+        "emission": { "type": "number", "minimum": 0, "maximum": 4096 },
+        "releaseDuration": { "type": "number", "minimum": 0, "maximum": 30 }
+      }
+    },
+    "hitParticles": {
+      "allOf": [{ "$ref": "#/$defs/particleBase" }],
+      "required": ["textures"],
+      "anyOf": [
+        { "required": ["burst"] },
+        { "required": ["emission"] }
+      ],
+      "properties": {
+        "textures": {
+          "allOf": [{ "$ref": "#/$defs/textureMap" }],
+          "required": ["particle"]
+        },
+        "referenceWidth": { "type": "number", "minimum": 1, "maximum": 65536 },
+        "burst": { "type": "number", "minimum": 0, "maximum": 4096 },
+        "pad": { "$ref": "#/$defs/particlePadVariant" }
+      },
+      "unevaluatedProperties": false
+    },
+    "gradeBadge": {
+      "allOf": [{ "$ref": "#/$defs/particleBase" }],
+      "required": [
+        "textures",
+        "emission",
+        "referenceSize",
+        "glowOffset",
+        "glowScale",
+        "textWhiteMix",
+        "prewarm"
+      ],
+      "properties": {
+        "textures": {
+          "allOf": [{ "$ref": "#/$defs/textureMap" }],
+          "required": ["particle"],
+          "properties": {
+            "particle": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "badge": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        },
+        "referenceSize": { "type": "number", "minimum": 1, "maximum": 65536 },
+        "glowOffset": { "$ref": "common.schema.json#/$defs/point2" },
+        "glowScale": { "type": "number", "minimum": 0, "maximum": 65536 },
+        "textWhiteMix": { "type": "number", "minimum": 0, "maximum": 1 },
+        "prewarm": { "type": "boolean" },
+        "blend": { "$ref": "common.schema.json#/$defs/blendMode" }
+      },
+      "unevaluatedProperties": false
+    },
+    "sceneMesh": {
+      "type": "object",
+      "required": ["uv", "indices", "offset", "frames"],
+      "additionalProperties": false,
+      "properties": {
+        "uv": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 65536,
+          "items": { "$ref": "common.schema.json#/$defs/point2" }
+        },
+        "indices": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 393216,
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "offset": { "type": "integer", "minimum": 0, "multipleOf": 8 },
+        "frames": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "sceneLayerTracks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "x": { "$ref": "common.schema.json#/$defs/animationTrack" },
+        "y": { "$ref": "common.schema.json#/$defs/animationTrack" },
+        "scaleX": { "$ref": "common.schema.json#/$defs/animationTrack" },
+        "scaleY": { "$ref": "common.schema.json#/$defs/animationTrack" },
+        "rotation": { "$ref": "common.schema.json#/$defs/animationTrack" },
+        "opacity": { "$ref": "common.schema.json#/$defs/animationTrack" }
+      }
+    },
+    "sceneLayerBase": {
+      "type": "object",
+      "required": ["tracks"],
+      "properties": {
+        "texture": { "$ref": "common.schema.json#/$defs/nonEmptyString" },
+        "order": { "type": "integer" },
+        "blend": { "$ref": "common.schema.json#/$defs/blendMode" },
+        "color": { "$ref": "common.schema.json#/$defs/rgbFloat" },
+        "tracks": { "$ref": "#/$defs/sceneLayerTracks" }
+      }
+    },
+    "sceneLayer": {
+      "oneOf": [
+        {
+          "allOf": [{ "$ref": "#/$defs/sceneLayerBase" }],
+          "required": ["type", "size"],
+          "properties": {
+            "type": { "const": "sprite" },
+            "size": { "$ref": "#/$defs/spriteSize" },
+            "pivot": { "$ref": "common.schema.json#/$defs/point2" }
+          },
+          "unevaluatedProperties": false
+        },
+        {
+          "allOf": [{ "$ref": "#/$defs/sceneLayerBase" }],
+          "required": ["type", "geometry"],
+          "properties": {
+            "type": { "const": "mesh" },
+            "geometry": { "$ref": "common.schema.json#/$defs/nonEmptyString" }
+          },
+          "unevaluatedProperties": false
+        }
+      ]
+    },
+    "endingScene": {
+      "allOf": [{ "$ref": "common.schema.json#/$defs/document" }],
+      "required": ["duration", "textures", "tracks", "layers"],
+      "properties": {
+        "duration": { "type": "number", "exclusiveMinimum": 0, "maximum": 15 },
+        "loop": { "const": false },
+        "vertices": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "textures": { "$ref": "#/$defs/textureMap" },
+        "meshes": {
+          "type": "object",
+          "maxProperties": 128,
+          "additionalProperties": { "$ref": "#/$defs/sceneMesh" }
+        },
+        "tracks": {
+          "type": "object",
+          "required": ["opacity", "shade"],
+          "additionalProperties": { "$ref": "common.schema.json#/$defs/animationTrack" }
+        },
+        "layers": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 128,
+          "additionalProperties": { "$ref": "#/$defs/sceneLayer" }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "inheritancePatch": {
+      "allOf": [{ "$ref": "common.schema.json#/$defs/document" }],
+      "description": "RFC 7396 JSON Merge Patch layered on top of _base.",
+      "required": ["_base"],
+      "additionalProperties": true,
+      "properties": {
+        "_base": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "duration": { "type": "number", "exclusiveMinimum": 0 },
+        "loop": { "type": "boolean" },
+        "vertices": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/$defs/relativePath" }
+          ]
+        },
+        "textures": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": {
+                "oneOf": [
+                  { "type": "null" },
+                  { "$ref": "common.schema.json#/$defs/relativePath" }
+                ]
+              }
+            }
+          ]
+        },
+        "tracks": {
+          "type": "object",
+          "additionalProperties": { "$ref": "common.schema.json#/$defs/animationTrackPatch" }
+        },
+        "startColor": { "$ref": "common.schema.json#/$defs/rgbaFloat" },
+        "startColorMinimum": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/$defs/rgbaFloat" }
+          ]
+        },
+        "blend": { "$ref": "common.schema.json#/$defs/blendMode" },
+        "emission": { "type": "number", "minimum": 0, "maximum": 4096 },
+        "burst": { "type": "number", "minimum": 0, "maximum": 4096 }
+      }
+    }
+  }
+}

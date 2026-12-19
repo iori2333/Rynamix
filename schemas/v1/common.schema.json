@@ -1,0 +1,274 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/common.schema.json",
+  "title": "Rynamix Common Resource Definitions (v1)",
+  "description": "Shared base document schemas, primitive types, path constraints, decoration catalogs, and animation track definitions.",
+  "$defs": {
+    "document": {
+      "type": "object",
+      "properties": {
+        "$schema": { "type": "string" }
+      }
+    },
+    "versionedDocument": {
+      "allOf": [{ "$ref": "#/$defs/document" }],
+      "required": ["formatVersion"],
+      "properties": {
+        "formatVersion": {
+          "const": 1,
+          "description": "Format schema version (v1)."
+        }
+      }
+    },
+    "packageHeader": {
+      "allOf": [{ "$ref": "#/$defs/versionedDocument" }],
+      "required": ["id", "name", "author", "version"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/segmentId",
+          "description": "Unique identifier; must match the external directory or ZIP stem."
+        },
+        "name": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Display name."
+        },
+        "author": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Author or publisher."
+        },
+        "version": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "Content release version."
+        }
+      }
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Non-negative difficulty or course level."
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^\\u0000]+$"
+    },
+    "segmentId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!\\.\\.?$)[^/\\\\:\\u0000]+$"
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!.*(?:^|/)\\.\\.?(?:/|$))[^\\\\:\\u0000/]+(?:/[^\\\\:\\u0000/]+)*$"
+    },
+    "resUri": {
+      "type": "string",
+      "pattern": "^res://(?!.*(?:^|/)\\.\\.?(?:/|$))[^\\\\:\\u0000/]+(?:/[^\\\\:\\u0000/]+)*$"
+    },
+    "packageOrRelativePath": {
+      "type": "string",
+      "pattern": "^(?:package:)?(?!.*(?:^|/)\\.\\.?(?:/|$))[^\\\\:\\u0000/]+(?:/[^\\\\:\\u0000/]+)*$"
+    },
+    "bgaFilePath": {
+      "type": "string",
+      "pattern": "^(?:package:bga/)?(?!.*(?:^|/)\\.\\.?(?:/|$))[^\\\\:\\u0000/]+(?:/[^\\\\:\\u0000/]+)*$"
+    },
+    "decorationId": {
+      "type": "string",
+      "pattern": "^[a-z0-9_-]+$"
+    },
+    "decorations": {
+      "type": "object",
+      "description": "Decoration IDs grouped by slot, resolved under decorations/<slot>/<id>/decoration.json.",
+      "additionalProperties": false,
+      "properties": {
+        "characters": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/decorationId" },
+          "uniqueItems": true
+        },
+        "backgrounds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/decorationId" },
+          "uniqueItems": true
+        },
+        "foregrounds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/decorationId" },
+          "uniqueItems": true
+        },
+        "titles": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/decorationId" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "rgbaHex": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{8}$",
+      "description": "Color encoded as #RRGGBBAA."
+    },
+    "grade": {
+      "type": "string",
+      "enum": ["O", "Y", "X", "S", "A", "B", "C", "D", "E", "F"]
+    },
+    "blendMode": {
+      "type": "string",
+      "enum": ["alpha", "add"]
+    },
+    "point2": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "point3": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "rgbFloat": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 }
+      ],
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "rgbaFloat": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 },
+        { "type": "number", "minimum": 0, "maximum": 1 }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "quaternion": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "localizedText": {
+      "type": "object",
+      "description": "Localized display text keyed by BCP 47 language tag.",
+      "required": ["en", "zh-Hans", "zh-Hant", "ja"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "$ref": "#/$defs/nonEmptyString" },
+        "zh-Hans": { "$ref": "#/$defs/nonEmptyString" },
+        "zh-Hant": { "$ref": "#/$defs/nonEmptyString" },
+        "ja": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "keyframeSimple": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0 },
+        { "type": "number" }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "keyframeHermite": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0 },
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "animationCurve": {
+      "description": "Constant numeric value or keyframe curve.",
+      "oneOf": [
+        { "type": "number" },
+        {
+          "type": "object",
+          "required": ["keys"],
+          "additionalProperties": false,
+          "properties": {
+            "interpolation": {
+              "type": "string",
+              "enum": ["step", "linear", "easeInQuad", "sqrt", "smoothStep"]
+            },
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/keyframeSimple" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["interpolation", "keys"],
+          "additionalProperties": false,
+          "properties": {
+            "interpolation": { "const": "hermite" },
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/keyframeHermite" }
+            }
+          }
+        }
+      ]
+    },
+    "animationTrack": {
+      "description": "Single curve or min/max range of curves sampled per particle seed.",
+      "oneOf": [
+        { "$ref": "#/$defs/animationCurve" },
+        {
+          "type": "object",
+          "required": ["min", "max"],
+          "additionalProperties": false,
+          "properties": {
+            "min": { "$ref": "#/$defs/animationCurve" },
+            "max": { "$ref": "#/$defs/animationCurve" }
+          }
+        }
+      ]
+    },
+    "animationTrackPatch": {
+      "description": "Animation track value inside a _base inheritance patch (allows partial min/max or null deletion).",
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/animationCurve" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min": {
+              "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/animationCurve" }]
+            },
+            "max": {
+              "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/animationCurve" }]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

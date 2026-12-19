@@ -1,10 +1,13 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <numeric>
 #include <print>
 #include <stdexcept>
+#include <vector>
 
 #include <dnx/audio.h>
+#include <dnx/hit_sound.h>
 #include <dnx/platform.h>
 #include <dnx/tests/fixtures.h>
 #include <dnx/tests/wait.h>
@@ -78,6 +81,18 @@ int testMain() {
   audio.loadSong(song);
   expect(!audio.isPlaying() && audio.position() == 0 && audio.duration() > 0,
          "retry reuses the same decoded data and resets playback");
+  audio.unload();
+  expect(!audio.isLoaded() && !audio.isPlaying(),
+         "a silent chart unloads the previous audio");
+  audio.playFailureSound();
+  expect(audio.isFailureSoundPlaying(), "failure cue plays on a silent chart");
+  audio.pause();
+  expect(!audio.isFailureSoundPlaying(), "suspending pauses the failure cue");
+  audio.play();
+  expect(audio.isFailureSoundPlaying() && !audio.isPlaying(),
+         "resume restores the failure cue independently of music");
+  audio.stop();
+  expect(!audio.isFailureSoundPlaying(), "stopping clears the failure cue");
   audio.prepareSong(songs / "missing.wav");
   test::waitUntil([&] { return audio.songReady(); }, std::chrono::seconds(5),
                   "failed background decode also stops waiting");
@@ -93,6 +108,41 @@ int testMain() {
          "failed preload cannot reuse the old song");
   audio.prepareSong(test::cue);
   audio.shutdown();
-  std::println("background preparation and retry reuse passed");
+
+  // HitSound routing (Tap == Hold != Chain, volume & stop forwarding).
+  {
+    using namespace dnx;
+    auto device = render::AudioDevice::offline(48000, 1);
+    HitSound sound(
+        device, device.decode(resources().read(ResourceId("test/hit.wav"))),
+        device.decode(resources().read(ResourceId("test/hit_chain.wav"))));
+    auto render = [&] {
+      std::vector<float> pcm(4800);
+      device.mix(pcm);
+      return pcm;
+    };
+    auto energy = [](const auto &pcm) {
+      return std::inner_product(pcm.begin(), pcm.end(), pcm.begin(), 0.0);
+    };
+    sound.setVolume(.25f);
+    sound.play(NoteType::Tap);
+    const auto single = render();
+    sound.play(NoteType::Chain);
+    const auto chain = render();
+    sound.play(NoteType::Hold);
+    const auto hold = render();
+    expect(energy(single) > 0 && energy(chain) > 0 && chain != single &&
+               hold == single,
+           "Tap and Hold share one sample while Chain uses its own");
+    sound.setVolume(0);
+    sound.play(NoteType::Tap);
+    sound.play(NoteType::Chain);
+    expect(energy(render()) == 0, "effects volume applies to both hit samples");
+    sound.setVolume(.25f);
+    sound.play(NoteType::Tap);
+    sound.stop();
+    expect(energy(render()) == 0, "stopping clears active hit voices");
+  }
+  std::println("background preparation, failure cue and hit routing passed");
   return 0;
 }

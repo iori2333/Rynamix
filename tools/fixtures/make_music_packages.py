@@ -10,13 +10,13 @@ root = Path(sys.argv[1])
 
 
 def song(name, id="same-song-id"):
-    return {"id": id, "name": name, "author": "Test Artist", "genre": "Test", "bpm": 120,
+    return {"formatVersion": 1, "id": id, "name": name, "author": "Test Artist", "genre": "Test", "bpm": 120,
             "duration": 10, "defaultOrder": 1000, "cover": "", "preview": "", "audio": "",
             "charts": [{"file": "maps/chart.json", "id": "same-map-id", "difficulty": "NORMAL", "level": 1}]}
 
 
 def package(id, name, songs, version="1.0"):
-    return {"id": id, "name": name, "author": "Dynamix", "version": version, "songs": songs}
+    return {"formatVersion": 1, "id": id, "name": name, "author": "Dynamix", "version": version, "songs": songs}
 
 
 def chart(name):
@@ -36,7 +36,7 @@ def write_files(directory, payloads):
         target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-write_files(root / "builtin", {"catalog.json": {"version": 3, "packages": ["res://packages/builtin/package.json"]}})
+write_files(root / "builtin", {"catalog.json": {"formatVersion": 1, "packages": ["res://packages/builtin/package.json"]}})
 write_files(root / "builtin/packages/builtin", {
     "package.json": package("builtin", "Built-in", ["same-song-id"]), **song_files("Builtin"),
 })

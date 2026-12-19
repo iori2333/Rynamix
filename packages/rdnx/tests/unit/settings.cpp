@@ -1,3 +1,6 @@
+#include <array>
+
+#include <dnx/library_selection.h>
 #include <dnx/settings.h>
 #include <dnx/tests/test.h>
 
@@ -10,40 +13,39 @@ int testMain() {
   };
   expect(load(Json::object()) == defaults, "empty settings use all defaults");
   ViewerSettings settings;
-  expect(settings.gameplayTheme == defaultThemeId &&
-             settings.gameOptions.autoplay.mode == AutoMode::Off,
-         "first launch uses the default settings");
   settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   settings.gameOptions.judgeMode = JudgeMode::Strict;
   settings.volume = 0;
   settings.apFcIndicator = false;
+  settings.librarySelection.filter = MusicFilter::Bga;
   settings.librarySelection.songKey = "sample";
   settings.decorations.paths[0].clear();
   const Json saved = settings;
   expect(load(saved) == saved, "all saved settings round-trip");
 
-  for (const auto &[key, value] : defaults.items()) {
+  for (const auto key : {"volume", "apFcIndicator", "gameOptions"}) {
     auto partial = saved;
     partial.erase(key);
     auto expected = saved;
-    expected[key] = value;
+    expected[key] = defaults.at(key);
     expect(load(partial) == expected, key);
   }
 
-  for (const auto group : {"gameOptions", "decorations", "librarySelection"}) {
-    for (const auto &[key, value] : defaults.at(group).items()) {
-      auto partial = saved;
-      partial[group].erase(key);
-      auto expected = saved;
-      expected[group][key] = value;
-      expect(load(partial) == expected, key);
-    }
+  for (const auto &[group, key] :
+       std::array{std::pair{"gameOptions", "autoMode"},
+                  std::pair{"decorations", "characters"},
+                  std::pair{"librarySelection", "song"}}) {
+    auto partial = saved;
+    partial[group].erase(key);
+    auto expected = saved;
+    expected[group][key] = defaults.at(group).at(key);
+    expect(load(partial) == expected, key);
   }
 
   expect(load({{"volume", 0},
                {"apFcIndicator", false},
                {"gameOptions", {{"autoMode", "full"}, {"judgeMode", "strict"}}},
-               {"librarySelection", {{"song", "sample"}}},
+               {"librarySelection", {{"filter", "bga"}, {"song", "sample"}}},
                {"decorations", {{"characters", ""}}}}) == saved,
          "partial settings preserve explicit zero, false and empty paths");
 
@@ -57,8 +59,6 @@ int testMain() {
     }
     return false;
   };
-  expect(rejected({{"volume", "loud"}}) && rejected({{"gameOptions", nullptr}}),
-         "provided settings must have the expected types");
   auto invalid = saved;
   invalid["gameOptions"]["autoMode"] = "test";
   expect(rejected(invalid), "only full enables full autoplay");

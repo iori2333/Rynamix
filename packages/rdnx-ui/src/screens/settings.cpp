@@ -110,5 +110,7 @@ void SettingsPage::update(const SettingsView &view) {
     sliders_.values[i]->setValue(view.levels.values[i]);
   }
   fps_.setText(view.fps);
+  tutorial_.setEnabled(view.tutorialAvailable);
+  advancedTutorial_.setEnabled(view.advancedTutorialAvailable);
 }
 } // namespace dnx::ui

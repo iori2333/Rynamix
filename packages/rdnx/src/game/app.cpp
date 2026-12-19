@@ -675,8 +675,18 @@ bool App::startReplay(ReplayId id) {
   return true;
 }
 
+ResourceId tutorialResource(TutorialKind kind) {
+  return gameAssets / "tutorial" /
+         (kind == TutorialKind::Advanced ? "advanced.json" : "tutorial.json");
+}
+
+bool App::tutorialAvailable(TutorialKind kind) const {
+  return resources().exists(tutorialResource(kind));
+}
+
 void App::startTutorial(TutorialKind kind) {
-  if (stage_ == Stage::Settings && !screens_.active()) {
+  if (stage_ == Stage::Settings && !screens_.active() &&
+      tutorialAvailable(kind)) {
     pendingTutorialKind_ = kind;
     requestStage(Stage::Gameplay, Entry::Tutorial);
   }
@@ -770,11 +780,8 @@ void App::requestStage(Stage target, Entry entry) {
   }
 
   if (entry == Entry::Tutorial) {
-    const auto file = pendingTutorialKind_ == TutorialKind::Advanced
-                          ? "advanced.json"
-                          : "tutorial.json";
-    pendingTutorial_ =
-        loadTutorial(gameAssets / "tutorial" / file, state_.settings.language);
+    pendingTutorial_ = loadTutorial(tutorialResource(pendingTutorialKind_),
+                                    state_.settings.language);
     state_.audio.prepareSong(pendingTutorial_->audio);
   } else if (entry == Entry::Retry) {
     if (!chartAudio_.empty()) {
@@ -1002,7 +1009,8 @@ void App::step(double dt) {
       } catch (const std::exception &error) {
         dnx::println(stderr, "initialize replay database: {}", error.what());
       }
-      if (firstRun) {
+      if (firstRun && tutorialAvailable(TutorialKind::Basic)) {
+        pendingTutorialKind_ = TutorialKind::Basic;
         requestStage(Stage::Gameplay, Entry::Tutorial);
       } else {
         requestStage(Stage::SongSelect);
@@ -1398,6 +1406,24 @@ void App::handleLifecycle(platform::LifecycleEvent event) {
     reportForegroundGameScene(stage_);
 #endif
   }
+}
+
+void App::stepFrame(double dt) {
+  processEvents();
+  if (stage_ == Stage::Settings) {
+    settings_->apply(*this, state_);
+  } else if (!screens_.active() && !suspended_) {
+    if (selection_) {
+      applySelection();
+    } else if (stage_ == Stage::Results) {
+      applyResults();
+    } else if (stage_ == Stage::Decorations) {
+      decorations_->apply(*this, state_);
+    }
+  }
+  syncTheme();
+  step(dt);
+  render(suspended_ ? 0.f : static_cast<float>(dt));
 }
 
 void App::runLoop(std::optional<double> seconds) {

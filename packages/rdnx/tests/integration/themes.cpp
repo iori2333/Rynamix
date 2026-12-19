@@ -46,7 +46,10 @@ void checkThemeMedia(dnx::App &app) {
     state.render.beginFrame(Color::rgb(0, 0, 0));
     ui::Icon::draw(state.render.canvas(), assets.menuStyle(), ui::IconId::Rank,
                    {0, 0, 128, 128}, {1, 1, 1, 1});
-    return samplePixel(Frame(state.render), 64, 64);
+    const auto p = state.render.viewport().toPixels({64, 64});
+    const auto c = state.render.device().readPixel(int(p.x), int(p.y));
+    return (int(std::lround(c.r * 255)) << 16) |
+           (int(std::lround(c.g * 255)) << 8) | int(std::lround(c.b * 255));
   };
 
   state.settings.gameplayTheme = "archive";
@@ -127,7 +130,7 @@ void checkField(dnx::AppState &state) {
          "a failed override leaves no glow on the default cores");
 
   // Scan across both joins between the piano caps and its middle.
-  for (float xPos = 4; xPos <= 1916; xPos += .5f) {
+  for (float xPos = 4; xPos <= 1916; xPos += 4.f) {
     expect(samplePixel(image, xPos, floorY) != 0, "continuous piano strip");
   }
 
@@ -429,6 +432,7 @@ int testMain() {
   expect(
       test::initApp(app, settings, StartupMode::Direct, {}, DNX_THEME_FIXTURES),
       "app loads isolated themes");
+  app.setFrameMode(FrameMode::Unlimited, false);
   auto &state = test::fixtureState(app);
   expect(
       state.settings.gameplayTheme == "folder" &&
@@ -636,15 +640,6 @@ int testMain() {
            "timing");
     expect(renderEnding(EndingKind::Cleared, 0) == clear,
            "ordinary clears have no overlay");
-    GradeAssets grades;
-    ThemeLoader activeGrades(state.render, state.theme());
-    ThemeLoader builtinGrades(state.render, builtin);
-
-    for (auto grade : {Grade::O, Grade::Y, Grade::X, Grade::S, Grade::A,
-                       Grade::B, Grade::C, Grade::D, Grade::E, Grade::F}) {
-      grades.badge(activeGrades, grade);
-      grades.badge(builtinGrades, grade);
-    }
 
     const auto custom = frame("folder");
     expect(custom != original, "directory overrides Tap textures");
@@ -653,16 +648,18 @@ int testMain() {
     expect(frame("partial") == original, "missing parts revert the full strip");
     expect(frame("corrupt") == original, "bad PNG reverts the full strip");
     expect(frame("missing") == original, "unknown ID uses built-in playfield");
-    expect(frame("archive") == custom && frame("default") == original,
-           "repeated theme switches restore the expected frame");
+    expect(frame("default") == original,
+           "switching back restores the built-in frame");
 
     state.audio.unload();
-    const auto endingFrame = [&](bool fail) {
+    const auto endingPixel = [&](bool fail) {
       state.settings.gameOptions.bleed = fail;
       state.settings.gameOptions.autoplay.mode =
           fail ? AutoMode::Off : AutoMode::FullAuto;
       state.rankHealth = 500;
-      frame("effects");
+      state.settings.gameplayTheme = "effects";
+      uiAssets.load(state.render, state.theme());
+      stage.enter(state, uiAssets);
       state.session.setPlaying(true);
       const PointerFrame input;
       state.session.step({input, .6, 0, true, {}, {}});
@@ -673,12 +670,14 @@ int testMain() {
       expect(stage.draw(state, 0) == ui::HudAction::None &&
                  hudView(state).mode == ui::HudMode::ReadOnly,
              "ending ignores all controls");
-      return Frame(state.render);
+      const auto p = state.render.viewport().toPixels({1910, 8});
+      const auto c = state.render.device().readPixel(int(p.x), int(p.y));
+      return (int(std::lround(c.r * 255)) << 16) |
+             (int(std::lround(c.g * 255)) << 8) | int(std::lround(c.b * 255));
     };
-    expect(samplePixel(endingFrame(false), 1910, 8) == 0xff00,
+    expect(endingPixel(false) == 0xff00,
            "success leaves the HUD above the ending animation");
-    expect(samplePixel(endingFrame(true), 1910, 8) != 0xff00,
-           "failed ending hides the HUD");
+    expect(endingPixel(true) != 0xff00, "failed ending hides the HUD");
   }
   app.shutdown();
   return 0;

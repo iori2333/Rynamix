@@ -1,3 +1,4 @@
+rdnx_test(rdnx-test-tasks unit/task.cpp rdnx-platform rdnx_tasks tasks smoke)
 rdnx_test(rdnx-test-package-discovery component/package_discovery.cpp rdnx-platform rdnx_package_discovery resources smoke)
 rdnx_test(rdnx-test-platform component/platform.cpp rdnx-platform rdnx_platform platform smoke)
 get_target_property(RDNX_VFS_FIXTURES rdnx-resource-fixtures RDNX_FIXTURE_DIRECTORY)

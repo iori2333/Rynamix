@@ -65,9 +65,5 @@ int testMain() {
   draw();
   near(device->readPixel(960, 703).g, 1, .01,
        "next chart rebuilds the visible note index");
-  expect(session.judgments().health().current == 875,
-         "drawing preserves carried rank health");
-  green = {};
-  expect(!visuals.notes.tap.body.valid(), "game does not own theme textures");
   return 0;
 }

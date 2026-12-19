@@ -309,14 +309,15 @@ void checkDescenders(dnx::render::Device &device, Style style) {
                                  style.primary};
   const float width = canvas.measure(run).width;
   auto pixels = [&] {
-    std::vector<float> result;
+    std::vector<std::uint8_t> result;
     for (auto box : {choices.bounds(), button.bounds()}) {
       const auto center =
           canvas.viewport().toPixels({box.w / 2, box.y + box.h / 2});
-      for (int y = -25; y < 30; ++y) {
-        for (int x = -86; x < 86; x += 2) {
-          result.push_back(
-              device.readPixel(int(center.x) + x, int(center.y) + y).r);
+      const auto rgba =
+          device.readPixels(int(center.x) - 86, int(center.y) - 25, {172, 55});
+      for (int y = 0; y < 55; ++y) {
+        for (int x = 0; x < 172; x += 2) {
+          result.push_back(rgba[(static_cast<std::size_t>(y) * 172 + x) * 4]);
         }
       }
     }
@@ -380,11 +381,20 @@ void checkControlText(dnx::render::Device &device, Style style) {
   for (const auto box :
        {choices.options.selected()->bounds(), slider.bounds()}) {
     const float center = box.x + box.w / 2;
+    const auto topLeft = view.toPixels({center - 36, box.y});
+    const auto bottomRight = view.toPixels({center + 36, box.y + box.h});
+    const int x0 = int(topLeft.x);
+    const int y0 = int(topLeft.y);
+    const int w = std::max(1, int(bottomRight.x) - x0 + 1);
+    const int h = std::max(1, int(bottomRight.y) - y0 + 1);
+    const auto rgba = device.readPixels(x0, y0, {w, h});
     int top = int(box.h), bottom = -1;
     for (int y = 0; y < box.h; ++y) {
       for (int x = -36; x <= 36; x += 2) {
         auto p = view.toPixels({center + x, box.y + y});
-        if (device.readPixel(int(p.x), int(p.y)).g > .8f) {
+        const int rx = std::clamp(int(p.x) - x0, 0, w - 1);
+        const int ry = std::clamp(int(p.y) - y0, 0, h - 1);
+        if (rgba[(static_cast<std::size_t>(ry) * w + rx) * 4 + 1] > 204) {
           top = std::min(top, y);
           bottom = y;
           break;
@@ -435,14 +445,19 @@ void checkMenuEdges(dnx::render::Device &device, Style style) {
       const auto p = canvas.viewport().toPixels({x, y});
       return device.readPixel(int(p.x), int(p.y));
     };
+    const auto tl =
+        canvas.viewport().toPixels({row.x + style.buttonPadding, row.y + 15});
+    const auto br = canvas.viewport().toPixels(
+        {row.x + style.buttonPadding + 60, row.y + row.h - 15});
+    const auto textRgba =
+        device.readPixels(int(tl.x), int(tl.y),
+                          {std::max(1, int(br.x) - int(tl.x)),
+                           std::max(1, int(br.y) - int(tl.y))});
     bool leftText = false;
-    for (float y = row.y + 15; y < row.y + row.h - 15 && !leftText; y += 2) {
-      for (float x = row.x + style.buttonPadding;
-           x < row.x + style.buttonPadding + 60; x += 2) {
-        if (pixel(x, y).b > .75f) {
-          leftText = true;
-          break;
-        }
+    for (std::size_t i = 2; i < textRgba.size(); i += 4) {
+      if (textRgba[i] > 191) {
+        leftText = true;
+        break;
       }
     }
     expect(leftText, "menu label starts in the left padding area");
@@ -478,12 +493,14 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
     style.fonts[i] = fonts[i].view();
   }
 
-  for (auto size : {Size{1920, 1080}, Size{1366, 768}, Size{2880, 1620}}) {
+  for (auto size : {Size{1920, 1080}, Size{1366, 768}}) {
     auto device = Device::offscreen(size, {1920, 1080});
     expect(device != nullptr, "standalone settings device");
-    checkDescenders(*device, style);
+    if (size.width == 1920) {
+      checkDescenders(*device, style);
+      checkMenuEdges(*device, style);
+    }
     checkControlText(*device, style);
-    checkMenuEdges(*device, style);
     auto &canvas = device->canvas();
     auto icons = std::make_shared<IconCache>(*device);
     constexpr std::string_view svg =
@@ -611,6 +628,18 @@ void page() {
                std::get<SettingsCommand>(actions.front()) == action,
            "fixed actions remain accessible above scrolling content");
   }
+
+  auto noTutorials = viewData;
+  noTutorials.tutorialAvailable = false;
+  noTutorials.advancedTutorialAvailable = false;
+  page.update(noTutorials);
+  for (auto [x, y] : {std::pair{120, 965}, std::pair{400, 965}}) {
+    context.press({float(x), float(y)});
+    context.release({float(x), float(y)});
+    expect(page.takeActions().empty(),
+           "unavailable tutorial buttons cannot be activated");
+  }
+  page.update(viewData);
 
   renderPage(page, context, viewData);
 }

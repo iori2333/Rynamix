@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/song.schema.json",
+  "title": "Rynamix Song Manifest (v1)",
+  "description": "Manifest for a song inside a music package or standalone song pack (song.json).",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/versionedDocument" }],
+  "required": ["id", "name", "author", "genre", "cover", "audio", "preview", "bpm", "duration", "charts"],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/segmentId",
+      "description": "Unique song identifier within its package (or globally for standalone songs)."
+    },
+    "name": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Display title of the song."
+    },
+    "author": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Composer or artist."
+    },
+    "genre": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Music genre label."
+    },
+    "defaultOrder": {
+      "type": "number",
+      "description": "Optional default sort key within the package."
+    },
+    "cover": {
+      "$ref": "#/$defs/mediaPath",
+      "description": "Cover image path relative to song root (single value or array matching charts)."
+    },
+    "audio": {
+      "$ref": "#/$defs/mediaPath",
+      "description": "Full audio path relative to song root (single value or array matching charts)."
+    },
+    "preview": {
+      "$ref": "#/$defs/mediaPath",
+      "description": "Preview audio path relative to song root (single value or array matching charts)."
+    },
+    "bpm": {
+      "$ref": "#/$defs/positiveMetric",
+      "description": "Display BPM (single value or array matching charts)."
+    },
+    "duration": {
+      "$ref": "#/$defs/positiveMetric",
+      "description": "Track duration in seconds (single value or array matching charts)."
+    },
+    "bga": {
+      "description": "Optional background video reference(s). Null keeps BGA category while showing cover art.",
+      "oneOf": [
+        { "$ref": "#/$defs/bgaEntry" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/bgaEntry" }
+        }
+      ]
+    },
+    "charts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "file", "difficulty", "level"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "common.schema.json#/$defs/nonEmptyString" },
+          "file": { "$ref": "common.schema.json#/$defs/relativePath" },
+          "difficulty": { "$ref": "common.schema.json#/$defs/nonEmptyString" },
+          "level": { "$ref": "common.schema.json#/$defs/level" }
+        }
+      }
+    },
+    "decorations": {
+      "$ref": "common.schema.json#/$defs/decorations"
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "mediaPath": {
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/relativePath" },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "common.schema.json#/$defs/relativePath" }
+        }
+      ]
+    },
+    "positiveMetric": {
+      "oneOf": [
+        { "type": "number", "exclusiveMinimum": 0 },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "number", "exclusiveMinimum": 0 }
+        }
+      ]
+    },
+    "bgaEntry": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["file"],
+          "additionalProperties": false,
+          "properties": {
+            "file": { "$ref": "common.schema.json#/$defs/bgaFilePath" },
+            "loop": {
+              "type": "object",
+              "required": ["start", "end"],
+              "additionalProperties": false,
+              "properties": {
+                "start": { "type": "number", "minimum": 0 },
+                "end": { "type": "number", "exclusiveMinimum": 0 }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

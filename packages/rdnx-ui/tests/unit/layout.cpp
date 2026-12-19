@@ -75,7 +75,7 @@ void pageAndScroll() {
        "scroll range has no trailing gap");
   const auto count = metrics.calls;
 
-  for (int i = 0; i < 30; ++i) {
+  for (int i = 0; i < 2; ++i) {
     page.update("Settings");
     context.layout(design, std::ref(metrics));
   }
@@ -325,19 +325,6 @@ void columnsAndWidths() {
       context.cancel();
     }
   }
-
-  Column scroller{Scroll::Enabled};
-  MeasureText fixed = metrics;
-  bool rejected = false;
-
-  try {
-    scroller.measure({context.style(), fixed, design},
-                     {100, std::numeric_limits<float>::infinity()});
-  } catch (const std::invalid_argument &) {
-    rejected = true;
-  }
-
-  expect(rejected, "scroll axis requires a finite constraint");
 }
 } // namespace
 

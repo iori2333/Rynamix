@@ -1,6 +1,6 @@
 # 音乐包与单曲格式
 
-内置索引 `res://packages/index.json` 使用版本 3，通过 `packages` 数组列出内置曲包清单的完整资源 URI。标准构建的索引为空。各平台均从外部目录加载曲包，歌曲和段位可以一起打包。
+内置索引 `res://packages/index.json` 使用 `formatVersion` 1，通过 `packages` 数组列出内置曲包清单的完整资源 URI。标准构建的索引为空。各平台均从外部目录加载曲包，歌曲和段位可以一起打包。
 
 ## 安装与加载
 
@@ -28,6 +28,7 @@ example.music-pack.zip
 
 ```json
 {
+  "formatVersion": 1,
   "id": "example.music-pack",
   "name": "示例曲包",
   "author": "示例作者",
@@ -36,12 +37,13 @@ example.music-pack.zip
 }
 ```
 
-五个字段均为必填。外部包的 `id` 与目录名或 ZIP 去掉最后一个 `.zip` 后的文件名一致，且已加载的包不得使用相同 ID。每个 `songs` 条目对应该包下的 `songs/<歌曲 ID>/song.json`。包级装扮可通过可选的 `decorations` 声明。 [装扮格式](decorations.md)
+六个字段均为必填（`formatVersion` 为 1）。外部包的 `id` 与目录名或 ZIP 去掉最后一个 `.zip` 后的文件名一致，且已加载的包不得使用相同 ID。每个 `songs` 条目对应该包下的 `songs/<歌曲 ID>/song.json`。包级装扮可通过可选的 `decorations` 声明。 [装扮格式](decorations.md)
 
 ## 歌曲清单
 
 ```json
 {
+  "formatVersion": 1,
   "id": "example.song",
   "name": "示例曲目",
   "author": "示例作者",
@@ -80,7 +82,7 @@ example.music-pack.zip
 
 ```json
 {
-  "schemaVersion": 1,
+  "formatVersion": 1,
   "id": "example.rank",
   "name": "示例段位",
   "author": "示例作者",
@@ -105,7 +107,7 @@ example.music-pack.zip
 
 | 字段 | 语义 |
 | --- | --- |
-| `schemaVersion` | 必填。段位清单格式版本，独立于曲包发布版本 |
+| `formatVersion` | 必填。段位清单格式版本，独立于曲包发布版本 |
 | `id`、`name` | 必填。段位标识与显示名称 |
 | `cover`、`preview` | 必填。单个资源路径，分别用于选段封面和试听。普通路径相对于段位目录，`package:<路径>` 相对于段位所属包的根目录，可供同包段位共享 |
 | `author` | 可选。段位编排作者 |
@@ -117,7 +119,7 @@ example.music-pack.zip
 
 加载完当前可用的内置包与外部包后，再按 ID 解析段位引用。缺少包、歌曲或指定谱面时，保留段位的展示信息并标为不可开始，同时指出缺失的关卡及引用。段位顺序和关卡顺序独立，游玩依照 `stages` 的数组顺序。
 
-加载器只接受 `schemaVersion` 为 1 的段位。版本不符或段位 ID 与清单不一致时，加载器跳过该段位并记录错误。
+加载器只接受 `formatVersion` 为 1 的段位。版本不符或段位 ID 与清单不一致时，加载器跳过该段位并记录错误。
 
 ### 段位奖励
 
@@ -157,4 +159,4 @@ Wave Test 的 12 个段位各有四档称号，通关、A、S、X 分别对应�
 
 独立单曲用同样的歌曲清单，直接把 `song.json` 和媒体放在目录或 ZIP 根目录即可。独立单曲的文件名可与歌曲 ID 不同，单曲之间的歌曲 ID 必须唯一。包内歌曲使用 `<包 ID>/<歌曲 ID>` 作为曲目键，因此可与独立单曲使用相同的原始歌曲 ID。独立单曲可在“全部”“外部”或“单曲”中查看。
 
-需要从本地资源创建 ZIP 时可使用打包工具。 [曲包与单曲打包](../tools/extract/README.md)
+需要从本地资源创建 ZIP 时可使用打包工具。 [资源与曲包打包](../tools/assets/README.md#曲包与单曲打包)

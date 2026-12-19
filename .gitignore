@@ -30,9 +30,8 @@ __pycache__/
 /themes/
 work/
 
-# Authored asset inputs are supplied separately from the source repository.
-/tools/assets/authored/
-/tools/extract/ranks/
+# Private asset extraction and offline BGA rendering module.
+/tools/extract/
 
 # ---- editor --------------------------------------------------------------
 .vscode/

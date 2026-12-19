@@ -9,12 +9,28 @@ namespace dnx {
 // Only fixture setup and deterministic simulation need writable app state.
 struct AppTestAccess {
   static AppState &state(App &app) { return app.state_; }
+  static void stepFrame(App &app, double dt) { app.stepFrame(dt); }
+  static bool startupDialogOpen(const App &app);
 };
 } // namespace dnx
 
 namespace test {
 inline dnx::AppState &fixtureState(dnx::App &app) {
   return dnx::AppTestAccess::state(app);
+}
+
+inline bool startupDialogOpen(const dnx::App &app) {
+  return dnx::AppTestAccess::startupDialogOpen(app);
+}
+
+inline void stepFrame(dnx::App &app, double dt = 0) {
+  dnx::AppTestAccess::stepFrame(app, dt);
+}
+
+inline void advance(dnx::App &app, double seconds, double dt = .05) {
+  for (double remaining = seconds; remaining > 0; remaining -= dt) {
+    stepFrame(app, std::min(dt, remaining));
+  }
 }
 
 bool initApp(dnx::App &app, const std::filesystem::path &settings,
@@ -30,7 +46,7 @@ public:
 
   AppFixture() {
     expect(initApp(app, settingsFile), "application fixture initializes");
-    app.setFrameMode(dnx::FrameMode::Fps60, false);
+    app.setFrameMode(dnx::FrameMode::Unlimited, false);
   }
 };
 
@@ -40,7 +56,30 @@ template <class Predicate>
 void waitFor(dnx::App &app, Predicate ready, std::chrono::milliseconds timeout,
              std::string_view message,
              std::source_location at = std::source_location::current()) {
-  waitUntil(ready, timeout, [&] { app.runFor(.2); }, message, at);
+  waitUntil(ready, timeout, [&] { app.runFor(.01); }, message, at);
+}
+
+// Advance deterministic simulation frames while allowing background workers to
+// finish.
+template <class Predicate>
+void waitStep(dnx::App &app, Predicate ready, std::chrono::milliseconds timeout,
+              std::string_view message, double dt = .5,
+              std::source_location at = std::source_location::current()) {
+  waitUntil(
+      ready, timeout,
+      [&] {
+        stepFrame(app, dt);
+        std::this_thread::yield();
+      },
+      message, at);
+}
+
+inline void
+waitTransition(dnx::App &app,
+               std::source_location at = std::source_location::current()) {
+  waitStep(
+      app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),
+      "scene transition releases the next input", .5, at);
 }
 } // namespace test
 int sampleSong(dnx::App &app);

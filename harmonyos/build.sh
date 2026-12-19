@@ -9,16 +9,6 @@ case "$mode" in
   *) printf 'Usage: bash harmonyos/build.sh [debug|release|--assets-only]\n' >&2; exit 2 ;;
 esac
 
-case "${RDNX_WITH_ASSETS:-ON}" in
-  ON) product=default ;;
-  OFF) product=noAssets ;;
-  *) printf 'RDNX_WITH_ASSETS must be ON or OFF\n' >&2; exit 2 ;;
-esac
-if [[ "$product" == noAssets && "$mode" == --assets-only ]]; then
-  printf 'Cannot use --assets-only with RDNX_WITH_ASSETS=OFF\n' >&2
-  exit 2
-fi
-
 if [[ "$mode" != --assets-only ]]; then
   program_files="${PROGRAMFILES:-${ProgramFiles:-C:/Program Files}}"
   studio="$(cygpath -au "${DEVECO_STUDIO_HOME:-$program_files/Huawei/DevEco Studio}")"
@@ -33,12 +23,10 @@ if [[ "$mode" != --assets-only ]]; then
   export PATH="$studio/tools/node:$PATH"
 fi
 
-if [[ "$product" == default ]]; then
-  raw_dir="$project_dir/entry/src/main/resources/rawfile"
-  mkdir -p "$raw_dir"
-  (cd "$repo_dir" && "${PYTHON:-python}" -m tools.extract.pack --source "$repo_dir/assets/v1" \
-    --output "$raw_dir/resources.rpak" --core-only)
-fi
+raw_dir="$project_dir/entry/src/main/resources/rawfile"
+mkdir -p "$raw_dir"
+(cd "$repo_dir" && "${PYTHON:-python}" -m tools.assets.pack --source "$repo_dir/assets/v1" \
+  --output "$raw_dir/resources.rpak" --core-only)
 
 if [[ "$mode" == --assets-only ]]; then
   exit 0
@@ -46,4 +34,4 @@ fi
 
 cd "$project_dir"
 "$ohpm" install --all
-"$hvigor" --no-daemon -p "product=$product" -p "buildMode=$mode" assembleHap
+"$hvigor" --no-daemon -p "product=default" -p "buildMode=$mode" assembleHap

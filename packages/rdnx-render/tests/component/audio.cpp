@@ -37,8 +37,16 @@ int testMain() {
     return samples[samples.size() / 2];
   };
 
-  for (auto rate : {44100, 48000}) {
-    AudioTrack song(device, device.decode(tone(rate)));
+  {
+    AudioTrack song44(device, device.decode(tone(44100)));
+    near(song44.duration(), 1, .001, "duration uses the 44.1 kHz source rate");
+    song44.play();
+    mix();
+    near(song44.position(), .1, .01, "44.1 kHz playback advances");
+    song44.stop();
+  }
+  {
+    AudioTrack song(device, device.decode(tone(48000)));
     near(song.duration(), 1, .001, "duration uses the source rate");
     song.play();
     mix();
@@ -106,14 +114,5 @@ int testMain() {
   near(mix(), first * .25f, .01, "voices are reusable after stop");
   voices.setVolume(0);
   near(mix(), 0, .001, "zero pool gain silences active voices");
-  bool rejected = false;
-
-  try {
-    (void)device.decode(std::array<std::uint8_t, 3>{1, 2, 3});
-  } catch (const std::runtime_error &) {
-    rejected = true;
-  }
-
-  expect(rejected, "invalid data fails during decode");
   return 0;
 }

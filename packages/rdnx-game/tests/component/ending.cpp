@@ -9,7 +9,7 @@
 #include <dnx/tests/test.h>
 
 int testMain() {
-  auto device = dnx::render::Device::offscreen({1920, 1080}, {1920, 1080});
+  auto device = dnx::render::Device::offscreen({64, 64}, {64, 64});
   expect(device != nullptr, "offscreen device");
   auto &canvas = device->canvas();
   using namespace dnx;

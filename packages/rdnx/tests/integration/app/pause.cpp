@@ -12,7 +12,7 @@ int testMain() {
     expect(app.loadChartAt(song, 0), "pause sample loads");
     app.setStage(dnx::Stage::Gameplay);
     app.setPlayback(true);
-    app.runFor(.1);
+    test::stepFrame(app, 0);
   };
 
   start();

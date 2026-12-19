@@ -39,20 +39,6 @@ def _italic_mask(text, font_size, slant):
     return mask[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
-def _shift(mask, dx, dy):
-    out = np.zeros_like(mask)
-    height, width = mask.shape
-    src_y0 = max(0, -dy)
-    src_y1 = min(height, height - dy)
-    src_x0 = max(0, -dx)
-    src_x1 = min(width, width - dx)
-    dst_y0 = max(0, dy)
-    dst_x0 = max(0, dx)
-    out[dst_y0:dst_y0 + (src_y1 - src_y0), dst_x0:dst_x0 + (src_x1 - src_x0)] = (
-        mask[src_y0:src_y1, src_x0:src_x1])
-    return out
-
-
 def _place(mask, canvas_size, offset):
     canvas = np.zeros(canvas_size, dtype=np.float32)
     x, y = offset
@@ -65,11 +51,11 @@ def startup_logo():
     mask = _italic_mask(TEXT, FONT_SIZE, SLANT)
     mask_h, mask_w = mask.shape
     pad = PADDING * SUPERSAMPLE
-    extra = 8 * SUPERSAMPLE
+    shift = SHADOW_OFFSET * SUPERSAMPLE
+    extra = max(8 * SUPERSAMPLE, shift)
     size = (mask_h + pad * 2 + extra, mask_w + pad * 2 + extra)
     ink = _place(mask, size, (pad, pad))
-    shadow = _place(_shift(mask, SHADOW_OFFSET * SUPERSAMPLE, SHADOW_OFFSET * SUPERSAMPLE),
-                    size, (pad, pad)) * SHADOW_ALPHA
+    shadow = _place(mask, size, (pad + shift, pad + shift)) * SHADOW_ALPHA
     color = np.array(COLOR, dtype=np.float32) / 255
     shadow_color = np.array(SHADOW_COLOR, dtype=np.float32) / 255
     alpha = ink + shadow * (1 - ink)

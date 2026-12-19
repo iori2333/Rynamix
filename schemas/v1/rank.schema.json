@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/rank.schema.json",
+  "title": "Rynamix Rank Course Manifest (v1)",
+  "description": "Manifest for a rank course under ranks/<id>/rank.json.",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/versionedDocument" }],
+  "required": ["id", "name", "cover", "preview", "stages"],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/segmentId",
+      "description": "Rank identifier; must match its directory name and package.json entry."
+    },
+    "name": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Display name of the rank course."
+    },
+    "author": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Optional course author."
+    },
+    "defaultOrder": {
+      "type": "number",
+      "description": "Optional default sort key within the package."
+    },
+    "level": {
+      "$ref": "common.schema.json#/$defs/level",
+      "description": "Optional display level of the rank course."
+    },
+    "cover": {
+      "$ref": "common.schema.json#/$defs/packageOrRelativePath",
+      "description": "Cover image path relative to the rank directory, or package:<path>."
+    },
+    "preview": {
+      "$ref": "common.schema.json#/$defs/packageOrRelativePath",
+      "description": "Preview audio path relative to the rank directory, or package:<path>."
+    },
+    "stages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["packageId", "songId", "chartId"],
+        "additionalProperties": false,
+        "properties": {
+          "packageId": { "$ref": "common.schema.json#/$defs/segmentId" },
+          "songId": { "$ref": "common.schema.json#/$defs/segmentId" },
+          "chartId": { "$ref": "common.schema.json#/$defs/nonEmptyString" }
+        }
+      }
+    },
+    "rewards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["decorations"],
+        "additionalProperties": false,
+        "properties": {
+          "grade": {
+            "description": "Minimum average grade required; null or empty string means any clear.",
+            "oneOf": [
+              { "type": "null" },
+              { "const": "" },
+              { "$ref": "common.schema.json#/$defs/grade" }
+            ]
+          },
+          "decorations": { "$ref": "common.schema.json#/$defs/decorations" }
+        }
+      }
+    }
+  },
+  "unevaluatedProperties": false
+}

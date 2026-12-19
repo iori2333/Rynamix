@@ -18,31 +18,22 @@ void scrollSettings(dnx::App &app, float steps) {
 }
 
 void exerciseTouchUi(dnx::App &app) {
-  app.runFor(.1);
-  app.runFor(0);
+  test::stepFrame(app, 0);
   click(app, 1800, 89);
   expect(app.stage() == dnx::Stage::Settings,
          "library opens the native page through a transition");
-  app.runFor(0);
+  test::stepFrame(app, 0);
 
   const auto percent = app.state().settings.gameplayBackgroundTransparency;
-  auto now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
-  finger(app, SDL_EVENT_FINGER_MOTION, 900, 665, now + 20 * SDL_NS_PER_MS);
-  finger(app, SDL_EVENT_FINGER_CANCELED, 900, 665, now + 21 * SDL_NS_PER_MS);
-  app.runFor(0);
-  expect(app.state().settings.gameplayBackgroundTransparency == percent,
-         "cancel discards the preview");
-
-  now = SDL_GetTicksNS();
+  const auto now = SDL_GetTicksNS();
   finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
   finger(app, SDL_EVENT_FINGER_MOTION, 1275, 665, now + 20 * SDL_NS_PER_MS);
-  app.runFor(0);
+  test::stepFrame(app, 0);
   expect(app.state().settings.gameplayBackgroundTransparency == percent,
          "drag has not committed yet");
 
   finger(app, SDL_EVENT_FINGER_UP, 1275, 665, SDL_GetTicksNS());
-  app.runFor(0);
+  test::stepFrame(app, 0);
   expect(app.state().settings.gameplayBackgroundTransparency != percent,
          "native settings commits horizontal drag");
 }
@@ -52,32 +43,29 @@ int testMain() {
   dnx::platform::initialize();
   using namespace dnx;
   test::TempDirectory profile;
+  const auto themeCopy = profile.path / "themes";
+  std::filesystem::copy(std::filesystem::path(DNX_THEME_FIXTURES), themeCopy,
+                        std::filesystem::copy_options::recursive);
   App app;
   const auto settingsFile = profile.path / "settings.json";
-  expect(test::initApp(app, settingsFile, StartupMode::Direct, {},
-                       DNX_THEME_FIXTURES),
+  expect(test::initApp(app, settingsFile, StartupMode::Direct, {}, themeCopy),
          "settings with isolated themes");
-  app.setFrameMode(FrameMode::Fps60, false);
+  app.setFrameMode(FrameMode::Unlimited, false);
   exerciseTouchUi(app);
   near(ViewerSettings::load(settingsFile).gameplayBackgroundTransparency,
        app.state().settings.gameplayBackgroundTransparency, .001,
        "slider release saves before leaving");
 
-  for (std::size_t i = 1; i < languages.size(); ++i) {
-    click(app, 260 + 430 * i, 305);
-    expect(app.state().settings.language == languages[i],
-           "language updates preserve the form");
-  }
-
+  click(app, 260 + 430 * 2, 305);
+  expect(app.state().settings.language == languages[2],
+         "language updates preserve the form");
   click(app, 260, 305);
   expect(app.state().settings.language == Language::English, "select English");
-  click(app, 260, 450);
-  expect(app.state().settings.frameMode == FrameMode::Unlimited &&
-             app.state().render.device().frameMode() == FrameMode::Unlimited,
-         "apply frame mode immediately");
   click(app, 700, 450);
-  expect(app.state().settings.frameMode == FrameMode::Fps120,
-         "apply the second frame-rate option");
+  expect(app.state().settings.frameMode == FrameMode::Fps120 &&
+             app.state().render.device().frameMode() == FrameMode::Fps120,
+         "apply frame mode immediately");
+  app.setFrameMode(FrameMode::Unlimited, false);
   scrollSettings(app, 13);
   click(app, 300, 300);
   click(app, 300, 536);
@@ -105,20 +93,37 @@ int testMain() {
              reset.librarySelection.songKey == selection &&
              reset.unlockedDecorations == std::vector<std::string>{"fixture"},
          "reset saves defaults and preserves profile");
+  app.setFrameMode(FrameMode::Unlimited, false);
   click(app, 145, 978);
   expect(app.stage() == Stage::Gameplay && app.state().tutorial.has_value(),
          "tutorial action reaches gameplay");
   app.setStage(Stage::Settings);
-  app.runFor(0);
+  test::stepFrame(app, 0);
   expect(!app.state().tutorial && app.stage() == Stage::Settings,
          "settings remounts after tutorial");
   app.startTutorial(TutorialKind::Advanced);
-  app.runFor(1.0);
+  test::waitTransition(app);
   expect(app.stage() == Stage::Gameplay && app.state().tutorial.has_value() &&
              app.state().session.chart().level == 12,
          "advanced tutorial loads its own chart definition");
   app.setStage(Stage::Settings);
-  app.runFor(0);
+  test::stepFrame(app, 0);
+
+  const auto themeCountBefore = app.state().themes.entries.size();
+  test::fixtureState(app).settings.gameplayTheme = "archive";
+  app.saveSettings();
+  test::stepFrame(app, 0);
+  app.requestDeleteTheme("archive");
+  test::stepFrame(app, 0);
+  click(app, 1200, 620);
+  test::stepFrame(app, 0);
+  expect(app.state().themes.entries.size() == themeCountBefore - 1 &&
+             app.state().settings.gameplayTheme == defaultThemeId &&
+             ViewerSettings::load(settingsFile).gameplayTheme ==
+                 defaultThemeId &&
+             !std::filesystem::exists(themeCopy / "archive.zip"),
+         "deleting the active theme falls back to default and removes files");
+
   test::fixtureState(app).settings.bgmVolume = .35f;
   test::fixtureState(app).settings.hitSoundVolume = .65f;
   app.applySettings(true);
@@ -128,19 +133,20 @@ int testMain() {
   click(app, 1800, 89);
   expect(app.stage() == Stage::SongSelect,
          "native close button returns to library");
-  app.runFor(.1);
   click(app, 1140, 660);
   expect(app.state().settings.gameOptions.mirror, "mouse toggles mirror");
   finger(app, SDL_EVENT_FINGER_DOWN, 1420, 660, SDL_GetTicksNS());
   finger(app, SDL_EVENT_FINGER_UP, 1420, 660, SDL_GetTicksNS());
-  app.runFor(.1);
+  test::stepFrame(app, 0);
   const auto saved = ViewerSettings::load(settingsFile);
   expect(saved.gameOptions.mirror &&
              saved.gameOptions.narrow == NarrowMode::Percent75,
          "mouse and touch changes save the selected game options");
   app.shutdown();
+
   App reopened;
   expect(test::initApp(reopened, settingsFile), "saved profile reopens");
+  reopened.setFrameMode(FrameMode::Unlimited, false);
   expect(reopened.state().settings.gameOptions.mirror &&
              reopened.state().settings.gameOptions.narrow ==
                  saved.gameOptions.narrow,
@@ -152,35 +158,5 @@ int testMain() {
   near(reopened.state().settings.hitSoundVolume, .65, .001,
        "effect volume survives restart independently of BGM");
   reopened.shutdown();
-
-  test::TempDirectory themeCopy;
-  std::filesystem::copy_file(std::filesystem::path(DNX_THEME_FIXTURES) /
-                                 "archive.zip",
-                             themeCopy.path / "archive.zip");
-  const auto themeSettingsFile = themeCopy.path / "settings.json";
-  App themeApp;
-  expect(test::initApp(themeApp, themeSettingsFile, StartupMode::Direct, {},
-                       themeCopy.path),
-         "settings with removable external theme");
-  themeApp.setFrameMode(FrameMode::Fps60, false);
-  themeApp.setStage(Stage::Settings);
-  themeApp.runFor(0);
-  test::fixtureState(themeApp).settings.gameplayTheme = "archive";
-  themeApp.saveSettings();
-  themeApp.runFor(0);
-  expect(themeApp.state().settings.gameplayTheme == "archive" &&
-             themeApp.state().themes.entries.size() == 2,
-         "external theme is active before deletion");
-  themeApp.requestDeleteTheme("archive");
-  themeApp.runFor(0);
-  click(themeApp, 1200, 620);
-  themeApp.runFor(0);
-  expect(themeApp.state().themes.entries.size() == 1 &&
-             themeApp.state().settings.gameplayTheme == defaultThemeId &&
-             ViewerSettings::load(themeSettingsFile).gameplayTheme ==
-                 defaultThemeId &&
-             !std::filesystem::exists(themeCopy.path / "archive.zip"),
-         "deleting the active theme falls back to default and removes files");
-  themeApp.shutdown();
   return 0;
 }

@@ -1,6 +1,11 @@
 #include <algorithm>
 
+#include <dnx/stage_startup.h>
 #include "app.h"
+
+bool dnx::AppTestAccess::startupDialogOpen(const App &app) {
+  return app.startup_ && app.startup_->dialogOpen();
+}
 
 bool test::initApp(dnx::App &app, const std::filesystem::path &settings,
                    dnx::StartupMode mode, const std::filesystem::path &music,
@@ -22,18 +27,14 @@ int sampleSong(dnx::App &app) {
 
 void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
   if (app.transitioning()) {
-    test::waitFor(
-        app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),
-        "scene transition releases the next input");
+    test::waitTransition(app);
   }
 
-  // Gameplay controls animate after release. Keep their
-  // settling interval; ordinary menu controls only need input/render frames.
-  const bool animatedControl = app.stage() == dnx::Stage::Gameplay;
+  const bool gameplayTouch = touch && app.stage() == dnx::Stage::Gameplay;
 
-  if (touch && animatedControl) {
+  if (gameplayTouch) {
     finger(app, SDL_EVENT_FINGER_DOWN, x, y, SDL_GetTicksNS());
-    app.runFor(.12);
+    test::stepFrame(app, 0);
     finger(app, SDL_EVENT_FINGER_UP, x, y, SDL_GetTicksNS());
   } else {
     SDL_Event event{};
@@ -52,18 +53,16 @@ void click(dnx::App &app, float x, float y, bool touch, Uint8 button) {
     event.button.y = y;
     event.button.down = true;
     SDL_PushEvent(&event);
-    app.runFor(.12);
+    test::stepFrame(app, 0);
     event.type = SDL_EVENT_MOUSE_BUTTON_UP;
     event.button.down = false;
     SDL_PushEvent(&event);
   }
 
-  app.runFor(animatedControl ? .45 : .25);
+  test::stepFrame(app, 0);
 
   if (app.transitioning()) {
-    test::waitFor(
-        app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),
-        "scene transition releases the next input");
+    test::waitTransition(app);
   }
 }
 

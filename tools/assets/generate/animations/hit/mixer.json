@@ -1,0 +1,165 @@
+{
+  "textures": {
+    "particle": "textures/square.png"
+  },
+  "duration": 1,
+  "tracks": {
+    "life": {
+      "min": 0.26,
+      "max": 0.42
+    },
+    "speed": {
+      "min": 320.0,
+      "max": 720.0
+    },
+    "size": {
+      "min": 64.0,
+      "max": 80.0
+    },
+    "rotation": {
+      "min": 0.0,
+      "max": 6.2831853
+    },
+    "magnitude": 0.0,
+    "velocity.x": 0.0,
+    "limit.x": 0.0,
+    "velocity.y": 0.0,
+    "limit.y": 0.0,
+    "velocity.z": 0.0,
+    "limit.z": 0.0,
+    "sizeScale": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          0,
+          0.5
+        ],
+        [
+          0.1,
+          1.18
+        ],
+        [
+          0.36,
+          1.0
+        ],
+        [
+          1,
+          0.45
+        ]
+      ]
+    },
+    "spin": {
+      "min": -1.1,
+      "max": 1.1
+    },
+    "color.r": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          0,
+          1.0
+        ],
+        [
+          0.26,
+          0.55
+        ],
+        [
+          1,
+          0.25
+        ]
+      ]
+    },
+    "color.g": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          0,
+          0.99
+        ],
+        [
+          0.26,
+          0.94
+        ],
+        [
+          1,
+          0.82
+        ]
+      ]
+    },
+    "color.b": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          0,
+          0.96
+        ],
+        [
+          0.26,
+          1.0
+        ],
+        [
+          1,
+          0.96
+        ]
+      ]
+    },
+    "color.a": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          0.04,
+          1
+        ],
+        [
+          0.5,
+          0.94
+        ],
+        [
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "transform": {
+    "position": [
+      0,
+      0,
+      0
+    ],
+    "rotation": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  "shape": [
+    30,
+    200,
+    1
+  ],
+  "startColor": [
+    1,
+    1,
+    1,
+    1
+  ],
+  "startColorMinimum": [
+    0.84,
+    0.95,
+    1.0,
+    0.78
+  ],
+  "velocityEnabled": false,
+  "worldVelocity": false,
+  "limitEnabled": true,
+  "separateLimit": false,
+  "dampen": 0.045,
+  "scaleWithWidth": false,
+  "burst": 12
+}

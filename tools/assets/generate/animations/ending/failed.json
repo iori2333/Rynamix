@@ -1,0 +1,31 @@
+{
+  "duration": 2.4,
+  "tracks": {
+    "shade": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          0,
+          0
+        ],
+        [
+          0.32,
+          0.76
+        ]
+      ]
+    },
+    "opacity": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          1.85,
+          1
+        ],
+        [
+          2.4,
+          0
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "textures": {
+    "perfect": "textures/perfect.png",
+    "good": "textures/good.png",
+    "miss": "textures/miss.png"
+  },
+  "referenceWidth": 256,
+  "pivot": [
+    0.5,
+    0.875
+  ],
+  "padYOffset": -128,
+  "judgments": {
+    "perfect": {
+      "size": [
+        384,
+        640
+      ],
+      "pianoYOffset": 0,
+      "padXOffset": 0
+    },
+    "good": {
+      "size": [
+        384,
+        640
+      ],
+      "pianoYOffset": 0,
+      "padXOffset": 0
+    },
+    "miss": {
+      "size": [
+        384,
+        640
+      ],
+      "pianoYOffset": 0,
+      "padXOffset": 0
+    }
+  },
+  "duration": 0.4,
+  "tracks": {
+    "scaleX": {
+      "interpolation": "smoothStep",
+      "keys": [
+        [
+          0.0,
+          1
+        ],
+        [
+          0.069,
+          1.09
+        ],
+        [
+          0.4,
+          0.76
+        ]
+      ]
+    },
+    "opacity": {
+      "keys": [
+        [
+          0.0,
+          1
+        ],
+        [
+          0.043,
+          1
+        ],
+        [
+          0.131,
+          0.66
+        ],
+        [
+          0.246,
+          0.19
+        ],
+        [
+          0.4,
+          0
+        ]
+      ]
+    }
+  }
+}

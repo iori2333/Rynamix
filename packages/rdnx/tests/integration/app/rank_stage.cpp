@@ -39,25 +39,25 @@ int testMain() {
     click(app, 1800, 89);
     expect(app.stage() == Stage::RankSelect,
            "closing the menu returns to rank selection");
-    expect(state.audio.isPlaying() && state.audio.position() >= 2,
+    expect(state.audio.isPlaying() && state.audio.position() >= 1.9,
            "the rank preview continues across a menu visit");
   };
   visit(1680, Stage::Decorations);
   visit(1800, Stage::Settings);
   click(app, 1640, 970);
-  test::waitFor(
+  test::waitStep(
       app,
       [&] { return app.stage() == Stage::Gameplay && state.session.playing(); },
       5s, "first rank stage starts");
   expect(state.currentSong == 0 && state.rankOptions,
          "rank opens the first chart");
-  state.audio.seek(6.5);
+  state.audio.seek(std::max(0.0, state.audio.duration() - .05));
   test::waitFor(
       app, [&] { return state.session.ending().active(); }, 3s,
       "first song reaches its ending");
   const auto health = app.judgments().health().current;
   expect(health > 0 && health < Health::baseMaximum, "misses reduce health");
-  test::waitFor(
+  test::waitStep(
       app,
       [&] {
         return app.stage() == Stage::Gameplay && state.currentSong == 1 &&

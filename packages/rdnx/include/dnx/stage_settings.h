@@ -34,6 +34,8 @@ private:
   std::array<float, static_cast<std::size_t>(ui::Level::Count)> levels_{};
   std::string fpsText_;
   bool automaticRenderer_ = false;
+  bool tutorialAvailable_ = false;
+  bool advancedTutorialAvailable_ = false;
   bool viewValid_ = false;
 };
 } // namespace dnx

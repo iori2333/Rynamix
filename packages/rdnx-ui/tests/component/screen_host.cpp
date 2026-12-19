@@ -187,12 +187,8 @@ void marqueePaint() {
     };
     frame();
     expect(page.marker.paints == 1, "marker paints once");
-
-    for (int i = 0; i < 12; ++i) {
-      host.advance(.08f);
-      frame();
-    }
-
+    host.advance(.96f);
+    frame();
     expect(page.label.offset() > 0 && page.marker.paints == 1,
            "marquee scrolling starts without repainting other components");
     const auto earlier = device->readPixels(0, 0, output);
@@ -231,12 +227,8 @@ void marqueePaint() {
     host.advance(Fade::overlay);
     frame();
     const int pagePaints = page.paints;
-
-    for (int i = 0; i < 12; ++i) {
-      host.advance(.08f);
-      frame();
-    }
-
+    host.advance(.96f);
+    frame();
     const int popupPaints = popup.marker.paints;
     const auto earlier = device->readPixels(0, 0, {320, 200});
     host.advance(.08f);

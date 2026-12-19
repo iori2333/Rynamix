@@ -56,6 +56,10 @@ std::optional<BgaReference> readBga(const nlohmann::json &value) {
 
 SongEntry readSongEntry(const nlohmann::json &data,
                         std::optional<std::size_t> packageIndex) {
+  const auto &format = data.at("formatVersion");
+  if (!format.is_number_integer() || format != 1) {
+    throw std::invalid_argument("Unsupported song format");
+  }
   SongEntry song;
   data.at("id").get_to(song.id);
   data.at("name").get_to(song.name);
@@ -123,6 +127,10 @@ void loadSource(Library &library, std::string source,
 void loadMusicPackage(Library &library, const ResourceId &manifest,
                       bool builtIn) {
   const auto data = readJson(manifest);
+  const auto &format = data.at("formatVersion");
+  if (!format.is_number_integer() || format != 1) {
+    throw std::invalid_argument("Unsupported music package format");
+  }
   const auto id = data.at("id").get<std::string>();
 
   if (!builtIn && id != manifest.parent().path()) {
@@ -148,7 +156,7 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
         const auto root = manifest.parent() / "ranks" / rankId;
         const auto rank = readJson(root / "rank.json");
 
-        if (rank.at("schemaVersion") != 1 || rank.at("id") != rankId) {
+        if (rank.at("formatVersion") != 1 || rank.at("id") != rankId) {
           throw std::invalid_argument(
               "Unsupported rank version or mismatched ID");
         }
@@ -244,7 +252,7 @@ void loadExternal(Library &library, const ResourceId &root) {
 Library loadLibrary(const ResourceId &indexFile,
                     std::vector<PackageError> *errors) {
   const auto index = readJson(indexFile);
-  if (index.at("version").get<int>() != 3) {
+  if (index.at("formatVersion").get<int>() != 1) {
     throw std::invalid_argument("Unsupported library format");
   }
   Library library{indexFile.parent(), {}, {}};

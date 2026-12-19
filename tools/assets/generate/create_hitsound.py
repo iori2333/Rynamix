@@ -9,7 +9,8 @@ from scipy.signal import butter, sosfilt
 
 RATE = 48_000
 REPOSITORY = Path(__file__).resolve().parents[3]
-OUTPUT = REPOSITORY / "work/asset-staging/audio"
+OUTPUT = REPOSITORY / "assets/v1/themes/default/audio/effects"
+PREVIEW_OUTPUT = REPOSITORY / "work/audio-preview"
 
 
 def _noise_band(rng, duration, center, octaves, decay, attack=0.00018):
@@ -153,11 +154,30 @@ def write(path: Path, signal: np.ndarray) -> None:
     wavfile.write(path, RATE, np.rint(signal * 32767).astype(np.int16))
 
 
+def prepare_effects(outputs: dict[str, Path]) -> list[Path]:
+    """Synthesize built-in theme sound effects directly to their target paths."""
+    generators = {
+        "hit": make_tap,
+        "chain": make_chain,
+        "failed": make_failed,
+    }
+    written = []
+    for key, path in outputs.items():
+        if key not in generators:
+            raise ValueError(f"Unknown built-in effect key: {key}")
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        sf.write(target, generators[key](), RATE, format="OGG", subtype="VORBIS")
+        written.append(target)
+    return written
+
+
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
+    PREVIEW_OUTPUT.mkdir(parents=True, exist_ok=True)
     tap = make_tap()
     chain = make_chain()
-    for name, hit in (("hit", tap), ("hit_chain", chain)):
+    for name, hit in (("hit", tap), ("chain", chain)):
         sf.write(OUTPUT / (name + ".ogg"), hit, RATE, format="OGG", subtype="VORBIS")
         print(f"{name}: {len(hit) / RATE * 1000:.0f} ms, {RATE} Hz, mono, peak -1 dBFS before encoding")
     failed = make_failed()
@@ -172,9 +192,9 @@ def main() -> None:
     for onset, hit in strikes:
         start = round(onset * RATE)
         preview[start:start + len(hit)] += hit
-    write(OUTPUT / "hit_preview.wav", np.clip(preview, -1, 1))
+    write(PREVIEW_OUTPUT / "hit_preview.wav", np.clip(preview, -1, 1))
     failed_preview = np.zeros((int(RATE * 0.15), 2))
-    write(OUTPUT / "failed_preview.wav", np.clip(np.concatenate((failed_preview, failed), axis=0), -1, 1))
+    write(PREVIEW_OUTPUT / "failed_preview.wav", np.clip(np.concatenate((failed_preview, failed), axis=0), -1, 1))
 
 
 if __name__ == "__main__":

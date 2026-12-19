@@ -8,7 +8,7 @@ if(RDNX_DIAGNOSTICS)
 endif()
 target_include_directories(rdnx-app PRIVATE src)
 target_link_libraries(rdnx-app
-  PUBLIC rdnx-tasks rdnx-game rdnx-render rdnx-ui rdnx-platform nlohmann_json::nlohmann_json
+  PUBLIC rdnx-game rdnx-render rdnx-ui rdnx-platform nlohmann_json::nlohmann_json
   PRIVATE Threads::Threads SQLite::SQLite3 PicoSHA2::PicoSHA2
 )
 

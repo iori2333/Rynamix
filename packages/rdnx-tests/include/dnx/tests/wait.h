@@ -24,9 +24,17 @@ template <class Predicate>
 void waitUntil(Predicate ready, std::chrono::milliseconds timeout,
                std::string_view message,
                std::source_location at = std::source_location::current()) {
+  const auto spinUntil =
+      std::chrono::steady_clock::now() + std::chrono::milliseconds(2);
   waitUntil(
       ready, timeout,
-      [] { std::this_thread::sleep_for(std::chrono::milliseconds(2)); },
+      [spinUntil] {
+        if (std::chrono::steady_clock::now() < spinUntil) {
+          std::this_thread::yield();
+        } else {
+          std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+      },
       message, at);
 }
 } // namespace test

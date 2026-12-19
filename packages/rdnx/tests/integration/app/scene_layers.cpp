@@ -36,9 +36,7 @@ int testMain() {
   near(frame({}, ui::Fade::selection / 2), 0, .02,
        "empty selection settles on black");
   scene.clear();
-  app.runFor(.1);
-  click(app, 665, 92);
-  click(app, 800, 70);
+  test::stepFrame(app, 0);
   const auto song = app.state().settings.librarySelection.songKey;
   click(app, 300, 488);
   expect(app.state().settings.librarySelection.songKey != song,
@@ -61,9 +59,7 @@ int testMain() {
   app.runFor(0);
   expect(app.input().active().empty() && app.input().events().empty(),
          "pending gameplay rejects menu touches");
-  test::waitFor(
-      app, [&] { return !app.transitioning(); }, std::chrono::seconds(5),
-      "enter gameplay");
+  test::waitTransition(app);
   expect(app.stage() == Stage::Gameplay && app.input().active().empty(),
          "gameplay begins without a captured pointer");
   finger(app, SDL_EVENT_FINGER_UP, 360, 720, SDL_GetTicksNS());
@@ -85,13 +81,15 @@ int testMain() {
   }
 
   app.setStage(Stage::Decorations);
-  app.runFor(.12);
+  test::stepFrame(app, 0);
   click(app, 1100, 190);
+  test::stepFrame(app, .25);
   click(app, 1030, 425);
   const auto &selected = app.state().settings.decorations.paths[slot];
   expect(selected == entries[5].descriptor.path(),
          "expanded second row selects the preview");
   click(app, 1100, 190);
+  test::stepFrame(app, .25);
   click(app, 1170, 425);
   expect(selected == entries[5].descriptor.path(),
          "collapsed rows stop receiving clicks");

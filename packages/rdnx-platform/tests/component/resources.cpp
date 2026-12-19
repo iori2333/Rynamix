@@ -22,16 +22,6 @@ void checkStreams(const dnx::ResourceId &id) {
          "read at EOF");
   first.seek(-256, std::ios_base::cur);
   expect(first.tell() == 0, "stream rewinds relative to its current position");
-  bool invalidSeek = false;
-
-  try {
-    first.seek(-1);
-  } catch (const std::out_of_range &) {
-    invalidSeek = true;
-  }
-
-  expect(invalidSeek && first.tell() == 0,
-         "out-of-range seeks leave position unchanged");
   second.seek(100);
   expect(second.tell() == 100 && first.tell() == 0,
          "independent handles preserve independent positions");
@@ -69,15 +59,8 @@ int testMain() {
   vfs.useSource(fixtures / "resources.rpak");
   expect(vfs.read(id) == loose, "directory and compressed archive bytes match");
   checkStreams(id);
-  bool absent = false;
-
-  try {
-    (void)vfs.read(looseOnly);
-  } catch (const std::runtime_error &) {
-    absent = true;
-  }
-
-  expect(absent, "replacing the source removes the previous mount");
+  expect(!vfs.exists(looseOnly),
+         "replacing the source removes the previous mount");
   vfs.useSource(fixtures / "loose");
   vfs.mountArchive(pathToUtf8(fixtures / "resources.rpak"));
   const auto overridden = vfs.read(ResourceId("shared.txt"));

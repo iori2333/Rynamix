@@ -110,6 +110,18 @@ int testMain() {
     near(greenAt(NoteType::Tap, -.125f), 191, 3, "side Tap exit");
   }
 
+  const auto sampleFrom = [&](const test::Scene::Snapshot &shot, float across,
+                              float along = 0) {
+    const bool center = side == NoteSide::Center;
+    const float right = game::field::sideX - along;
+    const float x = center                   ? canvas::centerX + across
+                    : side == NoteSide::Left ? canvas::mirrorX(right)
+                                             : right;
+    const float y =
+        center ? game::field::pianoY - along : canvas::centerY - across;
+    return shot.pixel(x, y);
+  };
+
   // A fractional presentation scale exposes seams hidden at the logical size.
   {
     const auto target = device.createTarget({1366, 768});
@@ -128,16 +140,19 @@ int testMain() {
         for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
           const bool hold = type == NoteType::Hold;
           draw(type, width, hold, true, false, .25f);
-          for (float x = -half + 4; x < half - 4; x += .5f) {
-            expect(sample(x) != 0, "fractional-scale strip join");
+          const auto shot = scene.capture();
+          for (float x = -half + 4; x < half - 4; x += 1.f) {
+            expect(sampleFrom(shot, x) != 0, "fractional-scale strip join");
             if (hold) {
-              expect(sample(x, distance) != 0, "fractional-scale Hold tail");
+              expect(sampleFrom(shot, x, distance) != 0,
+                     "fractional-scale Hold tail");
             }
           }
           if (hold && half > 60) {
-            for (float y = 2; y < distance - 2; y += .5f) {
-              expect((sample(-half + 5, y) & red) &&
-                         (sample(half - 5, y) & blue) && sample(0, y),
+            for (float y = 2; y < distance - 2; y += 1.f) {
+              expect((sampleFrom(shot, -half + 5, y) & red) &&
+                         (sampleFrom(shot, half - 5, y) & blue) &&
+                         sampleFrom(shot, 0, y),
                      "continuous Hold rails, accent and tiled fill");
             }
           }
@@ -163,13 +178,15 @@ int testMain() {
     for (auto type : {NoteType::Tap, NoteType::Chain, NoteType::Hold}) {
       for (const float width : {.5f, .1f}) {
         draw(type, width, true);
+        const auto shot = scene.capture();
         const float half = width * (lane == NoteSide::Center ? 150 : 72);
-        expect(sample(-half - 4) == 0 && sample(half + 4) == 0 &&
-                   sample(0) != 0,
+        expect(sampleFrom(shot, -half - 4) == 0 &&
+                   sampleFrom(shot, half + 4) == 0 && sampleFrom(shot, 0) != 0,
                "oversized artwork stays within the chart width on every lane");
         for (float x = -half + 3; x <= half - 3; x += 1) {
-          expect(sample(x) != 0, std::format("gap in lane {} type {} at {}/{}",
-                                             int(lane), int(type), x, width));
+          expect(sampleFrom(shot, x) != 0,
+                 std::format("gap in lane {} type {} at {}/{}", int(lane),
+                             int(type), x, width));
         }
       }
     }

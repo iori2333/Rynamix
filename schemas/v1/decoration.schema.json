@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/decoration.schema.json",
+  "title": "Rynamix Decoration Manifest (v1)",
+  "description": "Definition for a character, background, foreground, or title decoration (decoration.json).",
+  "allOf": [
+    { "$ref": "common.schema.json#/$defs/document" },
+    { "$ref": "#/$defs/layerCore" }
+  ],
+  "required": ["id"],
+  "properties": {
+    "id": {
+      "$ref": "common.schema.json#/$defs/decorationId",
+      "description": "Decoration ID; must match its parent directory and declaration."
+    },
+    "name": {
+      "$ref": "common.schema.json#/$defs/nonEmptyString",
+      "description": "Optional display name; defaults to id."
+    },
+    "preview": {
+      "$ref": "common.schema.json#/$defs/relativePath",
+      "description": "Optional thumbnail image path."
+    },
+    "images": {
+      "$ref": "#/$defs/imageList",
+      "description": "List of static or fallback images."
+    },
+    "titlePosition": { "$ref": "#/$defs/anchor" },
+    "backgroundPosition": { "$ref": "#/$defs/anchor" },
+    "spriteTransforms": {
+      "type": "object",
+      "description": "Optional per-image affine quad transforms [x, y, ux, uy, vx, vy].",
+      "additionalProperties": { "$ref": "#/$defs/quad" }
+    },
+    "health": {
+      "type": "object",
+      "description": "Character gameplay health modifiers in integer percent relative to base values.",
+      "additionalProperties": false,
+      "properties": {
+        "max": { "type": "integer", "minimum": -99 },
+        "perfect": { "type": "integer" },
+        "good": { "type": "integer" },
+        "miss": { "type": "integer" }
+      }
+    },
+    "clips": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/namedClip" }
+    },
+    "layers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/layer" }
+    },
+    "events": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "anchor": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 2,
+      "maxItems": 3
+    },
+    "quad": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" },
+        { "type": "number" }
+      ],
+      "minItems": 6,
+      "maxItems": 6
+    },
+    "stringOrStringArray": {
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      ]
+    },
+    "frameTrack": {
+      "oneOf": [
+        { "type": "integer", "minimum": 0 },
+        {
+          "type": "object",
+          "required": ["keys"],
+          "additionalProperties": false,
+          "properties": {
+            "interpolation": { "const": "step" },
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  { "type": "number", "minimum": 0 },
+                  { "type": "integer", "minimum": 0 }
+                ],
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        }
+      ]
+    },
+    "imageList": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "common.schema.json#/$defs/relativePath" }
+    },
+    "spriteClipCore": {
+      "type": "object",
+      "properties": {
+        "images": { "$ref": "#/$defs/imageList" },
+        "duration": { "type": "number", "exclusiveMinimum": 0 },
+        "loop": { "type": "boolean" },
+        "tracks": {
+          "type": "object",
+          "required": ["frame"],
+          "additionalProperties": { "$ref": "common.schema.json#/$defs/animationTrack" },
+          "properties": {
+            "frame": { "$ref": "#/$defs/frameTrack" }
+          }
+        }
+      }
+    },
+    "namedClip": {
+      "allOf": [{ "$ref": "#/$defs/spriteClipCore" }],
+      "required": ["name", "images", "duration", "tracks"],
+      "properties": {
+        "name": { "$ref": "common.schema.json#/$defs/nonEmptyString" }
+      },
+      "unevaluatedProperties": false
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "array",
+          "prefixItems": [
+            { "type": "string", "minLength": 1 },
+            { "type": "boolean" }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            { "type": "string", "minLength": 1 },
+            { "type": "string", "enum": ["==", "!=", ">", "<"] },
+            { "type": "number" }
+          ],
+          "minItems": 3,
+          "maxItems": 3
+        }
+      ]
+    },
+    "blendSpec": {
+      "type": "array",
+      "prefixItems": [
+        { "type": "number", "minimum": 0 },
+        { "type": "string", "enum": ["seconds", "cycles"] }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "transitionObjectBase": {
+      "type": "object",
+      "properties": {
+        "to": { "$ref": "#/$defs/stringOrStringArray" },
+        "at": { "type": "number" },
+        "when": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/condition" }
+        },
+        "self": { "type": "boolean" },
+        "blend": { "$ref": "#/$defs/blendSpec" }
+      }
+    },
+    "transitionObject": {
+      "allOf": [{ "$ref": "#/$defs/transitionObjectBase" }],
+      "unevaluatedProperties": false
+    },
+    "transition": {
+      "oneOf": [
+        { "$ref": "#/$defs/stringOrStringArray" },
+        { "$ref": "#/$defs/transitionObject" }
+      ]
+    },
+    "afterTransition": {
+      "allOf": [{ "$ref": "#/$defs/transitionObjectBase" }],
+      "properties": {
+        "cycles": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "trigger": { "type": "string" }
+      },
+      "unevaluatedProperties": false
+    },
+    "action": {
+      "allOf": [{ "$ref": "#/$defs/spriteClipCore" }],
+      "properties": {
+        "clip": { "type": "string", "minLength": 1 },
+        "speed": { "type": "number" },
+        "transitions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/transition" }
+        },
+        "edge": { "$ref": "#/$defs/transition" },
+        "move": { "$ref": "#/$defs/transition" },
+        "stop": { "$ref": "#/$defs/transition" },
+        "next": { "$ref": "#/$defs/transition" },
+        "after": { "$ref": "#/$defs/afterTransition" },
+        "random": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "integer" },
+              { "type": "integer" }
+            ],
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "layerCore": {
+      "type": "object",
+      "properties": {
+        "image": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "start": { "$ref": "#/$defs/stringOrStringArray" },
+        "actions": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/action" }
+        },
+        "transitions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/transition" }
+        }
+      }
+    },
+    "layer": {
+      "allOf": [{ "$ref": "#/$defs/layerCore" }],
+      "properties": {
+        "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+        "additive": { "type": "boolean" }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

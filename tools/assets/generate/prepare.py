@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
+from .create_hitsound import prepare_effects
 from .endings import prepare_endings
 from .flashes import prepare_flashes
 from .fonts import prepare_fonts
@@ -18,22 +19,12 @@ from .slider import prepare_slider
 from .startup import prepare_startup
 from ..theme import REPOSITORY, read_json, theme_files
 
-AUTHORED = Path(__file__).resolve().parents[1] / "authored"
-AUDIO_SOURCES = {
-    "effects": {"hit": "audio/hit.ogg", "chain": "audio/hit_chain.ogg", "failed": "audio/failed.ogg"},
-}
+DEFAULT_THEME = Path(__file__).resolve().parent
 
 
-def original_path(path):
-    if path.startswith("themes/default/"):
-        part = path.removeprefix("themes/default/")
-        return part if part.startswith("fonts/") else "hud/" + part
-    return path
-
-
-def prepare_resources(source, output, manifest, prefix=""):
+def prepare_resources(output, manifest, prefix=""):
     roots = [uri.removeprefix("res://") for uri in read_json(manifest)["resources"]]
-    theme = AUTHORED / "themes/default/theme.json"
+    theme = DEFAULT_THEME / "theme.json"
     animations = theme.parent / "animations"
     generated = set()
     sources = {"themes/default/theme.json": theme}
@@ -41,12 +32,6 @@ def prepare_resources(source, output, manifest, prefix=""):
     if "themes/default/theme.json" in roots:
         definition = read_json(theme)
         roots.extend("themes/default/" + item for item in theme_files(definition))
-
-        for group, entries in definition.get("audio", {}).items():
-            if group == "music":
-                continue
-            for key, path in entries.items():
-                sources["themes/default/" + path] = source / AUDIO_SOURCES[group][key]
 
         def outputs(group):
             paths = {key: "themes/default/" + path for key, path in group.items()}
@@ -57,6 +42,8 @@ def prepare_resources(source, output, manifest, prefix=""):
 
         if icons := outputs(definition.get("icons", {})):
             prepare_icons(icons)
+        if effects := outputs(definition.get("audio", {}).get("effects", {})):
+            prepare_effects(effects)
         if music := outputs(definition.get("audio", {}).get("music", {})):
             prepare_music(music)
         if slider := outputs(definition["layout"]["slider"]):
@@ -76,7 +63,7 @@ def prepare_resources(source, output, manifest, prefix=""):
         if files := outputs(clips["ending"]):
             prepare_endings(animations / "ending", files)
         if files := outputs(clips["grade"]):
-            prepare_grades(source / "hud/grade", files)
+            prepare_grades(files)
         if hits := outputs(clips["hit"]):
             prepare_hit(animations / "hit", hits)
         if flashes := outputs(clips["flash"]):
@@ -90,13 +77,8 @@ def prepare_resources(source, output, manifest, prefix=""):
                 raise FileNotFoundError(target)
             continue
         original = sources.get(path)
-        if original is None:
-            relative = original_path(path)
-            original = AUTHORED / "images" / relative
-            if not original.is_file():
-                original = source / relative
-        if not original.is_file():
-            raise FileNotFoundError(f"Missing source for res://{path}: {original}")
+        if original is None or not original.is_file():
+            raise FileNotFoundError(f"Missing authored source for res://{path}: {original}")
         target.parent.mkdir(parents=True, exist_ok=True)
         if original.resolve() != target.resolve():
             shutil.copy2(original, target)
@@ -105,13 +87,12 @@ def prepare_resources(source, output, manifest, prefix=""):
 def write_package_index(output):
     target = Path(output) / "packages/index.json"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(json.dumps({"version": 3, "packages": []}, indent=2) + "\n",
+    target.write_text(json.dumps({"formatVersion": 1, "packages": []}, indent=2) + "\n",
                       encoding="utf-8", newline="\n")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, default=REPOSITORY / "work/asset-staging")
     parser.add_argument("--output", type=Path, default=REPOSITORY / "assets/v1")
     parser.add_argument("--manifest", type=Path, default=REPOSITORY / "packages/rdnx/resources.json")
     subset = parser.add_mutually_exclusive_group()
@@ -122,6 +103,7 @@ def main():
     subset.add_argument("--slider-only", action="store_true", help="Redraw the built-in Mixer slider textures")
     subset.add_argument("--startup-only", action="store_true", help="Redraw the built-in startup logo")
     subset.add_argument("--icons-only", action="store_true", help="Copy the built-in theme icons")
+    subset.add_argument("--effects-only", action="store_true", help="Synthesize the built-in theme sound effects")
     subset.add_argument("--music-only", action="store_true", help="Fill missing built-in theme music placeholders")
     args = parser.parse_args()
     if args.notes_only:
@@ -136,6 +118,9 @@ def main():
     elif args.icons_only:
         root = args.output / "themes/default"
         prepare_icons({key: root / path for key, path in read_json(root / "theme.json")["icons"].items()})
+    elif args.effects_only:
+        root = args.output / "themes/default"
+        prepare_effects({key: root / path for key, path in read_json(root / "theme.json")["audio"]["effects"].items()})
     elif args.music_only:
         root = args.output / "themes/default"
         prepare_music({key: root / path for key, path in read_json(root / "theme.json")["audio"]["music"].items()})
@@ -143,10 +128,10 @@ def main():
         root = args.output / "themes/default"
         prepare_fonts({key: root / path for key, path in read_json(root / "theme.json")["fonts"].items()})
     elif args.animations_only:
-        prepare_resources(args.source, args.output, args.manifest,
+        prepare_resources(args.output, args.manifest,
                           ("themes/default/theme.json", "themes/default/animations/"))
     else:
-        prepare_resources(args.source, args.output, args.manifest, "themes/default/")
+        prepare_resources(args.output, args.manifest, "themes/default/")
         write_package_index(args.output)
 
 

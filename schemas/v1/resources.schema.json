@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rynamix.dev/schemas/v1/resources.schema.json",
+  "title": "Rynamix Runtime Resource Roots (v1)",
+  "description": "Root resource entry list consumed by tools/assets/pack.py (packages/rdnx/resources.json).",
+  "allOf": [{ "$ref": "common.schema.json#/$defs/versionedDocument" }],
+  "required": ["resources"],
+  "properties": {
+    "resources": {
+      "type": "array",
+      "description": "Required root resource URIs included in every resource archive.",
+      "items": { "$ref": "common.schema.json#/$defs/resUri" },
+      "uniqueItems": true
+    },
+    "optional": {
+      "type": "array",
+      "description": "Optional root resource URIs included when present in the asset directory.",
+      "items": { "$ref": "common.schema.json#/$defs/resUri" },
+      "uniqueItems": true
+    }
+  },
+  "unevaluatedProperties": false
+}

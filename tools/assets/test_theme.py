@@ -125,9 +125,9 @@ class ThemeTests(unittest.TestCase):
             manifest = {"formatVersion": 1, "layout": {"slider": {}}, "notes": {"hold": {"pattern": pattern}},
                         "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": {}}}
             write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
-            write_json(root / "authored" / theme / "theme.json", manifest)
-            with patch("tools.assets.generate.prepare.AUTHORED", root / "authored"):
-                prepare_resources(root / "staging", root / "assets", root / "roots.json", "themes/default/")
+            write_json(root / "default/theme.json", manifest)
+            with patch("tools.assets.generate.prepare.DEFAULT_THEME", root / "default"):
+                prepare_resources(root / "assets", root / "roots.json", "themes/default/")
             output = root / "assets" / theme
             self.assertEqual(set(theme_files(manifest, output)), {"fill.png", "held.png"})
             with Image.open(output / "fill.png") as normal, Image.open(output / "held.png") as held:
@@ -205,11 +205,11 @@ class ThemeTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            staging, assets, authored = root / "staging", root / "assets", root / "authored"
+            assets, default = root / "assets", root / "default"
             theme = Path("themes/default")
             paths = {"normal": "fx/normal.json", "mixer": "fx/slider.json"}
             write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
-            write_json(authored / theme / "theme.json", {"formatVersion": 1, "layout": {"slider": {}},
+            write_json(default / "theme.json", {"formatVersion": 1, "layout": {"slider": {}},
                 "animations": {"flash": paths, "hit": {}, "grade": {}, "ending": {}}})
             states = ("perfect", "good", "miss")
             normal = {
@@ -221,9 +221,9 @@ class ThemeTests(unittest.TestCase):
             mixer = {"textures": {"mixer": "slider.png"}, "size": [384, 240], "pivot": [.5, .75]}
             for name, definition in (("normal", normal), ("mixer", mixer)):
                 definition.update(duration=.25, tracks={"opacity": 1, "scaleX": 1})
-                write_json(authored / theme / f"animations/flash/{name}.json", definition)
-            with patch("tools.assets.generate.prepare.AUTHORED", authored):
-                prepare_resources(staging, assets, root / "roots.json")
+                write_json(default / f"animations/flash/{name}.json", definition)
+            with patch("tools.assets.generate.prepare.DEFAULT_THEME", default):
+                prepare_resources(assets, root / "roots.json")
             for name, definition in (("normal", normal), ("mixer", mixer)):
                 clip = assets / theme / paths[name]
                 self.assertEqual(json.loads(clip.read_bytes()), definition)
@@ -247,12 +247,12 @@ class ThemeTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            staging, assets, authored = root / "staging", root / "assets", root / "authored"
+            assets, default = root / "assets", root / "default"
             theme = Path("themes/default")
             paths = {"perfect": "fx/perfect.json", "good": "fx/good.json",
                      "hold": "fx/hold.json", "mixer": "fx/mixer.json"}
             write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
-            write_json(authored / theme / "theme.json", {"formatVersion": 1, "layout": {"slider": {}},
+            write_json(default / "theme.json", {"formatVersion": 1, "layout": {"slider": {}},
                 "animations": {"flash": {}, "hit": paths, "grade": {}, "ending": {}}})
             definitions = {}
             for kind in paths:
@@ -266,9 +266,9 @@ class ThemeTests(unittest.TestCase):
                 }
                 definition["emission" if kind == "hold" else "burst"] = 1
                 definitions[kind] = definition
-                write_json(authored / theme / f"animations/hit/{kind}.json", definition)
-            with patch("tools.assets.generate.prepare.AUTHORED", authored):
-                prepare_resources(staging, assets, root / "roots.json")
+                write_json(default / f"animations/hit/{kind}.json", definition)
+            with patch("tools.assets.generate.prepare.DEFAULT_THEME", default):
+                prepare_resources(assets, root / "roots.json")
             for kind, path in paths.items():
                 clip = assets / theme / path
                 self.assertEqual(json.loads(clip.read_bytes()), definitions[kind])
@@ -286,7 +286,7 @@ class ThemeTests(unittest.TestCase):
     def test_default_endings_are_generated_from_authored_timings(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            staging, assets, authored = root / "staging", root / "assets", root / "authored"
+            assets, default = root / "assets", root / "default"
             theme = Path("themes/default")
             paths = {
                 "ap": "animations/ending/ap.json",
@@ -294,7 +294,7 @@ class ThemeTests(unittest.TestCase):
                 "failed": "animations/ending/failed.json",
             }
             write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
-            write_json(authored / theme / "theme.json", {
+            write_json(default / "theme.json", {
                 "formatVersion": 1, "layout": {"slider": {}},
                 "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": paths}})
             success = {
@@ -312,10 +312,10 @@ class ThemeTests(unittest.TestCase):
                     "opacity": {"interpolation": "smoothStep", "keys": [[1.85, 1], [2.4, 0]]},
                 },
             }
-            write_json(authored / theme / "animations/ending/success.json", success)
-            write_json(authored / theme / "animations/ending/failed.json", failed)
-            with patch("tools.assets.generate.prepare.AUTHORED", authored):
-                prepare_resources(staging, assets, root / "roots.json")
+            write_json(default / "animations/ending/success.json", success)
+            write_json(default / "animations/ending/failed.json", failed)
+            with patch("tools.assets.generate.prepare.DEFAULT_THEME", default):
+                prepare_resources(assets, root / "roots.json")
             clips = {}
             for kind in ("ap", "fc", "failed"):
                 path = assets / theme / paths[kind]
@@ -348,7 +348,7 @@ class ThemeTests(unittest.TestCase):
                          "rule-bottom-core", "title-glow", "word-1"):
                 self.assertEqual(set(failed_clip["layers"][name]["tracks"]),
                                  {"x", "y", "opacity"})
-            files = set(theme_files(json.loads((authored / theme / "theme.json").read_text()),
+            files = set(theme_files(json.loads((default / "theme.json").read_text()),
                                     assets / theme))
             for relative in clips["ap"]["textures"].values():
                 self.assertIn(f"animations/ending/{relative}", files)
@@ -356,26 +356,22 @@ class ThemeTests(unittest.TestCase):
     def test_default_grades_are_generated_with_tiered_particles(self):
         from PIL import Image
         import numpy as np
+        from tools.assets.generate.grades import GRADE_COLORS
 
         symbols = "OYXSABCDEF"
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            staging, assets, authored = root / "staging", root / "assets", root / "authored"
+            assets, default = root / "assets", root / "default"
             theme = Path("themes/default")
             paths = {symbol: f"animations/grade/{symbol}.json" for symbol in symbols}
             write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
-            write_json(authored / theme / "theme.json", {
+            write_json(default / "theme.json", {
                 "formatVersion": 1, "layout": {"slider": {}},
                 "animations": {"flash": {}, "hit": {}, "grade": paths, "ending": {}}})
-            colors = {
-                symbol: {"max": [index / 10, .2, .3], "min": [.1, index / 10, .4]}
-                for index, symbol in enumerate("YXSABCDEF", start=1)
-            }
-            write_json(staging / "hud/grade/common.json", {"colors": colors})
             badge = Image.new("RGBA", (512, 512), (0, 0, 0, 255))
-            with patch("tools.assets.generate.prepare.AUTHORED", authored), patch(
+            with patch("tools.assets.generate.prepare.DEFAULT_THEME", default), patch(
                     "tools.assets.generate.grades.badge_texture", return_value=badge) as badge_texture:
-                prepare_resources(staging, assets, root / "roots.json")
+                prepare_resources(assets, root / "roots.json")
             self.assertEqual([item.args[0] for item in badge_texture.call_args_list],
                              list(symbols))
 
@@ -401,7 +397,7 @@ class ThemeTests(unittest.TestCase):
                     self.assertEqual(clip["startColor"], [1.0, 1.0, 1.0, 1.0])
                     self.assertEqual(clip["startColorMinimum"], [1.0, 1.0, 1.0, 1.0])
                 else:
-                    source = colors[symbol]
+                    source = GRADE_COLORS[symbol]
                     self.assertEqual(clip["startColor"], [*source["max"], 1.0])
                     self.assertEqual(clip["startColorMinimum"], [*source["min"], 1.0])
                 if symbol in tier_values:
@@ -428,7 +424,7 @@ class ThemeTests(unittest.TestCase):
             ordered = [coverage[name] for name in
                        ("halo", "halo-s", "halo-x", "halo-y", "halo-o")]
             self.assertEqual(ordered, sorted(set(ordered)))
-            files = set(theme_files(json.loads((authored / theme / "theme.json").read_text()),
+            files = set(theme_files(json.loads((default / "theme.json").read_text()),
                                     assets / theme))
             for name in [*(f"textures/{symbol}.png" for symbol in symbols),
                          *(f"textures/halo{suffix}.png"
@@ -441,15 +437,15 @@ class ThemeTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            staging, assets, authored = root / "staging", root / "assets", root / "authored"
+            assets, default = root / "assets", root / "default"
             theme = Path("themes/default")
             write_json(root / "roots.json", {"resources": ["res://themes/default/theme.json"]})
-            write_json(authored / theme / "theme.json", {
+            write_json(default / "theme.json", {
                 "formatVersion": 1, "layout": {"slider": {}},
                 "fonts": {"text": "fonts/Body.otf", "title": "fonts/Title.ttf"},
                 "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": {}}})
-            with patch("tools.assets.generate.prepare.AUTHORED", authored):
-                prepare_resources(staging, assets, root / "roots.json")
+            with patch("tools.assets.generate.prepare.DEFAULT_THEME", default):
+                prepare_resources(assets, root / "roots.json")
             fonts = assets / theme / "fonts"
             self.assertGreater((fonts / "Title.ttf").stat().st_size, 1000)
             from tools.assets.generate.font_sources import font_source
@@ -473,42 +469,47 @@ class ThemeTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            source = root / "staging"
-            payloads = {"audio/hit.ogg": b"hit"}
-            for name, data in payloads.items():
-                path = source / name
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(data)
             manifest = root / "roots.json"
             write_json(manifest, {"resources": ["res://themes/default/theme.json"]})
-            authored = root / "authored"
-            patcher = patch("tools.assets.generate.prepare.AUTHORED", authored)
+            default = root / "default"
+            patcher = patch("tools.assets.generate.prepare.DEFAULT_THEME", default)
             patcher.start()
             self.addCleanup(patcher.stop)
-            write_json(authored / "themes/default/theme.json", {
+            write_json(default / "theme.json", {
                 "formatVersion": 1, "layout": {"slider": {}},
                 "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": {}},
                 "icons": {"play": "icons/play.svg"}, "startup": {"logo": "title.png"},
                 "audio": {"music": {"result": "after.ogg"}, "effects": {"hit": "tap.ogg"}}})
             output = root / "v1"
-            prepare_resources(source, output, manifest)
+            prepare_resources(output, manifest)
             theme = output / "themes/default"
             with Image.open(theme / "title.png") as logo:
                 self.assertEqual(logo.mode, "RGBA")
                 self.assertGreater(logo.width, logo.height)
-                alpha = np.asarray(logo)[:, :, 3]
+                rgba = np.asarray(logo)
+                alpha = rgba[:, :, 3]
                 self.assertEqual(alpha.min(), 0)
                 self.assertGreater(alpha.max(), 200)
-            generated_icon = Path(__file__).parent / "generate/icons/play.svg"
-            self.assertEqual((theme / "icons/play.svg").read_bytes(), generated_icon.read_bytes())
+                # Shadow must extend past the lowest and rightmost ink pixels without clipping.
+                ink_mask = alpha > 200
+                shadow_mask = (alpha > 40) & (alpha < 200)
+                ink_ys, ink_xs = np.nonzero(ink_mask)
+                sh_ys, sh_xs = np.nonzero(shadow_mask)
+                self.assertGreater(int(sh_ys.max()), int(ink_ys.max()) + 3)
+                self.assertGreater(int(sh_xs.max()), int(ink_xs.max()) + 3)
+            from tools.assets.generate.icons import render_icon
+            self.assertEqual((theme / "icons/play.svg").read_text(encoding="utf-8"), render_icon("play"))
             track = theme / "after.ogg"
             silence, rate = sf.read(track)
             self.assertEqual(rate, 48000)
             self.assertEqual(silence.shape, (30 * 48000, 2))
             self.assertTrue(np.all(silence == 0))
-            self.assertEqual((theme / "tap.ogg").read_bytes(), b"hit")
+            hit_samples, hit_rate = sf.read(theme / "tap.ogg")
+            self.assertEqual(hit_rate, 48000)
+            self.assertGreater(len(hit_samples), 0)
+            self.assertGreater(float(np.max(np.abs(hit_samples))), 0.1)
             track.write_bytes(b"manual music")
-            prepare_resources(source, output, manifest)
+            prepare_resources(output, manifest)
             self.assertEqual(track.read_bytes(), b"manual music")
             self.assertFalse((output / "audio").exists() or (output / "images").exists())
 

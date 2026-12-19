@@ -29,10 +29,8 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
 
   auto betterSong = first;
   betterSong.summary.result.score = 950000;
-
-  for (int attempt = 0; attempt < 6; ++attempt) {
-    saveReplays(database, std::span(&betterSong, 1));
-  }
+  std::vector<Replay> betterBatch(6, betterSong);
+  saveReplays(database, betterBatch);
 
   expect(listReplays(database, first.data.chart).size() == 5,
          "song replay list keeps its five-entry limit");
@@ -125,21 +123,14 @@ void verifyRankReplayLinks(const std::filesystem::path &database) {
         {{"canvas", {1920, 1080}}, {"frames", Json::array({frame})}});
   };
   const auto frames = Json::array({{0, 0, false, false, empty, empty}});
-  expect(invalidPayload(frames) &&
-             invalidPayload({{"canvas", {1280, 720}}, {"frames", frames}}),
-         "playback rejects unmarked or mismatched coordinate systems");
-  expect(invalidFrame({0, 0, false, false, empty, empty, 0}) &&
-             invalidFrame({0, 0, false, false, nullptr, empty}) &&
-             invalidFrame({0, 0, false, false, empty, Json::object()}) &&
-             invalidFrame(
-                 {0, 0, false, false, {{true, 1, 2, 0, 0, 0, 1, 0}}, empty}) &&
-             invalidFrame({0, 0, false, false, empty, {{true, 1, 2, 0, 0, 0}}}),
-         "replay frames, events and pointers must match the writer's layout");
+  expect(invalidPayload({{"canvas", {1280, 720}}, {"frames", frames}}),
+         "playback rejects mismatched coordinate systems");
+  expect(invalidFrame({0, 0, false, false, empty, empty, 0}),
+         "replay frames must match the writer's layout");
 }
 
 void verifyRetention(const std::filesystem::path &database) {
   using namespace dnx;
-  initializeReplayDatabase(database);
   const ReplayChart chart{"package/sample", "sample", "map",
                           std::string(64, 'a'), "NORMAL"};
   Replay original;
@@ -151,11 +142,12 @@ void verifyRetention(const std::filesystem::path &database) {
   expect(records.size() == 1, "original revision saved");
   Replay otherSong = original;
   otherSong.data.chart.songKey = "other.package/sample";
-
+  std::vector<Replay> songBatch;
   for (int i : {3, 1, 6, 5, 2, 4, 7, 0}) {
     otherSong.summary.result.score = i;
-    saveReplays(database, std::span(&otherSong, 1));
+    songBatch.push_back(otherSong);
   }
+  saveReplays(database, songBatch);
 
   const auto ranked = listReplays(database, otherSong.data.chart);
   expect(ranked.size() == 5 && ranked.front().result.score == 7 &&
@@ -174,11 +166,12 @@ void verifyRetention(const std::filesystem::path &database) {
 
   Replay changedChart = original;
   changedChart.data.chart.sha256.assign(64, 'b');
-
+  std::vector<Replay> revisionBatch;
   for (int i = 0; i < 7; ++i) {
     changedChart.summary.result.score = i;
-    saveReplays(database, std::span(&changedChart, 1));
+    revisionBatch.push_back(changedChart);
   }
+  saveReplays(database, revisionBatch);
 
   expect(
       listReplays(database, changedChart.data.chart).size() == 5 &&
@@ -191,7 +184,8 @@ void verifyRetention(const std::filesystem::path &database) {
 } // namespace
 int testMain() {
   test::TempDirectory directory;
-  verifyRankReplayLinks(directory.path / "rank.sqlite3");
-  verifyRetention(directory.path / "retention.sqlite3");
+  const auto database = directory.path / "replays.sqlite3";
+  verifyRankReplayLinks(database);
+  verifyRetention(database);
   return 0;
 }

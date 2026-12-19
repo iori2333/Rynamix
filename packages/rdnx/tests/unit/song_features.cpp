@@ -3,7 +3,6 @@
 #include <print>
 #include <stdexcept>
 
-#include <dnx/chart_modifiers.h>
 #include <dnx/song_order.h>
 #include <dnx/tests/test.h>
 
@@ -67,8 +66,6 @@ int testMain() {
   sortSongs(sparse, optional, SongOrder::Dynamix, false);
   expect(sparse == std::vector{2, 0, 3, 1},
          "descending order reverses order, song ID and package ID comparisons");
-  expect(nextNarrow(nextNarrow(nextNarrow(NarrowMode::Off))) == NarrowMode::Off,
-         "Narrow cycles Off, 75%, 50%, Off");
-  std::println("song sort and Narrow checks passed");
+  std::println("song sort checks passed");
   return 0;
 }

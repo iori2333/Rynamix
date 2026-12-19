@@ -12,7 +12,7 @@ endif()
 
 rdnx_library(rdnx-platform DIRECTORIES src/common ${platform_dirs})
 target_include_directories(rdnx-platform PRIVATE src)
-target_link_libraries(rdnx-platform PUBLIC SDL3::SDL3 PRIVATE PhysFS::PhysFS-static)
+target_link_libraries(rdnx-platform PUBLIC SDL3::SDL3 PRIVATE PhysFS::PhysFS-static Threads::Threads)
 
 if(WIN32)
   target_link_libraries(rdnx-platform PRIVATE d3d11 dxguid mfplat mfreadwrite mfuuid ole32)

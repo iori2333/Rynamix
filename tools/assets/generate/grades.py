@@ -483,7 +483,29 @@ def _common_definition():
     }
 
 
-def prepare_grades(source, outputs):
+GRADE_COLORS = {
+    "A": {"min": [0.0, 1.0, 0.0],
+          "max": [0.10588235408067703, 0.7137255072593689, 0.0]},
+    "B": {"min": [0.0, 1.0, 0.0],
+          "max": [0.04313725605607033, 0.8392156958580017, 1.0]},
+    "C": {"min": [0.47843137383461, 1.0, 0.9137254953384399],
+          "max": [0.04313725605607033, 0.4470588266849518, 1.0]},
+    "D": {"min": [0.0, 0.33725491166114807, 1.0],
+          "max": [0.0, 0.09019608050584793, 1.0]},
+    "E": {"min": [0.8196078538894653, 0.0, 1.0],
+          "max": [1.0, 0.0, 0.686274528503418]},
+    "F": {"min": [0.0, 0.0, 0.0],
+          "max": [1.0, 0.04313725605607033, 0.04313725605607033]},
+    "S": {"min": [0.8941176533699036, 1.0, 0.22745098173618317],
+          "max": [1.0, 0.6980392336845398, 0.04313725605607033]},
+    "X": {"min": [1.0, 0.0, 0.0],
+          "max": [1.0, 0.3921568691730499, 0.0]},
+    "Y": {"min": [1.0, 1.0, 1.0],
+          "max": [1.0, 0.9725490212440491, 0.0]},
+}
+
+
+def prepare_grades(outputs):
     from ..theme import write_definition
 
     base = next(iter(outputs.values())).parent
@@ -496,7 +518,6 @@ def prepare_grades(source, outputs):
     for tier in TIERS:
         halo_texture(tier).save(textures / f"halo-{tier.lower()}.png")
 
-    colors = json.loads((source / "common.json").read_bytes())["colors"]
     for symbol in GRADES:
         badge_texture(symbol).save(textures / f"{symbol}.png")
 
@@ -508,8 +529,8 @@ def prepare_grades(source, outputs):
             data["startColor"] = [1.0, 1.0, 1.0, 1.0]
             data["startColorMinimum"] = [1.0, 1.0, 1.0, 1.0]
         else:
-            data["startColor"] = _color(colors[symbol]["max"])
-            data["startColorMinimum"] = _color(colors[symbol]["min"])
+            data["startColor"] = _color(GRADE_COLORS[symbol]["max"])
+            data["startColorMinimum"] = _color(GRADE_COLORS[symbol]["min"])
         if symbol in TIER_PROFILES:
             profile = TIER_PROFILES[symbol]
             data.setdefault("tracks", {})["size"] = dict(profile.get("size", BASE_SIZE))

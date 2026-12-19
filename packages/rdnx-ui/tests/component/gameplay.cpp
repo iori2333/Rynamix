@@ -210,11 +210,12 @@ void exercise(Size size,
                         scan(shot, left, 945, right, 1079, magenta)};
     };
 
-    const auto left = footer(capture(), 30, 220);
+    const auto initial = capture();
+    const auto left = footer(initial, 30, 220);
     expect(left[2].any() && left[1].any() &&
                std::abs(left[2].minY - left[1].minY - 36) <= 2,
            "left HUD mode and difficulty stack in a column");
-    const auto right = footer(capture(), 1700, 1890);
+    const auto right = footer(initial, 1700, 1890);
     expect(right[0].any() && right[3].any() && right[2].any() &&
                right[1].any() && right[0].maxX < right[3].minX &&
                right[2].maxX < right[1].minX &&
@@ -224,7 +225,7 @@ void exercise(Size size,
                right[3].maxX > 1850 && right[1].maxX > 1850,
            "right HUD columns group Bleed/Strict above right-aligned "
            "Mirror/Narrow");
-    const auto center = footer(capture(), 880, 1040);
+    const auto center = footer(initial, 880, 1040);
     expect(center[0].any() && center[4].any() &&
                std::abs(center[0].centerX() - 960) <= 4 &&
                std::abs(center[4].minY - center[0].maxY - 1 - 16) <= 2,
@@ -259,10 +260,12 @@ void exercise(Size size,
 
   if (size.width == 1920) {
     // The trailing gap of each cell must stay clear of the next digit.
+    const auto digits = device->readPixels(231, 40, {6 * 61, 59});
     for (int i = 0; i < 6; ++i) {
-      for (int y = 40; y <= 98; y += 2) {
-        expect(device->readPixel(231 + i * 61, y).g < .8f,
-               "digit cells have distinct edges");
+      for (int y = 0; y <= 58; y += 2) {
+        const std::size_t idx =
+            (static_cast<std::size_t>(y) * (6 * 61) + i * 61) * 4 + 1;
+        expect(digits[idx] < 204, "digit cells have distinct edges");
       }
     }
   }

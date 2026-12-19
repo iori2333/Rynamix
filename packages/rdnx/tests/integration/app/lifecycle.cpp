@@ -8,8 +8,9 @@ int testMain() {
   dnx::platform::initialize();
   test::AppFixture fixture;
   auto &app = fixture.app;
-  app.setFrameMode(dnx::FrameMode::Fps60, false);
-  app.runFor(.06);
+  test::waitStep(
+      app, [&] { return app.state().audio.isPlaying(); },
+      std::chrono::seconds(5), "song preview begins playing");
   auto notify = [&](bool suspend) {
     const std::array types = suspend
                                  ? std::array{SDL_EVENT_WINDOW_MINIMIZED,
@@ -21,7 +22,7 @@ int testMain() {
       event.type = type;
       SDL_PushEvent(&event);
     }
-    app.runFor(.06);
+    test::stepFrame(app, 0);
   };
 
   notify(true);
@@ -35,11 +36,11 @@ int testMain() {
          "one gameplay lifecycle sample loads");
   app.setStage(dnx::Stage::Gameplay);
   app.setPlayback(true);
-  app.runFor(.08);
+  test::stepFrame(app, 0);
 
   notify(true);
   const auto frozen = app.state().session.nowBars();
-  app.runFor(.12);
+  test::stepFrame(app, .12);
   expect(!app.state().session.playing() && !app.state().audio.isPlaying() &&
              std::abs(app.state().session.nowBars() - frozen) < .0001,
          "backgrounding freezes gameplay and music together");

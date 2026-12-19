@@ -14,19 +14,6 @@
             "useNormalizedOHMUrl": true
           }
         }
-      },
-      {
-        "name": "noAssets",
-        "targetSdkVersion": "26.0.0",
-        "compatibleSdkVersion": "26.0.0",
-        "runtimeOS": "HarmonyOS",
-        "buildOption": {
-          "nativeCompiler": "BiSheng",
-          "strictMode": {
-            "caseSensitiveCheck": true,
-            "useNormalizedOHMUrl": true
-          }
-        }
       }
     ],
     "buildModeSet": [
@@ -47,12 +34,6 @@
           "name": "default",
           "applyToProducts": [
             "default"
-          ]
-        },
-        {
-          "name": "noAssets",
-          "applyToProducts": [
-            "noAssets"
           ]
         }
       ]

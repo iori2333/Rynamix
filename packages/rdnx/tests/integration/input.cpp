@@ -42,7 +42,7 @@ int testMain() {
 
   auto *window = app.state().render.window();
   SDL_SetWindowSize(window, 640, 360);
-  app.runFor(.1);
+  test::stepFrame(app, 0);
 
   auto mouseDown = mouseEvent(SDL_EVENT_MOUSE_BUTTON_DOWN, 160, 180);
   mouseDown.button.windowID = windowId(app);

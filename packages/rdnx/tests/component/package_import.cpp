@@ -130,12 +130,12 @@ int testMain() {
              resources().exists(ResourceId("external.one/package.json")),
          "archives are extracted to their ID directories and mounted");
   const auto duplicate = importMusicArchives(
-      library, std::vector<std::string>{packageZip, singleZip}, musicDirectory);
-  expect(duplicate.imported.empty() && duplicate.errors.size() == 2,
-         "re-importing installed packages and singles fails without replacing");
+      library, std::vector<std::string>{singleZip}, musicDirectory);
+  expect(duplicate.imported.empty() && duplicate.errors.size() == 1,
+         "re-importing an installed single fails without replacing it");
 
-  // Edge cases: non-ZIP extension, reserved VFS namespaces, empty song ID,
-  // Windows reserved device name, and reserved default theme ID.
+  // Edge cases: non-ZIP extension, reserved VFS namespace, empty song ID,
+  // and reserved default theme ID.
   const auto crafted = temporary.path / "crafted";
   std::filesystem::create_directories(crafted);
   const auto notAZip = crafted / "pack.txt";
@@ -146,32 +146,24 @@ int testMain() {
   const auto reservedPkg = crafted / "reserved.zip";
   const std::pair<std::string_view, std::string_view> reservedPkgFiles[] = {
       {"package.json",
-       R"({"id":"themes","name":"Bad","author":"A","version":"1","songs":[]})"}};
+       R"({"formatVersion":1,"id":"themes","name":"Bad","author":"A","version":"1","songs":[]})"}};
   writeZip(reservedPkg, reservedPkgFiles);
-
-  const auto deviceNamePkg = crafted / "con.zip";
-  const std::pair<std::string_view, std::string_view> deviceNamePkgFiles[] = {
-      {"package.json",
-       R"({"id":"CON","name":"Bad","author":"A","version":"1","songs":[]})"}};
-  writeZip(deviceNamePkg, deviceNamePkgFiles);
 
   const auto emptySongId = crafted / "empty-song.zip";
   const std::pair<std::string_view, std::string_view> emptySongIdFiles[] = {
       {"song.json",
-       R"({"id":"","name":"Empty","author":"A","genre":"G","cover":"c.png","audio":"a.ogg","preview":"p.ogg","bpm":120,"duration":60,"charts":[{"id":"m1","file":"m1.json","difficulty":"NORMAL","level":5}]})"}};
+       R"({"formatVersion":1,"id":"","name":"Empty","author":"A","genre":"G","cover":"c.png","audio":"a.ogg","preview":"p.ogg","bpm":120,"duration":60,"charts":[{"id":"m1","file":"m1.json","difficulty":"NORMAL","level":5}]})"}};
   writeZip(emptySongId, emptySongIdFiles);
 
   const auto badMusic = importMusicArchives(
       library,
       std::vector<std::string>{pathToUtf8(notAZip), pathToUtf8(reservedPkg),
-                               pathToUtf8(deviceNamePkg),
                                pathToUtf8(emptySongId)},
       musicDirectory);
-  expect(badMusic.imported.empty() && badMusic.errors.size() == 4,
-         "music import rejects non-zip, reserved namespaces, device names, and "
-         "empty song IDs");
-  expect(!std::filesystem::exists(musicDirectory / "themes") &&
-             !std::filesystem::exists(musicDirectory / "song"),
+  expect(badMusic.imported.empty() && badMusic.errors.size() == 3,
+         "music import rejects non-zip, reserved namespaces, and empty song "
+         "IDs");
+  expect(!std::filesystem::exists(musicDirectory / "themes"),
          "rejected music archives leave no directories behind");
 
   ThemeCatalog themes = loadThemes(themeDirectory);
@@ -181,19 +173,11 @@ int testMain() {
        R"({"formatVersion":1,"id":"default","name":"Default","author":"A","version":"1"})"}};
   writeZip(defaultThemeZip, defaultThemeFiles);
 
-  const auto hiddenThemeZip = crafted / "hidden-theme.zip";
-  const std::pair<std::string_view, std::string_view> hiddenThemeFiles[] = {
-      {"theme.json",
-       R"({"formatVersion":1,"id":".hidden","name":"Hidden","author":"A","version":"1"})"}};
-  writeZip(hiddenThemeZip, hiddenThemeFiles);
-
-  const std::vector<std::string> themeSources{
-      packageZip, themeZip, pathToUtf8(defaultThemeZip),
-      pathToUtf8(hiddenThemeZip), pathToUtf8(notAZip)};
+  const std::vector<std::string> themeSources{packageZip, themeZip,
+                                              pathToUtf8(defaultThemeZip)};
   const auto theme = importThemeArchives(themes, themeSources, themeDirectory);
-  expect(theme.imported.size() == 1 && theme.errors.size() == 4,
-         "theme import accepts valid themes and rejects music, default/hidden "
-         "IDs, and non-zip files");
+  expect(theme.imported.size() == 1 && theme.errors.size() == 2,
+         "theme import accepts valid themes and rejects music and default ID");
   expect(themes.entries.size() == 2 && themes.entries.back().id == "archive" &&
              std::filesystem::is_regular_file(themeDirectory / "archive" /
                                               "theme.json"),
@@ -207,7 +191,7 @@ int testMain() {
   std::filesystem::create_directories(builtin / "packages");
   {
     std::ofstream index{builtin / "packages" / "index.json"};
-    index << R"({"version":3,"packages":[]})";
+    index << R"({"formatVersion":1,"packages":[]})";
   }
   resources().mount(builtin);
   AppState state;

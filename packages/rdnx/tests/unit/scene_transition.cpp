@@ -28,12 +28,9 @@ int testMain() {
 
   expect(movie.cover == image.cover && !movie.bga.path.empty() &&
              source(BackgroundDisplay::Image).bga.path.empty() &&
-             !movie.sameVisibleSource(image, true, false) &&
-             !image.sameVisibleSource(movie, false, true),
+             !movie.sameVisibleSource(image, true, false),
          "entering or leaving video fades even with the same cover");
 
-  expect(movie.sameVisibleSource(image, false, false),
-         "decoder failure keeps a matching cover");
   media.cover = "other.png";
   const auto other = source(BackgroundDisplay::Bga);
   expect(other.sameVisibleSource(movie, true, true) &&

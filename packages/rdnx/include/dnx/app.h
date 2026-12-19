@@ -96,6 +96,7 @@ public:
   // A lookup without candidate records can omit the content hash.
   ReplayChart replayChartFor(const SongEntry &song, const ChartRef &ref) const;
   std::vector<ReplaySummary> replaysFor(const ReplayChart &chart) const;
+  bool tutorialAvailable(TutorialKind kind) const;
   void startTutorial(TutorialKind kind);
   void openMusicImport();
   void openThemeImport();
@@ -144,6 +145,7 @@ private:
   void acceptContent(StartupContent content);
   void syncTheme();
   void step(double dt);
+  void stepFrame(double dt);
   void render(float seconds);
   void drawFrame(float seconds);
   void processEvents();

@@ -3,10 +3,6 @@ plugins {
 }
 
 def repoRoot = file('../..')
-def withAssets = providers.gradleProperty('RDNX_WITH_ASSETS').getOrElse('ON').toUpperCase(Locale.ROOT)
-if (!(withAssets in ['ON', 'OFF'])) {
-    throw new GradleException('RDNX_WITH_ASSETS must be ON or OFF')
-}
 def generatedAssets = file('build/generated/assets')
 def resourcesPackage = file('build/generated/assets/resources.rpak')
 
@@ -26,7 +22,6 @@ android {
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=c++_static',
-                        "-DRDNX_WITH_ASSETS=${withAssets}",
                         '-DRDNX_ASSET_TOOLS=OFF',
                         '-DBUILD_TESTING=OFF'
                 abiFilters 'arm64-v8a'
@@ -38,7 +33,7 @@ android {
         main {
             java.srcDirs 'src/main/java',
                     "${repoRoot}/third_party/sdl3/android-project/app/src/main/java"
-            assets.srcDirs = withAssets == 'ON' ? ['src/main/assets', generatedAssets] : []
+            assets.srcDirs = ['src/main/assets', generatedAssets]
         }
     }
 
@@ -60,23 +55,21 @@ android {
     }
 }
 
-if (withAssets == 'ON') {
-    def packageResources = tasks.register('packageResources', Exec) {
-        workingDir repoRoot
-        inputs.dir file("${repoRoot}/assets/v1/themes")
-        inputs.dir file("${repoRoot}/assets/v1/tutorial")
-        inputs.files file("${repoRoot}/tools/extract/pack.py"), file("${repoRoot}/packages/rdnx/resources.json")
-        commandLine 'python', '-m', 'tools.extract.pack',
-                '--source', "${repoRoot}/assets/v1",
-                '--output', resourcesPackage,
-                '--core-only'
-        outputs.file resourcesPackage
-        doFirst {
-            generatedAssets.mkdirs()
-        }
+def packageResources = tasks.register('packageResources', Exec) {
+    workingDir repoRoot
+    inputs.dir file("${repoRoot}/assets/v1/themes")
+    inputs.dir(file("${repoRoot}/assets/v1/tutorial")).optional()
+    inputs.files file("${repoRoot}/tools/assets/pack.py"), file("${repoRoot}/packages/rdnx/resources.json")
+    commandLine 'python', '-m', 'tools.assets.pack',
+            '--source', "${repoRoot}/assets/v1",
+            '--output', resourcesPackage,
+            '--core-only'
+    outputs.file resourcesPackage
+    doFirst {
+        generatedAssets.mkdirs()
     }
+}
 
-    tasks.named('preBuild') {
-        dependsOn packageResources
-    }
+tasks.named('preBuild') {
+    dependsOn packageResources
 }

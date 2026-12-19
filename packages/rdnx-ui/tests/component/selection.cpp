@@ -113,12 +113,13 @@ void scrollAndSelect() {
 
 // Record a narrow vertical strip. The same leading glyph must stay at the
 // same pixels while every other character and the optional fields change.
-std::vector<float> strip(Device &device, int x, int y, int width, int height) {
-  std::vector<float> pixels;
-  for (int row = y; row < y + height; ++row) {
-    for (int col = x; col < x + width; ++col) {
-      pixels.push_back(device.readPixel(col, row).g);
-    }
+std::vector<std::uint8_t> strip(Device &device, int x, int y, int width,
+                                int height) {
+  const auto rgba = device.readPixels(x, y, {width, height});
+  std::vector<std::uint8_t> pixels;
+  pixels.reserve(static_cast<std::size_t>(width) * height);
+  for (std::size_t i = 1; i < rgba.size(); i += 4) {
+    pixels.push_back(rgba[i]);
   }
   return pixels;
 }
@@ -163,13 +164,13 @@ void checkInformation(Device &device, SelectionPage &page, Context &context,
   const auto &style = context.style();
   canvas.text({732, 330}, {"gy", style.font(TextSize::Caption), style.primary});
   const auto reference = strip(device, 732, 300, 56, 100);
-  const auto glyph = [](const std::vector<float> &pixels) {
-    const auto start =
-        std::ranges::find_if(pixels, [](float value) { return value > 0; });
+  const auto glyph = [](const std::vector<std::uint8_t> &pixels) {
+    const auto start = std::ranges::find_if(
+        pixels, [](std::uint8_t value) { return value > 0; });
     const auto end = std::find_if(pixels.rbegin(), pixels.rend(),
-                                  [](float value) { return value > 0; });
+                                  [](std::uint8_t value) { return value > 0; });
     expect(start != pixels.end(), "visible metadata");
-    return std::vector<float>(start, end.base());
+    return std::vector<std::uint8_t>(start, end.base());
   };
   expect(glyph(actual) == glyph(reference),
          "metadata keeps every pixel below the baseline");
@@ -264,7 +265,9 @@ void checkScore(Device &device, Style style, SelectionMode mode) {
   SelectionPage page(mode);
   Context context;
   context.mount(page);
-  page.setList(library());
+  SelectionList small;
+  small.rows = {{"Song", "Author"}};
+  page.setList(std::move(small));
   SelectionDetail detail;
   detail.score = "0934123";
   detail.scoreColor = style.gold;
@@ -299,16 +302,21 @@ void checkScore(Device &device, Style style, SelectionMode mode) {
              device.readPixel(1055, 700).g > .04f &&
              device.readPixel(1056, 700).g < .01f,
          "score details align to both edges of the score tile");
+  const auto popupPixels = device.readPixels(750, 700, {290, 240});
   int y = 722;
 
   for (const auto &stat : detail.statistics) {
     const auto hasInk = [&](int left, int right) {
       for (int row = y - 20; row < y + 20; ++row) {
         for (int x = left; x < right; ++x) {
-          const auto c = device.readPixel(x, row);
-          if (std::abs(c.r - stat.color.r) < .04f &&
-              std::abs(c.g - stat.color.g) < .04f &&
-              std::abs(c.b - stat.color.b) < .04f) {
+          const std::size_t i =
+              (static_cast<std::size_t>(row - 700) * 290 + (x - 750)) * 4;
+          const float r = popupPixels[i] / 255.f;
+          const float g = popupPixels[i + 1] / 255.f;
+          const float b = popupPixels[i + 2] / 255.f;
+          if (std::abs(r - stat.color.r) < .04f &&
+              std::abs(g - stat.color.g) < .04f &&
+              std::abs(b - stat.color.b) < .04f) {
             return true;
           }
         }
@@ -338,7 +346,9 @@ void checkReplays(Device &device, Style style, SelectionMode mode) {
   Context context;
   context.mount(page);
   context.setStyle(style);
-  page.setList(library());
+  SelectionList small;
+  small.rows = {{"Song", "Author"}};
+  page.setList(std::move(small));
   SelectionDetail detail;
   detail.replayTitle = "Replays";
   detail.replays = {
@@ -362,13 +372,12 @@ void checkReplays(Device &device, Style style, SelectionMode mode) {
              device.readPixel(990, 870).r > .95f,
          "each replay draws its grade icon to the left");
   const auto hasInk = [&](int x, int y, int width, Color ink) {
-    for (int row = y; row < y + 30; ++row) {
-      for (int col = x; col < x + width; ++col) {
-        const auto c = device.readPixel(col, row);
-        if (std::abs(c.r - ink.r) < .04f && std::abs(c.g - ink.g) < .04f &&
-            std::abs(c.b - ink.b) < .04f) {
-          return true;
-        }
+    const auto rgba = device.readPixels(x, y, {width, 30});
+    for (std::size_t i = 0; i < rgba.size(); i += 4) {
+      if (std::abs(rgba[i] / 255.f - ink.r) < .04f &&
+          std::abs(rgba[i + 1] / 255.f - ink.g) < .04f &&
+          std::abs(rgba[i + 2] / 255.f - ink.b) < .04f) {
+        return true;
       }
     }
     return false;
@@ -476,7 +485,7 @@ void renderSelection() {
   };
   draw();
   const auto optionValue = [&] {
-    return std::ranges::max(strip(*device, 795, 666, 60, 24));
+    return std::ranges::max(strip(*device, 795, 666, 60, 24)) / 255.f;
   };
   const auto off = device->readPixel(750, 660);
   expect(optionValue() <= style.muted.g + .01f,
@@ -550,12 +559,9 @@ void renderSelection() {
   draw();
   checkInformation(*device, page, context, detail);
   checkImmediateDetails(*device, style, SelectionMode::Songs);
-  checkImmediateDetails(*device, style, SelectionMode::Ranks);
   checkRankRows(*device, style);
   checkScore(*device, style, SelectionMode::Songs);
-  checkScore(*device, style, SelectionMode::Ranks);
   checkReplays(*device, style, SelectionMode::Songs);
-  checkReplays(*device, style, SelectionMode::Ranks);
 }
 } // namespace
 
