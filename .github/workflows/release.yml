@@ -100,13 +100,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install Android SDK, NDK, and CMake
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(find "$sdk_root/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)"
+          test -x "$sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
 
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          validate-wrappers: false
 
       - uses: actions/download-artifact@v4
         with:
@@ -130,8 +134,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          name: windows-zip
           path: dist
-          merge-multiple: true
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: dist
 
       - name: List release artifacts
         run: ls -lh dist

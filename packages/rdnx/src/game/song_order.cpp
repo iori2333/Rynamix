@@ -22,10 +22,6 @@ TextId songOrderText(SongOrder order) {
 void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
                bool ascending) {
   std::ranges::stable_sort(songs, [&](int left, int right) {
-    if (!ascending) {
-      std::swap(left, right);
-    }
-
     const auto &a = library.songs[left];
     const auto &b = library.songs[right];
 
@@ -59,5 +55,8 @@ void sortSongs(std::vector<int> &songs, const Library &library, SongOrder order,
     const int titles = platform::compareUtf8IgnoreCase(a.name, b.name);
     return titles != 0 ? titles < 0 : byOrder();
   });
+  if (!ascending) {
+    std::ranges::reverse(songs);
+  }
 }
 } // namespace dnx

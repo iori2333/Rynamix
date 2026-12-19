@@ -61,7 +61,10 @@ android {
 def packageResources = tasks.register('packageResources', Exec) {
     workingDir repoRoot
     inputs.dir file("${repoRoot}/assets/v1/themes")
-    inputs.dir(file("${repoRoot}/assets/v1/tutorial")).optional()
+    def tutorialDir = file("${repoRoot}/assets/v1/tutorial")
+    if (tutorialDir.isDirectory()) {
+        inputs.dir tutorialDir
+    }
     inputs.files file("${repoRoot}/tools/assets/pack.py"), file("${repoRoot}/packages/rdnx/resources.json")
     commandLine 'python', '-m', 'tools.assets.pack',
             '--source', "${repoRoot}/assets/v1",
