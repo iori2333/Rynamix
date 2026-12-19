@@ -25,6 +25,7 @@ struct ViewerSettings {
   bool chordHighlight = false;
   bool chainCenterPattern = true;
   bool showMeasureGuides = false;
+  bool debugHud = false;
   DecorationSelection decorations;
   Language language = defaultLanguage;
   std::vector<std::string> unlockedDecorations;

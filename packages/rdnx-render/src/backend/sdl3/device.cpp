@@ -214,8 +214,13 @@ void Device::setFrameMode(FrameMode mode) {
   backend_->pacer.reset(mode, SDL_GetTicksNS());
 }
 
+void Device::setFrameMetricsEnabled(bool enabled) {
+  backend_->pacer.setTrackP99(enabled);
+}
+
 FrameMode Device::frameMode() const { return backend_->pacer.mode(); }
 double Device::fps() const { return backend_->pacer.fps(); }
+double Device::p99Fps() const { return backend_->pacer.p99Fps(); }
 
 void Device::present() {
   SDL_RenderPresent(backend_->renderer);

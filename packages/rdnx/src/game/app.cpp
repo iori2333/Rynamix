@@ -122,6 +122,7 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
   }
 
   state_.render.device().setFrameMode(state_.settings.frameMode);
+  state_.render.device().setFrameMetricsEnabled(state_.settings.debugHud);
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.setBgmVolume(state_.settings.bgmVolume);
   state_.audio.setEffectsVolume(state_.settings.hitSoundVolume);
@@ -231,8 +232,24 @@ void App::requestDeleteTheme(std::string id) {
   requestDelete(ContentKind::Theme, std::move(id));
 }
 
+void App::requestResetSettings() {
+  if (pendingDeletion_ || pendingResetSettings_ || content_.pending() ||
+      (activeDialog() && activeDialog()->open())) {
+    return;
+  }
+  auto *dialog = activeDialog();
+  if (!dialog) {
+    return;
+  }
+  pendingResetSettings_ = true;
+  prepareModal();
+  const auto &tr = state_.settings.texts();
+  dialog->show(tr(TextId::ResetSettings), tr(TextId::ResetSettingsPrompt),
+               tr(TextId::Confirm), tr(TextId::Cancel));
+}
+
 void App::requestDelete(ContentKind kind, std::string id) {
-  if (pendingDeletion_ || content_.pending() ||
+  if (pendingDeletion_ || pendingResetSettings_ || content_.pending() ||
       (activeDialog() && activeDialog()->open()) ||
       !content_.isDeletable(state_, kind, id)) {
     return;
@@ -243,7 +260,8 @@ void App::requestDelete(ContentKind kind, std::string id) {
 }
 
 void App::beginImport(ContentKind kind) {
-  if (pendingDeletion_ || (activeDialog() && activeDialog()->open())) {
+  if (pendingDeletion_ || pendingResetSettings_ ||
+      (activeDialog() && activeDialog()->open())) {
     return;
   }
   std::string error;
@@ -290,6 +308,7 @@ void App::prepareModal() {
 
 void App::showNotice(std::string title, std::string message) {
   pendingDeletion_.reset();
+  pendingResetSettings_ = false;
   const auto confirm = state_.settings.texts()(TextId::Confirm);
   if (auto *dialog = activeDialog()) {
     prepareModal();
@@ -316,7 +335,24 @@ void App::pollDialogs() {
     return;
   }
   const auto choice = dialog->takeChoice();
-  if (!choice || !pendingDeletion_) {
+  if (!choice) {
+    return;
+  }
+  if (std::exchange(pendingResetSettings_, false)) {
+    if (*choice == ui::Dialog::Choice::Primary) {
+      ViewerSettings defaults;
+      defaults.librarySelection = std::move(state_.settings.librarySelection);
+      defaults.decorations = std::move(state_.settings.decorations);
+      defaults.unlockedDecorations =
+          std::move(state_.settings.unlockedDecorations);
+      defaults.language = state_.settings.language;
+      state_.settings = std::move(defaults);
+      applySettings(true);
+      syncTheme();
+    }
+    return;
+  }
+  if (!pendingDeletion_) {
     return;
   }
   const auto pending = std::exchange(pendingDeletion_, std::nullopt);
@@ -571,6 +607,7 @@ void App::applySettings(bool persist) {
   if (state_.render.device().frameMode() != state_.settings.frameMode) {
     state_.render.device().setFrameMode(state_.settings.frameMode);
   }
+  state_.render.device().setFrameMetricsEnabled(state_.settings.debugHud);
   state_.audio.setVolume(state_.settings.volume);
   state_.audio.setBgmVolume(state_.settings.bgmVolume);
   state_.audio.setEffectsVolume(state_.settings.hitSoundVolume);
@@ -902,6 +939,7 @@ void App::applyStage(Stage target) {
 
   cancelMenuInput();
   pendingDeletion_.reset();
+  pendingResetSettings_ = false;
   selection_.reset();
 
   if (stage_ == Stage::Decorations && target != Stage::Decorations) {

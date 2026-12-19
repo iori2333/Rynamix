@@ -24,6 +24,27 @@ int testMain() {
       pacer.finish(second + i * second / 60);
     }
     near(pacer.fps(), 60, .001, "measure actual completed frames");
+    expect(pacer.p99Fps() == 0,
+           "P99 tracking stays idle until explicitly enabled");
   }
+  pacer.setTrackP99(true);
+  pacer.reset(FrameMode::Unlimited, second);
+  for (int i = 1; i <= 30; ++i) {
+    pacer.finish(second + i * second / 60);
+  }
+  near(pacer.p99Fps(), 60, .001, "steady cadence keeps P99 equal to FPS");
+  pacer.reset(FrameMode::Unlimited, 0);
+  std::uint64_t now = 0;
+  for (int i = 0; i < 118; ++i) {
+    now += second / 120;
+    pacer.finish(now);
+  }
+  for (int i = 0; i < 2; ++i) {
+    now += second / 40;
+    pacer.finish(now);
+  }
+  near(pacer.p99Fps(), 40, .05, "P99 FPS reflects the 99th-percentile frame");
+  pacer.setTrackP99(false);
+  expect(pacer.p99Fps() == 0, "disabling P99 tracking clears cached value");
   return 0;
 }

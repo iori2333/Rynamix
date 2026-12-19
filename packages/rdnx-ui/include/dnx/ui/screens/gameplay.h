@@ -43,6 +43,7 @@ struct HudView {
   float progress = 0;
   std::optional<float> health;
   std::optional<std::string_view> hint;
+  std::optional<std::string_view> debugHud;
   HudMode mode = HudMode::ReadOnly;
 };
 
@@ -113,7 +114,7 @@ private:
   PauseOverlay pause_;
   Counter score_, combo_;
   std::optional<float> health_;
-  std::optional<std::string> hint_;
+  std::optional<std::string> hint_, debugHud_;
   std::array<Rect, 10> digits_{};
   mutable bool prepareDigits_ = true;
   FooterColumn leftColumn_{Align::Start}, rightColumn_{Align::End};

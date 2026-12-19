@@ -1,4 +1,7 @@
+#include <algorithm>
+
 #include <dnx/ui/screens/settings.h>
+#include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 SettingsPage::SettingsPage() {
@@ -22,7 +25,7 @@ SettingsPage::SettingsPage() {
   };
   reset_.onClick = [this] { actions_.push(SettingsCommand::Reset); };
 
-  for (auto *label : {&display_, &audio_, &fps_, &hint_}) {
+  for (auto *label : {&display_, &audio_, &debug_, &fps_, &hint_}) {
     label->setMuted(true);
   }
 
@@ -46,6 +49,8 @@ SettingsPage::SettingsPage() {
   addLevel(Level::Music, music_);
   addLevel(Level::Sound, sound_);
   addLevel(Level::Speed, speed_);
+  form.add(debug_);
+  addChoice(Setting::DebugHud);
 }
 
 void SettingsPage::addChoice(Setting key) {
@@ -78,11 +83,16 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   setTitle(labels.title);
   display_.setText(labels.display);
   audio_.setText(labels.audio);
+  debug_.setText(labels.debug);
   tutorial_.setText(labels.tutorial);
   advancedTutorial_.setText(labels.advancedTutorial);
   reset_.setText(labels.reset);
   hint_.setText(labels.backendHint);
   automatic_ = labels.automatic;
+  if (version_ != labels.version) {
+    version_ = labels.version;
+    invalidatePaint();
+  }
   for (std::size_t i = 0; i < choiceLabels_.values.size(); ++i) {
     const auto &field = labels.choices.values[i];
     choiceLabels_.values[i].setText(field.label);
@@ -112,5 +122,29 @@ void SettingsPage::update(const SettingsView &view) {
   fps_.setText(view.fps);
   tutorial_.setEnabled(view.tutorialAvailable);
   advancedTutorial_.setEnabled(view.advancedTutorialAvailable);
+}
+
+void SettingsPage::onDraw(render::Canvas &canvas, const Style &style) const {
+  Page::onDraw(canvas, style);
+  if (version_.empty()) {
+    return;
+  }
+  const auto face = style.font(TextSize::Caption);
+  if (!face.valid()) {
+    return;
+  }
+  const auto footer = footer_.bounds();
+  const auto left = tutorials_.bounds();
+  const auto right = reset_.bounds();
+  const float minX = left.x + left.w + style.gap;
+  const float maxX = right.x - style.gap;
+  const float textWidth = canvas.measure({version_, face, style.muted}).width;
+  if (maxX - minX < textWidth) {
+    return;
+  }
+  const float x = std::clamp(footer.x + footer.w / 2, minX + textWidth / 2,
+                             maxX - textWidth / 2);
+  drawLine(canvas, {x, footer.y + footer.h / 2}, version_, face, style.muted,
+           Align::Center);
 }
 } // namespace dnx::ui

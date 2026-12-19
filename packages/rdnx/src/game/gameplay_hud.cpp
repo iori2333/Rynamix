@@ -1,3 +1,4 @@
+#include <cmath>
 #include <format>
 
 #include <dnx/app_state.h>
@@ -162,6 +163,26 @@ void HudPresenter::enter(const AppState &st) {
 void HudPresenter::reset() {
   cancel();
   hud_.reset();
+  debugFps_ = -1;
+  debugP99_ = -1;
+  debugText_.clear();
+}
+
+ui::HudView HudPresenter::view(const AppState &st) {
+  auto result = hudView(st);
+  if (st.settings.debugHud) {
+    const auto &device = st.render.device();
+    const int fps = static_cast<int>(std::round(device.fps()));
+    const int p99 = static_cast<int>(std::round(device.p99Fps()));
+    if (fps != debugFps_ || p99 != debugP99_ || debugText_.empty()) {
+      debugFps_ = fps;
+      debugP99_ = p99;
+      debugText_ =
+          std::format("Version {} | FPS {} | P99 {}", RDNX_VERSION, fps, p99);
+    }
+    result.debugHud = debugText_;
+  }
+  return result;
 }
 
 void HudPresenter::cancel() {
@@ -176,7 +197,7 @@ bool HudPresenter::consume(AppState &st, const PointerFrame::Event &event) {
   const render::Point p{event.x, event.y};
 
   if (event.phase == Phase::Down) {
-    prepare(st.render, hudView(st), 0);
+    prepare(st.render, view(st), 0);
     if (!context_.hitTest(p)) {
       return paused;
     }

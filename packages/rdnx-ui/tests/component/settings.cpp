@@ -518,6 +518,18 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
     auto point = canvas.viewport().toPixels({1800, 89});
     expect(device->readPixel(int(point.x), int(point.y)).r > .8f,
            "close icon is rendered in its navigation slot");
+    if (size.width == 1920) {
+      bool drewVersion = false;
+      for (int y = 955; y < 1005 && !drewVersion; ++y) {
+        for (int x = 920; x < 1000; ++x) {
+          if (device->readPixel(x, y).b > .2f) {
+            drewVersion = true;
+            break;
+          }
+        }
+      }
+      expect(drewVersion, "settings page renders version at bottom center");
+    }
     page.update(data);
     context.layout(canvas);
     expect(!context.needsRedraw(),
@@ -538,9 +550,11 @@ void page() {
   labels.title = "Settings";
   labels.audio = "Sound";
   labels.display = "General";
+  labels.debug = "Debug";
   labels.tutorial = "Tutorial";
   labels.advancedTutorial = "Advanced Tutorial";
   labels.reset = "Reset";
+  labels.version = "v0.1.0";
   viewData.fps = "60 FPS";
 
   for (auto &c : labels.choices.values) {

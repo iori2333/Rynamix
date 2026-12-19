@@ -148,10 +148,12 @@ public:
   void setOverlay(Component &overlay);
   Rect divider() const { return divider_; }
 
+protected:
+  void onDraw(render::Canvas &, const Style &) const override;
+
 private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
-  void onDraw(render::Canvas &, const Style &) const override;
   Component *overlay_ = nullptr;
   Label title_{TextSize::Title};
   Column body_, footer_;

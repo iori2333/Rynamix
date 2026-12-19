@@ -27,7 +27,8 @@ StartupContent loadStartupContent(const ResourceId &index,
 void StartupStage::begin(Texture logo, Texts tr, const ResourceId &index,
                          const std::filesystem::path &packages) {
   logo_ = std::move(logo);
-  page_.setContent(logo_.view(), tr(TextId::Loading), tr(TextId::TapToStart));
+  page_.setContent(logo_.view(), tr(TextId::Loading), tr(TextId::TapToStart),
+                   tr.format(TextId::Version, RDNX_VERSION));
   index_ = index;
   packages_ = packages;
   tr_ = tr;

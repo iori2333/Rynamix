@@ -280,9 +280,20 @@ void startup(Device &device, Style style) {
   Context context;
   context.mount(page);
   context.setStyle(style);
-  page.setContent({}, "Loading", "Tap to start");
+  page.setContent({}, "Loading", "Tap to start", "v0.1.0");
   context.layout(device.canvas());
+  device.canvas().clear({1, 1, 1, 1});
   context.draw(device.canvas());
+  bool drewVersion = false;
+  for (int y = 64; y < 96 && !drewVersion; ++y) {
+    for (int x = 96; x < 180; ++x) {
+      if (device.readPixel(x, y).r < .95f) {
+        drewVersion = true;
+        break;
+      }
+    }
+  }
+  expect(drewVersion, "startup page renders version at top-left");
   page.update(false, false, .1f);
   expect(!context.needsRedraw(), "loading prompt remains cached");
   page.update(true, false, .1f);

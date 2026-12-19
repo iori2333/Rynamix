@@ -26,8 +26,10 @@ public:
   Canvas &canvas() { return canvas_; }
   void beginFrame(Color clear);
   void setFrameMode(FrameMode mode);
+  void setFrameMetricsEnabled(bool enabled);
   FrameMode frameMode() const;
   double fps() const;
+  double p99Fps() const;
   void present();
   Size outputSize() const;
   Texture upload(Size size, std::span<const std::uint8_t> rgba);

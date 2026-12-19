@@ -10,7 +10,7 @@ public:
   StartupPage() { attach(dialog_); }
   Dialog &dialog() { return dialog_; }
   void setContent(render::TextureView logo, std::string loading,
-                  std::string prompt);
+                  std::string prompt, std::string version = {});
   void update(bool loaded, bool activated, float seconds);
 
 private:
@@ -27,7 +27,7 @@ private:
   mutable std::size_t warmup_ = 0;
   Dialog dialog_;
   render::TextureView logo_;
-  std::string loading_, prompt_;
+  std::string loading_, prompt_, version_;
   bool loaded_ = false, activated_ = false;
   float elapsed_ = 0;
 };

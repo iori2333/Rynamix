@@ -45,6 +45,7 @@ void to_json(nlohmann::json &data, const ViewerSettings &settings) {
           {"chordHighlight", settings.chordHighlight},
           {"chainCenterPattern", settings.chainCenterPattern},
           {"showMeasureGuides", settings.showMeasureGuides},
+          {"debugHud", settings.debugHud},
           {"decorations", settings.decorations},
           {"language", languageTag(settings.language)},
           {"unlockedDecorations", settings.unlockedDecorations}};
@@ -70,6 +71,7 @@ void from_json(const nlohmann::json &input, ViewerSettings &settings) {
   data.at("chordHighlight").get_to(settings.chordHighlight);
   data.at("chainCenterPattern").get_to(settings.chainCenterPattern);
   data.at("showMeasureGuides").get_to(settings.showMeasureGuides);
+  data.at("debugHud").get_to(settings.debugHud);
   data.at("decorations").get_to(settings.decorations);
   settings.language = parseLanguage(data.at("language").get<std::string>());
   data.at("unlockedDecorations").get_to(settings.unlockedDecorations);

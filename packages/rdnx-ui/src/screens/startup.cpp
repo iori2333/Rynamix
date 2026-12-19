@@ -2,15 +2,17 @@
 
 #include <dnx/ui/icon.h>
 #include <dnx/ui/image.h>
+#include <dnx/ui/layout.h>
 #include <dnx/ui/screens/startup.h>
 #include <dnx/ui/typography.h>
 
 namespace dnx::ui {
 void StartupPage::setContent(render::TextureView logo, std::string loading,
-                             std::string prompt) {
+                             std::string prompt, std::string version) {
   logo_ = logo;
   loading_ = std::move(loading);
   prompt_ = std::move(prompt);
+  version_ = std::move(version);
   invalidatePaint();
 }
 
@@ -63,6 +65,12 @@ void StartupPage::onDraw(render::Canvas &canvas, const Style &style) const {
   const float width = std::min(840.f, b.w);
   Image{logo_}.draw(canvas, {center - width / 2, b.y, width, 960},
                     Image::Fit::Width);
+  if (!version_.empty()) {
+    const auto inset = Page::inset(b, style);
+    drawLine(canvas, {inset.x, inset.y + Style::size(TextSize::Caption) / 2},
+             version_, style.font(TextSize::Caption),
+             opacity(style.onLight, .55f), Align::Start);
+  }
   if (dialog_.open() || (loaded_ && activated_)) {
     return;
   }

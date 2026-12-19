@@ -17,13 +17,15 @@ int testMain() {
   settings.gameOptions.judgeMode = JudgeMode::Strict;
   settings.volume = 0;
   settings.apFcIndicator = false;
+  settings.debugHud = true;
   settings.librarySelection.filter = MusicFilter::Bga;
   settings.librarySelection.songKey = "sample";
   settings.decorations.paths[0].clear();
   const Json saved = settings;
   expect(load(saved) == saved, "all saved settings round-trip");
 
-  for (const auto key : {"volume", "apFcIndicator", "gameOptions"}) {
+  for (const auto key :
+       {"volume", "apFcIndicator", "debugHud", "gameOptions"}) {
     auto partial = saved;
     partial.erase(key);
     auto expected = saved;
@@ -44,6 +46,7 @@ int testMain() {
 
   expect(load({{"volume", 0},
                {"apFcIndicator", false},
+               {"debugHud", true},
                {"gameOptions", {{"autoMode", "full"}, {"judgeMode", "strict"}}},
                {"librarySelection", {{"filter", "bga"}, {"song", "sample"}}},
                {"decorations", {{"characters", ""}}}}) == saved,

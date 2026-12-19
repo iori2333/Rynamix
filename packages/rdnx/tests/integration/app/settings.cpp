@@ -83,16 +83,28 @@ int testMain() {
   near(ViewerSettings::load(settingsFile).volume, .5, .001,
        "tapping the middle of the volume slider saves the value");
   test::fixtureState(app).settings.unlockedDecorations = {"fixture"};
+  test::fixtureState(app).settings.debugHud = true;
+  app.applySettings(true);
   const auto selection = app.state().settings.librarySelection.songKey;
+  const auto savedTheme = app.state().settings.gameplayTheme;
   click(app, 1740, 978);
+  expect(app.state().settings.debugHud &&
+             app.state().settings.gameplayTheme == savedTheme,
+         "reset opens confirmation before changing settings");
+  click(app, 720, 620);
+  expect(app.state().settings.debugHud &&
+             app.state().settings.gameplayTheme == savedTheme,
+         "canceling reset confirmation preserves settings");
+  click(app, 1740, 978);
+  click(app, 1200, 620);
   const auto reset = ViewerSettings::load(settingsFile);
   expect(reset.frameMode == ViewerSettings{}.frameMode &&
              reset.language == Language::English &&
              reset.gameplayTheme == defaultThemeId &&
-             reset.rendererBackend == "auto" &&
+             reset.rendererBackend == "auto" && !reset.debugHud &&
              reset.librarySelection.songKey == selection &&
              reset.unlockedDecorations == std::vector<std::string>{"fixture"},
-         "reset saves defaults and preserves profile");
+         "confirming reset saves defaults and preserves profile");
   app.setFrameMode(FrameMode::Unlimited, false);
   click(app, 145, 978);
   expect(app.stage() == Stage::Gameplay && app.state().tutorial.has_value(),

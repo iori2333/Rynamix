@@ -22,6 +22,7 @@ public:
   void cancel();
   void setMinimumTouch(float minimum);
   bool consume(AppState &state, const PointerFrame::Event &event);
+  ui::HudView view(const AppState &state);
   void draw(Renderer &renderer, const ui::HudView &view, float seconds);
   ui::HudAction takeAction() { return hud_.takeAction(); }
 
@@ -30,5 +31,7 @@ private:
   ui::GameplayHud hud_;
   ui::Context context_;
   std::optional<PointerFrame::Id> owner_;
+  int debugFps_ = -1, debugP99_ = -1;
+  std::string debugText_;
 };
 } // namespace dnx

@@ -113,6 +113,7 @@ void GameplayHud::setInfo(HudInfo info) {
 void GameplayHud::reset() {
   pause_.reset();
   hint_.reset();
+  debugHud_.reset();
 }
 
 void GameplayHud::Counter::set(int next) {
@@ -127,9 +128,12 @@ void GameplayHud::update(const HudView &view, float seconds) {
   const float progress = std::clamp(view.progress, 0.f, 1.f);
   const bool hintChanged =
       (!view.hint && hint_) || (view.hint && (!hint_ || *hint_ != *view.hint));
+  const bool debugChanged =
+      (!view.debugHud && debugHud_) ||
+      (view.debugHud && (!debugHud_ || *debugHud_ != *view.debugHud));
   const bool changed = score_.value != view.score ||
                        combo_.value != view.combo || progress_ != progress ||
-                       health_ != view.health || hintChanged;
+                       health_ != view.health || hintChanged || debugChanged;
   score_.set(view.score);
   combo_.set(view.combo);
   progress_ = progress;
@@ -142,6 +146,11 @@ void GameplayHud::update(const HudView &view, float seconds) {
       hintLine_ = textLine(context()->style().font(TextSize::Caption), *hint_,
                            captionBaseline_);
     }
+  }
+  if (!view.debugHud) {
+    debugHud_.reset();
+  } else if (debugChanged) {
+    debugHud_.emplace(*view.debugHud);
   }
   pause_.update(view.mode, seconds);
   if (changed) {
@@ -271,6 +280,23 @@ void GameplayHud::onDraw(render::Canvas &canvas, const Style &s) const {
     } else if (!info_.author.empty()) {
       drawLine(canvas, {area.w / 2, inkCenter(subtitleY, author_)},
                info_.author, authorFont_.view(), s.muted, Align::Center);
+    }
+  }
+  if (debugHud_ && !debugHud_->empty()) {
+    const auto face = s.titleFont(TextSize::Caption);
+    if (face.valid()) {
+      constexpr float padX = 18, barHeight = 38;
+      constexpr Color bg{0, 0, 0, .58f};
+      const Color fg = s.accent;
+      const float boxW =
+          canvas.measure({*debugHud_, face, fg}).width + padX * 2;
+      const float pauseW = std::max(s.minTouch, 114.f);
+      const float pauseH = std::max(s.minTouch, 120.f);
+      const float leftEdge = area.w / 2 + pauseW / 2 + 18;
+      const Rect pill{leftEdge, 12 + (pauseH - barHeight) / 2, boxW, barHeight};
+      canvas.fillRect(pill, bg);
+      drawLine(canvas, {pill.x + pill.w / 2, pill.y + pill.h / 2}, *debugHud_,
+               face, fg, Align::Center);
     }
   }
   pause_.drawShade(canvas);

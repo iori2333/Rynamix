@@ -16,6 +16,7 @@ enum class Setting {
   Chord,
   Chain,
   Guides,
+  DebugHud,
   Theme,
   Renderer,
   Count
@@ -39,8 +40,8 @@ struct ChoiceText {
 };
 
 struct SettingsLabels {
-  std::string title, display, audio, tutorial, advancedTutorial, reset,
-      backendHint, automatic;
+  std::string title, display, audio, debug, tutorial, advancedTutorial, reset,
+      backendHint, automatic, version;
   Fields<Setting, ChoiceText> choices;
   Fields<Level, std::string> levels;
 };
@@ -81,6 +82,7 @@ public:
   Dialog &dialog() { return dialog_; }
 
 private:
+  void onDraw(render::Canvas &, const Style &) const override;
   void addChoice(Setting);
   void addLevel(Level, Slider &);
   void addMenu(Setting, Select &);
@@ -90,7 +92,8 @@ private:
   Row tutorials_;
   IconButton close_{IconId::Close};
   Button tutorial_, advancedTutorial_, reset_;
-  Label display_, audio_, fps_{TextSize::Caption}, hint_{TextSize::Caption};
+  Label display_, audio_, debug_, fps_{TextSize::Caption},
+      hint_{TextSize::Caption};
   Fields<Setting, Label> choiceLabels_;
   Fields<Level, Label> levelLabels_;
   std::array<ChoiceGroup, static_cast<std::size_t>(Setting::Theme)> groups_;
@@ -98,6 +101,6 @@ private:
   Fields<Level, Slider *> sliders_;
   Select theme_{Align::Start}, renderer_{Align::Start};
   Dialog dialog_;
-  std::string automatic_;
+  std::string automatic_, version_;
 };
 } // namespace dnx::ui

@@ -103,6 +103,7 @@ public:
   void requestDeleteMusic(std::string id);
   void requestDeleteSong(std::string id);
   void requestDeleteTheme(std::string id);
+  void requestResetSettings();
   void retryResult();
   const ResultsStage &results() const { return *results_; }
   const JudgmentRun &judgments() const;
@@ -218,6 +219,7 @@ private:
     std::string id;
   };
   std::optional<PendingDeletion> pendingDeletion_;
+  bool pendingResetSettings_ = false;
   Stage stage_ = Stage::SongSelect;
   bool quit_ = false;
   bool suspended_ = false;

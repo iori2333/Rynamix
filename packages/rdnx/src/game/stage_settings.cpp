@@ -70,9 +70,11 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   labels.title = tr(TextId::Settings);
   labels.display = tr(TextId::Display);
   labels.audio = tr(TextId::AudioAndChart);
+  labels.debug = tr(TextId::Debug);
   labels.tutorial = tr(TextId::Tutorial);
   labels.advancedTutorial = tr(TextId::AdvancedTutorial);
   labels.reset = tr(TextId::ResetSettings);
+  labels.version = tr.format(TextId::Version, RDNX_VERSION);
   auto &c = labels.choices;
   auto &language = c[Setting::Language];
   language.label = tr(TextId::LanguageLabel);
@@ -101,6 +103,7 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   c[Setting::Chord] = toggle(TextId::ChordHighlight);
   c[Setting::Chain] = toggle(TextId::ChainPattern);
   c[Setting::Guides] = toggle(TextId::MeasureGuides);
+  c[Setting::DebugHud] = toggle(TextId::DebugHud);
   c[Setting::Effects] = {tr(TextId::ColorfulEffects),
                          {{"more", tr(TextId::EffectsMore)},
                           {"less", tr(TextId::EffectsLess)},
@@ -150,6 +153,7 @@ dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
   choices[Setting::Chord] = s.chordHighlight ? "on" : "off";
   choices[Setting::Chain] = s.chainCenterPattern ? "on" : "off";
   choices[Setting::Guides] = s.showMeasureGuides ? "on" : "off";
+  choices[Setting::DebugHud] = s.debugHud ? "on" : "off";
   choices[Setting::Theme] = s.gameplayTheme;
   choices[Setting::Renderer] = s.rendererBackend;
   view.automaticRenderer = s.rendererBackend == "auto";
@@ -200,6 +204,10 @@ void choose(dnx::App &app, dnx::AppState &state,
   case Setting::Guides:
     s.showMeasureGuides = key == "on";
     break;
+  case Setting::DebugHud:
+    s.debugHud = key == "on";
+    app.applySettings(true);
+    return;
   case Setting::Theme:
     s.gameplayTheme = state.themes.selected(key).id;
     break;
@@ -261,16 +269,6 @@ void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
     app.saveSettings();
   }
 }
-
-void reset(dnx::App &app, dnx::ViewerSettings &s) {
-  dnx::ViewerSettings defaults;
-  defaults.librarySelection = std::move(s.librarySelection);
-  defaults.decorations = std::move(s.decorations);
-  defaults.unlockedDecorations = std::move(s.unlockedDecorations);
-  defaults.language = s.language;
-  s = std::move(defaults);
-  app.applySettings(true);
-}
 } // namespace
 namespace dnx {
 void SettingsStage::apply(App &app, AppState &state) {
@@ -293,7 +291,7 @@ void SettingsStage::apply(App &app, AppState &state) {
         app.startTutorial(TutorialKind::Advanced);
         return;
       case ui::SettingsCommand::Reset:
-        reset(app, state.settings);
+        app.requestResetSettings();
         break;
       }
     }

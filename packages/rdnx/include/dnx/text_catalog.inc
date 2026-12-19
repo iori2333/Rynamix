@@ -14,6 +14,7 @@ LOCALIZED(NoSongsAvailable, "No playable songs. Fix the files and retry.",
           "プレイ可能な曲がありません。ファイルを修正して再試行してください。")
 LOCALIZED(TapToStart, "Tap to start", "点击屏幕开始", "點擊螢幕開始",
           "画面をタップしてスタート")
+LOCALIZED(Version, "Version: {}", "版本：{}", "版本：{}", "バージョン: {}")
 
 LOCALIZED(Settings, "Settings", "设置", "設定", "設定")
 LOCALIZED(LanguageLabel, "Language", "语言", "語言", "言語")
@@ -22,6 +23,13 @@ LOCALIZED(AdvancedTutorial, "Advanced Tutorial", "进阶教程", "進階教學",
           "アドバンスドチュートリアル")
 LOCALIZED(ResetSettings, "Reset to defaults", "恢复默认", "還原預設值",
           "初期設定に戻す")
+LOCALIZED(
+    ResetSettingsPrompt,
+    "Reset all settings to their default values? Your language, replays, and "
+    "unlocked decorations will be kept.",
+    "将所有设置恢复为默认值？你的语言、回放记录和已解锁装扮将被保留。",
+    "將所有設定還原為預設值？你的語言、重播紀錄與已解鎖裝扮將被保留。",
+    "すべての設定を初期値に戻しますか？言語、リプレイ、解放済みの着せ替えは保持されます。")
 LOCALIZED(Display, "Display", "显示", "顯示", "表示")
 LOCALIZED(FrameRate, "Frame rate", "帧率", "畫面更新率", "フレームレート")
 LOCALIZED(Unlimited, "Unlimited", "无限制", "無限制", "無制限")
@@ -60,6 +68,9 @@ LOCALIZED(EffectsVolume, "Sound effect volume", "音效音量", "音效音量",
           "効果音の音量")
 LOCALIZED(ScrollSpeed, "Note scroll speed", "音符流速", "音符流速",
           "ノーツ速度")
+LOCALIZED(Debug, "Debug", "调试", "除錯", "デバッグ")
+LOCALIZED(DebugHud, "Performance HUD", "性能 HUD", "效能 HUD",
+          "パフォーマンス HUD")
 
 LOCALIZED(NoMatchingSongs, "No matching songs", "没有匹配的曲目",
           "找不到符合的曲目", "一致する曲がありません")

@@ -72,6 +72,7 @@ void exercise(Size size,
                .progress = .25f,
                .health = .5f,
                .hint = {},
+               .debugHud = {},
                .mode = HudMode::Playing};
   int measures = 0;
   auto draw = [&](float seconds = 0) {
@@ -98,11 +99,16 @@ void exercise(Size size,
   view.score = 1000000;
   view.combo = 0;
   view.hint = "Hold";
+  view.debugHud = "Version dev | FPS 120 | P99 118";
   view.health.reset();
   draw();
+  const auto rightOfPause = pixel({1040, 56});
   expect(first == measures && pixel({1440, 6}).r < .1f &&
-             pixel({480, 6}).r > .9f,
-         "counters, hint and progress reuse the layout");
+             pixel({480, 6}).r > .9f && rightOfPause.r < .55f &&
+             !context.hitTest({1100, 72}),
+         "counters, hint, debug HUD and progress reuse the layout without "
+         "intercepting touches");
+  view.debugHud.reset();
   const Point toggle{960, 72}, exit{822, 72}, retry{1098, 72};
   auto tap = [&](Point p) {
     expect(context.press(p), "HUD control captures");

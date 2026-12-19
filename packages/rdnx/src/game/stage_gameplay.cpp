@@ -199,7 +199,7 @@ ui::HudAction GameplayStage::draw(AppState &st, float seconds) {
   if (session.ending().failed()) {
     return ui::HudAction::None;
   }
-  hud_.draw(r, hudView(st), seconds);
+  hud_.draw(r, hud_.view(st), seconds);
   return hud_.takeAction();
 }
 } // namespace dnx
