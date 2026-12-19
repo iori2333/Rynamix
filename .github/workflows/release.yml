@@ -1,0 +1,142 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install asset generator dependencies
+        run: python -m pip install Pillow numpy scipy soundfile fonttools
+
+      - name: Cache font sources
+        uses: actions/cache@v4
+        with:
+          path: work/fonts
+          key: fonts-${{ hashFiles('tools/assets/generate/font_sources.py') }}
+
+      - name: Generate default theme assets
+        run: python -m tools.assets.generate
+
+      - name: Validate generated JSON against schemas/v1
+        run: python -m tools.assets.test_schemas
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assets-v1
+          path: assets/v1
+          if-no-files-found: error
+
+  windows-zip:
+    needs: assets
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize submodules
+        shell: bash
+        run: |
+          git submodule update --init
+          git -C third_party/sdl3_ttf submodule update --init --depth 1 -- external/freetype
+          git -C third_party/sdl3_image submodule update --init --depth 1 -- external/jpeg external/libwebp
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: assets-v1
+          path: assets/v1
+
+      - name: Build and package Windows ZIP
+        shell: pwsh
+        run: |
+          $py = (Get-Command python).Source
+          ./desktop/package-windows.ps1 -Format zip -SkipFormatCheck -PythonExecutable $py -OutputDir dist/windows
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: dist/windows/*.zip
+          if-no-files-found: error
+
+  android-apk:
+    needs: assets
+    runs-on: ubuntu-latest
+    env:
+      RDNX_FORMAT_CHECK: "OFF"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize submodules
+        run: |
+          git submodule update --init
+          git -C third_party/sdl3_ttf submodule update --init --depth 1 -- external/freetype
+          git -C third_party/sdl3_image submodule update --init --depth 1 -- external/jpeg external/libwebp
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK, NDK, and CMake
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.31.6"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: assets-v1
+          path: assets/v1
+
+      - name: Build unsigned release APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+  release:
+    needs: [windows-zip, android-apk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List release artifacts
+        run: ls -lh dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true

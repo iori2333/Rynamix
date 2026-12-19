@@ -4,6 +4,7 @@ param(
     [ValidateSet("auto", "installer", "zip")]
     [string]$Format = "auto",
     [string]$AssetDir = "",
+    [switch]$SkipFormatCheck,
     [string]$PythonExecutable = ""
 )
 
@@ -92,6 +93,9 @@ $cmakeArgs = @(
 if ($AssetDir) {
     $resolvedAssets = (Resolve-Path $AssetDir).Path
     $cmakeArgs += "-DRDNX_ASSET_DIR=$resolvedAssets"
+}
+if ($SkipFormatCheck) {
+    $cmakeArgs += "-DRDNX_FORMAT_CHECK=OFF"
 }
 if ($PythonExecutable) {
     $cmakeArgs += "-DPython3_EXECUTABLE=$PythonExecutable"

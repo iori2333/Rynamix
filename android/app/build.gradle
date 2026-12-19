@@ -24,6 +24,9 @@ android {
                 arguments '-DANDROID_STL=c++_static',
                         '-DRDNX_ASSET_TOOLS=OFF',
                         '-DBUILD_TESTING=OFF'
+                if (System.getenv('RDNX_FORMAT_CHECK') == 'OFF') {
+                    arguments '-DRDNX_FORMAT_CHECK=OFF'
+                }
                 abiFilters 'arm64-v8a'
             }
         }
