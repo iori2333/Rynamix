@@ -1,10 +1,12 @@
-# BGA 视频
+# BGA Video
 
-游玩时可显示歌曲附带的视频。视频按音乐时间播放，保持宽高比并居中裁切铺满 16:9。背景选择为视频而当前谱面没有可播放的视频时，使用封面。Windows、Android 和 HarmonyOS 使用各自的系统视频解码器，媒体兼容性由设备决定。视频推荐使用无声的 HEVC Main 10 MP4。游戏按设备的解码能力处理视频，分辨率和扩展名无需在歌曲清单中额外声明。
+English | [简体中文](zh-CN/bga.md)
 
-## 在歌曲中引用
+Songs can display background video during gameplay synchronized to song audio time, cropped with aspect-fill to 16:9. When Background is set to Video and the selected chart has no playable video, the cover image is shown instead. Windows, Android, and HarmonyOS use their native platform hardware decoders; silent HEVC Main 10 MP4 is recommended, and resolution/container details do not need to be declared in `song.json`.
 
-在 `song.json` 的 `bga` 对象中指定 `file`。相对路径从歌曲目录解析，`package:bga/` 从曲包根目录解析，可供多首歌曲共享。循环区间随引用保存，同一文件可以有不同的播放方式。
+## Referencing Video in `song.json`
+
+Specify `file` inside `song.json`'s `bga` object (schema: [`schemas/v1/song.schema.json`](../schemas/v1/song.schema.json)). Plain relative paths resolve from the song directory; `package:bga/<filename>` resolves from the package root so multiple songs can share one video file with independent loop points.
 
 ```json
 {
@@ -15,7 +17,7 @@
 }
 ```
 
-单个对象或单元素数组供所有难度共享。多元素数组必须与 `charts` 等长，按下标选择。以下三个难度依次使用封面、播放一次和从第 2 秒开始循环。
+A single object or 1-element array applies to all difficulties; a multi-element array must match `charts.length` by index. Example with cover-only, play-once, and looped video across three charts:
 
 ```json
 {
@@ -27,10 +29,8 @@
 }
 ```
 
-省略 `bga` 时歌曲不进入 BGA 分类。声明 `"bga": null` 时歌曲保留 BGA 分类，使用封面。单个难度也可以使用 `null`。[歌曲媒体格式](music-packages.md#歌曲清单)
+Omitting `bga` excludes the song from the BGA filter category. Setting `"bga": null` (or `null` for an individual difficulty) keeps the song in the BGA category while displaying cover art. See [Song Manifest](music-packages.md#song-manifest-songjson).
 
-## 循环点
+## Loop Intervals
 
-`loop` 可省略。省略后视频播放一次，结束时保持最后一帧。声明时必须提供以秒为单位的数值 `start` 和 `end`，满足 `0 ≤ start < end`，终点不能超过视频时长。播放器先从第 0 秒播放至 `end`，随后重复区间 `[start, end)`。例如第一段配置只播放一次 12.5 秒的开场，此后每 24 秒循环一次。暂停保持当前帧，重试从开头播放，结束演出期间冻结画面。
-
-制作视频时建议在循环起点放置关键帧。视频最后一帧的覆盖时间可以超出循环终点。
+`loop` is optional; when omitted, the video plays once and holds its final frame. When present, `start` and `end` are numeric timestamps in seconds satisfying `0 <= start < end` within the video duration. Playback runs from `0` to `end`, then loops `[start, end)`. Pause holds the current frame, Retry restarts from `0`, and live ending presentations freeze the frame. Place a keyframe at `start` when encoding for seamless looping.

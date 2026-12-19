@@ -1,76 +1,68 @@
-# 界面字号与文字配色
+# Typography & Colors
 
-全局字号和颜色由 [ui::Style](../packages/rdnx-ui/include/dnx/ui/style.h) 统一管理。以下对照以 `37a9e68` 为调整前版本，单位为 1920 × 1080 画布的设计单位。固定字号从 17 档收敛到 7 档，其中成绩页从 10 档收敛到 6 档。
+English | [简体中文](zh-CN/typography.md)
 
-## 成绩页逐项对照
+Global font sizes and text colors are centralized in [ui::Style](../packages/rdnx-ui/include/dnx/ui/style.h) using `1920 × 1080` logical design units. The UI uses 7 fixed size presets and 8 semantic text colors.
 
-[成绩页](../packages/rdnx-ui/src/screens/results.cpp)与段位成绩共用布局。下表中“正文”和“标题”对应主题已有的 `fonts.text` 和 `fonts.title` 字体文件，标题字体缺字时使用正文补字。字号、配色、面板位置和大小由系统管理，主题清单没有成绩面板样式字段。
+## Font Size Scale
 
-| 位置 | 字体 | 原字号 → 现字号 | 原文字色 → 现用色 |
-| --- | --- | --- | --- |
-| 顶部“演奏结算” | 正文 | 36 → 48 | `#EDF7FB` → 主色 |
-| 曲名、段位名 | 正文 | 54 → 60 | `#EDF7FB` → 主色，超出 1290 宽度时缩小 |
-| 作者、曲包、选中关卡曲名 | 正文 | 27 → 24 | `#97B2C0` → 次色 |
-| 难度和等级 | 标题 | 33 → 30 | 沿用难度色 |
-| Rank 等级 | 标题 | 33 → 30 | `#95EDEF` → 强调色 |
-| Failed | 标题 | 54 → 48 | `#FF788D` → 警示红，同 Miss |
-| All Perfect | 标题 | 54 → 48 | `#FFDC91` → 金色，同 Perfect |
-| Full Combo | 标题 | 36 → 36 | `#99F2CB` → 成功绿，同 Good |
-| Cleared | 标题 | 36 → 36 | `#97B2C0` → 次色 |
-| Score 标签 | 标题 | 22.5 → 24 | `#EDF7FB` → 主色 |
-| 分数、段位总分 | 标题 | 123 → 120 | `#EDF7FB` → 主色 |
-| Perfect、Good、Miss 标签 | 标题 | 22.5 → 24 | 金色、成功绿、警示红，沿用判定色 |
-| 三项判定计数 | 标题 | 52.5 → 48 | `#EDF7FB` → 主色 |
-| Combo 标签、总数分母 | 标题 | 24、21 → 24 | `#97B2C0` → 次色 |
-| 最高连击 | 标题 | 48 → 48 | `#EDF7FB` → 主色 |
-| 底部模式摘要 | 标题 | 24 → 24 | Auto 和回放用金色，Mirror、Narrow 和分隔符用次色，Fixed 用强调色，Bleed 和 Strict 用警示红 |
-| 重试 | 正文 | 33 → 30 | 主色 |
-| 继续 | 正文 | 33 → 36 | 与开始游玩共用强调色底和深色图文 |
-| 段位关卡弹窗 | 正文 | 24 → 30 | 沿用选择菜单的主色和选中背景 |
-
-面板底色 `#07101B91`、页头分隔线 `#CCEBF72D`、面板内分隔线 `#CCEBF723` 保持原样，末两位为透明度。分数旁的竖线使用强调色。评级徽章继续读取评级动画，面板上的分数使用主色。
-
-## 七档字号
-
-| 预设 | 大小 | 其他页面的归并情况 |
+| Preset (`TextSize`) | Size | Typical Usage |
 | --- | ---: | --- |
-| `small` | 18 | 选项值 15、筛选计数 18、难度卡名称 19.5 |
-| `caption` | 24 | 歌曲列表副行、装扮缩略图名称和选项分组名 21，段位列表等级、缺曲提示和装扮效果标签 22.5，筛选、排序、元数据和模式摘要 24，HUD 难度和教学提示 27 |
-| `body` | 30 | 装扮分区、段位关卡曲名 27，默认正文、设置项、歌曲和段位列表主行 30，回放判定详情和装扮百分比 33 |
-| `heading` | 36 | 开始游玩、继续按钮 36 |
-| `title` | 48 | HUD 曲名 42、难度卡等级和最佳成绩数字 45、设置和装扮页标题 48 |
-| `display` | 60 | 选曲、段位详情主标题 63 |
-| `score` | 120 | 仅用于成绩页主分数 |
+| `Small` | 18 | Compact option values, filter counts, difficulty card labels |
+| `Caption` | 24 | Song list subtitles, decoration thumbnail names, option group labels, rank levels, missing-dependency notices, filter/sort/metadata labels, mode summaries, HUD difficulty and tutorial hints |
+| `Body` | 30 | Default body copy, settings rows, song and rank list titles, decoration section headers, rank stage titles, replay judgment details, character modifier percentages |
+| `Heading` | 36 | Start, Continue, and primary action buttons |
+| `Title` | 48 | Settings, Decorations, and Results headers; HUD song title; difficulty card levels and best-score digits |
+| `Display` | 60 | Song and rank detail hero titles |
+| `Score` | 120 | Results screen primary score |
 
-曲名、最佳成绩卡按可用宽度缩小。游玩中的分数和连击仍按数字格高度乘 0.98 计算，默认约 94.44。这些运行时计算结果不增加字号档位。
+Long song/rank titles and best-score cards shrink proportionally to fit their available width. In-gameplay score and combo digits scale to `0.98×` digit-cell height (~94.44 by default) without adding extra presets.
 
-## 文字颜色
+## Text Color Palette
 
-| 预设 | 色值 | 用途与归并示例 |
+| Preset | Hex | Purpose |
 | --- | --- | --- |
-| `primary` | `#EDF7FB` | 主文字。合并列表白 `#EEF4F9`、筛选白 `#DBF2F5`、排序白 `#E1F1F7` 和原 ImGui 正文色 |
-| `muted` | `#97B2C0` | 次要信息。合并列表灰 `#A2B4C3`、装扮灰 `#9CB2C1`、选项说明灰 `#91A6B4` 和筛选计数灰 `#A4C0CC` |
-| `disabled` | `#708A9C` | 禁用文字。不可用难度卡使用同色，保留原有分层透明度 |
-| `accent` | `#95EDEF` | 选中项和主要操作。合并筛选青 `#92ECEB` 和选项青 `#9EEFE9` |
-| `gold` | `#FFDD99` | Perfect、All Perfect、自动游玩和回放标识 |
-| `success` | `#8FEDAC` | Good、Full Combo |
-| `warning` | `#FF8596` | Miss、Failed、Strict、Bleed、缺曲和负面效果，合并选项红 `#FF828B` |
-| `onLight` | `#062A35` | 浅色背景上的文字，用于启动提示、开始游玩和继续按钮 |
+| `primary` | `#EDF7FB` | Primary text (titles, list items, main scores, active labels) |
+| `muted` | `#97B2C0` | Secondary metadata (artists, subtitles, option hints, separators, Cleared status) |
+| `disabled` | `#708A9C` | Disabled controls and unavailable difficulty cards |
+| `accent` | `#95EDEF` | Selected items, primary highlights, Rank levels, Fixed mode badge |
+| `gold` | `#FFDD99` | Perfect, All Perfect, Auto, and Replay indicators |
+| `success` | `#8FEDAC` | Good, Full Combo |
+| `warning` | `#FF8596` | Miss, Failed, Strict, Bleed, missing dependencies, negative character modifiers |
+| `onLight` | `#062A35` | Dark foreground text/icons on bright accent buttons (Start, Continue, startup prompt) |
 
-以下颜色由各自的数据来源管理。
+Domain-specific colors come from their respective data sources:
 
-- 难度由 [difficultyTint](../packages/rdnx/src/game/gameplay_hud.cpp) 统一选色。BASIC（含 CASUAL）为 `#66DE9C`，NORMAL 为 `#63B8FF`，HARD 为 `#FF6F7D`，MEGA 为 `#C48FFF`，其他难度为 `#B8C2CF`。
-- [游玩 HUD](themes.md#hud-配色) 的分数、连击、曲名、教学提示继续读取主题设定。普通谱面难度仍使用系统难度色。
-- 最佳成绩卡的数字颜色跟随评级动画。控件背景、图标悬停层、渐变和遮罩不属于文字预设。
+- Difficulty tints are assigned by [difficultyTint](../packages/rdnx/src/game/gameplay_hud.cpp): `BASIC`/`CASUAL` `#66DE9C`, `NORMAL` `#63B8FF`, `HARD` `#FF6F7D`, `MEGA` `#C48FFF`, and other difficulties `#B8C2CF`.
+- Gameplay HUD score, combo, title, subtitle, and icon colors come from [theme `hud.colors`](themes.md#hud-colors); chart difficulty badges still use system difficulty tints.
+- Best-score card digits inherit their color from the corresponding grade animation (`textWhiteMix`).
 
-## 控件与面板
+## Results Screen Specifications
 
-组件共用 [ui::Style](../packages/rdnx-ui/include/dnx/ui/style.h) 的配色和按钮状态。设置下拉与段位分曲选择共用 `Menu`，选中行的底色和下划线延伸到滚动条下方。
+The [results screen](../packages/rdnx-ui/src/screens/results.cpp) (shared by songs and ranks) uses the active theme's `fonts.text` (body) and `fonts.title` (title, falling back to `fonts.text` for missing glyphs). Panel geometry and typography are system-controlled.
 
-游玩 HUD 和结算底栏用 `ModeLabels` 排列模式和选项。HUD 使用右对齐的正文字体并按基线排版，结算使用左对齐的标题字体和固定行距。结算判定与装扮效果使用 `StatGroup` 等分列宽，标签与数值的行中心间距统一为 42 个逻辑像素，各自保留原有数值字号。
+| Element | Font | Size | Color |
+| --- | --- | ---: | --- |
+| Page header ("Results") | Body | 48 | `primary` |
+| Song / rank title | Body | 60 | `primary` (scales down beyond width 1290) |
+| Artist / package / selected stage title | Body | 24 | `muted` |
+| Difficulty & level | Title | 30 | Difficulty tint |
+| Rank level | Title | 30 | `accent` |
+| Failed / All Perfect / Full Combo / Cleared | Title | 48 / 48 / 36 / 36 | `warning` / `gold` / `success` / `muted` |
+| Score label & value | Title | 24 / 120 | `primary` |
+| Perfect / Good / Miss labels | Title | 24 | `gold` / `success` / `warning` |
+| Judgment counts | Title | 48 | `primary` |
+| Combo label & total denominator | Title | 24 | `muted` |
+| Max combo value | Title | 48 | `primary` |
+| Bottom mode summary | Title | 24 | Auto & Replay `gold`; Mirror/Narrow/separators `muted`; Fixed `accent`; Bleed & Strict `warning` |
+| Retry / Continue buttons | Body | 30 / 36 | `primary` / `onLight` on `accent` |
+| Rank stage picker menu | Body | 30 | Selection menu `primary` |
 
-## 添加新文字
+Panel fill is `#07101B91`, header divider `#CCEBF72D`, and inner divider `#CCEBF723`. The vertical bar beside the score uses `accent`.
 
-多行换行使用 `Label`，省略并在激活后滚动使用 `MarqueeLabel`，需要单行完整显示且允许缩小字号时使用 `FittedLabel`。自绘文字时，测量和绘制应使用同一个 `render::FontView`。从 `style.font(role)` 获取正文，从 `style.titleFont(role)` 获取标题字体。应用按字体预设构建对应的字形和回退链。
+## Controls & Adding New Text
 
-单行文字参考 [TextLine](../packages/rdnx-ui/include/dnx/ui/typography.h) 以字形顶端和基线居中，裁剪区域要容纳下伸部。多行使用固定行高，避免内容变化导致浮动。成绩页的 Combo 标签、实际连击数与总数共用实际连击数的垂直中心。
+- Use `Label` for wrapped multi-line text, `MarqueeLabel` for single-line ellipsized text that scrolls when active/hovered, and `FittedLabel` for single-line text that shrinks to fit.
+- When drawing text directly, measure and render with the same `render::FontView` obtained via `style.font(role)` or `style.titleFont(role)`.
+- For single-line alignment, center between glyph top and baseline via [TextLine](../packages/rdnx-ui/include/dnx/ui/typography.h) while leaving clip room for descenders. Multi-line blocks use fixed line height to prevent vertical jitter when text changes.
+- `ModeLabels` formats active modifiers on both gameplay HUD (right-aligned body font) and results footer (left-aligned title font). `StatGroup` distributes equal columns for judgment counts and character modifiers with 42-unit vertical center spacing between label and value.

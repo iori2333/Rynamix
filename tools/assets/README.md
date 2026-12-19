@@ -1,61 +1,69 @@
-# 内置主题与资源打包
+# Built-in Theme & Resource Packing
 
-`tools/assets/` 负责内置默认主题的生成与导出，以及运行时资源归档（`resources.rpak`）、外部曲包和独立单曲 ZIP 的打包。
+English | [简体中文](README.zh-CN.md)
 
-## 输入素材
+`tools/assets/` handles procedural generation and export of the built-in default theme, packaging of the runtime resource archive (`resources.rpak`), packaging of external music packages and standalone song ZIPs, and JSON Schema regression validation.
 
-默认主题的清单（[generate/theme.json](generate/theme.json)）与动画配置（[generate/animations/](generate/animations/)）均随仓库维护，无需手工准备外部文件；开源字体由 [generate/font_sources.py](generate/font_sources.py) 按固定 SHA-256 自动下载并缓存至 `work/fonts/`。运行前请先按[构建说明](../../README.md#构建)准备虚拟环境和 Python 依赖。
+## Authored Inputs
 
-## 默认主题
+The default theme manifest ([generate/theme.json](generate/theme.json)) and base animation definitions ([generate/animations/](generate/animations/)) are maintained directly in the repository with no external staging files required. Open-source font sources are downloaded and verified against pinned SHA-256 checksums into `work/fonts/` by [generate/font_sources.py](generate/font_sources.py). Prepare your Python virtual environment and dependencies as described in [Building](../../README.md#building).
+
+## Default Theme Generation
 
 ```sh
 python -m tools.assets.generate
 ```
 
-该命令独立生成 `assets/v1/packages/index.json` 和完整的 `assets/v1/themes/default/`。`audio.effects` 由 [generate/create_hitsound.py](generate/create_hitsound.py) 直接程序化合成，`audio.music` 仅在目标文件缺失时生成 30 秒静音占位，已有文件保持不变；图标由 [generate/icons.py](generate/icons.py) 生成。生成目录由主题清单指定。
+This command generates `assets/v1/packages/index.json` (`formatVersion: 1`, empty `packages` array) and the complete `assets/v1/themes/default/` directory. `audio.effects` are synthesized procedurally by [generate/create_hitsound.py](generate/create_hitsound.py), `audio.music` writes 30-second silent placeholders only when missing (leaving existing tracks untouched), and all 20 SVG icons are generated procedurally by [generate/icons.py](generate/icons.py). Output paths follow `generate/theme.json`.
 
-默认主题的生成脚本统一放在 [generate](generate/) 目录。仅更新某一类资源时可使用对应开关：
+All generators live under [generate/](generate/). Partial regeneration flags:
 
-| 目标 | 命令 |
+| Target | Command |
 | --- | --- |
-| 判定线与进度条 core 贴图 | `python -m tools.assets.generate.hud_strips` |
-| 图标 | `python -m tools.assets.generate --icons-only` |
-| 打击与失败音效 | `python -m tools.assets.generate --effects-only` |
-| 背景音乐占位 | `python -m tools.assets.generate --music-only` |
-| Mixer 滑块 | `python -m tools.assets.generate --slider-only` |
-| Tap、Chain、Hold 及多押变体 | `python -m tools.assets.generate --notes-only` |
-| 动画与默认主题清单 | `python -m tools.assets.generate --animations-only` |
-| 字体 | `python -m tools.assets.generate --fonts-only` |
-| 启动 Logo | `python -m tools.assets.generate --startup-only` |
+| Judgment line and progress bar `core` strips | `python -m tools.assets.generate.hud_strips` |
+| SVG UI icons | `python -m tools.assets.generate --icons-only` |
+| Hit and failure sound effects | `python -m tools.assets.generate --effects-only` |
+| Silent BGM placeholders (missing files only) | `python -m tools.assets.generate --music-only` |
+| Mixer slider body and frame | `python -m tools.assets.generate --slider-only` |
+| Tap, Chain, Hold, and chord note textures | `python -m tools.assets.generate --notes-only` |
+| Animations and default `theme.json` | `python -m tools.assets.generate --animations-only` |
+| Subsetted fonts and OFL licenses | `python -m tools.assets.generate --fonts-only` |
+| Startup logo | `python -m tools.assets.generate --startup-only` |
 
-各生成器职责：
+Generator modules:
 
-- [generate/notes.py](generate/notes.py) 直接绘制所有音符贴图。Hold 普通态和按住态共用纹理图案与透明度，按住后从浅蓝切换为更深的蓝绿色。
-- [generate/flashes.py](generate/flashes.py) 根据 [generate/animations/flash/](generate/animations/flash/) 下的 `normal.json` 和 `mixer.json` 绘制闪光。普通打击粒子由 [generate/animations/hit/](generate/animations/hit/) 下的四份 JSON 定义，[generate/hits.py](generate/hits.py) 绘制软边方形贴图。
-- [generate/endings.py](generate/endings.py) 根据 [generate/animations/ending/](generate/animations/ending/) 下的 `success.json`、`failed.json` 生成 `ap`、`fc`、`failed` 三段实时结算演出及贴图。
-- [generate/grades.py](generate/grades.py) 绘制十个评级的 512×512 徽章与柔光底贴图，并按内置的等级配色生成评级粒子动画。A–F 仅保留外框，S、X、Y、O 逐级增强粒子、密度和亮度。
-- [generate/fonts.py](generate/fonts.py) 从 `work/fonts/` 缓存的 Orbitron 与 Noto Sans SC 提取子集并写入 OFL 许可证；字体源由 [generate/font_sources.py](generate/font_sources.py) 按固定 SHA-256 校验下载。
-- [generate/startup.py](generate/startup.py) 用 Orbitron SemiBold 绘制 `Rynamix` 启动 Logo。
-- [generate/create_hitsound.py](generate/create_hitsound.py) 合成默认主题的 Tap/Hold、Chain 与失败提示音，由 `generate/prepare.py` 直接写入主题目录（独立运行时还会输出试听 WAV 到 `work/audio-preview/`）。
-- [generate/music.py](generate/music.py) 处理缺失曲目的 30 秒静音占位。
-- [generate/icons.py](generate/icons.py) 程序化生成主题 SVG 图标。
-- [generate/slider.py](generate/slider.py) 绘制 Mixer 滑块本体与外框。
-- [generate/hud_strips.py](generate/hud_strips.py) 生成默认主题的判定线与进度条 core 贴图。
+- [generate/notes.py](generate/notes.py): draws all note textures (normal and chord variants). Normal and holding Hold fills share pattern length and opacity, shifting from light blue to deeper teal while held.
+- [generate/flashes.py](generate/flashes.py): renders normal and mixer flash textures from [generate/animations/flash/](generate/animations/flash/). Hit particles are defined in [generate/animations/hit/](generate/animations/hit/) and use soft-edged square sprites rendered by [generate/hits.py](generate/hits.py).
+- [generate/endings.py](generate/endings.py): builds the `ap`, `fc`, and `failed` live ending scenes and textures from the timelines in [generate/animations/ending/](generate/animations/ending/).
+- [generate/grades.py](generate/grades.py): draws 512×512 grade badges (`O`–`F`), soft glow sprites, and per-grade particle animations using built-in grade palettes. Grades `A`–`F` render framed halos; `S`, `X`, `Y`, and `O` progressively increase particle layers, emission rate, and brightness.
+- [generate/fonts.py](generate/fonts.py): subsets Orbitron and Noto Sans SC cached in `work/fonts/` and writes OFL license files; downloads are handled by [generate/font_sources.py](generate/font_sources.py).
+- [generate/startup.py](generate/startup.py): renders the `Rynamix` startup logo using Orbitron SemiBold.
+- [generate/create_hitsound.py](generate/create_hitsound.py): synthesizes Tap/Hold, Chain, and Failure audio effects directly into the theme directory (and also exports preview WAVs to `work/audio-preview/` when run standalone).
+- [generate/music.py](generate/music.py): writes 30-second silent Ogg placeholders for missing music slots.
+- [generate/icons.py](generate/icons.py): procedurally generates all 20 monochrome white SVG UI icons.
+- [generate/slider.py](generate/slider.py): draws the Mixer slider `body` and `frame` layers.
+- [generate/hud_strips.py](generate/hud_strips.py): draws the default judgment line and progress bar `core` strips.
 
-调用 `python -m tools.assets.generate --animations-only` 可重建默认主题动画和清单。
-
-## 导出主题
+## Exporting a Theme Template
 
 ```sh
 python tools/assets/export_theme.py
 ```
 
-该命令把默认主题导出为可编辑的 `themes/example.classic.zip`，只创建新文件，不覆盖已有主题。若只需验证加载，可将普通 Tap 的左、中、右三张图片分别替换为对应的多押高亮图片，重启后对比普通 Tap。也可用 `--output themes/my.theme.zip` 导出另一份，再修改清单中的名称和作者。主题格式和字段说明见[游戏主题包](../../docs/themes.md)。
+Exports the default theme as an editable `themes/example.classic.zip` without overwriting existing files. Pass `--output themes/my.theme.zip` to export under a different filename, then edit `id`, `name`, and `author` in `theme.json`. See [Themes](../../docs/themes.md) for the full manifest format.
 
-清单校验与主题文件收集逻辑位于 [theme.py](theme.py)，供生成器、导出工具和资源打包共用。
+Shared manifest validation and theme file collection live in [theme.py](theme.py) and are reused by the generators, theme exporter, and resource packer.
 
-## 曲包与单曲打包
+## Packing Archives, Packages & Standalone Songs
 
-- `python -m tools.assets.pack`：生成运行时资源归档 `resources.rpak`（CMake `pack-assets`、Android 与 HarmonyOS 均调用该入口）。
-- `python -m tools.assets.music_pack --package <包 ID> --id <目标包 ID> --name "<名称>" --author "<作者>" --output <输出.zip>`：从本地曲包或曲目集合打包外部曲包 ZIP。
-- `python -m tools.assets.song_pack --source <含 song.json 的目录> --output <输出.zip>`：将单个曲目目录打包为可独立导入的单曲 ZIP。
+- `python -m tools.assets.pack`: builds the runtime `resources.rpak` archive (invoked by CMake `pack-assets`, Android Gradle, and HarmonyOS `build.sh`).
+- `python -m tools.assets.music_pack --package <package-id> --id <target-id> --name "<name>" --author "<author>" --output <out.zip>`: packs selected packages or songs into an external music package ZIP with `formatVersion: 1`.
+- `python -m tools.assets.song_pack --source <dir-with-song.json> --output <out.zip>`: packs a single song directory into an importable standalone song ZIP.
+
+## Regression Tests
+
+Registered in [CMakeLists.txt](CMakeLists.txt) and run via CTest:
+
+- `rdnx_theme_assets` ([test_theme.py](test_theme.py)): validates theme manifest rules, animation `_base` inheritance collection, and theme export.
+- `rdnx_asset_pack` ([test_pack.py](test_pack.py)): validates dependency closure, optional roots (such as tutorial), `resource-index.json`, music package merging, and standalone song packing.
+- `rdnx_json_schemas` ([test_schemas.py](test_schemas.py)): validates all 12 Draft 2020-12 schemas under `schemas/v1/`, repo resource JSONs, generated `assets/v1/` files when present, and positive/negative schema constraints with zero third-party dependencies.

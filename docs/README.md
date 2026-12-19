@@ -1,13 +1,16 @@
-# Rynamix 文档
+# Rynamix Documentation
 
-| 主题 | 内容 |
+English | [简体中文](zh-CN/README.md)
+
+| Topic | Contents |
 | --- | --- |
-| [构建与安装](development.md) | 桌面、Android、HarmonyOS 构建与运行，本地数据目录 |
-| [玩法、计分与回放](gameplay.md) | 音符、时间窗、判定选项、血量和回放规则 |
-| [游玩界面与渲染](layout.md) | 画布、场地、音符运动、HUD、过场和音频 |
-| [资源系统](resources.md) | 本地资源目录、虚拟文件系统、运行资源打包与 JSON Schema |
-| [动画定义](animations.md) | 时间轴、关键帧、装扮选帧与主题动画轨道 |
-| [游戏主题包](themes.md) | 导出默认主题、安装目录或 ZIP、音频与图标、素材分组与回退 |
-| [音乐包与单曲](music-packages.md) | 安装自定义曲包、清单格式和导出 |
-| [主页装扮](decorations.md) | 人物、背景、前景与称号，动画和角色效果 |
-| [BGA 视频](bga.md) | 播放规则、共享视频和循环元数据 |
+| [Build & Architecture](development.md) | Desktop, Android, and HarmonyOS builds, local data directories, package architecture, UI/render/audio systems, and testing |
+| [Gameplay, Scoring & Replays](gameplay.md) | Notes, timing windows, judgment rules, health/bleed, gameplay options, and replay storage |
+| [Interface, Layout & Transitions](layout.md) | Logical canvas, playfield coordinates, song/rank selection, transitions, gameplay HUD, pause, and results |
+| [Typography & Colors](typography.md) | Global font scale, color palette, component text rules, and results screen specs |
+| [Resources, Packaging & Schemas](resources.md) | Runtime asset directory layout, optional tutorials, virtual filesystem, `resources.rpak`, and `schemas/v1/` |
+| [Animation Definitions](animations.md) | Timelines, keyframes, `_base` inheritance, flashes, hit particles, grade badges, and live ending scenes |
+| [Theme Packs](themes.md) | Exporting and installing themes, in-game import/delete, audio/icons/startup, HUD colors, strips, and note styling |
+| [Music Packages & Songs](music-packages.md) | External package installation, in-game ZIP import/delete, `package.json`, `song.json`, `rank.json`, and chart JSON |
+| [Home Decorations](decorations.md) | Characters, backgrounds, foregrounds, titles, state-machine animations, and character health modifiers |
+| [BGA Video](bga.md) | Video playback rules, shared package videos, and loop intervals |

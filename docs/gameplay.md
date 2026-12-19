@@ -1,51 +1,53 @@
-# 玩法、计分与回放
+# Gameplay, Scoring & Replays
 
-Rynamix 的游玩区域分为底轨和左右两侧。底轨接收点按和长按，侧轨按谱面配置成 Pad、Mixer 或隐藏。选曲时可搜索或分类筛选。换歌优先保留已选难度，缺少该难度时选择新曲的最低难度。
+English | [简体中文](zh-CN/gameplay.md)
 
-## 音符与输入
+The Rynamix playfield consists of a bottom piano lane and left/right side lanes. The bottom lane accepts taps, holds, and chains; each side lane is configured per chart as Pad, Mixer, or hidden. Song selection supports text search, sorting, and package/category filtering. Switching songs preserves the selected difficulty when available, falling back to the lowest available difficulty otherwise.
 
-| 音符 | 操作 |
+## Notes & Input
+
+| Note | Interaction |
 | --- | --- |
-| Tap | 在判定线附近点按对应位置 |
-| Hold | 命中头部后，保持至少一个触点位于判定区，直至尾部 |
-| Chain | 保持接触并沿连续音符移动。侧轨 Mixer 依据滑板位置判定 |
+| Tap | Tap at the note's position near the judgment line |
+| Hold | Hit the head, then keep at least one touch inside the judgment zone until the tail |
+| Chain | Maintain contact and slide through consecutive notes; side Mixers judge by slider position |
 
-Hold 的判定区可由任意触点继续维持。异侧多押提示为同时到达的侧轨与底轨音符，或同时到达的双侧音符提供高亮，Chain 保持常规材质。设置中也可关闭 Chain 的中心图案。
+Any touch inside a Hold's active zone sustains the Hold. Cross-lane chord cues highlight Tap and Hold notes that arrive simultaneously on the bottom lane and a side lane (or on both side lanes); Chains keep their standard appearance. The Chain center emblem can be toggled off in Settings.
 
-在设置的「显示」一栏开启「小节辅助线」后，辅助线从音乐开始播放时显示。底轨的横线会延伸到两侧判定线的内缘。某侧轨道关闭时，横线延伸到该侧屏幕边缘。启用的侧轨会显示从顶部延伸到底轨判定线的纵线。辅助线沿各自音符的方向移动，优先使用谱面中的 `Bar` 标记，缺少标记时按谱面的整数小节绘制。
+When **Bar Guide Lines** are enabled under Settings → Display, horizontal guide lines appear on the bottom lane once music playback begins, spanning between the inner edges of active side judgment lines (or to the screen edge when a side lane is disabled). Active side lanes display vertical guide lines from the top down to the bottom judgment line. Guide lines follow explicit `Bar` markers in the chart when present, or fall back to integer bar boundaries.
 
-## 时间窗与判定选项
+## Timing Windows & Judgment Modes
 
-谱面以小节计时，四拍谱面的每分钟小节数为 BPM 除以 4。Casual 使用较宽的 Perfect 窗口，Normal 使用相同的 Good 窗口与较窄的 Perfect 窗口，Hard、Mega 和 Giga 共用一套时间窗。
+Charts are timed in bars (`barPerMin = BPM / 4` for 4/4 charts). Casual uses a wider Perfect window; Normal shares Casual's Good window with a tighter Perfect window; Hard, Mega, and Giga share one set of windows.
 
-| 难度 | Perfect（小节） | Good（小节） | Miss 外沿（小节） |
+| Difficulty | Perfect (bars) | Good (bars) | Miss outer edge (bars) |
 | --- | ---: | ---: | ---: |
 | Casual | 0.0625 | 0.125 | 0.15625 |
 | Normal | 0.0390625 | 0.125 | 0.15625 |
 | Hard / Mega / Giga | 0.0390625 | 0.1015625 | 0.15625 |
 
-上表是基础值。正常播放速度下，Default 的单侧窗口为 `基础值 × 240 / clamp(BPM, 120, 160)` 秒。Fixed 始终使用相应难度在 160 BPM 的时间窗。Strict 固定为 ±40／±110／±160 毫秒。Miss 外沿用于限制可参与判定的时间范围，超出 Good 窗口的命中结果为 Miss。
+At 1× playback speed, **Default** computes each half-window in seconds as `base × 240 / clamp(BPM, 120, 160)`. **Fixed** always evaluates windows at 160 BPM for the chart's difficulty. **Strict** fixes windows to ±40 / ±110 / ±160 ms. Hits outside the Good window and within the Miss outer edge register as Miss.
 
-判定使用触点的事件时间。一次按下只选择一个谱面时刻，可判定该时刻所有符合条件且与触区重叠的 Tap、Hold 头和底轨 Chain。持续接触或滑动仍可判定底轨 Chain。底轨 Tap 和 Chain 竞争一次按下时，落点在 Tap 内且能判 Perfect 的待判 Tap 优先。一次按下覆盖同轨多个时刻的 Tap 时，优先按谱面顺序结算仍在 Perfect 或 Good 窗内的待判组。确实过早的按下仍可判 Miss。若触点仍落在已判组的命中范围内，且只有更远的未来组可以被提前判 Miss，这次按下不会消耗未来组。
+Judgments use pointer event timestamps. A single press selects one chart timestamp and judges all eligible overlapping Tap, Hold head, and bottom Chain notes at that timestamp. Continuous contact or sliding still judges bottom Chains. When a bottom Tap and Chain compete on a press, an unjudged Tap under the pointer that qualifies for Perfect takes priority. When a press overlaps multiple timestamps on the same lane, unjudged groups currently within Perfect or Good windows are resolved in chart order first; genuinely early presses can still judge Miss, unless the touch also falls inside an already-judged group and only a farther future group would be judged Miss early.
 
-底轨和侧 Pad 重叠区内，优先判定时间更近的候选。两轨的音符同时到达且均符合条件时，可一并判定。
+In the overlap zone between the bottom lane and a side Pad, the closer-in-time candidate takes priority; simultaneous eligible notes on both lanes are judged together.
 
-## 音量与打击音
+## Volume & Hit Sounds
 
-设置页提供主音量、BGM 音量和音效音量。主音量控制整体输出，BGM 音量控制选曲试听、游玩、教程与结算音乐，音效音量控制打击音及失败提示音。调整音量即时生效并在松开滑块后保存，BGM 静音时仍按原时序播放和判定。
+Settings provides Master, BGM, and SFX volume sliders. Master scales overall output; BGM controls song previews, gameplay music, tutorials, and results music; SFX controls hit sounds and the failure cue. Changes apply immediately and persist on slider release. Muting BGM keeps timing and judgment intact.
 
-Tap 与 Hold 共用短促的敲击音，Chain 使用更轻、更高的同风格音效。两类音效分别预加载并复用声部，手动、AUTO 和回放均按实际判定的音符类型选择采样。
+Tap and Hold share a short percussive hit sound; Chain uses a lighter, higher-pitched companion sound. Both are preloaded into reusable voice pools and triggered by actual judged note type across manual play, Auto, and replays.
 
-## 计分与评级
+## Scoring & Grades
 
 ```text
-score = trunc((920000 × Perfect + 80000 × 最高连击) / 谱面总数)
-      + trunc(552000 × Good / 谱面总数)
+score = trunc((920000 × Perfect + 80000 × maxCombo) / totalNotes)
+      + trunc(552000 × Good / totalNotes)
 ```
 
-Perfect 和 Good 都延续连击，Miss 会断连。全 Perfect 且不断连为 1,000,000 分，全 Good 且不断连为 632,000 分。
+Both Perfect and Good maintain combo; Miss breaks combo. An All Perfect yields 1,000,000; an all-Good full combo yields 632,000.
 
-| 评级 | 分数条件 |
+| Grade | Score Threshold |
 | --- | --- |
 | O | > 999,999 |
 | Y | > 980,000 |
@@ -56,22 +58,22 @@ Perfect 和 Good 都延续连击，Miss 会断连。全 Perfect 且不断连为 
 | C | > 600,000 |
 | D | > 500,000 |
 | E | > 400,000 |
-| F | 其余 |
+| F | Otherwise |
 
-## 游玩选项
+## Gameplay Options
 
-- **Background** 可选择视频、封面或关闭背景。 [BGA 播放](bga.md)
-- **Mirror** 镜像谱面，**Narrow** 可将音符宽度缩至 75% 或 50%，**Accel** 切换加速下落。
-- **Bleed** 启用血量。基础上限为 10,000，Perfect 回 20，Good 回 10，Miss 扣 500。开局满血，归零判定失败。
-- **Character** 默认开启，允许所选人物调整 Bleed 的血量上限和各类判定变动值。 [角色效果](decorations.md#角色效果)
-- **Auto** 默认为 Off，按 Off → Full Auto → L Auto → R Auto → LR Auto 循环。L Auto、R Auto、LR Auto 只自动判对应侧轨，Full Auto 自动判全部区域。
+- **Background**: choose Video (BGA), Cover, or Off. See [BGA Video](bga.md).
+- **Mirror**: mirrors the chart horizontally; **Narrow** scales note width to 75% or 50%; **Accel** enables accelerated note approach.
+- **Bleed**: enables health (base max 10,000; Perfect +20, Good +10, Miss −500). Starts full; reaching 0 fails the chart.
+- **Character**: enabled by default; applies the selected character's Bleed health modifiers. See [Character Effects](decorations.md#character-effects).
+- **Auto**: defaults to Off and cycles through Off → Full Auto → L Auto → R Auto → LR Auto. Side Auto modes automate only the specified side lane(s).
 
-## 回放
+## Replays
 
-手动游玩达到 Cleared、Full Combo 或 All Perfect 时保存输入回放。任何 Auto 模式、回放、教程及失败结果均不生成回放。每个曲目及难度展示最高五条有效记录，被段位引用的记录额外保留。同一组合按分数降序排列，同分优先保留较新的记录。
+Manual clears (Cleared, Full Combo, or All Perfect) automatically save an input replay. Auto modes, replay playback, tutorials, and failed runs do not save replays. Each song/difficulty retains its top 5 valid records (plus any records referenced by saved rank clears), ordered by score descending and then newest first.
 
-开始按钮左侧打开所选难度的回放列表，包含分数、日期和录制时选用的 Fixed 或 Strict。曲目信息左下角显示当前谱面的最高分与评级，点开可查看 Perfect、Good、Miss 数。游玩与结算共用 Replay 模式标记。
+The button left of Start opens the replay list for the selected difficulty, showing score, date, and Fixed/Strict mode if used. The best score and grade appear at the bottom-left of the song info panel and expand to show Perfect/Good/Miss counts.
 
-回放查询以曲目键、谱面 ID、难度及原始谱面文件的 SHA-256 共同匹配。摘要不同的谱面记录各自保留，当前曲面只显示匹配的记录。回放播放使用当前设置的判定窗口和规则，修改选项可能影响重现结果。
+Replays match on `(songKey, chartId, difficulty, chartSha256)`. Records for charts with different hashes are preserved separately, while only matching records appear for the active chart. Replay playback evaluates inputs under the current judgment/option settings.
 
-回放和成绩摘要本地保存在 `replays.sqlite3`。`replay_data` 保存歌曲、谱面身份和输入，`song_replay` 保存单曲成绩、游玩时间及判定模式，`rank_replay` 保存段位总成绩及有序的 `song_replay` ID 数组。段位通关时，各关写入普通单曲记录，可在单曲选曲页查询和播放。选曲页只读取摘要，播放时才加载输入。输入按 CBOR 对象存储，`canvas` 固定为 `[1920, 1080]`，`frames` 为帧数组。指针坐标以画布左上角为原点，切换窗口尺寸不会改变回放位置。缺少画布标记或尺寸不匹配的旧记录不能播放，已保存的成绩摘要仍可查看。每帧包含小节位置、帧时长、可交互标记、播放标记、事件列表和活动指针列表。事件和活动指针分别有 7 和 5 个字段。没有输入时两份列表均写为 `[]`。回放使用当前播放倍率，段位倍率固定为 1。 [应用数据目录](development.md#本地数据)
+Replays and score summaries are stored locally in `replays.sqlite3`: `replay_data` holds chart identity and CBOR-encoded input streams, `song_replay` holds single-song summaries, and `rank_replay` holds rank totals plus ordered `song_replay` IDs. Clearing a rank also writes individual stage records visible on the song selection page. CBOR input objects fix `canvas` to `[1920, 1080]` with top-left origin so window resizes never distort replay coordinates; each frame records bar position, delta time, interactive/playing flags, pointer events (7 fields), and active pointers (5 fields). Replays use the current playback rate (rank runs always play at 1×). See [Local Data](development.md#local-data).

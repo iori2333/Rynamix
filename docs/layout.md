@@ -1,72 +1,66 @@
-# 游玩界面与操作
+# Interface, Layout & Transitions
 
-游戏和所有界面共用 1920 × 1080 的逻辑画布。原点在左上角，X 向右、Y 向下，正角度为顺时针。默认桌面窗口为 1920 × 1080，实机画面在可用窗口内等比居中，额外区域留黑。移动端采用横屏。字体和触控区域随同一画布缩放，高密度屏幕使用对应的字体渲染分辨率。
+English | [简体中文](zh-CN/layout.md)
 
-选曲、段位、设置、装扮和结算页的左右内边距各为画布宽度的 5%（96），上下各为画布高度的 6%（64.8）。背景仍铺满画布，游玩界面沿用场地和 HUD 自身的布局。
+The game and all UI screens share a `1920 × 1080` logical canvas with top-left origin, +X right, +Y down, and clockwise positive angles. The default desktop window is `1920 × 1080`; the logical canvas scales proportionally and centers inside the window with black letterbox bars. Mobile runs in landscape. Fonts and touch regions scale with the canvas, rendering glyphs at the output display's physical pixel density.
 
-设置、装扮和结算页共用页眉。页面标题使用 48 号字，字形左上角对齐内容区。分隔线距内容区顶部 78，正文从分隔线下方 24 处开始。
+Song selection, rank selection, settings, decorations, and results share outer margins of 5% width (`96`) horizontally and 6% height (`64.8`) vertically. Backgrounds fill the entire canvas; gameplay uses its own playfield and HUD layout.
 
-[组件布局](development.md#界面组件与布局)保留上述页边距与页眉规则。正文滚动时页眉和底栏保持固定。相邻组件按 `Viewport::pixelBounds` 对输出像素的共同边界取整，包括画布居中产生的偏移。绘制、裁剪和命中共用这些边界，右边和下边归相邻区域。
+Settings, decorations, and results share a common header: a 48-unit page title aligned to the content top-left, a divider at `y = 78` below the content top, and body content starting `24` units below the divider. Headers and footers remain fixed while body content scrolls. Adjacent components align shared pixel boundaries via `Viewport::pixelBounds`. See [UI Components and Layout](development.md#ui-components-and-layout).
 
-场地中心为 `(960, 540)`。底部判定线中心为 `(960, 940)`，左右判定线中心为 `(110, 470)` 和 `(1810, 470)`。底轨音符沿 Y 从 −10 移到 940，侧轨音符从 X = 960 向两侧移动。Mixer 中心的 Y 范围为 235 到 845。
+The playfield center is `(960, 540)`. Judgment line centers sit at `(960, 940)` (bottom), `(110, 470)` (left), and `(1810, 470)` (right). Bottom notes travel from `Y = −10` to `940`; side notes travel outward from `X = 960`. Mixer slider centers span `Y = 235` to `845`.
 
-输入在进入游戏时从窗口坐标转换到逻辑画布，黑边不接受判定。谱面的 `position` 和 `width` 仍按轨道单位计，侧轨位置从下往上增加。音符、辅助线、侧轨提示和开场预滚共用行进时长，单位为小节。流速为 1 时，每秒移动 1.5 个完整行程。
+Pointer input converts from window coordinates into logical canvas coordinates on arrival; letterbox margins are ignored. Chart `position` and `width` remain in lane units, with side lane position increasing upward. Notes, guide lines, side cues, and pre-roll share approach duration in bars; at speed 1, notes travel 1.5 full approaches per second.
 
-## 选曲与设置
+## Song Selection & Settings
 
-选曲列表可搜索、排序和筛选曲包。点击当前排序方式可切换升降序。选曲时循环播放该谱面的试听，切至相同试听的难度时保持播放位置。触屏拖动列表后会惯性滚动。主页的装扮和设置入口位于右上角。 [主页装扮](decorations.md)
+The song list supports search, sorting (click the active sort to toggle ascending/descending), and package/category filtering (including in-game ZIP import and long-press deletion of external packages and standalone songs). Selecting a song loops its preview audio, preserving playback position across difficulties sharing the same preview file. Touch scrolling uses inertia. Decorations and Settings buttons sit at the top-right. See [Home Decorations](decorations.md).
 
-设置页可使用滚轮、滚动条或纵向滑动浏览。滑块横向拖动时预览，松开保存。主题和渲染器的菜单文字左对齐，选中背景和下划线铺满整行，滚动条叠在右侧。过长的单行选项名称会在悬停后滚动显示。
+Settings supports mouse wheel, scrollbar dragging, and touch scrolling. Sliders preview on horizontal drag and commit on release. Theme and renderer dropdowns left-align text with full-row highlight and underline; overflowing single-line labels scroll on hover.
 
-首次创建回放数据库后，启动页进入基础教程，教程结束回到选曲。也可在设置页再次打开教程。这个入口结束后回到设置。
+When a fresh replay database is created **and** tutorial assets are installed, the startup screen launches directly into the basic tutorial and returns to song selection on completion. Tutorials can also be launched from Settings (returning to Settings afterward); if tutorial assets are absent from the active resource source, first-run skips straight to song selection and the tutorial buttons in Settings are disabled. See [Tutorials](resources.md#tutorials).
 
-[教程提示](resources.md#基础教程)跟随谱面小节切换。主题可调整提示颜色，提示内容和时序由教程定义。
+## Transitions
 
-## 转场
+Full-page transitions are coordinated by `rdnx-ui`'s `ScreenHost`:
 
-整页切换由 `rdnx-ui` 的 `ScreenHost` 统一处理。场景切换时前景淡出 0.35 秒、淡入 0.45 秒。进入选曲和段位页时试听沿用场景淡入时长。从选曲或段位页往返装扮和设置页时保留当前试听，前景淡出、淡入各 0.18 秒。
+- Major scene changes fade the foreground out over `0.35 s` and in over `0.45 s` (song/rank previews reuse the fade-in duration).
+- Navigating between song/rank selection and Decorations or Settings preserves the current preview and uses `0.18 s` fade-out and fade-in.
+- Backgrounds transition based on actual displayed content: identical covers or video sources stay seamlessly in place while dimming adjusts during fade-out. When background content changes, the previous frame remains visible until the target is ready, then crossfades with the new foreground.
+- Scene fade-out waits for target audio and first-frame readiness before starting fade-in; elapsed loading time never eats into fade animations. Input is suspended during full-page transitions.
+- In-page selection switches (song, difficulty, rank, or rank stage) update metadata immediately without locking input and blend changed backgrounds over `0.18 s`.
+- Popups (menus, sort/filter dropdowns, replay list, rank stage picker) fade over `0.12 s`; closing immediately releases input. Pause overlay and controls transition over `0.22 s`.
 
-背景按当前实际显示的内容过渡。相同封面或相同视频源直接保留，遮罩深度在前景淡出期间调整。背景变化时，旧画面保持到目标就绪，再随新前景一起淡入目标背景。游玩关闭背景时使用黑底，开启 BGA 时等待首帧，视频缺失或解码失败时使用封面，无封面时使用黑底。重试同一视频时保留旧帧，直到新时间线的首帧就绪。
+## Rank Selection
 
-场景淡出后等待目标音频就绪，首帧准备完成后才开始淡入。切换前已经过去的时间和首帧的加载、绘制耗时都不计入新页面的淡入或页内的封面混合。转场期间暂停接收操作。进入游玩后另有 1 秒全局预备时间。主题无法修改这些时长。
+Song selection and rank selection are peer screens switched via the first top-right button (trophy icon for Ranks, music-list icon for Songs). Closing Decorations or Settings returns to whichever screen was active. Both screens share the draggable home character, two-column layout, inertial scrolling, cover background blending, preview playback, and bottom Start bar.
 
-页内选择不锁定整页输入。切换歌曲、难度、段位或段位内曲目时，右侧信息立即更新。只有背景变化时才进行 0.18 秒的混合，连续选择时从当前混合画面继续。段位结算切换汇总和分曲时也只混合背景，成绩、等级与曲目信息立即更新。
+- **Left column**: rank name, cover thumbnail, and rank level, filtered by packages that declare ranks and ordered by `defaultOrder`. Ranks with missing stage dependencies stay listed so users can inspect what is missing.
+- **Right column**: rank cover, title, level, and the ordered stage list showing stage index, song title, and locked difficulty/level. Selecting a stage switches the background to that song's cover and shows its best-clear stage score; clicking again returns to the rank overview. **Start Rank** always begins at Stage 1 and is disabled if any referenced package, song, or chart is missing.
 
-下拉菜单、排序、筛选、回放与分曲弹层用 0.12 秒淡入或淡出。关闭时立即解除交互，淡出期间只显示已绘制的画面。暂停控件和遮罩保持 0.22 秒的过渡。装扮预览仅切换变更的部件，目录按实际展开高度裁剪。
-
-## 段位选关
-
-选曲和段位是同级页面，右上角的第一个按钮用于切换页面。点击奖杯切换到段位，点击带音符的曲目列表切换到选曲。其余两个按钮依次为装扮和设置。关闭装扮或设置会回到当前段位，保留已选关卡。段位页和选曲页共用可拖动的装扮角色。段位选关沿用选曲页的双栏布局、滚动列表、封面背景过渡、试听和底部开始按钮。从段位结算返回时恢复当前段位及列表位置。
-
-**左栏**显示段位名称、封面缩图和段位等级。分类下拉只列出「全部」和声明了段位的音乐包，同一包内按 `defaultOrder` 排列。依赖缺失的段位仍保留在列表中，用户可以选中查看缺失项。触屏沿用选曲列表的惯性滚动。
-
-**右栏**使用选曲页的信息区样式，显示所选段位的封面、名称和等级。原难度卡区域改为按游玩顺序排列的关卡列表，每一行显示序号、曲名和锁定的谱面难度与等级。选中关卡时，背景切换到歌曲封面，底栏显示这关在最高分通关中的成绩。再次点击可回到段位总览。「开始段位」始终从第一关开始。手机上信息区可滚动，开始按钮固定在底部；有缺失引用时禁用按钮，在对应关卡旁注明所缺的包、歌曲或谱面。切换段位时按资源路径切换试听，同包段位引用同一试听时继续播放。
-
-段位复用选曲页的分类下拉、信息区、选项卡和开始及回放底栏。游戏选项中可调整背景显示，Bleed、角色效果和判定卡片固定显示当前规则。某关没有 BGA 时使用该曲封面。音符流速、音量和设备校准沿用全局设置，音乐始终以 1× 播放。底栏显示手动通关的最高总分，点击可查看该次通关的三类判定合计。回放菜单可按原关卡顺序重播这次通关。加载失败记入控制台。
-
-| 规则 | 段位开局值 |
+| Rule | Rank Challenge Setting |
 | --- | --- |
-| Bleed | 开启，整次挑战共用血量 |
-| 角色效果、AUTO | 关闭，角色外观仍可显示 |
-| 镜像、窄键、Accel | 关闭 |
-| 判定与触点匹配 | 使用游戏默认规则，包含默认判定模式与默认重叠音符优先级 |
+| Bleed | Enabled; health carries over across all stages |
+| Character effects, Auto | Disabled (character visual remains displayed) |
+| Mirror, Narrow, Accel | Disabled |
+| Judgment & touch matching | Default judgment mode and default overlap priority |
 
-开始时先检查整组关卡的引用，再创建本次挑战的规则快照。暂停恢复和后续关卡沿用同一快照，普通选曲保存的游玩选项不会被段位覆盖。每关结束后按顺序进入下一关，血量耗尽时进入段位结算。暂停中的「重试」从第一关重新开始，「退出」返回段位列表。段位结算复用曲目结算，显示总分、累计判定和各关的最高连击峰值中的最大值，评级以整组关卡的平均分计算。成绩区的图标按钮可在汇总和各关成绩间切换，单曲视图使用该曲封面作背景，并在副标题末尾显示曲名。
+Starting a rank validates all stage references and snapshots the fixed challenge rules without overwriting normal song-selection options. Retrying from Pause restarts Stage 1; exiting returns to Rank Selection. Rank results display total score, cumulative judgments, max combo peak across stages, and grade derived from the stage average score, with a stage switcher button to inspect individual stages.
 
-## 游玩、暂停与重试
+## Gameplay, Pause & Retry
 
-默认主题的底轨和两侧使用白色判定线，底轨上方保留节拍光。顶部显示乐曲进度、分数、暂停按钮和连击。开启 Bleed 时，顶部额外显示血量变化。左下角显示曲名和谱面难度，右下角显示当前特殊模式，与结算页的模式内容一致。
+The default theme draws white bottom and side judgment lines with an active beat glow above the bottom line. The top bar displays progress, score, pause button, and combo (plus the health gradient when Bleed is active). The bottom-left shows song title and difficulty (or tutorial hints); the bottom-right shows active modifiers matching the results screen.
 
-进度条只在游玩时叠绘于画布顶端，不占用纵向布局空间。计分和连击的数字步距为 61，按最宽字形缩小到 52 以内。曲名与难度或教学提示按可见字形居中，行间保留 12 个逻辑像素。
+The progress bar overlays the very top edge of the canvas without taking vertical layout space. Score and combo digits advance by 61 units (scaling widest glyphs within 52). Song title and difficulty/hint center on visible glyph bounds with 12 logical pixels between lines.
 
-开始和重试会先展示轨道约 1 秒，首批音符从入场端靠近判定线。这段时间进度条保持起点，音乐与 BGA 随游玩开始。正常恢复暂停时直接继续。暂停可继续、重试或返回选曲，退到后台也会暂停当前游玩。
+Starting or retrying shows the playfield for roughly 1 second of pre-roll before music and BGA start. Resuming from Pause continues immediately; moving the app to the background pauses gameplay automatically.
 
-开启 AP/FC 提示时，底部节拍光按当前累计判定切换[主题配色](themes.md#hud-配色)。默认主题在全 Perfect 时使用淡金色，有 Good 且没有 Miss 时使用薄荷绿，出现 Miss 后使用玫红色。关闭提示时保持全 Perfect 的颜色。彩色粒子数量及 Chain 中心图案均可在设置中调整。开启异侧多押提示时，符合条件的 Tap 和 Hold 使用专用的高亮材质。 [多押与判定规则](gameplay.md)
+When AP/FC indicators are enabled, the bottom beat glow reflects cumulative status using [theme HUD colors](themes.md#hud-colors): cyan (`#50E5F4FF`) for All Perfect, mint green (`#8FEDACFF`) for Full Combo with Good, and rose (`#B45C75FF`) after a Miss in the default theme (staying on `apGlow` when indicators are disabled). Particle density, Chain emblems, and cross-lane chord cues are configurable in Settings. See [Gameplay Rules](gameplay.md).
 
-## 结束与结算
+## Ending & Results
 
-[字号与配色对照](typography.md)列出了成绩页各项文字使用的系统预设。
+See [Typography & Colors](typography.md) for the exact results screen font and color specs.
 
-自然结束后进入结算，显示评级、分数、最高连击及三类判定次数。All Perfect 和 Full Combo 在最后一次有效判定完成时开始结束演出，之后等待音乐结束。Bleed 失败时冻结成绩，失败演出结束后进入静音结算。
+Natural completion enters the results screen showing grade badge, score, max combo, and Perfect/Good/Miss counts. All Perfect and Full Combo start their live ending presentations immediately upon the final judgment and wait for the music to finish. Bleed failure freezes the score and enters silent results after the failed ending presentation completes.
 
-游玩结束时保留最后显示的 BGA 帧，切换页面时再过渡到封面。选曲、游玩和结算共享背景过渡。 [BGA 播放](bga.md)
+The final BGA frame stays visible through gameplay end and crossfades to the cover on page transition. See [BGA Video](bga.md).
