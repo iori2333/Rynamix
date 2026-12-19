@@ -43,9 +43,11 @@ def library(archive):
     def translations(label):
         return {tag: f"{label} {tag}" for tag in ("en", "zh-Hans", "zh-Hant", "ja")}
 
-    write(archive, "tutorial/tutorial.json", {
+    tutorial = {
         **chart, "songId": "lesson", "song": translations("Title"), "audio": "lesson.wav",
-        "hints": [{"bar": bar, "text": translations(f"Hint {bar}")} for bar in (0, 3)]})
+        "hints": [{"bar": bar, "text": translations(f"Hint {bar}")} for bar in (0, 3)]}
+    write(archive, "tutorial/tutorial.json", tutorial)
+    write(archive, "tutorial/advanced.json", {**tutorial, "level": 12})
     write(archive, "tutorial/lesson.wav", song)
 
 

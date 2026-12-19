@@ -203,6 +203,22 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
 }
 } // namespace
 
+Theme loadExternalTheme(const std::filesystem::path &source,
+                        const Theme &base) {
+  const auto id = platform::packageId(source);
+  if (id == defaultThemeId || id.empty() || id == "." || id == ".." ||
+      id.find_first_of("/\\:") != std::string::npos) {
+    throw std::invalid_argument("invalid theme ID");
+  }
+  resources().mount(source, themeRoot(id));
+  try {
+    return readTheme(id, &base);
+  } catch (...) {
+    resources().unmount(source);
+    throw;
+  }
+}
+
 ThemeCatalog loadThemes(const std::filesystem::path &directory) {
   ThemeCatalog catalog;
   catalog.entries.push_back(readTheme(defaultThemeId));
@@ -217,13 +233,8 @@ ThemeCatalog loadThemes(const std::filesystem::path &directory) {
 
   for (const auto &source : sources) {
     try {
-      const auto id = platform::packageId(source);
-      if (id == defaultThemeId || id.empty() || id == "." || id == ".." ||
-          id.find_first_of("/\\:") != std::string::npos) {
-        throw std::invalid_argument("invalid theme ID");
-      }
-      resources().mount(source, themeRoot(id));
-      catalog.entries.push_back(readTheme(id, &catalog.entries.front()));
+      catalog.entries.push_back(
+          loadExternalTheme(source, catalog.entries.front()));
     } catch (const std::exception &error) {
       dnx::println(stderr, "skip theme {}: {}", pathToUtf8(source.filename()),
                    error.what());

@@ -4,13 +4,22 @@ namespace dnx::ui {
 SettingsPage::SettingsPage() {
   setNavigation(close_);
   theme_.setIcon(IconId::ChevronDown);
+  theme_.onLongPress = [this](std::string id) {
+    actions_.push(RemoveTheme{std::move(id)});
+  };
   renderer_.setIcon(IconId::ChevronDown);
   setBody(form_);
   setFooter(footer_);
-  footer_.add(tutorial_);
+  setOverlay(dialog_);
+  tutorials_.add(tutorial_);
+  tutorials_.add(advancedTutorial_);
+  footer_.add(tutorials_);
   footer_.add(reset_);
   close_.onClick = [this] { actions_.push(SettingsCommand::Close); };
   tutorial_.onClick = [this] { actions_.push(SettingsCommand::Tutorial); };
+  advancedTutorial_.onClick = [this] {
+    actions_.push(SettingsCommand::AdvancedTutorial);
+  };
   reset_.onClick = [this] { actions_.push(SettingsCommand::Reset); };
 
   for (auto *label : {&display_, &audio_, &fps_, &hint_}) {
@@ -70,6 +79,7 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   display_.setText(labels.display);
   audio_.setText(labels.audio);
   tutorial_.setText(labels.tutorial);
+  advancedTutorial_.setText(labels.advancedTutorial);
   reset_.setText(labels.reset);
   hint_.setText(labels.backendHint);
   automatic_ = labels.automatic;

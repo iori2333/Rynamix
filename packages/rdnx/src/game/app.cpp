@@ -19,6 +19,7 @@
 #include <dnx/stage_settings.h>
 #include <dnx/stage_songselect.h>
 #include <dnx/stage_startup.h>
+#include <dnx/ui/dialog.h>
 #include <dnx/window.h>
 #include "diagnostics/trace.h"
 
@@ -126,7 +127,8 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
   state_.audio.setEffectsVolume(state_.settings.hitSoundVolume);
   dnx::println(stderr, "renderer ready: {}", state_.render.driverName());
 
-  state_.themes = loadThemes(themes.value_or(platform::themesDirectory()));
+  const auto themeDirectory = themes.value_or(platform::themesDirectory());
+  state_.themes = loadThemes(themeDirectory);
   const auto &theme = state_.themes.selected(state_.settings.gameplayTheme);
 
   if (theme.id != state_.settings.gameplayTheme) {
@@ -145,6 +147,7 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
                                              "gameplay-trace"));
   const auto directory =
       musicPackages.value_or(platform::musicPackagesDirectory());
+  content_.configure(directory, themeDirectory, libraryIndex);
 
   if (startup == StartupMode::Interactive) {
     stage_ = Stage::Startup;
@@ -180,6 +183,13 @@ void App::acceptContent(StartupContent content) {
            std::tie(packages[b.packageIndex].id, b.order, b.id);
   });
   state_.libraryLoaded = true;
+  applyRankRewardsFromReplays();
+
+  dnx::println(stderr, "library: {} songs, {} charts",
+               state_.library.songs.size(), chartCount(state_.library));
+}
+
+void App::applyRankRewardsFromReplays() {
   std::unordered_map<std::string, Grade> grades;
 
   try {
@@ -203,9 +213,241 @@ void App::acceptContent(StartupContent content) {
   if (rewardsChanged) {
     saveSettings();
   }
+}
 
-  dnx::println(stderr, "library: {} songs, {} charts",
-               state_.library.songs.size(), chartCount(state_.library));
+void App::openMusicImport() { beginImport(ContentKind::Music); }
+
+void App::openThemeImport() { beginImport(ContentKind::Theme); }
+
+void App::requestDeleteMusic(std::string id) {
+  requestDelete(ContentKind::Music, std::move(id));
+}
+
+void App::requestDeleteSong(std::string id) {
+  requestDelete(ContentKind::Song, std::move(id));
+}
+
+void App::requestDeleteTheme(std::string id) {
+  requestDelete(ContentKind::Theme, std::move(id));
+}
+
+void App::requestDelete(ContentKind kind, std::string id) {
+  if (pendingDeletion_ || content_.pending() ||
+      (activeDialog() && activeDialog()->open()) ||
+      !content_.isDeletable(state_, kind, id)) {
+    return;
+  }
+  pendingDeletion_ = PendingDeletion{kind, id};
+  const auto prompt = content_.deletePrompt(state_, kind, id);
+  showConfirm(prompt.title, prompt.message);
+}
+
+void App::beginImport(ContentKind kind) {
+  if (pendingDeletion_ || (activeDialog() && activeDialog()->open())) {
+    return;
+  }
+  std::string error;
+  if (!content_.openImport(kind, state_.render.window(), error)) {
+    if (content_.pending()) {
+      return;
+    }
+    showNotice(state_.settings.texts()(TextId::ImportFailed), error);
+  }
+}
+
+ui::Dialog *App::activeDialog() {
+  if (stage_ == Stage::Settings && settings_) {
+    return &settings_->dialog();
+  }
+  if (selection_) {
+    return &selection_->page.dialog();
+  }
+  return nullptr;
+}
+
+const ui::Dialog *App::activeDialog() const {
+  if (stage_ == Stage::Settings && settings_) {
+    return &settings_->dialog();
+  }
+  if (selection_) {
+    return &selection_->page.dialog();
+  }
+  return nullptr;
+}
+
+void App::prepareModal() {
+  menuPointer_.reset();
+  if (selection_) {
+    selection_->stopMotion();
+    selection_->page.search().blur();
+    syncSearchInput();
+  }
+  auto &context = screens_.context();
+  context.cancel();
+  context.closePopup();
+  context.hover({-1, -1});
+}
+
+void App::showNotice(std::string title, std::string message) {
+  pendingDeletion_.reset();
+  const auto confirm = state_.settings.texts()(TextId::Confirm);
+  if (auto *dialog = activeDialog()) {
+    prepareModal();
+    dialog->showNotice(title, message, confirm);
+  } else {
+    pendingNotice_ = ContentNotice{std::move(title), std::move(message)};
+  }
+}
+
+void App::showConfirm(std::string title, std::string message) {
+  auto *dialog = activeDialog();
+  if (!dialog) {
+    pendingDeletion_.reset();
+    return;
+  }
+  prepareModal();
+  const auto &tr = state_.settings.texts();
+  dialog->show(title, message, tr(TextId::Delete), tr(TextId::Cancel));
+}
+
+void App::pollDialogs() {
+  auto *dialog = activeDialog();
+  if (!dialog) {
+    return;
+  }
+  const auto choice = dialog->takeChoice();
+  if (!choice || !pendingDeletion_) {
+    return;
+  }
+  const auto pending = std::exchange(pendingDeletion_, std::nullopt);
+  if (*choice == ui::Dialog::Choice::Primary) {
+    if (pending->kind != ContentKind::Theme) {
+      state_.audio.clearCache();
+      screens_.context().images().clear();
+      presentation_.clear();
+    }
+    applyContentUpdate(content_.remove(state_, pending->kind, pending->id));
+  }
+}
+
+void App::applyContentUpdate(ContentUpdate update) {
+  if (update.importStarted) {
+    if (auto *dialog = activeDialog()) {
+      prepareModal();
+      const auto tr = state_.settings.texts();
+      dialog->showStatus(tr(TextId::Importing), tr(TextId::ImportingMessage));
+    }
+  }
+  if (update.musicChanged) {
+    refreshImportedMusic(update.musicReset);
+  }
+  if (update.themesChanged) {
+    const auto &active = state_.settings.gameplayTheme;
+    const auto found =
+        std::ranges::any_of(state_.themes.entries, [&](const auto &entry) {
+          return entry.id == active;
+        });
+    if (!found) {
+      state_.settings.gameplayTheme = defaultThemeId;
+      saveSettings();
+    }
+    syncTheme();
+  }
+  if (update.notice) {
+    showNotice(std::move(update.notice->title),
+               std::move(update.notice->message));
+  } else if (update.importFinished) {
+    if (auto *dialog = activeDialog()) {
+      dialog->close();
+    }
+  }
+}
+
+void App::refreshImportedMusic(bool reset) {
+  std::optional<std::pair<std::string, std::string>> previousRank;
+  std::optional<std::string> previousRankPackage;
+  if (!reset && stage_ == Stage::RankSelect) {
+    if (selectedRank_ < state_.library.ranks.size()) {
+      const auto &rank = state_.library.ranks[selectedRank_];
+      previousRank = {state_.library.packages[rank.packageIndex].id, rank.id};
+    }
+    if (rankPackage_ && *rankPackage_ < state_.library.packages.size()) {
+      previousRankPackage = state_.library.packages[*rankPackage_].id;
+    }
+  }
+  std::ranges::sort(state_.library.ranks, [&](const auto &a, const auto &b) {
+    const auto &packages = state_.library.packages;
+    return std::tie(packages[a.packageIndex].id, a.order, a.id) <
+           std::tie(packages[b.packageIndex].id, b.order, b.id);
+  });
+  applyRankRewardsFromReplays();
+
+  if (reset) {
+    screens_.context().images().clear();
+    presentation_.clear();
+  }
+
+  if (!selection_) {
+    return;
+  }
+  if (stage_ == Stage::SongSelect) {
+    if (select_) {
+      if (reset) {
+        select_->reload(state_);
+      } else {
+        select_->refreshLibrary(state_);
+      }
+      refreshSelection();
+    }
+  } else if (stage_ == Stage::RankSelect) {
+    if (reset) {
+      rankPackage_.reset();
+      rankScoreKey_.clear();
+    } else if (previousRankPackage) {
+      const auto pkg = std::ranges::find(
+          state_.library.packages, *previousRankPackage, &MusicPackage::id);
+      if (pkg != state_.library.packages.end()) {
+        rankPackage_ =
+            static_cast<std::size_t>(pkg - state_.library.packages.begin());
+      } else {
+        rankPackage_.reset();
+      }
+    }
+    const auto &ranks = state_.library.ranks;
+    std::optional<std::size_t> nextRank;
+    if (previousRank) {
+      const auto it = std::ranges::find_if(ranks, [&](const auto &rank) {
+        return state_.library.packages[rank.packageIndex].id ==
+                   previousRank->first &&
+               rank.id == previousRank->second &&
+               (!rankPackage_ || rank.packageIndex == *rankPackage_);
+      });
+      if (it != ranks.end()) {
+        nextRank = static_cast<std::size_t>(it - ranks.begin());
+      }
+    }
+    if (!nextRank && rankPackage_) {
+      const auto first =
+          std::ranges::find(ranks, *rankPackage_, &RankEntry::packageIndex);
+      if (first != ranks.end()) {
+        nextRank = static_cast<std::size_t>(first - ranks.begin());
+      } else {
+        rankPackage_.reset();
+      }
+    }
+    const std::size_t targetRank = nextRank.value_or(0);
+    const bool rankChanged =
+        reset || !previousRank || targetRank != selectedRank_;
+    selectedRank_ = targetRank;
+    if (rankChanged) {
+      selectedRankStage_.reset();
+      rankScoreKey_.clear();
+      rankPreview_ = {};
+    }
+    rankCharts_.clear();
+    playRankPreview();
+    refreshSelection();
+  }
 }
 
 bool App::loadSelectedChart() {
@@ -433,8 +675,9 @@ bool App::startReplay(ReplayId id) {
   return true;
 }
 
-void App::startTutorial() {
+void App::startTutorial(TutorialKind kind) {
   if (stage_ == Stage::Settings && !screens_.active()) {
+    pendingTutorialKind_ = kind;
     requestStage(Stage::Gameplay, Entry::Tutorial);
   }
 }
@@ -491,7 +734,7 @@ void App::retryResult() {
 }
 
 void App::requestStage(Stage target, Entry entry) {
-  if (screens_.active()) {
+  if (screens_.active() || content_.importing()) {
     return;
   }
 
@@ -527,8 +770,11 @@ void App::requestStage(Stage target, Entry entry) {
   }
 
   if (entry == Entry::Tutorial) {
-    pendingTutorial_ = loadTutorial(gameAssets / "tutorial/tutorial.json",
-                                    state_.settings.language);
+    const auto file = pendingTutorialKind_ == TutorialKind::Advanced
+                          ? "advanced.json"
+                          : "tutorial.json";
+    pendingTutorial_ =
+        loadTutorial(gameAssets / "tutorial" / file, state_.settings.language);
     state_.audio.prepareSong(pendingTutorial_->audio);
   } else if (entry == Entry::Retry) {
     if (!chartAudio_.empty()) {
@@ -648,6 +894,7 @@ void App::applyStage(Stage target) {
   }
 
   cancelMenuInput();
+  pendingDeletion_.reset();
   selection_.reset();
 
   if (stage_ == Stage::Decorations && target != Stage::Decorations) {
@@ -669,6 +916,10 @@ void App::applyStage(Stage target) {
 
   if (target == Stage::Settings) {
     settings_->enter(*this, uiAssets_);
+    if (pendingNotice_) {
+      auto notice = std::exchange(pendingNotice_, std::nullopt);
+      showNotice(std::move(notice->title), std::move(notice->message));
+    }
     return;
   }
 
@@ -736,7 +987,8 @@ void App::step(double dt) {
   if (suspended_) {
     return;
   }
-
+  applyContentUpdate(content_.pollImport(state_));
+  pollDialogs();
   if (stage_ == Stage::Startup) {
     if (auto content = startup_->poll()) {
       acceptContent(std::move(*content));
@@ -849,6 +1101,10 @@ void App::enterSelection() {
   screens_.context().mount(selection_->page);
   screens_.context().setStyle(uiAssets_.selectionStyle());
   refreshSelection();
+  if (pendingNotice_) {
+    auto notice = std::exchange(pendingNotice_, std::nullopt);
+    showNotice(std::move(notice->title), std::move(notice->message));
+  }
 }
 
 void App::refreshSelection() {
@@ -861,7 +1117,6 @@ void App::refreshSelection() {
 
 void App::applySelection() {
   using Action = ui::SelectionAction;
-
   for (const auto &event : selection_->page.takeEvents()) {
     switch (event.action) {
     case Action::Songs:
@@ -919,6 +1174,8 @@ void App::syncTheme() {
     screens_.context().setStyle(uiAssets_.selectionStyle());
     selection_->page.invalidateHeading();
     refreshSelection();
+  } else if (stage_ == Stage::Settings) {
+    screens_.context().setStyle(uiAssets_.menuStyle());
   }
 }
 
@@ -1049,7 +1306,8 @@ void App::processEvents() {
       const auto &point = input_.events().back();
       if (selection_) {
         decorationHandled = selection_->processDecorationInput(
-            point, screens_.context().popupOpen());
+            point,
+            screens_.context().popupOpen() || selection_->page.dialog().open());
       } else if (stage_ == Stage::Decorations) {
         decorationHandled = decorations_->processInput(point);
       }
@@ -1217,6 +1475,7 @@ void App::run() { runLoop(std::nullopt); }
 void App::runFor(double seconds) { runLoop(seconds); }
 
 void App::shutdown() {
+  content_.shutdown();
   chartTask_.reset();
 
   if (select_ && state_.libraryLoaded && stage_ != Stage::Startup) {

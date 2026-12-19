@@ -4,6 +4,7 @@
 
 #include <dnx/tests/test.h>
 #include <dnx/tests/wait.h>
+#include <dnx/ui/dialog.h>
 #include <dnx/ui/screen_host.h>
 #include <dnx/ui/screens/selection.h>
 
@@ -558,8 +559,81 @@ void renderSelection() {
 }
 } // namespace
 
+void importAndDelete() {
+  SelectionPage page(SelectionMode::Songs);
+  Context context;
+  context.mount(page);
+  const Viewport screen{{1920, 1080}, {0, 0, 1920, 1080}};
+  const auto measure = [](const TextRun &run, float size) {
+    return TextMetrics{size * run.text.size() / 2, size, size * .8f};
+  };
+  const auto layout = [&] { context.layout(screen, measure); };
+
+  SelectionList list;
+  list.filter = "All";
+  list.count = "2";
+  list.importLabel = "Import...";
+  list.filters = {{"All"}, {.title = "External Pack", .deletable = true}};
+  list.rows = {{.title = "Built-in", .subtitle = "Author"},
+               {.title = "Single", .subtitle = "Author", .deletable = true}};
+  page.setList(list);
+  layout();
+
+  // Click the import entry at the top of the filter menu.
+  click(context, {300, 170});
+  layout();
+  expect(context.popupOpen(), "filter menu opens with import entry");
+  click(context, {320, 240});
+  auto events = page.takeEvents();
+  expect(events.size() == 1 && events[0].action == SelectionAction::Import &&
+             !context.popupOpen(),
+         "top filter entry emits Import action");
+
+  // Long-press a deletable package in the filter menu.
+  click(context, {300, 170});
+  layout();
+  context.press({320, 380});
+  context.advance(.6f);
+  context.release({320, 380});
+  events = page.takeEvents();
+  expect(events.size() == 1 && events[0].action == SelectionAction::Remove &&
+             events[0].index == 1 && !context.popupOpen(),
+         "long-pressing an external package emits Remove without selecting it");
+
+  // Long-press a deletable standalone song in the main list.
+  context.press({300, 395});
+  context.advance(.6f);
+  context.release({300, 395});
+  events = page.takeEvents();
+  expect(events.size() == 1 &&
+             events[0].action == SelectionAction::RemoveItem &&
+             events[0].index == 1,
+         "long-pressing a standalone song emits RemoveItem without selecting");
+
+  // Modal status and notice dialogs block background clicks and resolve
+  // cleanly.
+  page.dialog().showStatus("Importing...", "Please wait");
+  layout();
+  expect(page.dialog().open(), "status dialog opens");
+  click(context, {300, 395});
+  expect(page.takeEvents().empty() && !page.dialog().takeChoice(),
+         "status dialog blocks underlying rows and cannot be dismissed");
+  page.dialog().close();
+  layout();
+  expect(!page.dialog().open(), "close hides status dialog");
+
+  page.dialog().showNotice("Done", "Imported 1 archive", "OK");
+  layout();
+  expect(page.dialog().open(), "notice dialog opens");
+  click(context, {960, 620});
+  expect(page.dialog().takeChoice() == Dialog::Choice::Primary &&
+             !page.dialog().open(),
+         "notice dialog resolves on primary button");
+}
+
 int testMain() {
   scrollAndSelect();
+  importAndDelete();
   renderSelection();
   return 0;
 }

@@ -144,12 +144,15 @@ public:
   void setBody(Component &body);
   void setNavigation(Component &navigation);
   void setFooter(Component &footer);
+  // An overlay such as a modal dialog is measured and arranged over the page.
+  void setOverlay(Component &overlay);
   Rect divider() const { return divider_; }
 
 private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
   void onDraw(render::Canvas &, const Style &) const override;
+  Component *overlay_ = nullptr;
   Label title_{TextSize::Title};
   Column body_, footer_;
   Row navigation_;

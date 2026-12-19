@@ -107,6 +107,21 @@ void Audio::unload() {
   impl_->music.attach({});
 }
 
+void Audio::clearCache() {
+  if (!impl_) {
+    return;
+  }
+  impl_->fadingPreview.reset();
+  impl_->previewTask.reset();
+  impl_->loading.reset();
+  impl_->stopHits();
+  impl_->music.attach({});
+  impl_->previews = {};
+  impl_->requestedPreview.clear();
+  impl_->song = {};
+  impl_->songPath.clear();
+}
+
 void Audio::load(const ResourceId &file) {
   impl_->attachMusic(decode(impl_->device, file));
 }

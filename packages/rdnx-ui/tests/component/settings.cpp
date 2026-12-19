@@ -522,12 +522,14 @@ void page() {
   labels.audio = "Sound";
   labels.display = "General";
   labels.tutorial = "Tutorial";
+  labels.advancedTutorial = "Advanced Tutorial";
   labels.reset = "Reset";
   viewData.fps = "60 FPS";
 
   for (auto &c : labels.choices.values) {
     c = {"Title", {{"a", "First"}, {"b", "Second"}}};
   }
+  labels.choices[Setting::Theme].options[1].deletable = true;
 
   for (auto &label : labels.levels.values) {
     label = "Volume";
@@ -576,6 +578,17 @@ void page() {
            "menu key reaches settings action");
   }
 
+  tap({300, 390});
+  expect(context.popupOpen(), "theme menu opens for long press");
+  context.press({300, 625});
+  context.advance(.6f);
+  context.release({300, 625});
+  layout();
+  actions = page.takeActions();
+  expect(!context.popupOpen() && actions.size() == 1 &&
+             std::get<RemoveTheme>(actions.front()).id == "b",
+         "long-pressing an external theme requests deletion without selecting");
+
   tap({960, 830});
   actions = page.takeActions();
   expect(actions.size() == 2 &&
@@ -586,9 +599,11 @@ void page() {
                  EditPhase::Commit,
          "audio slider previews and commits on tap");
 
-  for (auto [x, y, action] : {std::tuple{120, 965, SettingsCommand::Tutorial},
-                              std::tuple{1790, 965, SettingsCommand::Reset},
-                              std::tuple{1800, 89, SettingsCommand::Close}}) {
+  for (auto [x, y, action] :
+       {std::tuple{120, 965, SettingsCommand::Tutorial},
+        std::tuple{400, 965, SettingsCommand::AdvancedTutorial},
+        std::tuple{1790, 965, SettingsCommand::Reset},
+        std::tuple{1800, 89, SettingsCommand::Close}}) {
     context.press({float(x), float(y)});
     context.release({float(x), float(y)});
     actions = page.takeActions();

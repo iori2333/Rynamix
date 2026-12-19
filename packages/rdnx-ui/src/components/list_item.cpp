@@ -19,6 +19,7 @@ void ListItem::bindRow(std::size_t index) {
 
 void ListItem::show(const ListItemData &item, bool selected) {
   selected_ = selected;
+  deletable_ = item.deletable;
   suffix_ = item.suffix;
   color_ = item.color;
   cover_ = item.cover;
@@ -34,16 +35,26 @@ void ListItem::interactionChanged() {
   subtitle_.setActive(hovered() || selected_);
 }
 
+bool ListItem::longPressable() const {
+  return deletable_ && static_cast<bool>(onLongPress);
+}
+
 void ListItem::activate() {
   if (onSelect) {
     onSelect(index_);
   }
 }
 
+void ListItem::longPress() {
+  if (deletable_ && onLongPress) {
+    onLongPress(index_);
+  }
+}
+
 SizeHint ListItem::onMeasure(const Layout &layout, Extent available) {
   const auto &style = layout.style;
   const auto ink = enabled() ? style.primary : style.muted;
-  title_.setColor(suffix_.empty() ? color_.value_or(ink) : ink);
+  title_.setColor(color_.value_or(ink));
   subtitle_.setColor(style.muted);
   titleHeight_ = title_.measure(layout, available).preferred.height;
   const auto subtitle = subtitle_.measure(layout, available).preferred;

@@ -15,6 +15,8 @@ class SongSelectStage {
 public:
   void restoreSelection(AppState &st);
   void enter(AppState &st);
+  void refreshLibrary(AppState &st);
+  void reload(AppState &st);
   void refresh(App &, AppState &, SelectionScreen &);
   void handle(App &, AppState &, SelectionScreen &, ui::SelectionEvent);
 

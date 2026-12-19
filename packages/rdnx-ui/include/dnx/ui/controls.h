@@ -92,6 +92,14 @@ public:
     invalidatePaint();
   }
 
+  void clearColor() {
+    if (!color_) {
+      return;
+    }
+    color_.reset();
+    invalidatePaint();
+  }
+
   void reset();
   float offset() const { return offset_; }
   std::string_view preview() const { return overflow_ ? preview_ : text_; }

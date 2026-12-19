@@ -55,8 +55,6 @@ Style Fonts::menu() {
 Style Fonts::gameplay() {
   auto style = menu();
   addTitleFaces(style, {TextSize::Caption});
-  const auto i = static_cast<std::size_t>(TextSize::Caption);
-  style.fonts[i] = style.titleFont(TextSize::Caption);
   return style;
 }
 } // namespace dnx::ui

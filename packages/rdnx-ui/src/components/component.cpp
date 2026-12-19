@@ -294,6 +294,11 @@ void Component::paint(render::Canvas &canvas, const Style &style) const {
                   active->y < visible.y + visible.h)) {
     return;
   }
+  if (context_ && context_->allowOverlays_ && !context_->paintIntoPopup_ &&
+      isTopLayer()) {
+    context_->topLayers_.push_back({this, visible});
+    return;
+  }
   // Each child's clip already includes all ancestors.
   if (hasContent()) {
     if (context_ && context_->allowOverlays_ && drawsOverlay()) {
@@ -413,6 +418,7 @@ void Context::unmount() {
     root_->bind(nullptr);
     root_ = nullptr;
     overlays_.clear();
+    topLayers_.clear();
     invalidateAll();
   }
 }
@@ -511,15 +517,18 @@ void Context::paintPage(render::Canvas &canvas, const render::Rect *region) {
   paintIntoPopup_ = false;
 
   if (region) {
-    std::erase_if(overlays_, [&](const OverlayEntry &entry) {
+    const auto overlaps = [&](const OverlayEntry &entry) {
       const auto &clip = entry.clip;
       return clip.x < region->x + region->w && region->x < clip.x + clip.w &&
              clip.y < region->y + region->h && region->y < clip.y + clip.h;
-    });
+    };
+    std::erase_if(overlays_, overlaps);
+    std::erase_if(topLayers_, overlaps);
     auto clip = canvas.clip(*region);
     root_->paint(canvas, style_);
   } else {
     overlays_.clear();
+    topLayers_.clear();
     root_->paint(canvas, style_);
   }
   allowOverlays_ = false;
@@ -546,6 +555,19 @@ void Context::drawPopupOverlays(render::Canvas &canvas, float opacity) const {
   }
 }
 
+void Context::drawTopLayers(render::Canvas &canvas, float opacity) {
+  if (!overlaysEnabled_ || opacity <= 0 || !root_ || topLayers_.empty()) {
+    return;
+  }
+  const bool previousAllow = std::exchange(allowOverlays_, false);
+  const auto *previousRegion = std::exchange(paintRegion_, nullptr);
+  for (const auto &entry : topLayers_) {
+    entry.node->paint(canvas, style_);
+  }
+  paintRegion_ = previousRegion;
+  allowOverlays_ = previousAllow;
+}
+
 void Context::drawPage(render::Canvas &canvas) {
   waitingForImage_ = false;
   if (root_) {
@@ -555,6 +577,7 @@ void Context::drawPage(render::Canvas &canvas) {
     paintPage(canvas, nullptr);
   } else {
     overlays_.clear();
+    topLayers_.clear();
   }
   clearRedraw();
 }

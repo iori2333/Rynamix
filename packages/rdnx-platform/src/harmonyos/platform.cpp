@@ -68,6 +68,7 @@ napi_value initMainModule(napi_env env, napi_value exports) {
        nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, std::size(properties), properties);
+  initHarmonyFilePickerNapi(env, exports);
   return exports;
 }
 

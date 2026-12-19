@@ -18,6 +18,8 @@ LOCALIZED(TapToStart, "Tap to start", "点击屏幕开始", "點擊螢幕開始"
 LOCALIZED(Settings, "Settings", "设置", "設定", "設定")
 LOCALIZED(LanguageLabel, "Language", "语言", "語言", "言語")
 LOCALIZED(Tutorial, "Tutorial", "基础教程", "基礎教學", "チュートリアル")
+LOCALIZED(AdvancedTutorial, "Advanced Tutorial", "进阶教程", "進階教學",
+          "アドバンスドチュートリアル")
 LOCALIZED(ResetSettings, "Reset to defaults", "恢复默认", "還原預設值",
           "初期設定に戻す")
 LOCALIZED(Display, "Display", "显示", "顯示", "表示")
@@ -72,6 +74,52 @@ LOCALIZED(BuiltInSongs, "Built-in", "内建", "內建", "内蔵")
 LOCALIZED(ExternalSongs, "External", "外部", "外部", "外部")
 LOCALIZED(StandaloneSongs, "Singles", "单曲", "單曲", "単曲")
 LOCALIZED(StandaloneSong, "Single", "单曲", "單曲", "単曲")
+LOCALIZED(ImportMusic, "Import pack / single…", "导入曲包 / 单曲…",
+          "匯入樂曲包 / 單曲…", "楽曲パック・単曲をインポート…")
+LOCALIZED(ImportTheme, "Import theme…", "导入主题包…", "匯入主題包…",
+          "テーマをインポート…")
+LOCALIZED(Importing, "Importing…", "正在导入…", "正在匯入…",
+          "インポート中…")
+LOCALIZED(ImportingMessage,
+          "Extracting and validating the selected archives. Please wait.",
+          "正在解压并校验所选压缩包，请稍候。",
+          "正在解壓並驗證所選壓縮檔，請稍候。",
+          "選択したアーカイブを展開・検証しています。しばらくお待ちください。")
+LOCALIZED(ImportSuccess, "Import successful", "导入成功", "匯入成功",
+          "インポート成功")
+LOCALIZED(ImportPartial, "Some files failed to import", "部分文件导入失败",
+          "部分檔案匯入失敗", "一部のファイルのインポートに失敗しました")
+LOCALIZED(ImportFailed, "Import failed", "导入失败", "匯入失敗",
+          "インポート失敗")
+LOCALIZED(ImportedItems, "Imported", "已导入", "已匯入", "インポート済み")
+LOCALIZED(FailedItems, "Failed", "失败", "失敗", "失敗")
+LOCALIZED(Confirm, "OK", "确定", "確定", "OK")
+LOCALIZED(Cancel, "Cancel", "取消", "取消", "キャンセル")
+LOCALIZED(Delete, "Delete", "删除", "刪除", "削除")
+LOCALIZED(ConfirmDelete, "Confirm deletion", "确认删除", "確認刪除",
+          "削除の確認")
+LOCALIZED(
+    DeletePackagePrompt,
+    "Delete the external music package \"{}\"? This removes its files "
+    "from the device.",
+    "删除外部曲包“{}”？其文件将从设备中移除。",
+    "刪除外部曲包「{}」？其檔案將從裝置中移除。",
+    "外部楽曲パック「{}」を削除しますか？デバイスからファイルが削除されます。")
+LOCALIZED(
+    DeleteSongPrompt,
+    "Delete the external standalone song \"{}\"? This removes its files "
+    "from the device.",
+    "删除外部独立单曲“{}”？其文件将从设备中移除。",
+    "刪除外部獨立單曲「{}」？其檔案將從裝置中移除。",
+    "外部単曲「{}」を削除しますか？デバイスからファイルが削除されます。")
+LOCALIZED(
+    DeleteThemePrompt,
+    "Delete the external theme \"{}\"? This removes its files from the "
+    "device.",
+    "删除外部主题“{}”？其文件将从设备中移除。",
+    "刪除外部主題「{}」？其檔案將從裝置中移除。",
+    "外部テーマ「{}」を削除しますか？デバイスからファイルが削除されます。")
+LOCALIZED(DeleteFailed, "Delete failed", "删除失败", "刪除失敗", "削除失敗")
 LOCALIZED(SongCount, "Songs: {}", "{} 首", "{} 首", "{} 曲")
 LOCALIZED(BuiltInPackages, "Built-in music packs", "内建音乐包", "內建音樂包",
           "内蔵楽曲パック")

@@ -100,8 +100,9 @@ void App::processMenuInput(const SDL_Event &event,
   }
 
   const auto window = SDL_GetWindowID(r.window());
+  const bool modalOpen = activeDialog() && activeDialog()->open();
 
-  if (selection_ && selection_->page.search().focused()) {
+  if (!modalOpen && selection_ && selection_->page.search().focused()) {
     auto &field = selection_->page.search();
 
     if (event.type == SDL_EVENT_TEXT_INPUT && event.text.windowID == window) {

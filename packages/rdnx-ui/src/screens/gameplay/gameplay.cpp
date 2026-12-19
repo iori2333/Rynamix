@@ -61,8 +61,8 @@ void healthBar(render::Canvas &canvas, float width, float fraction,
 GameplayHud::GameplayHud() { attach(pause_); }
 
 GameplayHud::FooterColumn::FooterColumn(Align align)
-    : align_(align), top_{align, Typeface::Body, HudStyle::captionSize},
-      bottom_{align, Typeface::Body, HudStyle::captionSize} {
+    : align_(align), top_{align, Typeface::Title, HudStyle::captionSize},
+      bottom_{align, Typeface::Title, HudStyle::captionSize} {
   column_.setGap(rowGap);
   column_.add(top_);
   column_.add(bottom_);

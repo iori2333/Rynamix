@@ -1,3 +1,8 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <filesystem>
+#include <fstream>
 #include <stdexcept>
 #include <utility>
 
@@ -226,5 +231,115 @@ ResourceBytes Vfs::read(const ResourceId &id, std::size_t limit) {
   ResourceBytes bytes(stream.size());
   stream.read(std::as_writable_bytes(std::span(bytes)));
   return bytes;
+}
+
+void Vfs::extractArchive(std::string_view source,
+                         const std::filesystem::path &directory) {
+  ensureMounted();
+  static std::atomic<std::uint64_t> counter{};
+  const std::string mountPoint =
+      "__rdnx_extract_" + std::to_string(counter.fetch_add(1));
+  const std::string archiveName = mountPoint + ".zip";
+  const std::string name(source);
+  auto *io = openArchive(name);
+  if (!io) {
+    throw std::runtime_error(PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+  }
+  if (!PHYSFS_mountIo(io, archiveName.c_str(), mountPoint.c_str(), 0)) {
+    const std::string error = PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode());
+    io->destroy(io);
+    throw std::runtime_error(error);
+  }
+  mounted_ = true;
+  struct Unmount {
+    const std::string &name;
+    ~Unmount() { PHYSFS_unmount(name.c_str()); }
+  } unmount{archiveName};
+
+  constexpr int maxDepth = 32;
+  constexpr std::size_t maxEntries = 10000;
+  constexpr std::uint64_t maxTotalBytes = 2ULL * 1024 * 1024 * 1024;
+  std::size_t entryCount = 0;
+  std::uint64_t totalBytes = 0;
+
+  const auto extract = [&](auto &&self, const std::string &virtualDirectory,
+                           const std::filesystem::path &relative,
+                           int depth) -> void {
+    if (depth > maxDepth) {
+      throw std::invalid_argument("Archive directory nesting exceeds limit");
+    }
+    std::unique_ptr<char *, decltype(&PHYSFS_freeList)> entries(
+        PHYSFS_enumerateFiles(virtualDirectory.c_str()), PHYSFS_freeList);
+    if (!entries) {
+      throw std::runtime_error(
+          PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+    }
+    for (char **entry = entries.get(); *entry; ++entry) {
+      if (++entryCount > maxEntries) {
+        throw std::invalid_argument("Archive contains too many entries");
+      }
+      const std::string member(*entry);
+      const bool hasControlChar = std::ranges::any_of(
+          member, [](unsigned char c) { return c < 0x20 || c == 0x7f; });
+      if (member.empty() || member == "." || member == ".." || hasControlChar ||
+          member.find_first_of("/\\:") != std::string::npos ||
+          member.find('\0') != std::string::npos) {
+        throw std::invalid_argument("Unsafe archive entry: " + member);
+      }
+      const std::string virtualPath = virtualDirectory + "/" + member;
+      const auto relativePath = relative / pathFromUtf8(member);
+      const auto outputPath = directory / relativePath;
+      PHYSFS_Stat stat{};
+      if (!PHYSFS_stat(virtualPath.c_str(), &stat)) {
+        throw std::runtime_error(
+            PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+      }
+      if (stat.filetype == PHYSFS_FILETYPE_DIRECTORY) {
+        std::filesystem::create_directories(outputPath);
+        self(self, virtualPath, relativePath, depth + 1);
+        continue;
+      }
+      if (stat.filetype != PHYSFS_FILETYPE_REGULAR) {
+        throw std::invalid_argument("Unsupported archive entry: " + member);
+      }
+      if (outputPath.has_parent_path()) {
+        std::filesystem::create_directories(outputPath.parent_path());
+      }
+      std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> input(
+          PHYSFS_openRead(virtualPath.c_str()), PHYSFS_close);
+      if (!input) {
+        throw std::runtime_error(
+            PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+      }
+      std::ofstream output(outputPath, std::ios::binary | std::ios::trunc);
+      if (!output) {
+        throw std::runtime_error("Cannot create extracted file: " +
+                                 pathToUtf8(outputPath));
+      }
+      std::array<char, 64 * 1024> buffer{};
+      for (;;) {
+        const auto count =
+            PHYSFS_readBytes(input.get(), buffer.data(), buffer.size());
+        if (count < 0) {
+          throw std::runtime_error(
+              PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+        }
+        if (count == 0) {
+          break;
+        }
+        if (static_cast<std::uint64_t>(count) > maxTotalBytes - totalBytes) {
+          throw std::invalid_argument(
+              "Archive uncompressed size exceeds limit");
+        }
+        totalBytes += static_cast<std::uint64_t>(count);
+        output.write(buffer.data(), count);
+        if (!output) {
+          throw std::runtime_error("Cannot write extracted file: " +
+                                   pathToUtf8(outputPath));
+        }
+      }
+    }
+  };
+  extract(extract, mountPoint, {}, 0);
 }
 } // namespace dnx

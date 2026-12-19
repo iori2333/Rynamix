@@ -1,4 +1,5 @@
 #include <cmath>
+#include <filesystem>
 #include <format>
 
 #include <dnx/platform.h>
@@ -79,7 +80,7 @@ int testMain() {
          "apply the second frame-rate option");
   scrollSettings(app, 13);
   click(app, 300, 300);
-  click(app, 300, 460);
+  click(app, 300, 536);
   expect(ViewerSettings::load(settingsFile).gameplayTheme ==
              app.state().themes.entries.at(1).id,
          "select theme from a scrollable popup");
@@ -111,6 +112,13 @@ int testMain() {
   app.runFor(0);
   expect(!app.state().tutorial && app.stage() == Stage::Settings,
          "settings remounts after tutorial");
+  app.startTutorial(TutorialKind::Advanced);
+  app.runFor(1.0);
+  expect(app.stage() == Stage::Gameplay && app.state().tutorial.has_value() &&
+             app.state().session.chart().level == 12,
+         "advanced tutorial loads its own chart definition");
+  app.setStage(Stage::Settings);
+  app.runFor(0);
   test::fixtureState(app).settings.bgmVolume = .35f;
   test::fixtureState(app).settings.hitSoundVolume = .65f;
   app.applySettings(true);
@@ -144,5 +152,35 @@ int testMain() {
   near(reopened.state().settings.hitSoundVolume, .65, .001,
        "effect volume survives restart independently of BGM");
   reopened.shutdown();
+
+  test::TempDirectory themeCopy;
+  std::filesystem::copy_file(std::filesystem::path(DNX_THEME_FIXTURES) /
+                                 "archive.zip",
+                             themeCopy.path / "archive.zip");
+  const auto themeSettingsFile = themeCopy.path / "settings.json";
+  App themeApp;
+  expect(test::initApp(themeApp, themeSettingsFile, StartupMode::Direct, {},
+                       themeCopy.path),
+         "settings with removable external theme");
+  themeApp.setFrameMode(FrameMode::Fps60, false);
+  themeApp.setStage(Stage::Settings);
+  themeApp.runFor(0);
+  test::fixtureState(themeApp).settings.gameplayTheme = "archive";
+  themeApp.saveSettings();
+  themeApp.runFor(0);
+  expect(themeApp.state().settings.gameplayTheme == "archive" &&
+             themeApp.state().themes.entries.size() == 2,
+         "external theme is active before deletion");
+  themeApp.requestDeleteTheme("archive");
+  themeApp.runFor(0);
+  click(themeApp, 1200, 620);
+  themeApp.runFor(0);
+  expect(themeApp.state().themes.entries.size() == 1 &&
+             themeApp.state().settings.gameplayTheme == defaultThemeId &&
+             ViewerSettings::load(themeSettingsFile).gameplayTheme ==
+                 defaultThemeId &&
+             !std::filesystem::exists(themeCopy.path / "archive.zip"),
+         "deleting the active theme falls back to default and removes files");
+  themeApp.shutdown();
   return 0;
 }

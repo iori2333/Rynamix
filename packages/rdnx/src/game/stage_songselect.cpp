@@ -66,6 +66,31 @@ void SongSelectStage::enter(AppState &st) {
   loadSelection(st, ui::Transition::scene.fadeIn);
 }
 
+void SongSelectStage::refreshLibrary(AppState &st) {
+  bestReplaySong_ = -1;
+  rebuildFilter(st);
+  loadSelection(st);
+}
+
+void SongSelectStage::reload(AppState &st) {
+  if (filterScope_ == MusicFilter::Package &&
+      std::ranges::none_of(st.library.packages, [&](const auto &package) {
+        return package.id == packageFilter_;
+      })) {
+    filterScope_ = MusicFilter::All;
+    packageFilter_.clear();
+  }
+  visible_.clear();
+  song_ = 0;
+  chart_ = 0;
+  bestReplaySong_ = -1;
+  bestReplayChart_ = -1;
+  replays_.clear();
+  st.currentSong = -1;
+  st.currentChart = 0;
+  enter(st);
+}
+
 void SongSelectStage::rebuildFilter(AppState &st) {
   const int selected = selectedLibraryIndex();
   visible_.clear();
@@ -170,7 +195,9 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
 
   for (int i = 0; i < static_cast<int>(visible_.size()); ++i) {
     const auto &song = state.library.songs[visible_[i]];
-    list.rows.push_back({song.name, subtitle(state, i)});
+    list.rows.push_back({.title = song.name,
+                         .subtitle = subtitle(state, i),
+                         .deletable = !song.packageIndex.has_value()});
   }
 
   for (auto order : orders) {
@@ -184,18 +211,20 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
 
   filters_.clear();
   auto add = [&](MusicFilter scope, const std::string &name,
-                 std::string id = {}) {
+                 std::string id = {}, bool deletable = false) {
     if (scope == filterScope_ && id == packageFilter_) {
       list.filterIndex = filters_.size();
     }
     filters_.push_back({scope, std::move(id)});
     list.filters.push_back({name});
+    list.filters.back().deletable = deletable;
   };
   add(MusicFilter::All, tr(TextId::AllSongs));
   add(MusicFilter::BuiltIn, tr(TextId::BuiltInSongs));
   add(MusicFilter::External, tr(TextId::ExternalSongs));
   add(MusicFilter::Singles, tr(TextId::StandaloneSongs));
   add(MusicFilter::Bga, tr(TextId::OptionBga));
+  list.importLabel = tr(TextId::ImportMusic);
 
   for (bool builtIn : {true, false}) {
     bool first = true;
@@ -211,7 +240,8 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
         first = false;
       }
       add(MusicFilter::Package,
-          package.name.empty() ? package.id : package.name, package.id);
+          package.name.empty() ? package.id : package.name, package.id,
+          !package.builtIn);
     }
   }
 
@@ -238,12 +268,16 @@ void SongSelectStage::readReplays(App &app, AppState &state) {
 
 void SongSelectStage::updateDetail(App &app, AppState &state,
                                    SelectionScreen &screen) {
+  const auto tr = state.settings.texts();
   if (visible_.empty()) {
+    ui::SelectionDetail detail;
+    detail.available = false;
+    detail.start = tr(TextId::Start);
+    screen.page.setDetail(std::move(detail));
     return;
   }
 
   readReplays(app, state);
-  const auto tr = state.settings.texts();
   const auto &song = state.library.songs[selectedLibraryIndex()];
   const auto &media = song.charts[chart_].media;
   ui::SelectionDetail detail;
@@ -328,6 +362,27 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
     loadSelection(state);
     updateList(state, screen);
     break;
+  case Action::Import:
+    app.openMusicImport();
+    return;
+  case Action::Remove: {
+    if (index < filters_.size()) {
+      const auto &filter = filters_.at(index);
+      if (filter.scope == MusicFilter::Package && !filter.package.empty()) {
+        app.requestDeleteMusic(filter.package);
+      }
+    }
+    return;
+  }
+  case Action::RemoveItem: {
+    if (index < visible_.size()) {
+      const auto &song = state.library.songs[visible_[index]];
+      if (!song.packageIndex) {
+        app.requestDeleteSong(song.resourceRoot.path());
+      }
+    }
+    return;
+  }
   case Action::Sort: {
     const auto order = orders.at(index);
     ascending_ = order == order_ ? !ascending_ : order != SongOrder::Dynamix;

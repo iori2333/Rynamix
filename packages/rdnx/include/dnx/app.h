@@ -4,9 +4,11 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <dnx/app_state.h>
+#include <dnx/content_flow.h>
 #include <dnx/decoration_assets.h>
 #include <dnx/game/judgment.h>
 #include <dnx/input.h>
@@ -22,8 +24,9 @@ namespace dnx {
 class SongSelectStage;
 class SelectionScreen;
 namespace ui {
+class Dialog;
 struct SelectionEvent;
-}
+} // namespace ui
 class GameplayStage;
 class SettingsStage;
 class DecorationStage;
@@ -31,6 +34,7 @@ class ResultsStage;
 class StartupStage;
 struct StartupContent;
 enum class StartupMode { Direct, Interactive };
+enum class TutorialKind { Basic, Advanced };
 
 enum class Stage {
   SongSelect,
@@ -92,7 +96,12 @@ public:
   // A lookup without candidate records can omit the content hash.
   ReplayChart replayChartFor(const SongEntry &song, const ChartRef &ref) const;
   std::vector<ReplaySummary> replaysFor(const ReplayChart &chart) const;
-  void startTutorial();
+  void startTutorial(TutorialKind kind);
+  void openMusicImport();
+  void openThemeImport();
+  void requestDeleteMusic(std::string id);
+  void requestDeleteSong(std::string id);
+  void requestDeleteTheme(std::string id);
   void retryResult();
   const ResultsStage &results() const { return *results_; }
   const JudgmentRun &judgments() const;
@@ -142,6 +151,17 @@ private:
   void runLoop(std::optional<double> seconds);
   std::filesystem::path replayDatabase() const;
   std::optional<Replay> takeRecordedReplay(game::RunResult &result);
+  void beginImport(ContentKind kind);
+  void requestDelete(ContentKind kind, std::string id);
+  void applyContentUpdate(ContentUpdate update);
+  void prepareModal();
+  void showNotice(std::string title, std::string message);
+  void showConfirm(std::string title, std::string message);
+  void pollDialogs();
+  ui::Dialog *activeDialog();
+  const ui::Dialog *activeDialog() const;
+  void refreshImportedMusic(bool reset = false);
+  void applyRankRewardsFromReplays();
 
   AppState state_;
   ui::ScreenHost screens_;
@@ -169,6 +189,7 @@ private:
   int pendingChart_ = 0;
   std::optional<ReplayId> pendingReplay_;
   std::optional<Tutorial> pendingTutorial_;
+  TutorialKind pendingTutorialKind_ = TutorialKind::Basic;
   std::size_t selectedRank_ = 0;
   std::vector<std::size_t> rankRows_;
   std::vector<std::size_t> rankPackages_;
@@ -188,6 +209,13 @@ private:
   UiAssets uiAssets_;
   PointerFrame input_;
   std::filesystem::path settingsPath_;
+  ContentFlow content_;
+  std::optional<ContentNotice> pendingNotice_;
+  struct PendingDeletion {
+    ContentKind kind;
+    std::string id;
+  };
+  std::optional<PendingDeletion> pendingDeletion_;
   Stage stage_ = Stage::SongSelect;
   bool quit_ = false;
   bool suspended_ = false;

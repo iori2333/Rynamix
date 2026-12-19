@@ -3,6 +3,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <dnx/text.h>
 #include <dnx/ui/screens/settings.h>
@@ -19,12 +20,14 @@ public:
   void cancel(App &, AppState &);
   void apply(App &, AppState &);
   void prepare(App &, UiAssets &);
+  ui::Dialog &dialog() { return page_.dialog(); }
 
 private:
   ui::SettingsPage page_;
   ui::Context &context_;
   std::optional<Language> language_;
   std::string theme_, fps_;
+  std::vector<std::string> themeIds_;
   int fpsValue_ = -1;
   std::array<std::string, static_cast<std::size_t>(ui::Setting::Count)>
       choices_;

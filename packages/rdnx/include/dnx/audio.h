@@ -20,6 +20,7 @@ public:
   void loadMusic(const Theme &theme, std::string_view key);
   void shutdown();
   void unload();
+  void clearCache();
   void setRate(double rate);
   void setVolume(float volume);
   void setBgmVolume(float volume);

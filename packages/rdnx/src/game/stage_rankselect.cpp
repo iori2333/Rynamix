@@ -111,22 +111,28 @@ void App::refreshRanks() {
       list.filterIndex = list.filters.size();
     }
     list.filters.push_back({library.packages[index].name});
+    list.filters.back().deletable = !library.packages[index].builtIn;
   }
 
   list.filter = list.filters[list.filterIndex].title;
   list.count = tr.format(TextId::RankCount, rankRows_.size());
+  list.importLabel = tr(TextId::ImportMusic);
   selection_->page.setList(std::move(list));
   updateRankDetail();
 }
 
 void App::updateRankDetail() {
   const auto &library = state_.library;
+  const auto tr = state_.settings.texts();
 
   if (selectedRank_ >= library.ranks.size()) {
+    ui::SelectionDetail detail;
+    detail.available = false;
+    detail.start = tr(TextId::RankStart);
+    selection_->page.setDetail(std::move(detail));
     return;
   }
 
-  const auto tr = state_.settings.texts();
   const auto &rank = library.ranks[selectedRank_];
   const auto key = rankKey();
 
@@ -231,6 +237,17 @@ void App::handleRank(ui::SelectionEvent event) {
       }
     }
     refreshRanks();
+    return;
+  case Action::Import:
+    openMusicImport();
+    return;
+  case Action::Remove:
+    if (index > 0 && index - 1 < rankPackages_.size()) {
+      const auto package = rankPackages_.at(index - 1);
+      if (package < state_.library.packages.size()) {
+        requestDeleteMusic(state_.library.packages[package].id);
+      }
+    }
     return;
   case Action::Select:
     if (selectedRank_ != rankRows_.at(index)) {

@@ -7,6 +7,7 @@
 
 namespace dnx::ui {
 class DecorationView;
+class Dialog;
 class GradeBadge;
 enum class SelectionMode { Songs, Ranks };
 
@@ -18,6 +19,9 @@ enum class SelectionAction {
   Search,
   Sort,
   Filter,
+  Import,
+  Remove,
+  RemoveItem,
   Select,
   Difficulty,
   Stage,
@@ -34,6 +38,8 @@ struct SelectionEvent {
 struct SelectionList {
   std::string filter, count, empty;
   std::vector<ListItemData> rows, filters, sorting;
+  // Optional action placed at the top of the filter menu.
+  std::string importLabel;
   std::size_t selected = 0, filterIndex = 0, sortIndex = 0;
 };
 
@@ -75,6 +81,7 @@ public:
   void setDetail(SelectionDetail detail);
   void setSearch(std::string_view hint, std::string_view text);
   TextField &search();
+  Dialog &dialog();
   bool navigationContains(Point p) const;
   std::vector<SelectionEvent> takeEvents();
   void prepare(render::Device &, float seconds);
@@ -84,6 +91,7 @@ public:
 
 private:
   void onDrawOverlay(render::Canvas &, float opacity) const override;
+  void dismissMenu();
   struct Impl;
   std::unique_ptr<Impl> data_;
   SizeHint onMeasure(const Layout &, Extent) override;

@@ -4,6 +4,7 @@
 #include <variant>
 
 #include <dnx/ui/choices.h>
+#include <dnx/ui/dialog.h>
 
 namespace dnx::ui {
 // Keys and translated strings only. The app maps these to its own settings.
@@ -38,7 +39,8 @@ struct ChoiceText {
 };
 
 struct SettingsLabels {
-  std::string title, display, audio, tutorial, reset, backendHint, automatic;
+  std::string title, display, audio, tutorial, advancedTutorial, reset,
+      backendHint, automatic;
   Fields<Setting, ChoiceText> choices;
   Fields<Level, std::string> levels;
 };
@@ -60,8 +62,13 @@ struct EditLevel {
   Edit edit;
 };
 
-enum class SettingsCommand { Close, Tutorial, Reset };
-using SettingsAction = std::variant<ChooseSetting, EditLevel, SettingsCommand>;
+struct RemoveTheme {
+  std::string id;
+};
+
+enum class SettingsCommand { Close, Tutorial, AdvancedTutorial, Reset };
+using SettingsAction =
+    std::variant<ChooseSetting, EditLevel, RemoveTheme, SettingsCommand>;
 
 class SettingsPage final : public Page {
 public:
@@ -69,6 +76,7 @@ public:
   void setLabels(const SettingsLabels &);
   void update(const SettingsView &);
   auto takeActions() { return actions_.take(); }
+  Dialog &dialog() { return dialog_; }
 
 private:
   void addChoice(Setting);
@@ -77,8 +85,9 @@ private:
   ActionQueue<SettingsAction> actions_;
   ScrollView form_;
   Row footer_{Justify::Between};
+  Row tutorials_;
   IconButton close_{IconId::Close};
-  Button tutorial_, reset_;
+  Button tutorial_, advancedTutorial_, reset_;
   Label display_, audio_, fps_{TextSize::Caption}, hint_{TextSize::Caption};
   Fields<Setting, Label> choiceLabels_;
   Fields<Level, Label> levelLabels_;
@@ -86,6 +95,7 @@ private:
   Slider background_, master_, music_, sound_, speed_{.2f, 3.f};
   Fields<Level, Slider *> sliders_;
   Select theme_{Align::Start}, renderer_{Align::Start};
+  Dialog dialog_;
   std::string automatic_;
 };
 } // namespace dnx::ui

@@ -276,6 +276,14 @@ void Page::setFooter(Component &footer) {
   footer_.add(footer, 1);
 }
 
+void Page::setOverlay(Component &overlay) {
+  if (overlay_) {
+    throw std::logic_error("Page overlay already set");
+  }
+  attach(overlay);
+  overlay_ = &overlay;
+}
+
 SizeHint Page::onMeasure(const Layout &layout, Extent available) {
   const auto &style = layout.style;
   const auto box = inset({0, 0, available.width, available.height}, style);
@@ -303,6 +311,9 @@ SizeHint Page::onMeasure(const Layout &layout, Extent available) {
       style.titleGap + style.gap + (footer_.empty() ? 0 : style.gap);
   const auto body = body_.measure(
       layout, {box.w, std::max(0.f, remaining - titleHeight_ - gaps)});
+  if (overlay_) {
+    overlay_->measure(layout, available);
+  }
 
   return {available,
           {std::max(
@@ -332,6 +343,9 @@ void Page::onArrange(const Layout &layout, Rect area) {
   const float gap = footer_.empty() ? 0 : style.gap;
   body_.arrange(layout, {box.x, top, box.w, std::max(0.f, bottom - top - gap)});
   footer_.arrange(layout, {box.x, bottom, box.w, footerHeight_});
+  if (overlay_) {
+    overlay_->arrange(layout, area);
+  }
 }
 
 void Page::onDraw(render::Canvas &canvas, const Style &style) const {

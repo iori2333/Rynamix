@@ -26,6 +26,12 @@ void Context::forget(Component &node) {
   if (pendingReveal_ == &node) {
     pendingReveal_ = nullptr;
   }
+  const auto matches = [&](const OverlayEntry &entry) {
+    return entry.node == &node;
+  };
+  std::erase_if(overlays_, matches);
+  std::erase_if(popupOverlays_, matches);
+  std::erase_if(topLayers_, matches);
   if (gesture_ == &node || capture_ == &node || pan_ == &node) {
     cancel();
   }
@@ -101,6 +107,8 @@ bool Context::press(Point point, double time) {
   gesture_ = target;
   origin_ = previous_ = point;
   lastTime_ = time;
+  hold_ = 0;
+  longPressFired_ = false;
 
   while (target && !target->interactive()) {
     target = target->parent_;
@@ -129,6 +137,7 @@ void Context::move(Point point, double time) {
     }
 
     axis_ = x > y ? Axis::Horizontal : Axis::Vertical;
+    hold_ = 0;
 
     if (capture_ && capture_->draggable(axis_)) {
       dragging_ = true;
@@ -203,6 +212,8 @@ bool Context::release(Point point, double time) {
 
   if (std::exchange(dragging_, false)) {
     pressed->drag(Drag::End, point);
+  } else if (std::exchange(longPressFired_, false)) {
+    // Long press consumed the gesture; do not also activate the row.
   } else if (!suppressTap_ && !needsLayout() && inside(pressed->clip_, point)) {
     if (pressed->draggable(Axis::Horizontal) ||
         pressed->draggable(Axis::Vertical)) {
@@ -221,6 +232,8 @@ void Context::cancel() {
   gesture_ = pan_ = nullptr;
   panning_ = false;
   velocity_ = 0;
+  hold_ = 0;
+  longPressFired_ = false;
   if (captured) {
     invalidateAll();
   }
@@ -243,6 +256,15 @@ bool Context::scroll(Point point, float delta) {
 void Context::advance(float seconds) {
   if (seconds <= 0) {
     return;
+  }
+  if (capture_ && !dragging_ && !panning_ && !longPressFired_ &&
+      capture_->longPressable()) {
+    hold_ += seconds;
+    if (hold_ >= .55f) {
+      longPressFired_ = true;
+      auto *target = capture_;
+      target->longPress();
+    }
   }
   if (!panning_ && pan_ && velocity_ != 0) {
     const float decay = std::exp(-8 * seconds);

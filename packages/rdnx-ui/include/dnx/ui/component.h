@@ -79,6 +79,8 @@ protected:
   virtual bool drawsOverlay() const { return false; }
   virtual void drawOverlay(render::Canvas &, const Style &, float) const {}
   virtual void setOverlayPainted(bool) const {}
+  // Modal subtrees can be deferred above page overlays and popups.
+  virtual bool isTopLayer() const { return false; }
   // ScreenHost draws these only on the mounted root, outside its cached layer.
   virtual void onDrawUnderlay(render::Canvas &, float) const {}
   virtual void onDrawOverlay(render::Canvas &, float) const {}
@@ -86,6 +88,8 @@ protected:
   virtual bool acceptsPoint(Point) const { return true; }
   virtual bool interactive() const { return false; }
   virtual void activate() {}
+  virtual bool longPressable() const { return false; }
+  virtual void longPress() {}
   virtual bool scrollBy(float) { return false; }
   virtual bool scrolls(Axis) const { return false; }
   virtual void reveal(const Component &) {}
@@ -180,6 +184,7 @@ private:
   void paintPage(render::Canvas &canvas, const render::Rect *region);
   void drawOverlays(render::Canvas &canvas, float opacity) const;
   void drawPopupOverlays(render::Canvas &canvas, float opacity) const;
+  void drawTopLayers(render::Canvas &canvas, float opacity);
   void drawPopup(render::Canvas &canvas);
   Component *pick(Point point) const;
   void forget(Component &);
@@ -195,7 +200,8 @@ private:
   float velocity_ = 0;
   Axis axis_ = Axis::Vertical;
   bool dragging_ = false, panning_ = false;
-  bool suppressTap_ = false;
+  bool suppressTap_ = false, longPressFired_ = false;
+  float hold_ = 0;
   Style style_;
   Viewport viewport_{};
   Component *root_ = nullptr, *capture_ = nullptr;
@@ -208,7 +214,7 @@ private:
   };
 
   std::vector<render::Rect> paintDirty_, popupDirty_;
-  std::vector<OverlayEntry> overlays_, popupOverlays_;
+  std::vector<OverlayEntry> overlays_, popupOverlays_, topLayers_;
   const render::Rect *paintRegion_ = nullptr;
   bool overlaysEnabled_ = false, allowOverlays_ = false,
        paintIntoPopup_ = false;

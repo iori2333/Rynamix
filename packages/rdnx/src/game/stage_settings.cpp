@@ -1,7 +1,10 @@
+#include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <string>
+#include <string_view>
 
 #include <dnx/app.h>
 #include <dnx/render.h>
@@ -58,6 +61,8 @@ std::string rendererLabel(const std::string &driver, Texts tr) {
 using dnx::ui::Level;
 using dnx::ui::Setting;
 
+constexpr std::string_view importThemeOptionKey = "\x01import-theme";
+
 dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   using namespace dnx;
   const auto tr = state.settings.texts();
@@ -66,6 +71,7 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   labels.display = tr(TextId::Display);
   labels.audio = tr(TextId::AudioAndChart);
   labels.tutorial = tr(TextId::Tutorial);
+  labels.advancedTutorial = tr(TextId::AdvancedTutorial);
   labels.reset = tr(TextId::ResetSettings);
   auto &c = labels.choices;
   auto &language = c[Setting::Language];
@@ -101,11 +107,14 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
                           {"off", tr(TextId::Disabled)}}};
   auto &theme = c[Setting::Theme];
   theme.label = tr(TextId::Theme);
+  theme.options.push_back(
+      {std::string(importThemeOptionKey), tr(TextId::ImportTheme), true, true});
 
   for (const auto &entry : state.themes.entries) {
-    theme.options.push_back({entry.id, entry.id == defaultThemeId
-                                           ? tr(TextId::DefaultTheme)
-                                           : entry.name});
+    theme.options.push_back(
+        {entry.id,
+         entry.id == defaultThemeId ? tr(TextId::DefaultTheme) : entry.name,
+         true, false, entry.id != defaultThemeId});
   }
 
   auto &backend = c[Setting::Renderer];
@@ -159,6 +168,10 @@ void choose(dnx::App &app, dnx::AppState &state,
   auto &s = state.settings;
   const auto &key = action.key;
 
+  if (action.field == Setting::Theme && key == importThemeOptionKey) {
+    app.openThemeImport();
+    return;
+  }
   if (viewOf(s, {}).choices[action.field] == key) {
     return;
   }
@@ -266,13 +279,18 @@ void SettingsStage::apply(App &app, AppState &state) {
       choose(app, state, *choice);
     } else if (auto level = std::get_if<ui::EditLevel>(&action)) {
       editLevel(app, state, *level);
+    } else if (auto remove = std::get_if<ui::RemoveTheme>(&action)) {
+      app.requestDeleteTheme(remove->id);
     } else {
       switch (std::get<ui::SettingsCommand>(action)) {
       case ui::SettingsCommand::Close:
         app.closeSettings();
         return;
       case ui::SettingsCommand::Tutorial:
-        app.startTutorial();
+        app.startTutorial(TutorialKind::Basic);
+        return;
+      case ui::SettingsCommand::AdvancedTutorial:
+        app.startTutorial(TutorialKind::Advanced);
         return;
       case ui::SettingsCommand::Reset:
         reset(app, state.settings);
@@ -290,9 +308,17 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
     context_.setStyle(assets.menuStyle());
     theme_ = s.gameplayTheme;
   }
-  if (language_ != s.language) {
+  const bool themesChanged =
+      themeIds_.size() != state.themes.entries.size() ||
+      !std::ranges::equal(themeIds_, state.themes.entries, {}, {}, &Theme::id);
+  if (language_ != s.language || themesChanged) {
     page_.setLabels(labelsFor(state));
     language_ = s.language;
+    themeIds_.clear();
+    themeIds_.reserve(state.themes.entries.size());
+    for (const auto &entry : state.themes.entries) {
+      themeIds_.push_back(entry.id);
+    }
     fpsValue_ = -1;
     viewValid_ = false;
   }
@@ -346,6 +372,7 @@ void SettingsStage::enter(App &app, UiAssets &assets) {
   context_.mount(page_);
   theme_.clear();
   language_.reset();
+  themeIds_.clear();
   viewValid_ = false;
   prepare(app, assets);
 }

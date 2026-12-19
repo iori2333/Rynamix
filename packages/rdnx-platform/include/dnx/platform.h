@@ -10,8 +10,25 @@
 #include <string_view>
 #include <vector>
 
+struct SDL_Window;
+
 namespace dnx::platform {
 using FileBytes = std::vector<std::uint8_t>;
+
+struct FilePickerResult {
+  std::vector<std::string> files;
+  std::string error;
+  bool cancelled = false;
+};
+
+// Opens the system file dialog for one or more ZIP archives. Only one dialog
+// can be pending; the result is delivered through takeFilePickerResult().
+bool openZipFilePicker(SDL_Window *window, std::string *error = nullptr);
+std::optional<FilePickerResult> takeFilePickerResult();
+// Removes any platform-staged copies created for picker results (e.g. cache
+// files on HarmonyOS). Safe to call with original user paths on
+// desktop/Android.
+void cleanupFilePickerFiles(std::span<const std::string> files);
 
 enum class LifecycleEvent { None, Suspend, Resume };
 

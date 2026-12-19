@@ -145,4 +145,7 @@ struct ThemeCatalog {
 };
 
 ThemeCatalog loadThemes(const std::filesystem::path &directory);
+// Loads and mounts one external theme directory or archive. Throws if its
+// manifest or ID is invalid.
+Theme loadExternalTheme(const std::filesystem::path &source, const Theme &base);
 } // namespace dnx

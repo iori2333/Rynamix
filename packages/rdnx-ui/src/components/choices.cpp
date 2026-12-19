@@ -12,7 +12,14 @@ public:
     row_.add(label_, 1);
   }
 
-  void update(const Option &option) override { label_.setText(option.label); }
+  void update(const Option &option) override {
+    label_.setText(option.label);
+    if (option.action) {
+      label_.setColor(Style{}.accent);
+    } else {
+      label_.clearColor();
+    }
+  }
 
 private:
   void interactionChanged() override { label_.setActive(hovered()); }
@@ -100,12 +107,14 @@ public:
     }
     attach(*row_);
     row_->onClick = [this] { owner_.menu_.choose(index_); };
+    row_->onLongPress = [this] { owner_.longPressRow(index_); };
   }
 
   void bindRow(std::size_t index) override {
     index_ = index;
     const auto &option = owner_.options_.at(index);
     row_->update(option);
+    row_->setDeletable(option.deletable);
     row_->setEnabled(option.enabled);
     row_->setSelected(owner_.menu_.selected(index));
   }
@@ -138,6 +147,19 @@ Select::Select(RowFactory factory)
       onChange(options_.at(index).key);
     }
   };
+}
+
+void Select::longPressRow(std::size_t index) {
+  if (index >= options_.size()) {
+    return;
+  }
+  auto key = options_[index].key;
+  if (context()) {
+    context()->closePopup();
+  }
+  if (onLongPress) {
+    onLongPress(std::move(key));
+  }
 }
 
 void Select::setOptions(std::span<const Option> options) {

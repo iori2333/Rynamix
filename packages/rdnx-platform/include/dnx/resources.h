@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -71,12 +72,16 @@ public:
   ResourceBytes
   read(const ResourceId &id,
        std::size_t limit = std::numeric_limits<std::size_t>::max());
+  // Copies every file in a mounted ZIP archive to disk. Archive member paths
+  // must be safe relative paths; directories are created as needed.
+  void extractArchive(std::string_view source,
+                      const std::filesystem::path &directory);
 
 private:
   friend Vfs &resources();
   Vfs();
   void ensureMounted();
-  bool mounted_ = false;
+  std::atomic<bool> mounted_{false};
 };
 
 Vfs &resources();

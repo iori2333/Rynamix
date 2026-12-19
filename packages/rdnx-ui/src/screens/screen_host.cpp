@@ -140,6 +140,7 @@ void ScreenHost::draw(render::Device &device, bool ready) {
       [&](float overlayOpacity) {
         context_.drawPopupOverlays(device.canvas(), overlayOpacity);
       });
+  context_.drawTopLayers(device.canvas(), opacity);
   context_.clearRedraw();
   transition_.frameDrawn(ready);
 }

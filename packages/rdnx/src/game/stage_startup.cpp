@@ -64,15 +64,13 @@ std::optional<StartupContent> StartupStage::poll() {
     pending_->errors.push_back({index_.path(), error.what()});
   }
 
-  const bool playable = !pending_->library.songs.empty();
-
-  if (playable && pending_->errors.empty()) {
+  if (pending_->errors.empty()) {
     return std::exchange(pending_, std::nullopt);
   }
 
   std::string message;
 
-  if (!playable) {
+  if (pending_->library.songs.empty()) {
     message = tr_(TextId::NoSongsAvailable);
   }
 
@@ -84,7 +82,7 @@ std::optional<StartupContent> StartupStage::poll() {
   }
 
   dialog.show(tr_(TextId::PackageLoadError), message,
-              tr_(TextId::SkipFailedPackages), tr_(TextId::Retry), playable);
+              tr_(TextId::SkipFailedPackages), tr_(TextId::Retry), true);
   return {};
 }
 

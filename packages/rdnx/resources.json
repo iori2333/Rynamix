@@ -2,6 +2,7 @@
   "version": 1,
   "resources": [
     "res://tutorial/tutorial.json",
+    "res://tutorial/advanced.json",
     "res://themes/default/theme.json"
   ]
 }

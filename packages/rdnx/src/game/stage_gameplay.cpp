@@ -39,7 +39,7 @@ void GameplayStage::loadVisuals(AppState &st, const Theme &theme) {
 void GameplayStage::enter(AppState &st, UiAssets &assets) {
   const auto &theme = st.theme();
   playfield_.prepare(st.session.chart(),
-                     st.settings.chordHighlight && !st.tutorial);
+                     st.tutorial || st.settings.chordHighlight);
   loadVisuals(st, theme);
   playfield_.prepareHits(st.render.canvas(), st.session.chart(),
                          assets_.visuals().hits, st.settings.particleDetail);
