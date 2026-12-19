@@ -12,6 +12,13 @@ bool SDLCALL timestampTouch(void *, SDL_Event *event) {
   case SDL_EVENT_FINGER_CANCELED:
     event->common.timestamp = touchTimestamp(event->common.timestamp);
     break;
+#ifdef SDL_PLATFORM_OPENHARMONY
+  case SDL_EVENT_WINDOW_RESIZED:
+  case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+    onHarmonyWindowResized(event->window.windowID, event->window.data1,
+                           event->window.data2);
+    break;
+#endif
   }
   return true;
 }
@@ -30,9 +37,13 @@ void mountDefaultResources(Vfs &vfs) { vfs.mountArchive(DNX_RESOURCE_SOURCE); }
 SDL_Window *createWindow(std::string_view title, int width, int height) {
   SDL_SetEventFilter(timestampTouch, nullptr);
   const std::string name(title);
-  return SDL_CreateWindow(name.c_str(), width, height,
-                          SDL_WINDOW_FULLSCREEN |
-                              SDL_WINDOW_HIGH_PIXEL_DENSITY);
+  SDL_Window *window =
+      SDL_CreateWindow(name.c_str(), width, height,
+                       SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+#ifdef SDL_PLATFORM_OPENHARMONY
+  onHarmonyWindowCreated(window);
+#endif
+  return window;
 }
 
 LifecycleEvent classifyLifecycleEvent(const SDL_Event &event) {

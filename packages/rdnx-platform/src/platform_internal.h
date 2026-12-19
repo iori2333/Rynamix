@@ -26,5 +26,7 @@ void deliverHarmonyZipPickerResult(std::uint64_t requestId,
                                    std::vector<std::string> files,
                                    std::string error);
 void cleanupHarmonyZipPickerFiles(std::span<const std::string> files);
+void onHarmonyWindowCreated(SDL_Window *window);
+void onHarmonyWindowResized(SDL_WindowID windowId, int width, int height);
 #endif
 } // namespace dnx::platform

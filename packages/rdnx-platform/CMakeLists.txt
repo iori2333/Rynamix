@@ -19,7 +19,7 @@ if(WIN32)
 elseif(ANDROID)
   target_link_libraries(rdnx-platform PRIVATE mediandk)
 elseif(OHOS)
-  target_link_libraries(rdnx-platform PRIVATE ace_napi.z native_media_avsource
+  target_link_libraries(rdnx-platform PRIVATE ace_napi.z ohinput native_media_avsource
     native_media_avdemuxer native_media_vdec native_media_codecbase native_media_core)
   if(HMOS_SDK_NATIVE)
     target_compile_definitions(rdnx-platform PRIVATE RDNX_HARMONY_GAME_PERFORMANCE)

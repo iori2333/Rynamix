@@ -20,6 +20,14 @@
         "entities": ["entity.system.home"],
         "actions": ["ohos.want.action.home"]
       }]
-    }]
+    }],
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.INTERCEPT_INPUT_EVENT",
+        "usedScene": {
+          "when": "inuse"
+        }
+      }
+    ]
   }
 }
