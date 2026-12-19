@@ -44,6 +44,19 @@ Run `build/bin/rdnx` (`build/bin/rdnx.exe` on Windows). Use `--help` for CLI fla
 
 Pass `-DBUILD_TESTING=OFF` to disable tests, or `-DRDNX_ASSET_TOOLS=OFF` to disable the desktop `pack-assets` target while keeping local asset paths.
 
+### Windows Installer & Portable Package
+
+Run [desktop/package-windows.ps1](../desktop/package-windows.ps1) to build a Release package configured to resolve `resources.rpak`, `bundles/`, and `themes/` directly beside `rdnx.exe` inside the installation directory:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop/package-windows.ps1
+```
+
+When Inno Setup 6 (`ISCC.exe`) is installed (`winget install JRSoftware.InnoSetup` or `scoop install inno-setup`), CPack generates a per-user installer (`%LOCALAPPDATA%\Programs\Rynamix`) so in-game ZIP import/deletion into `bundles/` and `themes/` works without administrator privileges. If `ISCC.exe` is not found (or `-Format zip` is passed), it falls back to a portable ZIP archive.
+
+- `bundles/` and `themes/` are created empty beside `rdnx.exe` and preserved across uninstall.
+- CPack Inno Setup configuration lives in [cmake/Packaging.cmake](../cmake/Packaging.cmake) and [cmake/windows/rynamix.iss](../cmake/windows/rynamix.iss).
+
 ## Android
 
 Android uses the Gradle Wrapper. Prerequisites: JDK 17+, `python` on `PATH`, Android SDK Platform 36, Build Tools 36.0.0, NDK 28.2.13676358, and CMake 3.31.6. Set `sdk.dir` in `android/local.properties`. The app targets ARM64 with `minSdk 24`. See [android/app/build.gradle](../android/app/build.gradle).

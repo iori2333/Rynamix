@@ -44,6 +44,19 @@ ctest --test-dir build -L smoke --output-on-failure
 
 配置时可用 `-DBUILD_TESTING=OFF` 停用测试，或用 `-DRDNX_ASSET_TOOLS=OFF` 关闭桌面 `pack-assets` 目标并保留本地素材路径。
 
+### Windows 安装器与便携包
+
+运行 [desktop/package-windows.ps1](../../desktop/package-windows.ps1) 可构建 Release 安装包，程序默认从安装目录（`rdnx.exe` 同级）读取 `resources.rpak`、`bundles/` 与 `themes/`：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop/package-windows.ps1
+```
+
+检测到 Inno Setup 6（`ISCC.exe`，可通过 `winget install JRSoftware.InnoSetup` 或 `scoop install inno-setup` 安装）时，CPack 会生成每用户安装器（默认安装到 `%LOCALAPPDATA%\Programs\Rynamix`），无需管理员权限即可在游戏内向 `bundles/` 和 `themes/` 导入/删除 ZIP。未安装 `ISCC.exe` 或传入 `-Format zip` 时，自动生成便携 ZIP 包。
+
+- 安装目录中 `rdnx.exe` 同级的 `bundles/` 与 `themes/` 默认保持为空目录，卸载时保留用户导入内容。
+- CPack Inno Setup 配置位于 [cmake/Packaging.cmake](../../cmake/Packaging.cmake) 和 [cmake/windows/rynamix.iss](../../cmake/windows/rynamix.iss)。
+
 ## Android
 
 Android 工程使用 Gradle Wrapper。需要 JDK 17+、PATH 中的 `python`、SDK Platform 36、Build Tools 36.0.0、NDK 28.2.13676358 和 CMake 3.31.6。在 `android/local.properties` 配置 `sdk.dir`。应用面向 ARM64，`minSdk` 为 24。详见 [android/app/build.gradle](../../android/app/build.gradle)。
