@@ -385,57 +385,72 @@ class ThemeTests(unittest.TestCase):
             grade_dir = assets / theme / "animations/grade"
             common = json.loads((grade_dir / "_common.json").read_bytes())
             self.assertEqual(common["duration"], 1)
-            self.assertEqual(common["textures"], {"particle": "textures/halo.png"})
-            self.assertEqual(common["emission"], 1.25)
+            self.assertEqual(common["textures"], {
+                "particle": "textures/halo.png",
+                "mote": "textures/mote.png",
+            })
+            self.assertAlmostEqual(common["emission"], 4 / 6.0)
             self.assertEqual(common["glowOffset"], [0, 0])
             self.assertEqual(common["glowScale"], .8)
             self.assertNotIn("badge", common["textures"])
-            tier_values = {
-                "S": (1.25, {"min": 840.0, "max": 1000.0}, .48, .40),
-                "X": (1.5, {"min": 850.0, "max": 1010.0}, .50, .41),
-                "Y": (1.75, {"min": 860.0, "max": 1020.0}, .52, .42),
-                "O": (2.0, {"min": 870.0, "max": 1030.0}, .54, .44),
-            }
-            for symbol in symbols:
+            self.assertIn("motes", common["emitters"])
+            common_motes = common["emitters"]["motes"]
+            self.assertEqual(common_motes["texture"], "mote")
+            emissions = []
+            spins = []
+            mote_emissions = []
+            for symbol in reversed(symbols):  # F -> O ascending order
                 clip = json.loads((grade_dir / f"{symbol}.json").read_bytes())
                 self.assertEqual(clip["_base"], "_common.json")
                 self.assertEqual(clip["textures"]["badge"], f"textures/{symbol}.png")
+                self.assertNotIn("particle", clip["textures"])
                 if symbol == "O":
                     self.assertEqual(clip["startColor"], [1.0, 1.0, 1.0, 1.0])
                     self.assertEqual(clip["startColorMinimum"], [1.0, 1.0, 1.0, 1.0])
+                    self.assertIn("color.r", clip["tracks"])
+                    self.assertIn("color.g", clip["tracks"])
+                    self.assertIn("color.b", clip["tracks"])
+                    mote_tracks = clip["emitters"]["motes"]["tracks"]
+                    self.assertIn("color.r", mote_tracks)
+                    self.assertIn("color.g", mote_tracks)
+                    self.assertIn("color.b", mote_tracks)
                 else:
                     source = GRADE_COLORS[symbol]
                     self.assertEqual(clip["startColor"], [*source["max"], 1.0])
                     self.assertEqual(clip["startColorMinimum"], [*source["min"], 1.0])
-                if symbol in tier_values:
-                    emission, size, peak, mid = tier_values[symbol]
-                    self.assertEqual(clip["emission"], emission)
-                    self.assertEqual(clip["tracks"]["size"], size)
-                    self.assertEqual(
-                        clip["textures"]["particle"],
-                        f"textures/halo-{symbol.lower()}.png")
-                    if symbol != "S":
-                        self.assertEqual(clip["tracks"]["color.a"]["keys"],
-                                         [[0, 0], [.18, peak], [.55, mid], [1, 0]])
+                emissions.append(clip.get("emission", common["emission"]))
+                spin = clip.get("tracks", {}).get("spin", common["tracks"]["spin"])
+                spins.append(spin["max"])
+                motes_patch = clip.get("emitters", {}).get("motes", common_motes)
+                if symbol == "F":
+                    self.assertIsNone(motes_patch)
+                    mote_emissions.append(0.0)
                 else:
-                    self.assertNotIn("particle", clip["textures"])
+                    mote_emissions.append(motes_patch.get("emission", common_motes["emission"]))
+                    if symbol in ("X", "Y", "O"):
+                        self.assertGreater(motes_patch["tracks"]["speed"]["max"], 0)
+            self.assertEqual(emissions, sorted(emissions))
+            self.assertLess(emissions[0], emissions[-1])
+            self.assertEqual(spins, sorted(spins))
+            self.assertLess(spins[0], spins[-1])
+            self.assertEqual(mote_emissions, sorted(mote_emissions))
+            self.assertEqual(mote_emissions[0], 0.0)
+            self.assertLess(mote_emissions[1], mote_emissions[-1])
 
-            coverage = {}
-            for name in ("halo", "halo-s", "halo-x", "halo-y", "halo-o"):
-                with Image.open(grade_dir / "textures" / f"{name}.png") as image:
-                    self.assertEqual(image.size, (768, 768))
-                    self.assertEqual(image.mode, "RGBA")
-                    alpha = np.asarray(image)[:, :, 3]
-                    self.assertEqual(alpha.max(), 255)
-                    coverage[name] = int((alpha > 25).sum())
-            ordered = [coverage[name] for name in
-                       ("halo", "halo-s", "halo-x", "halo-y", "halo-o")]
-            self.assertEqual(ordered, sorted(set(ordered)))
+            with Image.open(grade_dir / "textures/halo.png") as image:
+                self.assertEqual(image.size, (768, 768))
+                self.assertEqual(image.mode, "RGBA")
+                self.assertEqual(np.asarray(image)[:, :, 3].max(), 255)
+            with Image.open(grade_dir / "textures/mote.png") as image:
+                self.assertEqual(image.size, (64, 64))
+                self.assertEqual(image.mode, "RGBA")
+                alpha = np.asarray(image)[:, :, 3]
+                self.assertEqual(alpha.max(), 255)
+                self.assertEqual(alpha[0, :].max(), 0)
             files = set(theme_files(json.loads((default / "theme.json").read_text()),
                                     assets / theme))
             for name in [*(f"textures/{symbol}.png" for symbol in symbols),
-                         *(f"textures/halo{suffix}.png"
-                           for suffix in ("", "-s", "-x", "-y", "-o"))]:
+                         "textures/halo.png", "textures/mote.png"]:
                 self.assertIn(f"animations/grade/{name}", files)
 
     def test_default_fonts_are_generated_with_licenses(self):
