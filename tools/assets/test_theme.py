@@ -82,34 +82,34 @@ class ThemeTests(unittest.TestCase):
 
     def test_mixer_layers(self):
         from PIL import Image
-        from tools.assets.generate.slider import slider_parts
+        from tools.assets.generate.slider import CYAN, WHITE, slider_parts
 
         parts = slider_parts()
         body, frame = parts["body"], parts["frame"]
         self.assertEqual(body.size, (87, 242))
         self.assertEqual(frame.size, (87, 242))
         self.assertEqual(frame.getchannel("A").getbbox(), (17, 17, 70, 225))
-        self.assertEqual(body.getchannel("A").getbbox(), (21, 21, 66, 221))
-        white = (244, 253, 254, 255)
+        self.assertEqual(body.getchannel("A").getbbox(), (20, 20, 67, 222))
         for x in range(17, 70):
             for y in (17, 224):
-                self.assertEqual(frame.getpixel((x, y)), white)
+                self.assertEqual(frame.getpixel((x, y)), WHITE)
         for y in range(17, 225):
             for x in (17, 69):
-                self.assertEqual(frame.getpixel((x, y)), white)
-        self.assertEqual(body.getpixel((43, 21)), (149, 237, 239, 255))
-        self.assertEqual(body.getpixel((43, 29)), (101, 222, 231, 255))
-        self.assertEqual(body.getpixel((43, 40)), (32, 156, 170, 255))
-        self.assertEqual(body.getpixel((43, 60)), (32, 156, 170, 255))
+                self.assertEqual(frame.getpixel((x, y)), WHITE)
+        self.assertEqual(body.getpixel((43, 20)), CYAN)
+        self.assertEqual(body.getpixel((43, 25)), WHITE)
+        self.assertEqual(body.getpixel((43, 40)), CYAN)
+        self.assertEqual(body.getpixel((43, 216)), WHITE)
+        self.assertEqual(body.getpixel((43, 221)), CYAN)
         for y in (83, 95, 107, 119, 131, 143, 155):
-            self.assertEqual(body.getpixel((43, y)), white)
-            self.assertEqual(body.getpixel((43, y + 3)), white)
+            self.assertEqual(body.getpixel((43, y)), WHITE)
+            self.assertEqual(body.getpixel((43, y + 3)), WHITE)
         for y in range(17):
             self.assertEqual(body.getpixel((43, y))[3], 0)
         combined = Image.alpha_composite(frame, body)
-        self.assertEqual(combined.getpixel((17, 17)), white)
-        self.assertEqual(combined.getpixel((43, 60)), (32, 156, 170, 255))
-        self.assertEqual(combined.getpixel((43, 143)), white)
+        self.assertEqual(combined.getpixel((17, 17)), WHITE)
+        self.assertEqual(combined.getpixel((43, 60)), CYAN)
+        self.assertEqual(combined.getpixel((43, 143)), WHITE)
 
     def test_hold_patterns(self):
         from PIL import Image
@@ -141,10 +141,13 @@ class ThemeTests(unittest.TestCase):
                                      tile.crop((0, last, tile.width, last + 1)).tobytes())
 
     def test_default_note_joins(self):
-        from tools.assets.generate.notes import note_parts
+        from tools.assets.generate.notes import FRAME, note_parts
 
         notes = note_parts()
         hold = notes["hold"]
+        white = (0xF4, 0xFD, 0xFE, 255)
+        cyan = (0x24, 0xC4, 0xD8, 255)
+        coral = (0xF4, 0x4B, 0x69, 255)
         for strip in (*notes["tap"].values(), notes["chain"]["normal"],
                       hold["head"], hold["headChord"], hold["tail"]):
             left, body, right = (strip[part] for part in ("left", "body", "right"))
@@ -161,44 +164,48 @@ class ThemeTests(unittest.TestCase):
         top = (emblem.height - body.height) // 2
         for x in (0, emblem.width - 1):
             self.assertEqual(emblem.crop((x, top, x + 1, top + body.height)).tobytes(), body.tobytes())
-        colors = [body.getpixel((0, y)) for y in range(body.height)]
-        ink = colors[0]
-        runs = []
-        for color in colors:
-            if runs and runs[-1][0] == color:
-                runs[-1][1] += 1
-            else:
-                runs.append([color, 1])
-        self.assertEqual([color for color, _ in runs],
-                         [ink, (0xFA, 0x51, 0x6E, 255), (0xFF, 0xDC, 0xE1, 255),
-                          (0xFA, 0x51, 0x6E, 255), ink])
-        self.assertEqual([length for _, length in runs[1:4]], [5, 5, 5])
-        def face_bands(image):
-            x = image.width - 3
-            bands = []
-            for y in range(image.height):
-                color = image.getpixel((x, y))
-                if color[:3] == ink[:3]:
-                    continue
-                if bands and bands[-1][0] == color:
-                    bands[-1][1] += 1
-                else:
-                    bands.append([color, 1])
-            return [(tuple(color[:3]), length) for color, length in bands]
 
-        normal = [((0x95, 0xED, 0xEF), 7), ((0x65, 0xDE, 0xE7), 7),
-                  ((0x45, 0xCA, 0xD7), 7), ((0x20, 0x9C, 0xAA), 7)]
-        chord = [((0xF4, 0xFD, 0xFE), 7), ((0xD4, 0xF8, 0xF9), 7),
-                 ((0xB5, 0xF2, 0xF4), 7), ((0x95, 0xED, 0xEF), 7)]
-        self.assertEqual(face_bands(notes["tap"]["normal"]["left"]), normal)
-        self.assertEqual(face_bands(notes["hold"]["head"]["left"]), normal)
-        self.assertEqual(face_bands(notes["tap"]["chord"]["left"]), chord)
-        self.assertEqual(face_bands(notes["hold"]["headChord"]["left"]), chord)
-        for tap_image, hold_image in (
-                (notes["tap"]["normal"]["left"], notes["hold"]["head"]["left"]),
-                (notes["tap"]["chord"]["left"], notes["hold"]["headChord"]["left"])):
-            self.assertEqual([tap_image.getpixel((x, 10)) for x in range(11)],
-                             [hold_image.getpixel((x, 10)) for x in range(11)])
+        def body_runs(image):
+            runs = []
+            for y in range(image.height):
+                color = image.getpixel((0, y))
+                if runs and runs[-1][0] == color:
+                    runs[-1][1] += 1
+                else:
+                    runs.append([color, 1])
+            return [(color, length) for color, length in runs]
+
+        for strip, frame, fill in (
+                (notes["tap"]["normal"], white, cyan),
+                (notes["tap"]["chord"], cyan, white),
+                (notes["chain"]["normal"], white, coral),
+                (hold["head"], white, cyan),
+                (hold["headChord"], cyan, white),
+                (hold["tail"], white, cyan)):
+            h = strip["body"].height
+            self.assertEqual(body_runs(strip["body"]),
+                             [(frame, FRAME), (fill, h - 2 * FRAME), (frame, FRAME)])
+        for key in ("left", "body", "right"):
+            self.assertEqual(notes["tap"]["normal"][key].tobytes(), hold["head"][key].tobytes())
+            self.assertEqual(notes["tap"]["chord"][key].tobytes(), hold["headChord"][key].tobytes())
+        rail = hold["rails"]["left"]
+        self.assertEqual([rail.getpixel((x, 0)) for x in range(FRAME)], [white] * FRAME)
+        self.assertEqual([rail.getpixel((x, 0)) for x in range(FRAME, rail.width)],
+                         [cyan] * (rail.width - FRAME))
+        chord_rail = hold["railsChord"]["left"]
+        self.assertEqual(chord_rail.width, rail.width)
+        self.assertGreater(chord_rail.height, 1)
+        self.assertEqual(chord_rail.crop((0, 0, chord_rail.width, 1)).tobytes(), rail.tobytes())
+        bottom = chord_rail.height - 1
+        self.assertEqual([chord_rail.getpixel((x, bottom)) for x in range(FRAME)], [cyan] * FRAME)
+        self.assertEqual([chord_rail.getpixel((x, bottom)) for x in range(FRAME, chord_rail.width)],
+                         [white] * (chord_rail.width - FRAME))
+        chord_fill = hold["chordFill"]
+        self.assertGreater(chord_fill.height, 1)
+        self.assertEqual(chord_fill.getpixel((0, 0))[3], 0)
+        self.assertGreater(chord_fill.getpixel((0, chord_fill.height - 1))[3], 120)
+        for tile in hold["pattern"].values():
+            self.assertEqual(tile.getchannel("A").getextrema(), (200, 200))
 
     def test_default_flashes_use_authored_geometry_and_generated_textures(self):
         from PIL import Image

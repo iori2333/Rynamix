@@ -3,32 +3,24 @@
 from PIL import Image
 
 WHITE = (244, 253, 254, 255)
-AQUA = (149, 237, 239, 255)
-CYAN = (101, 222, 231, 255)
-DARK = (32, 156, 170, 255)
+CYAN = (36, 196, 216, 255)
 SIZE = (87, 242)
 FRAME_BOUNDS = (17, 17, 70, 225)
-BODY_BOUNDS = (21, 21, 66, 221)
-BANDS = ((AQUA, 8), (CYAN, 11), (DARK, 5))
+BODY_BOUNDS = (20, 20, 67, 222)
+END_KEY = (3, 5)
 BARS = (7, 29, 4, 8)
 
 
 def slider_parts():
     frame = Image.new("RGBA", SIZE, (0, 0, 0, 0))
-    x0, y0, x1, y1 = FRAME_BOUNDS
-    frame.paste(WHITE, (x0, y0, x1, y1))
+    frame.paste(WHITE, FRAME_BOUNDS)
 
     body = Image.new("RGBA", SIZE, (0, 0, 0, 0))
     ix0, iy0, ix1, iy1 = BODY_BOUNDS
-    body.paste(DARK, (ix0, iy0, ix1, iy1))
-    y = iy0
-    for color, height in BANDS:
-        body.paste(color, (ix0, y, ix1, y + height))
-        y += height
-    y = iy1
-    for color, height in BANDS:
-        y -= height
-        body.paste(color, (ix0, y, ix1, y + height))
+    body.paste(CYAN, (ix0, iy0, ix1, iy1))
+    inset, thickness = END_KEY
+    body.paste(WHITE, (ix0 + inset, iy0 + inset, ix1 - inset, iy0 + inset + thickness))
+    body.paste(WHITE, (ix0 + inset, iy1 - inset - thickness, ix1 - inset, iy1 - inset))
     count, width, height, gap = BARS
     total = count * height + (count - 1) * gap
     top = 121 - total // 2
