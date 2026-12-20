@@ -524,8 +524,13 @@ class ThemeTests(unittest.TestCase):
                                                "animations": {"startup": None}})), [])
             with self.assertRaises(ValueError):
                 list(theme_files({"formatVersion": 1, "startup": {"background": "#FFF"}}))
-            from tools.assets.generate.icons import render_icon
+            from tools.assets.generate.icons import ICONS, STROKE_WIDTH, render_icon
             self.assertEqual((theme / "icons/play.svg").read_text(encoding="utf-8"), render_icon("play"))
+            for icon_name in ICONS:
+                svg_text = render_icon(icon_name)
+                self.assertIn(f'stroke-width="{STROKE_WIDTH}"', svg_text)
+                self.assertIn('stroke-linecap="butt"', svg_text)
+                self.assertIn('stroke-linejoin="miter"', svg_text)
             track = theme / "after.ogg"
             silence, rate = sf.read(track)
             self.assertEqual(rate, 48000)
