@@ -59,8 +59,10 @@ void checkThemeMedia(dnx::App &app) {
          "rank uses the SVG declared in the ZIP theme");
   expect(
       dnx::ThemeLoader(state.render, state.theme()).image("startup.logo").w ==
-          60,
-      "startup uses the logo declared in the ZIP theme");
+              60 &&
+          tint(state.theme().startupBackground) == tint({16, 32, 48, 255}) &&
+          !state.theme().startupAnimation(),
+      "startup uses the logo and background declared in the ZIP theme");
   state.audio.loadMusic(state.theme(), "audio.music.result");
   near(state.audio.duration(), .5, .01, "result music uses the ZIP override");
   state.audio.play(true);
@@ -77,8 +79,11 @@ void checkThemeMedia(dnx::App &app) {
        "theme switch does not replace current music");
   expect(rankPixel() == 0xffffff &&
              dnx::ThemeLoader(state.render, invalid).image("startup.logo").w ==
-                 16,
-         "invalid SVG and PNG fall back independently after a cache reset");
+                 16 &&
+             tint(invalid.startupBackground) == tint(Color::white()) &&
+             tint(builtin.startupBackground) == tint(Color::white()) &&
+             !builtin.startupAnimation(),
+         "invalid SVG, PNG and startup background fall back to defaults");
   state.audio.loadMusic(invalid, "audio.music.result");
   near(state.audio.duration(), 3, .01,
        "invalid theme music falls back after decode");

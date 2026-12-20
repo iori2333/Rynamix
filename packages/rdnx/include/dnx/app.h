@@ -181,6 +181,7 @@ private:
   std::unique_ptr<ResultsStage> results_;
   std::unique_ptr<StartupStage> startup_;
   bool startupReveal_ = false;
+  Color startupBackground_ = Color::white();
   bool keepPreview_ = false;
   ScenePresentation presentation_;
   ResourceId chartAudio_;

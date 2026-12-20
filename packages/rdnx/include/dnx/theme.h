@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -67,8 +68,11 @@ struct Theme {
   Slots overrides;
   game::NoteStyle notes;
   HudColors hudColors;
+  Color startupBackground = Color::white();
+  bool startupAnimationDisabled = false;
 
   const ResourceId &file(std::string_view key) const;
+  std::optional<ResourceId> startupAnimation() const;
 
   template <class Loader> auto load(std::string_view key, Loader loader) const {
     if (const auto it = overrides.find(key); it != overrides.end()) {

@@ -58,7 +58,7 @@ Every animation declares between 1 and 64 named PNG entries in `textures`, plus 
 | `animations.flash.mixer` | `mixer` |
 | `animations.hit.*` | `particle` |
 | `animations.grade.*` | `badge` and `particle` |
-| `animations.ending.*` | Custom names referenced by each layer's `texture` field |
+| `animations.ending.*`, `animations.startup` | Custom names referenced by each layer's `texture` field |
 
 ## Note States
 
@@ -107,6 +107,7 @@ Bottom-lane and Mixer transforms live in `transform` (`position`, `rotation`, op
 | --- | --- | --- |
 | `animations.flash.{normal,mixer}` | Seconds after judgment | `scaleX`, `opacity`; `loop: false`, `0 < duration <= 5` |
 | `animations.ending.{ap,fc,failed}` | Presentation seconds | `shade`, `opacity` (plus `frame` if mesh layers exist); `loop: false`, `0 < duration <= 15` |
+| `animations.startup` | Startup seconds | `shade`, `opacity` (plus `frame` if mesh layers exist); `loop` optional (`true` recommended), `0 < duration <= 60` |
 | `animations.hit.*`, `animations.grade.*` | Normalized lifetime | `duration: 1`, `loop: false`; requires `life`, `speed`, `size`, `rotation`, `sizeScale`, `spin`, `magnitude`, `velocity.{x,y,z}`, `limit.{x,y,z}`, `color.{r,g,b,a}` |
 | [Decorations](decorations.md#animations) | Action seconds | `frame` indexing `images` |
 

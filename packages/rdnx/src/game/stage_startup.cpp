@@ -24,11 +24,14 @@ StartupContent loadStartupContent(const ResourceId &index,
   return content;
 }
 
-void StartupStage::begin(Texture logo, Texts tr, const ResourceId &index,
+void StartupStage::begin(Texture logo, std::optional<AnimationScene> scene,
+                         Color background, Texts tr, const ResourceId &index,
                          const std::filesystem::path &packages) {
   logo_ = std::move(logo);
+  scene_ = std::move(scene);
   page_.setContent(logo_.view(), tr(TextId::Loading), tr(TextId::TapToStart),
-                   tr.format(TextId::Version, RDNX_VERSION));
+                   tr.format(TextId::Version, RDNX_VERSION),
+                   scene_ ? &scene_->clip() : nullptr, tint(background));
   index_ = index;
   packages_ = packages;
   tr_ = tr;

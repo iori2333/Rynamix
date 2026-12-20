@@ -128,7 +128,8 @@
       "ap": "animations/ending/ap.json",
       "fc": "animations/ending/fc.json",
       "failed": "animations/ending/failed.json"
-    }
+    },
+    "startup": "animations/startup/scene.json"
   },
   "audio": {
     "effects": {
@@ -167,6 +168,7 @@
     "songs": "icons/songs.svg"
   },
   "startup": {
-    "logo": "startup/logo.png"
+    "logo": "startup/logo.png",
+    "background": "#0A121CFF"
   }
 }

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rynamix.dev/schemas/v1/animation.schema.json",
   "title": "Rynamix Theme Animation Definition (v1)",
-  "description": "Definition or _base inheritance patch for flash, hit particle, grade badge, or ending scene theme animations.",
+  "description": "Definition or _base inheritance patch for flash, hit particle, grade badge, ending, or startup scene theme animations.",
   "if": {
     "type": "object",
     "required": ["_base"]
@@ -14,7 +14,7 @@
       { "$ref": "#/$defs/flashMixer" },
       { "$ref": "#/$defs/hitParticles" },
       { "$ref": "#/$defs/gradeBadge" },
-      { "$ref": "#/$defs/endingScene" }
+      { "$ref": "#/$defs/layeredScene" }
     ]
   },
   "$defs": {
@@ -303,12 +303,12 @@
         }
       ]
     },
-    "endingScene": {
+    "layeredScene": {
       "allOf": [{ "$ref": "common.schema.json#/$defs/document" }],
       "required": ["duration", "textures", "tracks", "layers"],
       "properties": {
-        "duration": { "type": "number", "exclusiveMinimum": 0, "maximum": 15 },
-        "loop": { "const": false },
+        "duration": { "type": "number", "exclusiveMinimum": 0, "maximum": 60 },
+        "loop": { "type": "boolean" },
         "vertices": { "$ref": "common.schema.json#/$defs/relativePath" },
         "textures": { "$ref": "#/$defs/textureMap" },
         "meshes": {

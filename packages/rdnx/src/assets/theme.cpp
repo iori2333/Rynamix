@@ -26,7 +26,7 @@ bool isLayeredStrip(std::string_view key) {
 }
 
 bool knownResource(const Theme::Slots &defaults, const std::string &key) {
-  if (defaults.contains(key)) {
+  if (defaults.contains(key) || key == "animations.startup") {
     return true;
   }
   // Optional glow parts follow the core's schema even in a core-only theme.
@@ -143,6 +143,8 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
     theme.defaults = base->defaults;
     theme.notes = base->notes;
     theme.hudColors = base->hudColors;
+    theme.startupBackground =
+        data.contains("startup") ? Color::white() : base->startupBackground;
   }
 
   if (data.contains("hud")) {
@@ -164,6 +166,16 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
         }
 
         if (readNoteStyle(theme.notes, key, value)) {
+          continue;
+        }
+
+        if (key == "startup.background") {
+          theme.startupBackground = hudColor(value);
+          continue;
+        }
+
+        if (key == "animations.startup" && value.is_null()) {
+          theme.startupAnimationDisabled = true;
           continue;
         }
 
@@ -355,6 +367,24 @@ void Theme::report(std::string_view key, const std::exception &error) const {
 const ResourceId &Theme::file(std::string_view key) const {
   const auto it = overrides.find(key);
   return it == overrides.end() ? defaults->at(std::string(key)) : it->second;
+}
+
+std::optional<ResourceId> Theme::startupAnimation() const {
+  if (startupAnimationDisabled) {
+    return std::nullopt;
+  }
+  if (const auto it = overrides.find("animations.startup");
+      it != overrides.end()) {
+    return it->second;
+  }
+  if (overrides.contains("startup.logo")) {
+    return std::nullopt;
+  }
+  if (const auto it = defaults->find("animations.startup");
+      it != defaults->end()) {
+    return it->second;
+  }
+  return std::nullopt;
 }
 
 Texture ThemeLoader::image(std::string_view key) {

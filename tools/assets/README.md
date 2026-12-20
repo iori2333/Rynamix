@@ -28,7 +28,7 @@ All generators live under [generate/](generate/). Partial regeneration flags:
 | Tap, Chain, Hold, and chord note textures | `python -m tools.assets.generate --notes-only` |
 | Animations and default `theme.json` | `python -m tools.assets.generate --animations-only` |
 | Subsetted fonts and OFL licenses | `python -m tools.assets.generate --fonts-only` |
-| Startup logo | `python -m tools.assets.generate --startup-only` |
+| Startup logo and animation | `python -m tools.assets.generate --startup-only` |
 
 Generator modules:
 
@@ -37,7 +37,7 @@ Generator modules:
 - [generate/endings.py](generate/endings.py): builds the `ap`, `fc`, and `failed` live ending scenes and textures from the timelines in [generate/animations/ending/](generate/animations/ending/).
 - [generate/grades.py](generate/grades.py): draws 512×512 grade badges (`O`–`F`), soft glow sprites, and per-grade particle animations using built-in grade palettes. Grades `A`–`F` render framed halos; `S`, `X`, `Y`, and `O` progressively increase particle layers, emission rate, and brightness.
 - [generate/fonts.py](generate/fonts.py): subsets Orbitron and Noto Sans SC cached in `work/fonts/` and writes OFL license files; downloads are handled by [generate/font_sources.py](generate/font_sources.py).
-- [generate/startup.py](generate/startup.py): renders the `Rynamix` startup logo using Orbitron SemiBold.
+- [generate/startup.py](generate/startup.py): renders the `Rynamix` startup logo using Orbitron SemiBold and generates the default looping startup scene (`animations/startup/scene.json`).
 - [generate/create_hitsound.py](generate/create_hitsound.py): synthesizes Tap/Hold, Chain, and Failure audio effects directly into the theme directory (and also exports preview WAVs to `work/audio-preview/` when run standalone).
 - [generate/music.py](generate/music.py): writes 30-second silent Ogg placeholders for missing music slots.
 - [generate/icons.py](generate/icons.py): procedurally generates all 20 monochrome white SVG UI icons.

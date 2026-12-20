@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <array>
 #include <cmath>
 
 #include <dnx/ui/icon.h>
@@ -8,8 +10,12 @@
 
 namespace dnx::ui {
 void StartupPage::setContent(render::TextureView logo, std::string loading,
-                             std::string prompt, std::string version) {
+                             std::string prompt, std::string version,
+                             const render::LayeredClip *scene,
+                             render::Color background) {
   logo_ = logo;
+  scene_ = scene;
+  background_ = background;
   loading_ = std::move(loading);
   prompt_ = std::move(prompt);
   version_ = std::move(version);
@@ -24,6 +30,12 @@ void StartupPage::update(bool loaded, bool activated, float seconds) {
   }
   loaded_ = loaded;
   activated_ = activated;
+}
+
+void StartupPage::onDrawUnderlay(render::Canvas &canvas, float fade) const {
+  if (scene_) {
+    layered_.draw(canvas, *scene_, elapsed_, fade);
+  }
 }
 
 void StartupPage::onDrawOverlay(render::Canvas &canvas, float fade) const {
@@ -52,15 +64,22 @@ void StartupPage::onDrawOverlay(render::Canvas &canvas, float fade) const {
 
   if (loaded_ && !activated_ && !dialog_.open() && overlayEnabled()) {
     const auto b = bounds();
-    const float pulse = .7f + .2f * std::sin(elapsed_ * 2.5f);
+    const bool light = lightBackground();
+    const float pulse =
+        (light ? .7f : .72f) + (light ? .2f : .24f) * std::sin(elapsed_ * 2.5f);
+    const auto fg = light ? style.onLight : style.primary;
     drawLine(canvas, {b.x + b.w / 2, b.y + 802.5f}, prompt_,
-             style.font(TextSize::Body),
-             opacity(opacity(style.onLight, pulse), fade), Align::Center);
+             style.font(TextSize::Body), opacity(opacity(fg, pulse), fade),
+             Align::Center);
   }
 }
 
 void StartupPage::onDraw(render::Canvas &canvas, const Style &style) const {
+  if (scene_ && !overlayEnabled()) {
+    layered_.draw(canvas, *scene_, elapsed_);
+  }
   const auto b = bounds();
+  const bool light = lightBackground();
   const float center = b.x + b.w / 2;
   const float width = std::min(840.f, b.w);
   Image{logo_}.draw(canvas, {center - width / 2, b.y, width, 960},
@@ -69,18 +88,23 @@ void StartupPage::onDraw(render::Canvas &canvas, const Style &style) const {
     const auto inset = Page::inset(b, style);
     drawLine(canvas, {inset.x, inset.y + Style::size(TextSize::Caption) / 2},
              version_, style.font(TextSize::Caption),
-             opacity(style.onLight, .55f), Align::Start);
+             light ? opacity(style.onLight, .55f) : opacity(style.muted, .75f),
+             Align::Start);
   }
   if (dialog_.open() || (loaded_ && activated_)) {
     return;
   }
-  const float pulse = loaded_ ? .7f + .2f * std::sin(elapsed_ * 2.5f) : .65f;
+  const float pulse = loaded_
+                          ? (light ? .7f : .72f) +
+                                (light ? .2f : .24f) * std::sin(elapsed_ * 2.5f)
+                          : (light ? .65f : .8f);
 
   if (loaded_ && overlayEnabled()) {
     return;
   }
+  const auto fg =
+      light ? style.onLight : (loaded_ ? style.primary : style.muted);
   drawLine(canvas, {center, b.y + 802.5f}, loaded_ ? prompt_ : loading_,
-           style.font(TextSize::Body), opacity(style.onLight, pulse),
-           Align::Center);
+           style.font(TextSize::Body), opacity(fg, pulse), Align::Center);
 }
 } // namespace dnx::ui

@@ -484,8 +484,10 @@ class ThemeTests(unittest.TestCase):
             self.addCleanup(patcher.stop)
             write_json(default / "theme.json", {
                 "formatVersion": 1, "layout": {"slider": {}},
-                "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": {}},
-                "icons": {"play": "icons/play.svg"}, "startup": {"logo": "title.png"},
+                "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": {},
+                               "startup": "animations/startup/scene.json"},
+                "icons": {"play": "icons/play.svg"},
+                "startup": {"logo": "title.png", "background": "#0A121CFF"},
                 "audio": {"music": {"result": "after.ogg"}, "effects": {"hit": "tap.ogg"}}})
             output = root / "v1"
             prepare_resources(output, manifest)
@@ -504,6 +506,24 @@ class ThemeTests(unittest.TestCase):
                 sh_ys, sh_xs = np.nonzero(shadow_mask)
                 self.assertGreater(int(sh_ys.max()), int(ink_ys.max()) + 3)
                 self.assertGreater(int(sh_xs.max()), int(ink_xs.max()) + 3)
+            scene_path = theme / "animations/startup/scene.json"
+            scene = json.loads(scene_path.read_bytes())
+            self.assertTrue(scene["loop"])
+            self.assertNotIn("bg", scene["layers"])
+            self.assertTrue(any(name.startswith("particle-solid-") for name in scene["layers"]))
+            self.assertTrue(any(name.startswith("particle-hollow-") for name in scene["layers"]))
+            for relative in scene["textures"].values():
+                self.assertTrue((scene_path.parent / relative).is_file())
+            files = set(theme_files(json.loads((default / "theme.json").read_text()), theme))
+            self.assertIn("animations/startup/scene.json", files)
+            self.assertNotIn("#0A121CFF", files)
+            for relative in scene["textures"].values():
+                self.assertIn(f"animations/startup/{relative}", files)
+            self.assertEqual(list(theme_files({"formatVersion": 1,
+                                               "startup": {"background": "#FFFFFFFF"},
+                                               "animations": {"startup": None}})), [])
+            with self.assertRaises(ValueError):
+                list(theme_files({"formatVersion": 1, "startup": {"background": "#FFF"}}))
             from tools.assets.generate.icons import render_icon
             self.assertEqual((theme / "icons/play.svg").read_text(encoding="utf-8"), render_icon("play"))
             track = theme / "after.ogg"

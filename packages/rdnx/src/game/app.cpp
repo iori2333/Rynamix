@@ -158,8 +158,35 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
 #endif
     state_.audio.loadMusic(theme, "audio.music.startup");
     state_.audio.play(true);
-    startup_->begin(ThemeLoader(state_.render, theme).image("startup.logo"),
-                    state_.settings.texts(), libraryIndex, directory);
+    ThemeLoader loader(state_.render, theme);
+    std::optional<AnimationScene> startupScene;
+    const auto loadScene = [&](const ResourceId &file) {
+      AnimationScene::Cache cache;
+      auto scene = AnimationScene::read(loader.animation(file), cache);
+      const double duration = scene.clip().timeline.duration();
+      if (!(duration > 0 && duration <= 60)) {
+        throw std::invalid_argument("invalid startup animation duration");
+      }
+      return scene;
+    };
+    if (const auto clip = theme.startupAnimation()) {
+      try {
+        startupScene = loadScene(*clip);
+      } catch (const std::exception &error) {
+        dnx::println(stderr, "theme {} / animations.startup: {}", theme.id,
+                     error.what());
+        if (!theme.overrides.contains("startup.logo")) {
+          if (const auto it = theme.defaults->find("animations.startup");
+              it != theme.defaults->end() && it->second != *clip) {
+            startupScene = loadScene(it->second);
+          }
+        }
+      }
+    }
+    startupBackground_ = theme.startupBackground;
+    startup_->begin(loader.image("startup.logo"), std::move(startupScene),
+                    startupBackground_, state_.settings.texts(), libraryIndex,
+                    directory);
     screens_.context().mount(startup_->page());
     screens_.context().setStyle(uiAssets_.menuStyle());
   } else {
@@ -1226,7 +1253,7 @@ void App::syncTheme() {
 }
 
 void App::drawFrame(float seconds) {
-  state_.render.beginFrame(stage_ == Stage::Startup ? Color::white()
+  state_.render.beginFrame(stage_ == Stage::Startup ? startupBackground_
                                                     : Color::rgb(0, 0, 0));
 
   if (stage_ == Stage::Startup) {
@@ -1294,7 +1321,7 @@ void App::drawFrame(float seconds) {
       seconds, selection_ ? &screens_.context().images() : nullptr);
 
   if (startupReveal_) {
-    transition.drawReveal(state_.render.canvas(), {1, 1, 1, 1});
+    transition.drawReveal(state_.render.canvas(), tint(startupBackground_));
   }
 
   if (stage_ != Stage::Gameplay) {

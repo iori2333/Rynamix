@@ -122,13 +122,13 @@ void startupPaint() {
   Style style;
   dnx::render::Font font = dnx::render::Font::load(bytes, 30);
   style.fonts[std::size_t(TextSize::Body)] = font.view();
-  style.onLight = {1, 1, 1, 1};
+  style.primary = {1, 1, 1, 1};
   auto device = dnx::render::Device::offscreen({640, 360}, {1920, 1080});
   ScreenHost host;
   auto &context = host.context();
   context.setStyle(style);
   StartupPage page;
-  page.setContent({}, "Loading", "Tap to start");
+  page.setContent({}, "Loading", "Tap to start", {}, nullptr, {0, 0, 0, 1});
   context.mount(page);
   const auto frame = [&] {
     device->canvas().clear({0, 0, 0, 1});

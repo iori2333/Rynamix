@@ -493,8 +493,19 @@ class SchemaValidationTest(unittest.TestCase):
             "formatVersion": 1, "id": "example.theme", "name": "Example", "author": "Author", "version": "1.0.0",
             "notes": {"hold": {"tailPivot": 0.3, "patternLength": 180, "patternOpacity": 0.5, "chordLength": 180}},
             "hud": {"colors": {"score": "#FFFFFFFF", "apGlow": "#50E5F4FF"}},
+            "startup": {"logo": "startup/logo.png", "background": "#0A121CFF"},
+            "animations": {"startup": "animations/startup/scene.json"},
         }
         self.assertValid(theme, "theme.schema.json")
+        self.assertValid({**theme, "animations": {"startup": None}}, "theme.schema.json")
+        self.assertInvalid({**theme, "startup": {"background": "#FFF"}}, "theme.schema.json")
+        self.assertValid(
+            {"duration": 8, "loop": True, "textures": {"solid": "textures/solid.png"},
+             "tracks": {"opacity": 1, "shade": 0},
+             "layers": {"bg": {"type": "sprite", "texture": "solid", "size": [1920, 1080],
+                               "tracks": {"x": 960, "y": 540, "opacity": 1}}}},
+            "animation.schema.json",
+        )
         self.assertInvalid({**theme, "formatVersion": 2}, "theme.schema.json")
         self.assertInvalid({**theme, "hud": {"colors": {"score": "#FFF"}}}, "theme.schema.json")
         self.assertInvalid({**theme, "notes": {"hold": {"tailPivot": 1.5}}}, "theme.schema.json")

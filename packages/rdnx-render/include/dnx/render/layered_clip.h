@@ -32,7 +32,8 @@ struct LayeredClip {
 
 class LayeredRenderer {
 public:
-  void draw(Canvas &canvas, const LayeredClip &clip, double elapsed);
+  void draw(Canvas &canvas, const LayeredClip &clip, double elapsed,
+            float fade = 1.f);
 
 private:
   std::vector<Vertex> scratch_;

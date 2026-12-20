@@ -5,7 +5,8 @@
 #include <dnx/render/layered_clip.h>
 
 namespace dnx::render {
-void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
+void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed,
+                           float fade) {
   const auto &timeline = clip.timeline;
 
   if (!timeline.loops() && elapsed >= timeline.duration()) {
@@ -14,6 +15,7 @@ void LayeredRenderer::draw(Canvas &r, const LayeredClip &clip, double elapsed) {
 
   const double time = timeline.localTime(elapsed);
   const float opacity =
+      std::clamp(fade, 0.f, 1.f) *
       std::clamp(timeline.track("opacity").sample(time), 0.f, 1.f);
   const float shade =
       std::clamp(timeline.track("shade").sample(time), 0.f, 1.f);

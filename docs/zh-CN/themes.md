@@ -57,7 +57,7 @@ python tools/assets/export_theme.py
 | `audio.effects` | `hit`、`chain`、`failed` |
 | `audio.music` | `startup`、`empty`、`result`、`rankPass`、`rankFail` |
 | `icons` | `settings`、`close`、`back`、`forward`、`retry`、`replay`、`play`、`pause`、`sort`、`narrow`、`mirror`、`character`、`bleed`、`accel`、`auto`、`background`、`chevronUp`、`chevronDown`、`rank`、`songs` |
-| `startup` | `logo`（启动页 PNG） |
+| `startup` | `logo`（启动页 PNG）、可选 `background`（`#RRGGBBAA`，默认纯白 `#FFFFFFFF`） |
 | `notes.tap` | `normal`、`chord` — 各含 `{left, body, right}` |
 | `notes.chain` | `normal`（`{left, body, right}`）、`emblem` |
 | `notes.hold` | `head`、`headChord`、`tail`（`{left, body, right}`）；`rails`、`railsChord`（`{left, right}`）；`pattern`（`{normal, holding}`）；`chordFill`；可选样式数值（`tailPivot`、`patternLength`、`patternOpacity`、`chordLength`） |
@@ -70,6 +70,7 @@ python tools/assets/export_theme.py
 | `animations.flash` | `normal`、`mixer` |
 | [`animations.hit`](animations.md#打击粒子) | `perfect`、`good`、`hold`、`mixer` |
 | `animations.ending` | `ap`、`fc`、`failed` |
+| `animations.startup` | 可选启动页背景动画（分层场景 JSON，或设 `null` 关闭） |
 | `animations.grade` | `O`、`Y`、`X`、`S`、`A`、`B`、`C`、`D`、`E`、`F` |
 
 动画按槽位整体替换；拼接贴图与滑块图层任一部件缺失、损坏或高度/尺寸不匹配时整组回退。单张 PNG 宽高上限为 4096 像素。
@@ -83,13 +84,13 @@ python tools/assets/export_theme.py
     "music": { "result": "music/score.ogg" }
   },
   "icons": { "rank": "symbols/cup.svg" },
-  "startup": { "logo": "brand.png" }
+  "startup": { "logo": "brand.png", "background": "#0A121CFF" }
 }
 ```
 
 - 音效在选中主题时预加载，背景音乐按需加载，建议使用单逻辑流 Ogg Vorbis（打击音裁剪开头静音）。段位 S/X/Y/O 播 `rankPass`，A–F 播 `rankFail`，游玩失败播 `effects.failed`。
 - 图标采用透明背景纯白 SVG 并配置合理 `viewBox`，由控件按状态着色。
-- 启动页在白底上居中绘制 `startup.logo`，按宽度 840 逻辑单位等比缩放。
+- 启动页先以 `startup.background` 填充底色（未声明时默认纯白 `#FFFFFFFF`，内置默认主题为 `#0A121CFF`），再叠加可选的主题动画 `animations.startup`（省略或设为 `null` 时不播放动画），最后居中绘制按宽度 840 逻辑单位等比缩放的 `startup.logo`。版本号与提示文字会根据背景明暗自动切换深浅色。
 
 ## HUD 配色
 

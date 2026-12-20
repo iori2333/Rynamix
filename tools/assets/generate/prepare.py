@@ -16,7 +16,7 @@ from .icons import prepare_icons
 from .music import prepare_music
 from .notes import prepare_notes
 from .slider import prepare_slider
-from .startup import prepare_startup
+from .startup import prepare_startup, prepare_startup_animation
 from ..theme import REPOSITORY, read_json, theme_files
 
 DEFAULT_THEME = Path(__file__).resolve().parent
@@ -50,8 +50,9 @@ def prepare_resources(output, manifest, prefix=""):
             prepare_slider(slider)
         if fonts := outputs(definition.get("fonts", {})):
             prepare_fonts(fonts)
-        if startup := outputs(definition.get("startup", {})):
-            prepare_startup(startup["logo"])
+        if startup := definition.get("startup", {}):
+            if logo := outputs({k: v for k, v in startup.items() if k == "logo"}):
+                prepare_startup(logo["logo"])
         if any(path.startswith(prefix) and path.startswith("themes/default/layout/")
                for path in roots):
             written = write_hud_strips(output / "themes/default")
@@ -68,6 +69,10 @@ def prepare_resources(output, manifest, prefix=""):
             prepare_hit(animations / "hit", hits)
         if flashes := outputs(clips["flash"]):
             prepare_flashes(animations / "flash", flashes)
+        if startup_clip := clips.get("startup"):
+            startup_anim = outputs({"startup": startup_clip})
+            if startup_anim:
+                prepare_startup_animation(startup_anim["startup"])
     for path in roots:
         if not path.startswith(prefix):
             continue
@@ -114,7 +119,10 @@ def main():
         prepare_slider({key: root / path for key, path in read_json(root / "theme.json")["layout"]["slider"].items()})
     elif args.startup_only:
         root = args.output / "themes/default"
-        prepare_startup(root / read_json(root / "theme.json")["startup"]["logo"])
+        manifest = read_json(root / "theme.json")
+        prepare_startup(root / manifest["startup"]["logo"])
+        if startup_clip := manifest.get("animations", {}).get("startup"):
+            prepare_startup_animation(root / startup_clip)
     elif args.icons_only:
         root = args.output / "themes/default"
         prepare_icons({key: root / path for key, path in read_json(root / "theme.json")["icons"].items()})

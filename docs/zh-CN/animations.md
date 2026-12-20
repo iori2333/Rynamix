@@ -58,7 +58,7 @@
 | `animations.flash.mixer` | `mixer` |
 | `animations.hit.*` | `particle` |
 | `animations.grade.*` | `badge`、`particle` |
-| `animations.ending.*` | 由各图层的 `texture` 字段自定义引用 |
+| `animations.ending.*`、`animations.startup` | 由各图层的 `texture` 字段自定义引用 |
 
 ## 音符状态
 
@@ -107,6 +107,7 @@ Perfect、Good、Mixer 用 `burst`（单次粒子数，`0`–`4096`），Hold �
 | --- | --- | --- |
 | `animations.flash.{normal,mixer}` | 判定后秒数 | `scaleX`、`opacity`；`loop: false`，`0 < duration <= 5` |
 | `animations.ending.{ap,fc,failed}` | 演出秒数 | `shade`、`opacity`（含网格图层时需 `frame`）；`loop: false`，`0 < duration <= 15` |
+| `animations.startup` | 启动页秒数 | `shade`、`opacity`（含网格图层时需 `frame`）；支持 `loop: true`，`0 < duration <= 60` |
 | `animations.hit.*`、`animations.grade.*` | 归一化寿命 | `duration: 1`、`loop: false`；需 `life`、`speed`、`size`、`rotation`、`sizeScale`、`spin`、`magnitude`、`velocity.{x,y,z}`、`limit.{x,y,z}`、`color.{r,g,b,a}` |
 | [装扮动画](decorations.md#动画) | 动作秒数 | 索引 `images` 的 `frame` 轨道 |
 

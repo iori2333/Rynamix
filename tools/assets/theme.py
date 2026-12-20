@@ -86,6 +86,12 @@ def theme_files(manifest, root=None):
             if name == "notes.hold.pattern" and (not isinstance(value, dict) or set(value) != {"normal", "holding"}
                                                   or not all(isinstance(path, str) for path in value.values())):
                 raise ValueError("Hold patterns require normal and holding textures")
+            if name == "animations.startup" and value is None:
+                continue
+            if name == "startup.background":
+                if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{8}", value):
+                    raise ValueError(f"Invalid startup background color: {value}")
+                continue
             if name in NOTE_STYLE_RANGES:
                 low, high = NOTE_STYLE_RANGES[name]
                 if type(value) not in (int, float) or not low <= value <= high:

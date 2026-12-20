@@ -57,7 +57,7 @@ Exports the built-in default theme as an editable `themes/example.classic.zip` w
 | `audio.effects` | `hit`, `chain`, `failed` |
 | `audio.music` | `startup`, `empty`, `result`, `rankPass`, `rankFail` |
 | `icons` | `settings`, `close`, `back`, `forward`, `retry`, `replay`, `play`, `pause`, `sort`, `narrow`, `mirror`, `character`, `bleed`, `accel`, `auto`, `background`, `chevronUp`, `chevronDown`, `rank`, `songs` |
-| `startup` | `logo` (startup screen PNG) |
+| `startup` | `logo` (startup screen PNG), optional `background` (`#RRGGBBAA`, defaults to `#FFFFFFFF`) |
 | `notes.tap` | `normal`, `chord` — each `{left, body, right}` |
 | `notes.chain` | `normal` (`{left, body, right}`), `emblem` |
 | `notes.hold` | `head`, `headChord`, `tail` (`{left, body, right}`); `rails`, `railsChord` (`{left, right}`); `pattern` (`{normal, holding}`); `chordFill`; optional style numbers (`tailPivot`, `patternLength`, `patternOpacity`, `chordLength`) |
@@ -70,6 +70,7 @@ Exports the built-in default theme as an editable `themes/example.classic.zip` w
 | `animations.flash` | `normal`, `mixer` |
 | [`animations.hit`](animations.md#hit-particles) | `perfect`, `good`, `hold`, `mixer` |
 | `animations.ending` | `ap`, `fc`, `failed` |
+| `animations.startup` | Optional startup screen background animation (layered scene JSON, or `null` to disable) |
 | `animations.grade` | `O`, `Y`, `X`, `S`, `A`, `B`, `C`, `D`, `E`, `F` |
 
 Each animation slot replaces as a whole; composite strips and slider layers fall back as a unit if any part is missing, corrupt, or has mismatched height/dimensions. PNG width and height are capped at 4096 px.
@@ -83,13 +84,13 @@ Each animation slot replaces as a whole; composite strips and slider layers fall
     "music": { "result": "music/score.ogg" }
   },
   "icons": { "rank": "symbols/cup.svg" },
-  "startup": { "logo": "brand.png" }
+  "startup": { "logo": "brand.png", "background": "#0A121CFF" }
 }
 ```
 
 - Effects preload on theme selection; music loads on demand. Use single-stream Ogg Vorbis (trim leading silence on hit sounds). `rankPass` plays for rank grades S/X/Y/O, `rankFail` for A–F, and `effects.failed` on gameplay failure.
 - Icons are monochrome white SVGs with transparent backgrounds and proper `viewBox`; controls tint them per state.
-- Startup draws `startup.logo` centered on white, scaled proportionally to width 840 logical units.
+- Startup fills the screen with `startup.background` (`#FFFFFFFF` pure white by default; `#0A121CFF` in the built-in default theme), optionally renders `animations.startup` (omit or set `null` for a static background), and draws `startup.logo` centered and scaled proportionally to width 840 logical units. Version and prompt text adapt automatically to light or dark backgrounds.
 
 ## HUD Colors
 

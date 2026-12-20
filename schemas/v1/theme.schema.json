@@ -171,6 +171,12 @@
             "fc": { "$ref": "common.schema.json#/$defs/relativePath" },
             "failed": { "$ref": "common.schema.json#/$defs/relativePath" }
           }
+        },
+        "startup": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/$defs/relativePath" }
+          ]
         }
       }
     },
@@ -191,7 +197,12 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "startup": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "startup": {
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "common.schema.json#/$defs/relativePath" }
+          ]
+        },
             "empty": { "$ref": "common.schema.json#/$defs/relativePath" },
             "result": { "$ref": "common.schema.json#/$defs/relativePath" },
             "rankPass": { "$ref": "common.schema.json#/$defs/relativePath" },
@@ -230,7 +241,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "logo": { "$ref": "common.schema.json#/$defs/relativePath" }
+        "logo": { "$ref": "common.schema.json#/$defs/relativePath" },
+        "background": { "$ref": "common.schema.json#/$defs/rgbaHex" }
       }
     }
   },

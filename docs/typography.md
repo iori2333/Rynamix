@@ -29,7 +29,7 @@ Long song/rank titles and best-score cards shrink proportionally to fit their av
 | `gold` | `#FFDD99` | Perfect, All Perfect, Auto, and Replay indicators |
 | `success` | `#8FEDAC` | Good, Full Combo |
 | `warning` | `#FF8596` | Miss, Failed, Strict, Bleed, missing dependencies, negative character modifiers |
-| `onLight` | `#062A35` | Dark foreground text/icons on bright accent buttons (Start, Continue, startup prompt) |
+| `onLight` | `#062A35` | Dark foreground text/icons on bright accent buttons (Start, Continue) and light startup backgrounds |
 
 Domain-specific colors come from their respective data sources:
 

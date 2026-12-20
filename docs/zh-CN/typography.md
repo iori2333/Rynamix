@@ -29,7 +29,7 @@
 | `gold` | `#FFDD99` | Perfect、All Perfect、Auto 与回放标识 |
 | `success` | `#8FEDAC` | Good、Full Combo |
 | `warning` | `#FF8596` | Miss、Failed、Strict、Bleed、缺曲提示与负面角色修正 |
-| `onLight` | `#062A35` | 浅色强调按钮上的深色图文（开始游玩、继续、启动提示） |
+| `onLight` | `#062A35` | 浅色强调按钮（开始游玩、继续）及浅色启动背景上的深色图文 |
 
 业务色由各自数据源管理：
 

@@ -28,7 +28,7 @@ python -m tools.assets.generate
 | Tap、Chain、Hold 及多押变体 | `python -m tools.assets.generate --notes-only` |
 | 动画与默认 `theme.json` | `python -m tools.assets.generate --animations-only` |
 | 字体子集与 OFL 许可证 | `python -m tools.assets.generate --fonts-only` |
-| 启动 Logo | `python -m tools.assets.generate --startup-only` |
+| 启动 Logo 与启动动画 | `python -m tools.assets.generate --startup-only` |
 
 各生成器职责：
 
@@ -37,7 +37,7 @@ python -m tools.assets.generate
 - [generate/endings.py](generate/endings.py)：根据 [generate/animations/ending/](generate/animations/ending/) 下的 `success.json`、`failed.json` 生成 `ap`、`fc`、`failed` 三段实时结算演出及贴图。
 - [generate/grades.py](generate/grades.py)：绘制十个评级的 512×512 徽章与柔光底贴图，并按内置等级配色生成评级粒子动画。A–F 仅保留外框，S、X、Y、O 逐级增强粒子、密度和亮度。
 - [generate/fonts.py](generate/fonts.py)：从 `work/fonts/` 缓存的 Orbitron 与 Noto Sans SC 提取子集并写入 OFL 许可证；字体源由 [generate/font_sources.py](generate/font_sources.py) 按固定 SHA-256 校验下载。
-- [generate/startup.py](generate/startup.py)：用 Orbitron SemiBold 绘制 `Rynamix` 启动 Logo。
+- [generate/startup.py](generate/startup.py)：用 Orbitron SemiBold 绘制 `Rynamix` 启动 Logo，并生成默认循环启动动画场景（`animations/startup/scene.json`）。
 - [generate/create_hitsound.py](generate/create_hitsound.py)：合成默认主题的 Tap/Hold、Chain 与失败提示音，直接写入主题目录（独立运行时还会输出试听 WAV 到 `work/audio-preview/`）。
 - [generate/music.py](generate/music.py)：为缺失的音乐槽位写入 30 秒静音 Ogg 占位。
 - [generate/icons.py](generate/icons.py)：程序化生成全部 20 个纯白主题 SVG 图标。
