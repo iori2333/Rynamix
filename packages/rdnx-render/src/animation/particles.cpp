@@ -67,24 +67,34 @@ void ParticleProfile::append(std::vector<Sprite> &batch, float age,
 
   const float progress = age / lifetime;
   const float r = random[1];
-  const float z = random[2] * 2 - 1,
-              angle = random[3] * 2 * std::numbers::pi_v<float>;
-  const float radius = std::sqrt(1 - z * z);
-  auto v = rotate({radius * std::cos(angle), radius * std::sin(angle), z},
-                  quaternion);
+  const float angle = random[3] * 2 * std::numbers::pi_v<float>;
   const float startSpeed = speed.sample(0, random[4]);
+  const bool radial = emitRadius[1] > 0;
+  std::array<float, 3> v{};
+  std::array<float, 3> p{};
 
-  for (auto &value : v) {
-    value *= startSpeed;
+  if (radial) {
+    const float cosA = std::cos(angle), sinA = std::sin(angle);
+    v = rotate({cosA * startSpeed, sinA * startSpeed, 0}, quaternion);
+    const float spawnRadius =
+        std::lerp(emitRadius[0], emitRadius[1], random[5]);
+    p = rotate({cosA * spawnRadius, sinA * spawnRadius, 0}, quaternion);
+  } else {
+    const float z = random[2] * 2 - 1;
+    const float radius = std::sqrt(1 - z * z);
+    v = rotate({radius * std::cos(angle), radius * std::sin(angle), z},
+               quaternion);
+    for (auto &value : v) {
+      value *= startSpeed;
+    }
+    p = rotate({(random[5] - .5f) * shape[0], (random[6] - .5f) * shape[1],
+                (random[7] - .5f) * shape[2]},
+               quaternion);
   }
 
   if (rootScale.x < 0) {
     v[0] = -v[0];
   }
-
-  auto p = rotate({(random[5] - .5f) * shape[0], (random[6] - .5f) * shape[1],
-                   (random[7] - .5f) * shape[2]},
-                  quaternion);
   // Shape scaling mode (2) scales emission positions; velocity and billboard
   // size remain unscaled.
   // Offset is in playfield units, outside the width-scaled emitter.

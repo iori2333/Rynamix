@@ -57,7 +57,7 @@
 | `animations.flash.normal` | `perfect`、`good`、`miss` |
 | `animations.flash.mixer` | `mixer` |
 | `animations.hit.*` | `particle` |
-| `animations.grade.*` | `badge`、`particle` |
+| `animations.grade.*` | `badge`、`particle`，以及 `emitters.<name>.texture` 引用的自定义贴图键 |
 | `animations.ending.*`、`animations.startup` | 由各图层的 `texture` 字段自定义引用 |
 
 ## 音符状态
@@ -85,6 +85,7 @@
 | `textWhiteMix` | `0.55` | 摘要文字由粒子起始色中点向白色混合比例（`0`–`1`） |
 | `prewarm` | `true` | 显示前预模拟一个最长寿命，使首帧即呈现完整光效 |
 | `blend` | `"add"` | `"add"` 或 `"alpha"`（省略默认 `"alpha"`） |
+| `emitters` | `{"motes": ...}` | 可选的附加粒子层映射（最多 16 层），每层包含 `texture`、`emission` 及粒子轨道/变换/形状字段（支持可选二维环形径向发射 `emitRadius: [min, max]`，在 XY 平面内纯向外发射），可选覆写 `order`（默认 `0`，`< 0` 在主层下方绘制）、`glowOffset`、`glowScale`、`prewarm`、`blend`、`startColor` 与 `startColorMinimum`（省略时继承徽章主层） |
 
 ## 打击粒子
 
@@ -92,7 +93,7 @@
 
 Perfect、Good、Mixer 用 `burst`（单次粒子数，`0`–`4096`），Hold 用 `emission`（每秒粒子数，`0`–`4096`）及可选 `releaseDuration`（`0`–`30` 秒，默认 `0`，默认主题 `0.5`）。可选 `scaleWithWidth`（默认 `false`）将数量乘以音符宽度（仍以 4096 为上限）。Perfect 和 Good 还支持可选 `referenceWidth`（`>= 1`，默认 `310`）沿宽度缩放发射范围。
 
-底轨与 Mixer 变换位于 `transform`（`position`、`rotation`、可选 `offset`）；侧轨覆写位于 `pad`（相同变换字段及可选发射参数）。默认打击粒子定义位于 [tools/assets/generate/animations/hit/](../../tools/assets/generate/animations/hit/)，贴图由 [generate/hits.py](../../tools/assets/generate/hits.py) 生成。
+底轨与 Mixer 变换位于 `transform`（`position`、`rotation`、可选 `offset`）；侧轨覆写位于 `pad`（相同变换字段及可选发射参数）。可选的 `emitters` 支持最多 16 个附加粒子层（每层通过 `texture` 引用 `textures` 键，并支持可选 `order`、`pad`、`startColor`/`startColorMinimum`、`referenceWidth`、`releaseDuration`，省略时继承主层）。默认打击粒子定义位于 [tools/assets/generate/animations/hit/](../../tools/assets/generate/animations/hit/)，贴图由 [generate/hits.py](../../tools/assets/generate/hits.py) 生成。
 
 ## 曲线采样规则
 

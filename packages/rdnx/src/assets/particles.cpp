@@ -42,11 +42,10 @@ void readParticleVariant(render::ParticleProfile &p, const nlohmann::json &data,
   readEmission(p, data, mode);
 }
 
-ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
-  const auto &data = assets.definition;
-  ParticleAsset asset;
-  asset.texture = *assets.textures.at("particle");
-  auto &p = asset.profile;
+render::ParticleProfile
+readParticleProfile(const nlohmann::json &data, ParticleMode mode,
+                    const render::ParticleProfile *colorFallback) {
+  render::ParticleProfile p;
   const auto clip = readAnimationClip(data);
 
   if (clip.duration() != 1 || clip.loops()) {
@@ -74,16 +73,32 @@ ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
   const auto color = [](const auto &rgba) -> render::Color {
     return {rgba.at(0), rgba.at(1), rgba.at(2), rgba.at(3)};
   };
-  p.startColor = color(data.at("startColor"));
-  p.randomStartColor = data.contains("startColorMinimum");
-  p.startColorMinimum =
-      p.randomStartColor ? color(data.at("startColorMinimum")) : p.startColor;
+  if (data.contains("startColor")) {
+    p.startColor = color(data.at("startColor"));
+    p.randomStartColor = data.contains("startColorMinimum");
+    p.startColorMinimum =
+        p.randomStartColor ? color(data.at("startColorMinimum")) : p.startColor;
+  } else if (colorFallback) {
+    p.startColor = colorFallback->startColor;
+    p.randomStartColor = colorFallback->randomStartColor;
+    p.startColorMinimum = colorFallback->startColorMinimum;
+  } else {
+    throw std::invalid_argument("missing particle startColor");
+  }
+
   p.hasVelocity = data.at("velocityEnabled");
   p.worldVelocity = data.at("worldVelocity");
   p.hasLimit = data.at("limitEnabled");
   p.separateLimit = data.at("separateLimit");
   p.dampen = data.at("dampen");
   data.at("shape").get_to(p.shape);
+  if (const auto radius = data.find("emitRadius"); radius != data.end()) {
+    const auto pair = animation::point(*radius);
+    if (!(pair.x >= 0 && pair.y >= pair.x && pair.y <= 65536)) {
+      throw std::invalid_argument("invalid particle emitRadius");
+    }
+    p.emitRadius = {pair.x, pair.y};
+  }
   readTransform(p, data.at("transform"));
 
   if (!data.contains(mode == ParticleMode::Burst ? "burst" : "emission")) {
@@ -96,6 +111,13 @@ ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
     throw std::invalid_argument("invalid particle profile");
   }
 
+  return p;
+}
+
+ParticleAsset readParticles(const AnimationAssets &assets, ParticleMode mode) {
+  ParticleAsset asset;
+  asset.texture = *assets.textures.at("particle");
+  asset.profile = readParticleProfile(assets.definition, mode);
   return asset;
 }
 

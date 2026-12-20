@@ -357,6 +357,13 @@ void checkGradeStyles(dnx::AppState &state) {
 
   expect((samplePixel(draw(Grade::C, 120), 980, 480) & 255) == cold,
          "grade alpha blend replaces overlapping particles");
+
+  const auto s = draw(Grade::S, 120);
+  const auto &badgeS = grades.badge(loader, Grade::S);
+  expect(badgeS.extraLayers.size() == 1 &&
+             (samplePixel(s, 980, 480) & 255) == warm &&
+             (samplePixel(s, 920, 480) & 255) == cold,
+         "extra grade emitters render independently and inherit badge tint");
 }
 
 void checkHitAssets(dnx::AppState &state) {

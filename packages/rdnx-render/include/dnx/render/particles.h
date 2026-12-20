@@ -14,6 +14,7 @@ struct ParticleProfile {
   Color startColor{}, startColorMinimum{};
   bool randomStartColor = false;
   std::array<float, 3> shape{}, position{};
+  std::array<float, 2> emitRadius{};
   std::array<float, 4> quaternion{};
   bool hasVelocity = false, worldVelocity = false, hasLimit = false,
        separateLimit = false;

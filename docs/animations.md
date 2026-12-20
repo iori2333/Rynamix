@@ -57,7 +57,7 @@ Every animation declares between 1 and 64 named PNG entries in `textures`, plus 
 | `animations.flash.normal` | `perfect`, `good`, `miss` |
 | `animations.flash.mixer` | `mixer` |
 | `animations.hit.*` | `particle` |
-| `animations.grade.*` | `badge` and `particle` |
+| `animations.grade.*` | `badge`, `particle`, plus any custom keys referenced by `emitters.<name>.texture` |
 | `animations.ending.*`, `animations.startup` | Custom names referenced by each layer's `texture` field |
 
 ## Note States
@@ -85,6 +85,7 @@ Results and summary badges share `animations.grade.{O,Y,X,S,A,B,C,D,E,F}`. Defau
 | `textWhiteMix` | `0.55` | Blends summary text from midpoint of particle start color toward white (`0`–`1`) |
 | `prewarm` | `true` | Simulates one max particle lifetime ahead of display so frame 0 is full |
 | `blend` | `"add"` | `"add"` or `"alpha"` (default `"alpha"`) |
+| `emitters` | `{"motes": ...}` | Optional map (up to 16) of additional particle layers, each specifying `texture`, `emission`, particle tracks/transform/shape (plus optional 2D radial ring `emitRadius: [min, max]` launching strictly outward in XY), and optional `order` (default `0`, `< 0` renders behind the primary layer), `glowOffset`, `glowScale`, `prewarm`, `blend`, `startColor`, and `startColorMinimum` (omitted fields inherit from the badge) |
 
 ## Hit Particles
 
@@ -92,7 +93,7 @@ Emitter `position`, `offset`, and velocity use +X right, +Y down. `transform.rot
 
 Perfect, Good, and Mixer use `burst` (particles per hit, `0`–`4096`); Hold uses `emission` (particles/sec, `0`–`4096`) and optional `releaseDuration` (`0`–`30` s, default `0`, `0.5` in the default theme). Optional `scaleWithWidth` (default `false`) multiplies particle count by chart note width (still capped at 4096). Perfect and Good also accept optional `referenceWidth` (`>= 1`, default `310`) to scale spawn spread along note width.
 
-Bottom-lane and Mixer transforms live in `transform` (`position`, `rotation`, optional `offset`); side-lane overrides live in `pad` (same transform fields plus optional emission overrides). Default hit particle definitions are stored under [tools/assets/generate/animations/hit/](../tools/assets/generate/animations/hit/) and use soft-edged square sprites rendered by [generate/hits.py](../tools/assets/generate/hits.py).
+Bottom-lane and Mixer transforms live in `transform` (`position`, `rotation`, optional `offset`); side-lane overrides live in `pad` (same transform fields plus optional emission overrides). Optional `emitters` maps up to 16 additional named particle layers (each referencing a key in `textures`, with optional `order`, `pad`, `startColor`/`startColorMinimum`, `referenceWidth`, and `releaseDuration` inheriting from the main layer when omitted). Default hit particle definitions are stored under [tools/assets/generate/animations/hit/](../tools/assets/generate/animations/hit/) and use soft-edged square sprites rendered by [generate/hits.py](../tools/assets/generate/hits.py).
 
 ## Curve Sampling Rules
 

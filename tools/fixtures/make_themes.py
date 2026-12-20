@@ -91,6 +91,18 @@ grades = {
           "prewarm": True, "blend": "add"},
     "B": {"_base": "A.json", "textWhiteMix": 1, "prewarm": False},
     "C": {"_base": "A.json", "blend": "alpha"},
+    "S": {"_base": "A.json",
+          "textures": {"spark": "art/emblem.png"},
+          "emitters": {
+              "sparks": {
+                  **{k: v for k, v in particle.items() if k not in ("textures", "startColor")},
+                  "texture": "spark",
+                  "emission": 4,
+                  "glowOffset": [-40, -60],
+                  "glowScale": 1,
+                  "prewarm": False,
+              }
+          }},
 }
 folder("effects", {**tap,
     "theme.json": manifest("effects", hud={"colors": {"apGlow": "#FF600080"}}, layout={

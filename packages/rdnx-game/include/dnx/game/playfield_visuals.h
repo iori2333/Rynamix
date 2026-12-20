@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <vector>
 
 #include <dnx/game/geometry.h>
 #include <dnx/render/animation.h>
@@ -61,8 +63,35 @@ struct Flash {
 };
 
 struct HitParticles {
+  struct Layer {
+    render::TextureView texture;
+    render::ParticleProfile profile;
+    int order = 0;
+  };
+
   render::TextureView texture;
   render::ParticleProfile profile;
+  std::vector<Layer> extraLayers;
+
+  float maxLife() const {
+    float limit = profile.maxLife;
+    for (const auto &layer : extraLayers) {
+      limit = std::max(limit, layer.profile.maxLife);
+    }
+    return limit;
+  }
+
+  bool hasBurst(float width) const {
+    if (profile.burstCount(width) > 0) {
+      return true;
+    }
+    for (const auto &layer : extraLayers) {
+      if (layer.profile.burstCount(width) > 0) {
+        return true;
+      }
+    }
+    return false;
+  }
 };
 
 struct HitVisuals {

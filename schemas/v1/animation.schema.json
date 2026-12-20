@@ -157,14 +157,13 @@
       ],
       "additionalProperties": { "$ref": "common.schema.json#/$defs/animationTrack" }
     },
-    "particleBase": {
+    "particleCore": {
       "allOf": [{ "$ref": "common.schema.json#/$defs/document" }],
       "required": [
         "duration",
         "tracks",
         "transform",
         "shape",
-        "startColor",
         "velocityEnabled",
         "worldVelocity",
         "limitEnabled",
@@ -177,6 +176,15 @@
         "tracks": { "$ref": "#/$defs/particleTracks" },
         "transform": { "$ref": "#/$defs/particleTransform" },
         "shape": { "$ref": "common.schema.json#/$defs/point3" },
+        "emitRadius": {
+          "type": "array",
+          "prefixItems": [
+            { "type": "number", "minimum": 0, "maximum": 65536 },
+            { "type": "number", "minimum": 0, "maximum": 65536 }
+          ],
+          "minItems": 2,
+          "maxItems": 2
+        },
         "startColor": { "$ref": "common.schema.json#/$defs/rgbaFloat" },
         "startColorMinimum": { "$ref": "common.schema.json#/$defs/rgbaFloat" },
         "velocityEnabled": { "type": "boolean" },
@@ -188,6 +196,45 @@
         "emission": { "type": "number", "minimum": 0, "maximum": 4096 },
         "releaseDuration": { "type": "number", "minimum": 0, "maximum": 30 }
       }
+    },
+    "particleBase": {
+      "allOf": [{ "$ref": "#/$defs/particleCore" }],
+      "required": ["startColor"]
+    },
+    "gradeEmitter": {
+      "allOf": [{ "$ref": "#/$defs/particleCore" }],
+      "required": ["texture", "emission"],
+      "properties": {
+        "texture": { "$ref": "common.schema.json#/$defs/nonEmptyString" },
+        "order": { "type": "integer" },
+        "glowOffset": { "$ref": "common.schema.json#/$defs/point2" },
+        "glowScale": { "type": "number", "minimum": 0, "maximum": 65536 },
+        "prewarm": { "type": "boolean" },
+        "blend": { "$ref": "common.schema.json#/$defs/blendMode" },
+        "emitters": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/gradeEmitter" }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "hitEmitter": {
+      "allOf": [{ "$ref": "#/$defs/particleCore" }],
+      "required": ["texture"],
+      "anyOf": [
+        { "required": ["burst"] },
+        { "required": ["emission"] }
+      ],
+      "properties": {
+        "texture": { "$ref": "common.schema.json#/$defs/nonEmptyString" },
+        "order": { "type": "integer" },
+        "referenceWidth": { "type": "number", "minimum": 1, "maximum": 65536 },
+        "burst": { "type": "number", "minimum": 0, "maximum": 4096 },
+        "pad": { "$ref": "#/$defs/particlePadVariant" }
+      },
+      "unevaluatedProperties": false
     },
     "hitParticles": {
       "allOf": [{ "$ref": "#/$defs/particleBase" }],
@@ -203,7 +250,13 @@
         },
         "referenceWidth": { "type": "number", "minimum": 1, "maximum": 65536 },
         "burst": { "type": "number", "minimum": 0, "maximum": 4096 },
-        "pad": { "$ref": "#/$defs/particlePadVariant" }
+        "pad": { "$ref": "#/$defs/particlePadVariant" },
+        "emitters": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/hitEmitter" }
+        }
       },
       "unevaluatedProperties": false
     },
@@ -232,7 +285,13 @@
         "glowScale": { "type": "number", "minimum": 0, "maximum": 65536 },
         "textWhiteMix": { "type": "number", "minimum": 0, "maximum": 1 },
         "prewarm": { "type": "boolean" },
-        "blend": { "$ref": "common.schema.json#/$defs/blendMode" }
+        "blend": { "$ref": "common.schema.json#/$defs/blendMode" },
+        "emitters": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/gradeEmitter" }
+        }
       },
       "unevaluatedProperties": false
     },

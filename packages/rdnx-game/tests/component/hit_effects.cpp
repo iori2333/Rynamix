@@ -158,6 +158,18 @@ void particles(test::Scene &scene) {
   judgments[1] = {Judgment::Miss, .5};
   draw(NoteSide::Center, .7);
   expect(brightness(1096, y) > 0, "Hold continues after interruption");
+
+  auto extra = hits.perfect[0].profile;
+  extra.burst = 1;
+  extra.position = {-10, 0, 0};
+  hits.perfect[0].extraLayers.push_back({hits.perfect[0].texture, extra, 1});
+  notes[0].type = NoteType::Tap;
+  judgments[0] = {Judgment::Perfect, 0};
+  judgments[1] = {};
+  draw(NoteSide::Center, .1);
+  expect(brightness(1000, y) == 6 * one && brightness(920, y) == 2 * one,
+         "extra hit particle layers draw independently alongside the primary "
+         "burst");
   draw(NoteSide::Center, .8);
   expect(brightness(1104, y) == 0,
          "Hold ends at its configured release duration");

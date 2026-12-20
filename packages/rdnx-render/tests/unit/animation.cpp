@@ -82,5 +82,26 @@ int testMain() {
              batch[0].origin.y == 16 && batch[0].size.x == 12 &&
              batch[0].tint.a == .75f,
          "Mirror the emitter independently from the sprite");
+
+  ParticleProfile radial;
+  radial.life = constant(2);
+  radial.speed = constant(50);
+  radial.size = constant(10);
+  radial.sizeCurve = constant(1);
+  radial.colorTracks.fill(constant(1));
+  radial.startColor = {1, 1, 1, 1};
+  radial.quaternion = {0, 0, 0, 1};
+  radial.emitRadius = {100, 100};
+  batch.clear();
+  radial.append(batch, 0, 7, {}, {1, 1});
+  radial.append(batch, 1, 7, {}, {1, 1});
+  expect(batch.size() == 2, "radial emitter appends start and moved samples");
+  const float r0 = std::hypot(batch[0].origin.x, batch[0].origin.y);
+  const float r1 = std::hypot(batch[1].origin.x, batch[1].origin.y);
+  const float dot = batch[0].origin.x * batch[1].origin.x +
+                    batch[0].origin.y * batch[1].origin.y;
+  expect(std::abs(r0 - 100.f) < .01f && std::abs(r1 - 150.f) < .5f &&
+             dot > r0 * r1 * .999f,
+         "emitRadius spawns on the XY ring and moves strictly outward");
   return 0;
 }

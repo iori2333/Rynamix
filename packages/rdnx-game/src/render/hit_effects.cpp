@@ -8,9 +8,10 @@ namespace dnx::game {
 namespace {
 void burst(std::vector<render::Sprite> &particles,
            const render::ParticleProfile &profile, const Note &note, int step,
-           float age, render::Point emitter, render::Point scale) {
+           float age, render::Point emitter, render::Point scale,
+           unsigned seedOffset = 0) {
   const int count = profile.burstCount(note.width);
-  const auto seed = static_cast<unsigned>(note.id) * 7919u;
+  const auto seed = static_cast<unsigned>(note.id) * 7919u + seedOffset;
   particles.clear();
   for (int i = 0; i < count; i += step) {
     profile.append(particles, age, seed + i, emitter, scale);
@@ -26,15 +27,24 @@ void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
 
   // Prime both possible grades without simulating input or touching the score.
   // Build the same seed cache and sprite buffers used by the first real burst.
-  const auto warm = [&](const HitParticles &effect, const Note &note) {
-    burst(particles_, effect.profile, note, static_cast<int>(detail), 0, {},
-          {1, 1});
+  const auto warmLayer = [&](render::TextureView texture,
+                             const render::ParticleProfile &profile,
+                             const Note &note, unsigned seedOffset) {
+    burst(particles_, profile, note, static_cast<int>(detail), 0, {}, {1, 1},
+          seedOffset);
     // Submit the additive blend state on the actual output before gameplay.
     // Zero source contribution leaves every destination channel unchanged.
     for (auto &particle : particles_) {
       particle = {.origin = {0, 0}, .size = {1, 1}, .tint = {0, 0, 0, 0}};
     }
-    canvas.sprites(effect.texture, particles_, render::BlendMode::Add);
+    canvas.sprites(texture, particles_, render::BlendMode::Add);
+  };
+  const auto warm = [&](const HitParticles &effect, const Note &note) {
+    warmLayer(effect.texture, effect.profile, note, 0);
+    for (std::size_t i = 0; i < effect.extraLayers.size(); ++i) {
+      warmLayer(effect.extraLayers[i].texture, effect.extraLayers[i].profile,
+                note, static_cast<unsigned>((i + 1) * 1009u));
+    }
   };
 
   for (const auto side : noteSides) {
@@ -104,8 +114,8 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       if (state.result == Judgment::Miss) {
         continue;
       }
-      const auto &profile = profileFor(*state.result).profile;
-      if (age >= profile.maxLife || !profile.burstCount(note.width)) {
+      const auto &hit = profileFor(*state.result);
+      if (age >= hit.maxLife() || !hit.hasBurst(note.width)) {
         continue;
       }
     } else if (age >= animation.duration()) {
@@ -169,28 +179,52 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
            {1, 1, 1, std::clamp(animation.sample("opacity", age), 0.f, 1.f)}});
       continue;
     }
-    const auto &effect = profileFor(result);
-    const auto &profile = effect.profile;
-    const float rootScale = !mixer && profile.referenceWidth > 0
-                                ? width / profile.referenceWidth
-                                : 1.f;
+    const auto &hitEffect = profileFor(result);
     const render::Point emitter =
         center ? render::Point{start + width / 2, pianoY}
                : render::Point{side == NoteSide::Left ? canvas::mirrorX(sideX)
                                                       : sideX,
                                mixerY.value_or(start)};
-    const render::Point scale =
-        center ? render::Point{rootScale, 1}
-               : render::Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
-    burst(particles_, profile, note, particleStep, age, emitter, scale);
-    renderer.sprites(effect.texture, particles_, render::BlendMode::Add);
+    const auto drawBurstLayer = [&](render::TextureView texture,
+                                    const render::ParticleProfile &profile,
+                                    unsigned seedOffset) {
+      if (age >= profile.maxLife || !profile.burstCount(note.width)) {
+        return;
+      }
+      const float rootScale = !mixer && profile.referenceWidth > 0
+                                  ? width / profile.referenceWidth
+                                  : 1.f;
+      const render::Point scale =
+          center
+              ? render::Point{rootScale, 1}
+              : render::Point{side == NoteSide::Left ? -1.f : 1.f, rootScale};
+      burst(particles_, profile, note, particleStep, age, emitter, scale,
+            seedOffset);
+      renderer.sprites(texture, particles_, render::BlendMode::Add);
+    };
+
+    for (std::size_t i = 0; i < hitEffect.extraLayers.size(); ++i) {
+      const auto &extra = hitEffect.extraLayers[i];
+      if (extra.order < 0) {
+        drawBurstLayer(extra.texture, extra.profile,
+                       static_cast<unsigned>((i + 1) * 1009u));
+      }
+    }
+    drawBurstLayer(hitEffect.texture, hitEffect.profile, 0);
+    for (std::size_t i = 0; i < hitEffect.extraLayers.size(); ++i) {
+      const auto &extra = hitEffect.extraLayers[i];
+      if (extra.order >= 0) {
+        drawBurstLayer(extra.texture, extra.profile,
+                       static_cast<unsigned>((i + 1) * 1009u));
+      }
+    }
   }
 
   if (layer != HitEffectLayer::Particles || mixer) {
     return;
   }
 
-  const auto &holding = visuals.hold[profileIndex].profile;
+  const auto &holdEffect = visuals.hold[profileIndex];
 
   for (std::size_t index = 0; index < notes.size(); ++index) {
     const auto &note = notes[index];
@@ -206,26 +240,11 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     const float age = static_cast<float>((now - state.time) * barTime / rate);
     const float duration =
         static_cast<float>((tail->time - state.time) * barTime / rate);
-    float emissionDuration = duration;
     const auto &tailState = judgments[tail - notes.begin()];
-    if (tailState.result) {
-      if (*tailState.result != Judgment::Miss) {
-        continue;
-      }
-      const float resolutionAge =
-          static_cast<float>((tailState.time - state.time) * barTime / rate);
-      emissionDuration = std::max(0.f, resolutionAge + holding.releaseDuration);
-      if (age < 0 || age > emissionDuration) {
-        continue;
-      }
-    } else if (age < 0 || age > duration + holding.maxLife) {
+    if (tailState.result && *tailState.result != Judgment::Miss) {
       continue;
     }
     const float start = noteStart(note, side), width = noteWidth(note, side);
-    const float emission = holding.emissionRate(note.width);
-    if (emission <= 0) {
-      continue;
-    }
     const render::Point emitter =
         center ? render::Point{start + width / 2, pianoY}
                : render::Point{side == NoteSide::Left ? canvas::mirrorX(sideX)
@@ -235,24 +254,60 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
         center ? render::Point{note.width, 1}
                : render::Point{side == NoteSide::Left ? -1.f : 1.f,
                                note.width * .5f};
-    const auto lastParticle =
-        static_cast<std::int64_t>(std::min(age, emissionDuration) * emission);
-    // Bound the live window even for long lifetimes and very wide notes.
-    const auto firstParticle =
-        std::max(static_cast<std::int64_t>(
-                     std::max(0.f, age - holding.maxLife) * emission),
-                 lastParticle - render::ParticleProfile::maxParticles);
-    particles_.clear();
-    for (auto i =
-             ((firstParticle + particleStep - 1) / particleStep) * particleStep;
-         i < lastParticle; i += particleStep) {
-      holding.append(particles_, age - static_cast<float>(i) / emission,
-                     static_cast<unsigned>(note.id) * 104729u +
-                         static_cast<unsigned>(i),
-                     emitter, scale);
+
+    const auto drawHoldLayer = [&](render::TextureView texture,
+                                   const render::ParticleProfile &holding,
+                                   unsigned seedOffset) {
+      float emissionDuration = duration;
+      if (tailState.result) {
+        const float resolutionAge =
+            static_cast<float>((tailState.time - state.time) * barTime / rate);
+        emissionDuration =
+            std::max(0.f, resolutionAge + holding.releaseDuration);
+        if (age < 0 || age > emissionDuration) {
+          return;
+        }
+      } else if (age < 0 || age > duration + holding.maxLife) {
+        return;
+      }
+      const float emission = holding.emissionRate(note.width);
+      if (emission <= 0) {
+        return;
+      }
+      const auto lastParticle =
+          static_cast<std::int64_t>(std::min(age, emissionDuration) * emission);
+      // Bound the live window even for long lifetimes and very wide notes.
+      const auto firstParticle =
+          std::max(static_cast<std::int64_t>(
+                       std::max(0.f, age - holding.maxLife) * emission),
+                   lastParticle - render::ParticleProfile::maxParticles);
+      particles_.clear();
+      for (auto i = ((firstParticle + particleStep - 1) / particleStep) *
+                    particleStep;
+           i < lastParticle; i += particleStep) {
+        holding.append(particles_, age - static_cast<float>(i) / emission,
+                       static_cast<unsigned>(note.id) * 104729u +
+                           static_cast<unsigned>(i) + seedOffset,
+                       emitter, scale);
+      }
+      renderer.sprites(texture, particles_, render::BlendMode::Add);
+    };
+
+    for (std::size_t i = 0; i < holdEffect.extraLayers.size(); ++i) {
+      const auto &extra = holdEffect.extraLayers[i];
+      if (extra.order < 0) {
+        drawHoldLayer(extra.texture, extra.profile,
+                      static_cast<unsigned>((i + 1) * 1009u));
+      }
     }
-    renderer.sprites(visuals.hold[profileIndex].texture, particles_,
-                     render::BlendMode::Add);
+    drawHoldLayer(holdEffect.texture, holdEffect.profile, 0);
+    for (std::size_t i = 0; i < holdEffect.extraLayers.size(); ++i) {
+      const auto &extra = holdEffect.extraLayers[i];
+      if (extra.order >= 0) {
+        drawHoldLayer(extra.texture, extra.profile,
+                      static_cast<unsigned>((i + 1) * 1009u));
+      }
+    }
   }
 }
 } // namespace dnx::game
