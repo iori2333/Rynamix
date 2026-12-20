@@ -36,6 +36,19 @@ else()
         endif()
       endif()
 
+      if(NOT _rdnx_version STREQUAL "dev")
+        execute_process(
+          COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" status --porcelain --untracked-files=no
+          OUTPUT_VARIABLE _rdnx_git_status
+          OUTPUT_STRIP_TRAILING_WHITESPACE
+          ERROR_QUIET
+          RESULT_VARIABLE _rdnx_git_status_result
+        )
+        if(_rdnx_git_status_result EQUAL 0 AND NOT _rdnx_git_status STREQUAL "")
+          set(_rdnx_version "${_rdnx_version}-dev")
+        endif()
+      endif()
+
       set(_rdnx_git_refs HEAD packed-refs)
       execute_process(
         COMMAND "${GIT_EXECUTABLE}" -C "${CMAKE_CURRENT_SOURCE_DIR}" symbolic-ref -q HEAD
