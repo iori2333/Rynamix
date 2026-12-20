@@ -25,8 +25,14 @@ def square_texture():
         image = image.filter(ImageFilter.GaussianBlur(blur))
         return _normalized(image) * weight
 
-    alpha = layer(15.0, 3.3, .58) + layer(22.0, 7.0, .34) + layer(7.5, 1.6, .16)
-    alpha = np.clip(alpha / alpha.max(), 0, 1) ** .9
+    alpha = layer(10.5, 2.0, .60) + layer(13.5, 4.4, .28) + layer(5.5, 1.0, .18)
+    alpha = np.clip(alpha / alpha.max(), 0, 1)
+    y, x = np.mgrid[0:size, 0:size]
+    dist = np.hypot(x + 0.5 - size / 2.0, y + 0.5 - size / 2.0)
+    # Taper smoothly to zero before the inscribed circle so rotation never clips.
+    taper = np.clip((30.0 - dist) / 8.0, 0.0, 1.0)
+    taper = taper * taper * (3.0 - 2.0 * taper)
+    alpha = (alpha * taper) ** .95
     rgba = np.zeros((size, size, 4), dtype=np.uint8)
     rgba[:, :, :3] = 255
     rgba[:, :, 3] = np.rint(alpha * 255).astype(np.uint8)
@@ -49,6 +55,7 @@ def prepare_hit(source, outputs):
     from ..theme import check_relative_path, write_definition
 
     textures = {}
+    base = next(iter(outputs.values())).parent
     for kind, path in outputs.items():
         data = json.loads((source / f"{kind}.json").read_bytes())
         for relative in data["textures"].values():
@@ -58,3 +65,8 @@ def prepare_hit(source, outputs):
             target.parent.mkdir(parents=True, exist_ok=True)
             textures[target].save(target)
         write_definition(path, data)
+
+    for name in ("hollow.png", "diamond.png"):
+        stale = base / "textures" / name
+        if stale.is_file():
+            stale.unlink()
