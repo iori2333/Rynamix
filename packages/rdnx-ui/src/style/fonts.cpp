@@ -36,8 +36,8 @@ Style Fonts::selection() {
 
 Style Fonts::results() {
   auto style = menu();
-  addTitleFaces(style, {TextSize::Caption, TextSize::Body, TextSize::Heading,
-                        TextSize::Title, TextSize::Score});
+  addTitleFaces(style, {TextSize::Small, TextSize::Caption, TextSize::Body,
+                        TextSize::Heading, TextSize::Title, TextSize::Score});
   return style;
 }
 

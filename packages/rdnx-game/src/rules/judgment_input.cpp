@@ -61,8 +61,11 @@ struct JudgmentRun::InputFrame {
   double sampleBars = 0;
 
   void scoreNote(NoteSide side, std::size_t index, const Note &note,
-                 Judgment grade) {
-    if (run.apply({side, index, grade, sampleBars, note.type}) &&
+                 Judgment grade, bool timed = true) {
+    const double rate = input.rate > 0 ? input.rate : 1.0;
+    const double offsetSeconds =
+        timed ? (sampleBars - note.time) * run.barDurationSeconds_ / rate : 0.0;
+    if (run.apply({side, index, grade, sampleBars, note.type, offsetSeconds}) &&
         note.type == NoteType::Hold && grade != Judgment::Miss) {
       run.beginHold(input.chart, side, index);
     }
@@ -277,7 +280,7 @@ struct JudgmentRun::InputFrame {
             return;
           }
           if (const auto grade = chainGrade(delta, run.windows_, contact)) {
-            scoreNote(side, index, note, *grade);
+            scoreNote(side, index, note, *grade, *grade == Judgment::Good);
           }
         },
         /*includeJudged=*/false, piano ? touchWidth : mixerTouchWidth);

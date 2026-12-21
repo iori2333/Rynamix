@@ -9,6 +9,7 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
   bleed_ = bleed;
   health_ = Health(bleed ? health : HealthModifiers{});
   autoplay_ = options;
+  barDurationSeconds_ = chart.barDurationSeconds();
   windows_ = windows;
   scheduled_.clear();
 
@@ -84,10 +85,20 @@ bool JudgmentRun::apply(const JudgmentEvent &event) {
   switch (event.result) {
   case Judgment::Perfect:
     ++score_.perfect;
+    if (event.offsetSeconds < -Score::perfectTimingThresholdSeconds) {
+      ++score_.perfectFast;
+    } else if (event.offsetSeconds > Score::perfectTimingThresholdSeconds) {
+      ++score_.perfectSlow;
+    }
     ++combo_;
     break;
   case Judgment::Good:
     ++score_.good;
+    if (event.offsetSeconds < 0) {
+      ++score_.goodFast;
+    } else if (event.offsetSeconds > 0) {
+      ++score_.goodSlow;
+    }
     ++combo_;
     break;
   case Judgment::Miss:

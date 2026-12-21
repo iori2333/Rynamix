@@ -30,6 +30,10 @@ void ResultsStage::enterRank(AppState &st, const RankEntry &rank,
     score_.perfect += stage.perfect;
     score_.good += stage.good;
     score_.miss += stage.miss;
+    score_.perfectFast += stage.perfectFast;
+    score_.perfectSlow += stage.perfectSlow;
+    score_.goodFast += stage.goodFast;
+    score_.goodSlow += stage.goodSlow;
     score_.total += stage.total;
     score_.comboPeak = std::max(score_.comboPeak, stage.comboPeak);
   }
@@ -162,6 +166,9 @@ void ResultsStage::updateDetail(AppState &st) {
     view.score = std::to_string(overall ? points_ : score->value());
     view.counts = {std::to_string(score->perfect), std::to_string(score->good),
                    std::to_string(score->miss)};
+    view.timing =
+        std::array{ui::TimingBreakdown{score->perfectFast, score->perfectSlow},
+                   ui::TimingBreakdown{score->goodFast, score->goodSlow}};
     view.combo = std::to_string(score->comboPeak);
     view.total = std::format("/ {}", score->total);
 

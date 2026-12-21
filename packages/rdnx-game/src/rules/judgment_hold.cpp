@@ -26,6 +26,7 @@ void JudgmentRun::sustainHolds(const JudgmentInput &input, double bars) {
     // A held tail completes on entering the Perfect window, even if a frame
     // jumped past the end of the note.
     Judgment grade = Judgment::Perfect;
+    double offsetSeconds = 0;
     if (bars < tail.time - windows_.perfect) {
       const auto &head = notes[hold->headIndex];
       const bool overlap = std::ranges::any_of(
@@ -62,8 +63,10 @@ void JudgmentRun::sustainHolds(const JudgmentInput &input, double bars) {
       }
 
       grade = windows_.grade(remaining);
+      const double rate = input.rate > 0 ? input.rate : 1.0;
+      offsetSeconds = (bars - tail.time) * barDurationSeconds_ / rate;
     }
-    apply({side, hold->tailIndex, grade, bars, NoteType::Sub});
+    apply({side, hold->tailIndex, grade, bars, NoteType::Sub, offsetSeconds});
     hold = holds_.erase(hold);
   }
 }

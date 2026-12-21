@@ -1,4 +1,5 @@
 #include <numeric>
+#include <string>
 
 #include <dnx/ui/card.h>
 #include <dnx/ui/grade_badge.h>
@@ -11,10 +12,82 @@
 namespace dnx::ui {
 namespace {
 
+class JudgmentStats final : public Component {
+public:
+  const ResultsLabels &labels;
+  const ResultDetail &detail;
+  bool showTiming = false;
+
+  JudgmentStats(const ResultsLabels &labels, const ResultDetail &detail)
+      : labels(labels), detail(detail) {}
+
+  void refresh() { invalidatePaint(); }
+
+private:
+  bool interactive() const override { return detail.timing.has_value(); }
+
+  void activate() override {
+    showTiming = !showTiming;
+    invalidatePaint();
+  }
+
+  void interactionChanged() override { invalidatePaint(); }
+
+  SizeHint onMeasure(const Layout &, Extent available) override {
+    return {available, {}};
+  }
+
+  void onDraw(render::Canvas &canvas, const Style &style) const override {
+    const auto b = bounds();
+    if (interactive()) {
+      if (pressed()) {
+        canvas.fillRect(b, opacity(style.pressed, .36f));
+      } else if (hovered()) {
+        canvas.fillRect(b, opacity(style.hover, .22f));
+      }
+    }
+
+    const float left = b.x + 24;
+    const float statWidth = b.w - 18;
+    const std::array colors{style.gold, style.success, style.warning};
+    std::array<Stat, 3> stats;
+
+    for (std::size_t i = 0; i < stats.size(); ++i) {
+      stats[i] = {labels.judgments[i], detail.counts[i], colors[i],
+                  style.primary};
+    }
+
+    StatGroup{TextSize::Title}.draw(canvas, style, {left, b.y + 54}, statWidth,
+                                    stats);
+
+    if (!showTiming || !detail.timing) {
+      return;
+    }
+
+    const auto small = style.titleFont(TextSize::Small);
+    const float timingY = b.y + 120;
+    for (std::size_t i = 0; i < detail.timing->size(); ++i) {
+      const auto &entry = (*detail.timing)[i];
+      const float x = left + i * statWidth / stats.size();
+      const auto fastText = "-" + std::to_string(entry.fast);
+      const auto slowText = "+" + std::to_string(entry.slow);
+      const auto fastColor =
+          opacity(style.accent, entry.fast > 0 ? .95f : .42f);
+      const auto slowColor =
+          opacity(style.warning, entry.slow > 0 ? .95f : .42f);
+      const float fastWidth =
+          drawLine(canvas, {x, timingY}, fastText, small, fastColor);
+      drawLine(canvas, {x + fastWidth + 14, timingY}, slowText, small,
+               slowColor);
+    }
+  }
+};
+
 class ScorePanel final : public Component {
 public:
   ResultsLabels labels;
   ResultDetail detail;
+  JudgmentStats stats{labels, detail};
   IconButton stages{IconId::Sort};
   std::size_t selectedStage = 0;
   Menu stageMenu{[this] {
@@ -30,6 +103,7 @@ public:
   ScorePanel() {
     attach(name_);
     attach(score_);
+    attach(stats);
     attach(stages);
     stages.onClick = [this] {
       stageMenu.open(*context(), stages, labels.stages.size(), 483,
@@ -37,7 +111,10 @@ public:
     };
   }
 
-  void refresh() { invalidate(); }
+  void refresh() {
+    stats.refresh();
+    invalidate();
+  }
 
 private:
   static constexpr float panelHeight = 495;
@@ -50,6 +127,7 @@ private:
     score_.setText(detail.score);
     name_.measure(layout, {e.width - 438, 60});
     score_.measure(layout, {e.width - 930, 120});
+    stats.measure(layout, e);
     stages.measure(layout, e);
     return {e, {}};
   }
@@ -63,6 +141,7 @@ private:
     grade = {left.x + (left.w - 48) / 2 - 270, top - 75, 540, 540};
     name_.arrange(layout, {b.x, b.y, b.w - 438, 60});
     score_.arrange(layout, {panel_.x + 45, top + 57, b.w - 930, 120});
+    stats.arrange(layout, {panel_.x + 24, top + 204, panel_.w - 48, 150});
     const float size = std::max(57.f, layout.style.minTouch);
     stages.arrange(layout, labels.stages.empty()
                                ? Rect{}
@@ -94,15 +173,7 @@ private:
     drawLine(canvas, {left, p.y + 39}, labels.score, caption, primary);
     const auto height = score_.inkHeight();
     canvas.fillRect({p.x, p.y + 117 - height / 2, 6, height}, style.accent);
-    const std::array colors{style.gold, style.success, style.warning};
-    std::array<Stat, 3> stats;
 
-    for (std::size_t i = 0; i < stats.size(); ++i) {
-      stats[i] = {labels.judgments[i], detail.counts[i], colors[i], primary};
-    }
-
-    StatGroup{TextSize::Title}.draw(canvas, style, {left, p.y + 258}, p.w - 66,
-                                    stats);
     const float comboCenter = std::midpoint(dividerY, p.y + p.h);
     drawLine(canvas, {left, comboCenter}, labels.combo, caption, muted);
     const float comboX = p.x + 270;
@@ -151,6 +222,7 @@ void ResultsPage::setLabels(ResultsLabels labels) {
   d.retry.setText(labels.retry);
   d.next.setText(labels.next);
   d.body.selectedStage = 0;
+  d.body.stats.showTiming = false;
   d.body.labels = std::move(labels);
   d.body.refresh();
 }
@@ -166,6 +238,8 @@ void ResultsPage::onDrawUnderlay(render::Canvas &canvas, float opacity) const {
     grade->draw(canvas, gradeBounds(), elapsed_, opacity);
   }
 }
+
+bool ResultsPage::timingVisible() const { return data_->body.stats.showTiming; }
 
 Rect ResultsPage::gradeBounds() const { return data_->body.grade; }
 

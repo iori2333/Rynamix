@@ -176,7 +176,10 @@ constexpr bool gradeAtLeast(Grade value, Grade minimum) {
 }
 
 struct Score {
+  static constexpr double perfectTimingThresholdSeconds = 0.035;
+
   int perfect = 0, good = 0, miss = 0, comboPeak = 0, total = 0;
+  int perfectFast = 0, perfectSlow = 0, goodFast = 0, goodSlow = 0;
 
   Judgment worstJudgment() const;
   int value() const;

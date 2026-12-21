@@ -5,6 +5,7 @@
 
 #include <dnx/tests/test.h>
 #include <dnx/tests/wait.h>
+#include <dnx/ui/fonts.h>
 #include <dnx/ui/screen_host.h>
 #include <dnx/ui/screens/decorations.h>
 #include <dnx/ui/screens/results.h>
@@ -144,6 +145,8 @@ void results(Device &device, Style style) {
   detail.combo = "888";
   detail.total = "88888";
   detail.subtitle = "Young";
+  detail.counts = {"842", "14", "2"};
+  detail.timing = std::array{TimingBreakdown{12, 8}, TimingBreakdown{9, 5}};
   page.setDetail(detail);
   const auto draw = [&] {
     device.canvas().clear({0, 0, 0, 1});
@@ -151,8 +154,24 @@ void results(Device &device, Style style) {
     context.draw(device.canvas());
   };
   draw();
+  expect(!page.timingVisible(), "fast/slow timing starts hidden by default");
   const auto grade = page.gradeBounds();
   near(grade.x + grade.w / 2, 495, 1, "grade anchor is stable");
+  const Point statsPoint{1200, grade.y + 75 + 270};
+  click(context, statsPoint);
+  expect(page.timingVisible(),
+         "clicking the judgment statistics area reveals fast/slow counts");
+  click(context, statsPoint);
+  expect(!page.timingVisible(),
+         "clicking the judgment statistics area again hides fast/slow counts");
+  click(context, statsPoint);
+  expect(page.timingVisible(), "re-enables fast/slow before stage switch");
+  page.setDetail(detail);
+  expect(page.timingVisible(), "switching detail preserves toggle state");
+  page.setLabels(labels);
+  expect(!page.timingVisible(), "entering a new results page resets toggle");
+  page.setDetail(detail);
+  draw();
 
   if (device.outputSize().width == 1920) {
     const auto headerGap = device.readPixels(1395, 167, {1, 68});
@@ -328,6 +347,14 @@ int testMain() {
   std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
   auto bytes = std::make_shared<std::vector<std::uint8_t>>(
       std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+  Fonts uiFonts;
+  uiFonts.setText(bytes);
+  uiFonts.setTitle(bytes);
+  const auto resultsStyle = uiFonts.results();
+  expect(resultsStyle.titleFonts[static_cast<std::size_t>(TextSize::Small)]
+             .valid(),
+         "results style provides the dedicated title font for small fast/slow "
+         "counts");
   Style style;
   std::array<Font, Style::sizes.size()> fonts;
   for (std::size_t i = 0; i < fonts.size(); ++i) {

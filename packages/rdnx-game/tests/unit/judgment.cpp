@@ -349,6 +349,51 @@ int testMain() {
   expect(oneFrame.score().perfect + oneFrame.score().miss <
              oneFrame.score().total,
          "failure does not complete future judgments");
+
+  {
+    // 60 barPerMin => 1 bar == 1.0 second, so bar offset equals seconds.
+    Chart timingChart;
+    timingChart.barPerMin = 60.f;
+    timingChart.notes = {
+        {NoteId{1}, NoteType::Tap, 1.f, 2.f, 1.f},
+        {NoteId{2}, NoteType::Tap, 2.f, 2.f, 1.f},
+        {NoteId{3}, NoteType::Tap, 3.f, 2.f, 1.f},
+        {NoteId{4}, NoteType::Tap, 4.f, 2.f, 1.f},
+        {NoteId{5}, NoteType::Tap, 5.f, 2.f, 1.f},
+        {NoteId{6}, NoteType::Hold, 6.f, 2.f, 1.f, NoteId{7}},
+        {NoteId{7}, NoteType::Sub, 7.f, 2.f, 1.f},
+        {NoteId{8}, NoteType::Hold, 8.f, 2.f, 1.f, NoteId{9}},
+        {NoteId{9}, NoteType::Sub, 9.f, 2.f, 1.f},
+    };
+    const JudgeWindows timingWindows{.060f, .120f, .160f};
+    JudgmentRun timingRun;
+    timingRun.reset(timingChart, timingWindows, {AutoMode::Off});
+    tap(timingRun, timingChart, 1.0 - 0.030); // Perfect within +-35ms
+    tap(timingRun, timingChart, 2.0 - 0.045); // Perfect fast (< -35ms)
+    tap(timingRun, timingChart, 3.0 + 0.050); // Perfect slow (> +35ms)
+    tap(timingRun, timingChart, 4.0 - 0.090); // Good fast
+    tap(timingRun, timingChart, 5.0 + 0.090); // Good slow
+    // Full Hold completion at exact window entry must not count as fast.
+    tap(timingRun, timingChart, 6.0);
+    PointerFrame held;
+    held.push({{}, PointerFrame::Phase::Move, 960.f, 940.f});
+    game::MixerState timingMixer;
+    const JudgmentInput heldInput{timingChart, timingMixer, held, .01, 0, 1};
+    timingRun.advance(6.95, &heldInput);
+    // Early Hold release into Good window counts as Good fast.
+    tap(timingRun, timingChart, 8.0);
+    const PointerFrame released;
+    const JudgmentInput releaseInput{timingChart, timingMixer, released,
+                                     .01,         0,           1};
+    timingRun.advance(8.88, &releaseInput);
+    timingRun.advance(8.89, &releaseInput);
+    timingRun.advance(8.90, &releaseInput);
+    const auto &s = timingRun.score();
+    expect(s.perfect == 6 && s.perfectFast == 1 && s.perfectSlow == 1 &&
+               s.good == 3 && s.goodFast == 2 && s.goodSlow == 1,
+           "fast/slow counts apply +-35ms threshold to Perfect and full "
+           "offset to Good without flagging held tails");
+  }
   std::println("AUTO judgment checks passed");
   return 0;
 }

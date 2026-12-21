@@ -27,6 +27,7 @@ struct JudgmentEvent {
   Judgment result;
   double time;
   NoteType type;
+  double offsetSeconds = 0;
 };
 
 // Borrowed for one interactive frame of live or recorded input.
@@ -92,6 +93,7 @@ private:
   std::vector<JudgmentEvent> scheduled_;
   std::vector<JudgmentEvent> frameEvents_;
   std::size_t cursor_ = 0;
+  double barDurationSeconds_ = 0;
   JudgeWindows windows_;
   Score score_;
   Health health_;
