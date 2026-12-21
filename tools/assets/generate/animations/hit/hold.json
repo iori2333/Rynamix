@@ -171,7 +171,7 @@
     ],
     "emission": 9
   },
-  "emission": 9,
+  "emission": 18,
   "releaseDuration": 0.5,
   "emitters": {
     "accents": {
@@ -332,7 +332,7 @@
       "separateLimit": false,
       "dampen": 0.05,
       "scaleWithWidth": true,
-      "emission": 5,
+      "emission": 10,
       "releaseDuration": 0.5,
       "pad": {
         "position": [
