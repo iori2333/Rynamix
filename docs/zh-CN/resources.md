@@ -8,7 +8,7 @@
 
 ```text
 assets/v1/
-  tutorial/               可选教程：tutorial.json、advanced.json、tutorial.ogg
+  tutorial/               内置教程（由 python -m tools.assets.generate 生成）：tutorial.json、advanced.json、tutorial.ogg
   themes/default/         内置默认主题（由 python -m tools.assets.generate 生成）
     theme.json            主题清单（formatVersion: 1）
     audio/

@@ -6,7 +6,7 @@
 
 ## 输入素材
 
-默认主题清单（[generate/theme.json](generate/theme.json)）与基础动画配置（[generate/animations/](generate/animations/)）均随仓库维护，不依赖外部临时目录；开源字体由 [generate/font_sources.py](generate/font_sources.py) 按固定 SHA-256 自动下载并缓存至 `work/fonts/`。运行前请先按[构建说明](../../README.zh-CN.md#构建)准备虚拟环境和 Python 依赖。
+默认主题清单（[generate/theme.json](generate/theme.json)）、基础动画配置（[generate/animations/](generate/animations/)）、内置教程谱面（[generate/tutorial/](generate/tutorial/)）与内置背景音乐/教程音频（[audio/](audio/)）均随仓库维护，不依赖外部临时目录；开源字体由 [generate/font_sources.py](generate/font_sources.py) 按固定 SHA-256 自动下载并缓存至 `work/fonts/`。运行前请先按[构建说明](../../README.zh-CN.md#构建)准备虚拟环境和 Python 依赖。
 
 ## 默认主题生成
 
@@ -14,7 +14,7 @@
 python -m tools.assets.generate
 ```
 
-该命令独立生成 `assets/v1/packages/index.json`（`formatVersion: 1`，空曲包数组）和完整的 `assets/v1/themes/default/`。`audio.effects` 由 [generate/create_hitsound.py](generate/create_hitsound.py) 直接程序化合成，`audio.music` 仅在目标文件缺失时生成 30 秒静音占位（已有文件保持不变）；全部 20 个 SVG 图标由 [generate/icons.py](generate/icons.py) 程序化生成。输出路径由主题清单指定。
+该命令独立生成 `assets/v1/packages/index.json`（`formatVersion: 1`，空曲包数组）、`assets/v1/tutorial/`（内置基础/进阶教程谱面与音频）和完整的 `assets/v1/themes/default/`。`audio.effects` 由 [generate/create_hitsound.py](generate/create_hitsound.py) 直接程序化合成，`audio.music` 优先从 [audio/](audio/) 复制对应的 Ogg 曲目（仅在既无源曲目又缺失目标文件时生成 30 秒静音占位）；全部 20 个 SVG 图标由 [generate/icons.py](generate/icons.py) 程序化生成。输出路径由主题清单指定。
 
 默认主题的生成脚本统一放在 [generate/](generate/) 目录。仅更新某一类资源时可使用对应开关：
 
@@ -23,7 +23,8 @@ python -m tools.assets.generate
 | 判定线与进度条 `core` 贴图 | `python -m tools.assets.generate.hud_strips` |
 | SVG 界面图标 | `python -m tools.assets.generate --icons-only` |
 | 打击与失败音效 | `python -m tools.assets.generate --effects-only` |
-| 背景音乐占位（仅缺失文件） | `python -m tools.assets.generate --music-only` |
+| 内置背景音乐（缺失时生成占位） | `python -m tools.assets.generate --music-only` |
+| 内置教程谱面与音频 | `python -m tools.assets.generate --tutorial-only` |
 | Mixer 滑块 | `python -m tools.assets.generate --slider-only` |
 | Tap、Chain、Hold 及多押变体 | `python -m tools.assets.generate --notes-only` |
 | 动画与默认 `theme.json` | `python -m tools.assets.generate --animations-only` |
@@ -39,7 +40,8 @@ python -m tools.assets.generate
 - [generate/fonts.py](generate/fonts.py)：从 `work/fonts/` 缓存的 Orbitron 与 Noto Sans SC 提取子集并写入 OFL 许可证；字体源由 [generate/font_sources.py](generate/font_sources.py) 按固定 SHA-256 校验下载。
 - [generate/startup.py](generate/startup.py)：用 Orbitron SemiBold 绘制 `Rynamix` 启动 Logo，并生成默认循环启动动画场景（`animations/startup/scene.json`）。
 - [generate/create_hitsound.py](generate/create_hitsound.py)：合成默认主题的 Tap/Hold、Chain 与失败提示音，直接写入主题目录（独立运行时还会输出试听 WAV 到 `work/audio-preview/`）。
-- [generate/music.py](generate/music.py)：为缺失的音乐槽位写入 30 秒静音 Ogg 占位。
+- [generate/music.py](generate/music.py)：将 [audio/](audio/) 下的内置背景音乐复制到主题目录，缺失源曲目与目标文件时回退写入 30 秒静音 Ogg 占位。
+- [generate/tutorial.py](generate/tutorial.py)：将 [generate/tutorial/](generate/tutorial/) 下的内置教程谱面与 [audio/](audio/) 下的教程音频安装至 `assets/v1/tutorial/`。
 - [generate/icons.py](generate/icons.py)：程序化生成全部 20 个纯白主题 SVG 图标。
 - [generate/slider.py](generate/slider.py)：绘制 Mixer 滑块本体与外框。
 - [generate/hud_strips.py](generate/hud_strips.py)：生成默认主题的判定线与进度条 `core` 贴图。

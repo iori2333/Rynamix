@@ -560,5 +560,65 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(track.read_bytes(), b"manual music")
             self.assertFalse((output / "audio").exists() or (output / "images").exists())
 
+    def test_prepare_music_copies_authored_tracks_and_falls_back(self):
+        from tools.assets.generate.music import prepare_music
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            sources = root / "sources"
+            sources.mkdir()
+            (sources / "startup.ogg").write_bytes(b"authored startup ogg")
+            out_startup = root / "out/audio/music/startup.ogg"
+            out_missing = root / "out/audio/music/custom.ogg"
+            out_startup.parent.mkdir(parents=True, exist_ok=True)
+            out_startup.write_bytes(b"stale track")
+
+            written = prepare_music({"startup": out_startup, "custom": out_missing}, sources=sources)
+            self.assertEqual(written, [out_startup, out_missing])
+            self.assertEqual(out_startup.read_bytes(), b"authored startup ogg")
+            self.assertTrue(out_missing.is_file())
+            self.assertGreater(out_missing.stat().st_size, 0)
+
+            out_missing.write_bytes(b"manual custom")
+            written_again = prepare_music({"startup": out_startup, "custom": out_missing}, sources=sources)
+            self.assertEqual(written_again, [out_startup])
+            self.assertEqual(out_missing.read_bytes(), b"manual custom")
+
+    def test_prepare_tutorials_installs_charts_and_audio(self):
+        from tools.assets.generate.tutorial import prepare_tutorials
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            charts_src = root / "charts"
+            audio_src = root / "audio"
+            charts_src.mkdir()
+            audio_src.mkdir()
+            write_json(charts_src / "tutorial.json", {"audio": "tutorial.ogg", "level": 0})
+            write_json(charts_src / "advanced.json", {"audio": "tutorial.ogg", "level": 12})
+            (audio_src / "tutorial.ogg").write_bytes(b"tutorial audio bytes")
+
+            out = root / "v1"
+            written = prepare_tutorials(out, sources=charts_src, audio_sources=audio_src)
+            self.assertEqual(
+                {p.relative_to(out).as_posix() for p in written},
+                {"tutorial/tutorial.json", "tutorial/advanced.json", "tutorial/tutorial.ogg"},
+            )
+            self.assertEqual((out / "tutorial/tutorial.ogg").read_bytes(), b"tutorial audio bytes")
+            self.assertEqual(json.loads((out / "tutorial/advanced.json").read_text(encoding="utf-8"))["level"], 12)
+
+            manifest = root / "resources.json"
+            write_json(manifest, {
+                "formatVersion": 1,
+                "resources": [],
+                "optional": ["res://tutorial/tutorial.json", "res://tutorial/advanced.json"],
+            })
+            out2 = root / "v1_manifest"
+            with patch("tools.assets.generate.tutorial.TUTORIAL_SOURCES", charts_src), \
+                    patch("tools.assets.generate.tutorial.AUDIO_SOURCES", audio_src):
+                prepare_resources(out2, manifest, ("themes/default/", "tutorial/"))
+            self.assertEqual((out2 / "tutorial/tutorial.ogg").read_bytes(), b"tutorial audio bytes")
+            self.assertTrue((out2 / "tutorial/tutorial.json").is_file())
+            self.assertTrue((out2 / "tutorial/advanced.json").is_file())
+
 if __name__ == "__main__":
     unittest.main()

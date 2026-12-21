@@ -348,6 +348,12 @@ class SchemaValidationTest(unittest.TestCase):
                     "animation.schema.json",
                     path.relative_to(REPOSITORY).as_posix(),
                 )
+        for path in sorted((REPOSITORY / "tools/assets/generate/tutorial").glob("*.json")):
+            self.assertValid(
+                json.loads(path.read_text(encoding="utf-8")),
+                "tutorial.schema.json",
+                path.relative_to(REPOSITORY).as_posix(),
+            )
 
     def test_generated_assets_validate_when_present(self):
         assets = REPOSITORY / "assets/v1"

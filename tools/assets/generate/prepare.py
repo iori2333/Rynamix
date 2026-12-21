@@ -17,13 +17,16 @@ from .music import prepare_music
 from .notes import prepare_notes
 from .slider import prepare_slider
 from .startup import prepare_startup, prepare_startup_animation
+from .tutorial import prepare_tutorials
 from ..theme import REPOSITORY, read_json, theme_files
 
 DEFAULT_THEME = Path(__file__).resolve().parent
 
 
 def prepare_resources(output, manifest, prefix=""):
-    roots = [uri.removeprefix("res://") for uri in read_json(manifest)["resources"]]
+    manifest_data = read_json(manifest)
+    roots = [uri.removeprefix("res://") for uri in manifest_data["resources"]]
+    optional = [uri.removeprefix("res://") for uri in manifest_data.get("optional", [])]
     theme = DEFAULT_THEME / "theme.json"
     animations = theme.parent / "animations"
     generated = set()
@@ -87,6 +90,9 @@ def prepare_resources(output, manifest, prefix=""):
         target.parent.mkdir(parents=True, exist_ok=True)
         if original.resolve() != target.resolve():
             shutil.copy2(original, target)
+    tutorials = [path for path in optional if path.startswith("tutorial/") and path.startswith(prefix)]
+    if tutorials:
+        prepare_tutorials(output, tutorials)
 
 
 def write_package_index(output):
@@ -109,7 +115,10 @@ def main():
     subset.add_argument("--startup-only", action="store_true", help="Redraw the built-in startup logo")
     subset.add_argument("--icons-only", action="store_true", help="Copy the built-in theme icons")
     subset.add_argument("--effects-only", action="store_true", help="Synthesize the built-in theme sound effects")
-    subset.add_argument("--music-only", action="store_true", help="Fill missing built-in theme music placeholders")
+    subset.add_argument("--music-only", action="store_true",
+                        help="Copy built-in theme music tracks (or fill missing placeholders)")
+    subset.add_argument("--tutorial-only", action="store_true",
+                        help="Copy built-in tutorial charts and audio")
     args = parser.parse_args()
     if args.notes_only:
         root = args.output / "themes/default"
@@ -132,6 +141,8 @@ def main():
     elif args.music_only:
         root = args.output / "themes/default"
         prepare_music({key: root / path for key, path in read_json(root / "theme.json")["audio"]["music"].items()})
+    elif args.tutorial_only:
+        prepare_tutorials(args.output)
     elif args.fonts_only:
         root = args.output / "themes/default"
         prepare_fonts({key: root / path for key, path in read_json(root / "theme.json")["fonts"].items()})
@@ -139,7 +150,7 @@ def main():
         prepare_resources(args.output, args.manifest,
                           ("themes/default/theme.json", "themes/default/animations/"))
     else:
-        prepare_resources(args.output, args.manifest, "themes/default/")
+        prepare_resources(args.output, args.manifest, ("themes/default/", "tutorial/"))
         write_package_index(args.output)
 
 

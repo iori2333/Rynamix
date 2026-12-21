@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 ## Authored Inputs
 
-The default theme manifest ([generate/theme.json](generate/theme.json)) and base animation definitions ([generate/animations/](generate/animations/)) are maintained directly in the repository with no external staging files required. Open-source font sources are downloaded and verified against pinned SHA-256 checksums into `work/fonts/` by [generate/font_sources.py](generate/font_sources.py). Prepare your Python virtual environment and dependencies as described in [Building](../../README.md#building).
+The default theme manifest ([generate/theme.json](generate/theme.json)), base animation definitions ([generate/animations/](generate/animations/)), built-in tutorial charts ([generate/tutorial/](generate/tutorial/)), and built-in BGM/tutorial audio tracks ([audio/](audio/)) are maintained directly in the repository with no external staging files required. Open-source font sources are downloaded and verified against pinned SHA-256 checksums into `work/fonts/` by [generate/font_sources.py](generate/font_sources.py). Prepare your Python virtual environment and dependencies as described in [Building](../../README.md#building).
 
 ## Default Theme Generation
 
@@ -14,7 +14,7 @@ The default theme manifest ([generate/theme.json](generate/theme.json)) and base
 python -m tools.assets.generate
 ```
 
-This command generates `assets/v1/packages/index.json` (`formatVersion: 1`, empty `packages` array) and the complete `assets/v1/themes/default/` directory. `audio.effects` are synthesized procedurally by [generate/create_hitsound.py](generate/create_hitsound.py), `audio.music` writes 30-second silent placeholders only when missing (leaving existing tracks untouched), and all 20 SVG icons are generated procedurally by [generate/icons.py](generate/icons.py). Output paths follow `generate/theme.json`.
+This command generates `assets/v1/packages/index.json` (`formatVersion: 1`, empty `packages` array), `assets/v1/tutorial/` (built-in basic/advanced tutorial charts and audio), and the complete `assets/v1/themes/default/` directory. `audio.effects` are synthesized procedurally by [generate/create_hitsound.py](generate/create_hitsound.py), `audio.music` copies matching Ogg tracks from [audio/](audio/) (falling back to 30-second silent placeholders only when a track is missing), and all 20 SVG icons are generated procedurally by [generate/icons.py](generate/icons.py). Output paths follow `generate/theme.json`.
 
 All generators live under [generate/](generate/). Partial regeneration flags:
 
@@ -23,7 +23,8 @@ All generators live under [generate/](generate/). Partial regeneration flags:
 | Judgment line and progress bar `core` strips | `python -m tools.assets.generate.hud_strips` |
 | SVG UI icons | `python -m tools.assets.generate --icons-only` |
 | Hit and failure sound effects | `python -m tools.assets.generate --effects-only` |
-| Silent BGM placeholders (missing files only) | `python -m tools.assets.generate --music-only` |
+| Built-in BGM tracks (or missing placeholders) | `python -m tools.assets.generate --music-only` |
+| Built-in tutorial charts and audio | `python -m tools.assets.generate --tutorial-only` |
 | Mixer slider body and frame | `python -m tools.assets.generate --slider-only` |
 | Tap, Chain, Hold, and chord note textures | `python -m tools.assets.generate --notes-only` |
 | Animations and default `theme.json` | `python -m tools.assets.generate --animations-only` |
@@ -39,7 +40,8 @@ Generator modules:
 - [generate/fonts.py](generate/fonts.py): subsets Orbitron and Noto Sans SC cached in `work/fonts/` and writes OFL license files; downloads are handled by [generate/font_sources.py](generate/font_sources.py).
 - [generate/startup.py](generate/startup.py): renders the `Rynamix` startup logo using Orbitron SemiBold and generates the default looping startup scene (`animations/startup/scene.json`).
 - [generate/create_hitsound.py](generate/create_hitsound.py): synthesizes Tap/Hold, Chain, and Failure audio effects directly into the theme directory (and also exports preview WAVs to `work/audio-preview/` when run standalone).
-- [generate/music.py](generate/music.py): writes 30-second silent Ogg placeholders for missing music slots.
+- [generate/music.py](generate/music.py): copies authored BGM tracks from [audio/](audio/) into the theme directory, falling back to 30-second silent Ogg placeholders for missing slots.
+- [generate/tutorial.py](generate/tutorial.py): installs the built-in tutorial charts from [generate/tutorial/](generate/tutorial/) and tutorial audio from [audio/](audio/) into `assets/v1/tutorial/`.
 - [generate/icons.py](generate/icons.py): procedurally generates all 20 monochrome white SVG UI icons.
 - [generate/slider.py](generate/slider.py): draws the Mixer slider `body` and `frame` layers.
 - [generate/hud_strips.py](generate/hud_strips.py): draws the default judgment line and progress bar `core` strips.
