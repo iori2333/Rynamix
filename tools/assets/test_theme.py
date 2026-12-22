@@ -141,7 +141,7 @@ class ThemeTests(unittest.TestCase):
                                      tile.crop((0, last, tile.width, last + 1)).tobytes())
 
     def test_default_note_joins(self):
-        from tools.assets.generate.notes import FRAME, note_parts
+        from tools.assets.generate.notes import END_GAP, FRAME, note_parts
 
         notes = note_parts()
         hold = notes["hold"]
@@ -185,21 +185,34 @@ class ThemeTests(unittest.TestCase):
             h = strip["body"].height
             self.assertEqual(body_runs(strip["body"]),
                              [(frame, FRAME), (fill, h - 2 * FRAME), (frame, FRAME)])
+        for strip in (*notes["tap"].values(), notes["chain"]["normal"],
+                      hold["head"], hold["headChord"], hold["tail"]):
+            left, right = strip["left"], strip["right"]
+            self.assertEqual(left.crop((0, 0, END_GAP, left.height)).getchannel("A").getextrema(), (0, 0))
+            self.assertEqual(
+                right.crop((right.width - END_GAP, 0, right.width, right.height)).getchannel("A").getextrema(),
+                (0, 0),
+            )
+            self.assertEqual(left.getpixel((END_GAP, 0))[3], 255)
+            self.assertEqual(right.getpixel((right.width - END_GAP - 1, 0))[3], 255)
         for key in ("left", "body", "right"):
             self.assertEqual(notes["tap"]["normal"][key].tobytes(), hold["head"][key].tobytes())
             self.assertEqual(notes["tap"]["chord"][key].tobytes(), hold["headChord"][key].tobytes())
         rail = hold["rails"]["left"]
-        self.assertEqual([rail.getpixel((x, 0)) for x in range(FRAME)], [white] * FRAME)
-        self.assertEqual([rail.getpixel((x, 0)) for x in range(FRAME, rail.width)],
-                         [cyan] * (rail.width - FRAME))
+        self.assertEqual(rail.crop((0, 0, END_GAP, rail.height)).getchannel("A").getextrema(), (0, 0))
+        self.assertGreater(rail.width / 2, END_GAP)
+        self.assertEqual([rail.getpixel((x, 0)) for x in range(END_GAP, END_GAP + FRAME)], [white] * FRAME)
+        self.assertEqual([rail.getpixel((x, 0)) for x in range(END_GAP + FRAME, rail.width)],
+                         [cyan] * (rail.width - END_GAP - FRAME))
         chord_rail = hold["railsChord"]["left"]
         self.assertEqual(chord_rail.width, rail.width)
         self.assertGreater(chord_rail.height, 1)
+        self.assertEqual(chord_rail.crop((0, 0, END_GAP, chord_rail.height)).getchannel("A").getextrema(), (0, 0))
         self.assertEqual(chord_rail.crop((0, 0, chord_rail.width, 1)).tobytes(), rail.tobytes())
         bottom = chord_rail.height - 1
-        self.assertEqual([chord_rail.getpixel((x, bottom)) for x in range(FRAME)], [cyan] * FRAME)
-        self.assertEqual([chord_rail.getpixel((x, bottom)) for x in range(FRAME, chord_rail.width)],
-                         [white] * (chord_rail.width - FRAME))
+        self.assertEqual([chord_rail.getpixel((x, bottom)) for x in range(END_GAP, END_GAP + FRAME)], [cyan] * FRAME)
+        self.assertEqual([chord_rail.getpixel((x, bottom)) for x in range(END_GAP + FRAME, chord_rail.width)],
+                         [white] * (chord_rail.width - END_GAP - FRAME))
         chord_fill = hold["chordFill"]
         self.assertGreater(chord_fill.height, 1)
         self.assertEqual(chord_fill.getpixel((0, 0))[3], 0)

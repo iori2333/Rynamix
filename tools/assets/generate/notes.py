@@ -11,6 +11,7 @@ EMERALD = "#1DC48F"
 FRAME = 3
 KEY_WIDTH = 5
 CAP_WIDTH = 16
+END_GAP = 4
 TAIL_CAP_WIDTH = 10
 RAIL_WIDTH = 8
 
@@ -24,15 +25,16 @@ def strip(left):
     }
 
 
-def framed_bar(height, frame, fill, *, key=True, width=CAP_WIDTH):
+def framed_bar(height, frame, fill, *, key=True, width=CAP_WIDTH, end_gap=END_GAP):
     """Draw a right-angled flat bar sharing one frame and end-key language."""
-    cap = Image.new("RGBA", (width, height), fill)
-    cap.paste(frame, (0, 0, width, FRAME))
-    cap.paste(frame, (0, height - FRAME, width, height))
-    cap.paste(frame, (0, 0, FRAME, height))
+    cap = Image.new("RGBA", (width + end_gap, height), (0, 0, 0, 0))
+    cap.paste(fill, (end_gap, 0, end_gap + width, height))
+    cap.paste(frame, (end_gap, 0, end_gap + width, FRAME))
+    cap.paste(frame, (end_gap, height - FRAME, end_gap + width, height))
+    cap.paste(frame, (end_gap, 0, end_gap + FRAME, height))
     if key:
         inset = FRAME + 3
-        cap.paste(frame, (inset, inset, inset + KEY_WIDTH, height - inset))
+        cap.paste(frame, (end_gap + inset, inset, end_gap + inset + KEY_WIDTH, height - inset))
     return strip(cap)
 
 
@@ -61,14 +63,15 @@ def chain_emblem(body):
 
 
 def rail_edge(chord):
-    # The pattern begins at x = RAIL_WIDTH / 2, tucked cleanly behind the solid rail.
-    edge = Image.new("RGBA", (RAIL_WIDTH, 1), WHITE if chord else CYAN)
-    edge.paste(CYAN if chord else WHITE, (0, 0, FRAME, 1))
+    # The pattern begins at x = (END_GAP + RAIL_WIDTH) / 2, tucked cleanly behind the solid rail.
+    edge = Image.new("RGBA", (END_GAP + RAIL_WIDTH, 1), (0, 0, 0, 0))
+    edge.paste(WHITE if chord else CYAN, (END_GAP, 0, END_GAP + RAIL_WIDTH, 1))
+    edge.paste(CYAN if chord else WHITE, (END_GAP, 0, END_GAP + FRAME, 1))
     return edge
 
 
 def rails(chord):
-    rail = rail_edge(False).resize((RAIL_WIDTH, 64 if chord else 1))
+    rail = rail_edge(False).resize((END_GAP + RAIL_WIDTH, 64 if chord else 1))
     if chord:
         fade = Image.new("L", (1, rail.height))
         fade.putdata([min(255, round(y * 510 / (rail.height - 1))) for y in range(rail.height)])
