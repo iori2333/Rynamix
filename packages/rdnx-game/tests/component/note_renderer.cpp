@@ -192,5 +192,46 @@ int testMain() {
     }
   }
 
+  // Chord-highlighted notes draw above overlapping plain notes regardless of
+  // chart order, both in Regular and Hold layers.
+  {
+    artwork(1);
+    const auto chordBody = scene.solid(1, 36, 0xffff00ff);
+    visuals.tapChord = {chordBody, chordBody, chordBody};
+    visuals.holdChordHead = {chordBody, chordBody, chordBody};
+    side = NoteSide::Center;
+
+    const std::array regularNotes{
+        Note{NoteId{1}, NoteType::Tap, 0, 2.f, 1.f},
+        Note{NoteId{2}, NoteType::Tap, 0, 2.f, 1.f},
+        Note{NoteId{3}, NoteType::Chain, 0, 2.f, 1.f},
+    };
+    const std::array<NoteJudgment, 3> regularJudgments{};
+    const std::array<std::uint8_t, 3> regularHighlights{1, 0, 0};
+    scene.clear();
+    renderer.prepareLane(side, regularNotes, regularHighlights);
+    renderer.draw(device.canvas(), visuals, regularNotes, side, 0, .04f, {2},
+                  30, regularJudgments, game::NoteLayer::Regular, 1, false,
+                  regularHighlights);
+    expect(sample(0) == 0xffff00,
+           "chord Tap renders above later overlapping plain Tap and Chain");
+
+    const std::array holdNotes{
+        Note{NoteId{1}, NoteType::Hold, 0, 2.f, 1.f, NoteId{2}},
+        Note{NoteId{2}, NoteType::Sub, .25f, 2.f, 1.f},
+        Note{NoteId{3}, NoteType::Hold, 0, 2.f, 1.f, NoteId{4}},
+        Note{NoteId{4}, NoteType::Sub, .25f, 2.f, 1.f},
+    };
+    const std::array<NoteJudgment, 4> holdJudgments{};
+    const std::array<std::uint8_t, 4> holdHighlights{1, 0, 0, 0};
+    scene.clear();
+    renderer.prepareLane(side, holdNotes, holdHighlights);
+    renderer.draw(device.canvas(), visuals, holdNotes, side, 0, .04f, {2}, 30,
+                  holdJudgments, game::NoteLayer::Hold, 1, false,
+                  holdHighlights);
+    expect(sample(0) == 0xffff00,
+           "chord Hold renders above later overlapping plain Hold");
+  }
+
   return 0;
 }

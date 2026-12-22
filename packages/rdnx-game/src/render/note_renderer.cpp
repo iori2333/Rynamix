@@ -36,15 +36,14 @@ struct NoteCanvas {
 // Keep chart order even for imported charts with non-monotonic note times.
 // Each block covers its longest Hold so seeking past a head cannot hide its
 // tail.
-void NoteRenderer::prepareLane(NoteSide side, std::span<const Note> notes) {
+void NoteRenderer::prepareLane(NoteSide side, std::span<const Note> notes,
+                               std::span<const std::uint8_t> highlights) {
   auto &lane = lanes_[static_cast<std::size_t>(side)];
 
   for (auto &layer : lane) {
     layer.entries.clear();
     layer.blocks.clear();
   }
-
-  constexpr std::size_t blockSize = 64;
 
   for (std::size_t i = 0; i < notes.size(); ++i) {
     const auto &note = notes[i];
@@ -62,15 +61,27 @@ void NoteRenderer::prepareLane(NoteSide side, std::span<const Note> notes) {
       }
       tail = static_cast<std::size_t>(it - notes.begin());
     }
-    if (layer.entries.size() % blockSize == 0) {
-      layer.blocks.push_back(
-          {layer.entries.size(), 0, note.time, notes[tail].time});
-    }
-    auto &block = layer.blocks.back();
-    block.start = std::min(block.start, note.time);
-    block.end = std::max(block.end, notes[tail].time);
-    ++block.count;
     layer.entries.push_back({i, tail});
+  }
+
+  constexpr std::size_t blockSize = 64;
+  for (auto &layer : lane) {
+    if (!highlights.empty()) {
+      std::ranges::stable_partition(layer.entries, [&](const Entry &entry) {
+        return !highlights[entry.head];
+      });
+    }
+    for (std::size_t first = 0; first < layer.entries.size();
+         first += blockSize) {
+      const auto count = std::min(blockSize, layer.entries.size() - first);
+      float start = notes[layer.entries[first].head].time;
+      float end = notes[layer.entries[first].tail].time;
+      for (std::size_t k = 1; k < count; ++k) {
+        start = std::min(start, notes[layer.entries[first + k].head].time);
+        end = std::max(end, notes[layer.entries[first + k].tail].time);
+      }
+      layer.blocks.push_back({first, count, start, end});
+    }
   }
 }
 
@@ -264,22 +275,25 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
       const float tailBottom = tailInset - distance;
       const float leftInset = visuals.holdRails[0].w / 2.f;
       const float rightInset = visuals.holdRails[1].w / 2.f;
+      const float railEnd = std::max(railStart, -tailBottom);
+      const float bodyHeight = railEnd - railStart;
       const auto &pattern =
           holding ? visuals.holdingPattern : visuals.holdPattern;
-      auto fill = color;
-      fill.a *= visuals.style.patternOpacity;
-      canvas.draw(pattern, leftInset, width - rightInset, -distance, 0, fill,
-                  distance / visuals.style.patternLength);
+      if (bodyHeight > 0) {
+        auto fill = color;
+        fill.a *= visuals.style.patternOpacity;
+        canvas.draw(pattern, leftInset, width - rightInset, -railEnd,
+                    -railStart, fill, bodyHeight / visuals.style.patternLength);
+      }
       const float fillHeight =
           highlighted ? std::min(distance, visuals.style.chordLength) : 0;
-      if (fillHeight > 0) {
+      const float accentEnd = std::clamp(fillHeight, railStart, railEnd);
+      if (accentEnd > railStart) {
         const float left = visuals.holdChordRails[0].w / 2.f;
         const float right = visuals.holdChordRails[1].w / 2.f;
-        canvas.draw(visuals.holdChordFill, left, width - right, -fillHeight, 0,
-                    color);
+        canvas.draw(visuals.holdChordFill, left, width - right, -accentEnd,
+                    -railStart, color);
       }
-      const float railEnd = std::max(railStart, -tailBottom);
-      const float accentEnd = std::clamp(fillHeight, railStart, railEnd);
       for (std::size_t i = 0; i < visuals.holdRails.size(); ++i) {
         const auto drawRail = [&](const render::TextureView &rail, float from,
                                   float to) {

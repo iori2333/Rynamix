@@ -48,7 +48,8 @@ enum class NoteLayer { Hold, Regular };
 class NoteRenderer {
 public:
   // Prepare once per chart. Draw with the same lane and its judgment array.
-  void prepareLane(NoteSide side, std::span<const Note> notes);
+  void prepareLane(NoteSide side, std::span<const Note> notes,
+                   std::span<const std::uint8_t> highlights = {});
   void prepareMeasureGuides(const Chart &chart);
   void drawMeasureGuides(render::Canvas &renderer, LineEdges edges,
                          const Chart &chart, double now, ScrollTiming timing,

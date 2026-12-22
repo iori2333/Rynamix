@@ -7,7 +7,8 @@ namespace dnx::game {
 void PlayfieldRenderer::prepare(const Chart &chart, bool chordCue) {
   highlights_ = chordCue ? chordHighlights(chart) : ChordHighlights{};
   for (auto side : noteSides) {
-    notes_.prepareLane(side, notesFor(chart, side));
+    notes_.prepareLane(side, notesFor(chart, side),
+                       highlights_[static_cast<std::size_t>(side)]);
   }
   notes_.prepareMeasureGuides(chart);
 }
