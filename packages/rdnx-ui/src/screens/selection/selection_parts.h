@@ -66,7 +66,7 @@ public:
   Navigation(SelectionMode, ActionQueue<SelectionEvent> &);
 
 private:
-  IconButton first_, decorations_{IconId::Background},
+  IconButton first_, decorations_{IconId::Character},
       settings_{IconId::Settings};
 };
 
