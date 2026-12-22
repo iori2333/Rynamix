@@ -9,7 +9,17 @@ PauseOverlay::PauseOverlay() {
   attach(toggle_);
   back_.onClick = [this] { emit(HudAction::Exit); };
   retry_.onClick = [this] { emit(HudAction::Retry); };
-  toggle_.onClick = [this] { emit(toggleAction_); };
+  toggle_.onClick = [this] {
+    if (resuming_) {
+      resuming_ = false;
+      return;
+    }
+    if (toggleAction_ == HudAction::Resume && !fade_.hidden()) {
+      resuming_ = true;
+      return;
+    }
+    emit(toggleAction_);
+  };
   reset();
 }
 
@@ -29,12 +39,16 @@ void PauseOverlay::setStyle(const HudStyle &style) {
 
 void PauseOverlay::reset() {
   action_ = HudAction::None;
+  resuming_ = false;
   fade_.reset();
   update(HudMode::ReadOnly, 0);
 }
 
 void PauseOverlay::update(HudMode mode, float seconds) {
-  const bool paused = mode == HudMode::Paused;
+  if (mode != HudMode::Paused) {
+    resuming_ = false;
+  }
+  const bool paused = mode == HudMode::Paused && !resuming_;
   const bool interactive = mode != HudMode::ReadOnly;
   if (!interactive) {
     action_ = HudAction::None;
@@ -53,6 +67,10 @@ void PauseOverlay::update(HudMode mode, float seconds) {
   const auto tint = opacity(tint_, fade_.advance(paused, seconds, Fade::pause));
   back_.setTint(tint);
   retry_.setTint(tint);
+  if (resuming_ && fade_.hidden()) {
+    resuming_ = false;
+    emit(HudAction::Resume);
+  }
 }
 
 SizeHint PauseOverlay::onMeasure(const Layout &l, Extent available) {

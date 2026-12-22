@@ -31,6 +31,9 @@ int testMain() {
   click(app, 960, 72);
   expect(!app.state().session.playing() && !app.state().audio.isPlaying(),
          "pause control stops gameplay and audio");
+  for (int i = 0; i < 3; ++i) {
+    test::stepFrame(app, .1);
+  }
 
   finger(app, SDL_EVENT_FINGER_DOWN, 350, 800, SDL_GetTicksNS());
   app.runFor(0);
@@ -41,8 +44,16 @@ int testMain() {
   click(app, 960, 72, true);
   expect(app.input().active().empty(),
          "resume does not inject a gameplay pointer");
+  expect(!app.state().session.playing() && !app.state().audio.isPlaying(),
+         "resume waits for the pause overlay fade-out");
+  test::stepFrame(app, .1);
+  expect(!app.state().session.playing() && !app.state().audio.isPlaying(),
+         "gameplay stays paused while the pause overlay is fading out");
+  for (int i = 0; i < 3; ++i) {
+    test::stepFrame(app, .1);
+  }
   expect(app.state().session.playing() && app.state().audio.isPlaying(),
-         "resume control restores gameplay and audio");
+         "resume control restores gameplay and audio after fade-out");
 
   // Finish the paused run using a deterministic end-of-audio snapshot.
   auto &session = test::fixtureState(app).session;

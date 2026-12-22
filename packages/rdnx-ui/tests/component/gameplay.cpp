@@ -128,9 +128,24 @@ void exercise(Size size,
              pixel(exit).r < .68f,
          "half fade shades the field below progress and controls");
   draw(.11f);
-  expect(tap(exit) == HudAction::Exit && tap(retry) == HudAction::Retry &&
-             tap(toggle) == HudAction::Resume,
+  expect(tap(exit) == HudAction::Exit && tap(retry) == HudAction::Retry,
          "pause actions are distinct");
+  expect(tap(toggle) == HudAction::None,
+         "resume waits for the pause overlay fade-out");
+  draw(.11f);
+  expect(hud.takeAction() == HudAction::None && !context.hitTest(exit) &&
+             !context.hitTest(retry),
+         "side controls are disabled while resume fades out");
+  expect(tap(toggle) == HudAction::None,
+         "tapping pause during resume fade-out cancels resume");
+  draw(.11f);
+  expect(hud.takeAction() == HudAction::None && context.hitTest(retry),
+         "cancelling resume restores pause controls");
+  expect(tap(toggle) == HudAction::None, "resume starts fade-out again");
+  draw(.22f);
+  expect(hud.takeAction() == HudAction::Resume,
+         "resume emits after the pause overlay finishes fading out");
+  draw();
   context.press(retry);
   view.mode = HudMode::ReadOnly;
   draw();
@@ -280,9 +295,12 @@ void exercise(Size size,
   context.setStyle(style);
   view.mode = HudMode::Paused;
   draw(.22f);
-  expect(tap({960, 166}) == HudAction::Resume &&
-             tap({1146, 166}) == HudAction::Retry,
+  expect(tap({1146, 166}) == HudAction::Retry &&
+             tap({960, 166}) == HudAction::None,
          "larger touch targets remain disjoint");
+  draw(.22f);
+  expect(hud.takeAction() == HudAction::Resume,
+         "larger resume target completes after fade-out");
 }
 } // namespace
 

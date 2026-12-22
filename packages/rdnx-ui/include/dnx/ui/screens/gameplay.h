@@ -68,6 +68,7 @@ private:
   render::Color tint_;
   render::Color shade_;
   Fade fade_;
+  bool resuming_ = false;
 };
 
 class GameplayHud final : public Component {
