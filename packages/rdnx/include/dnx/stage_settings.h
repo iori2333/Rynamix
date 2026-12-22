@@ -31,6 +31,8 @@ private:
   int fpsValue_ = -1;
   std::array<std::string, static_cast<std::size_t>(ui::Setting::Count)>
       choices_;
+  std::array<bool, static_cast<std::size_t>(ui::ToggleSetting::Count)>
+      toggles_{};
   std::array<float, static_cast<std::size_t>(ui::Level::Count)> levels_{};
   std::string fpsText_;
   bool automaticRenderer_ = false;

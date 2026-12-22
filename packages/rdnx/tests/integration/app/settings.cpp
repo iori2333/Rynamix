@@ -26,13 +26,13 @@ void exerciseTouchUi(dnx::App &app) {
 
   const auto percent = app.state().settings.gameplayBackgroundTransparency;
   const auto now = SDL_GetTicksNS();
-  finger(app, SDL_EVENT_FINGER_DOWN, 450, 660, now);
-  finger(app, SDL_EVENT_FINGER_MOTION, 1275, 665, now + 20 * SDL_NS_PER_MS);
+  finger(app, SDL_EVENT_FINGER_DOWN, 900, 483, now);
+  finger(app, SDL_EVENT_FINGER_MOTION, 1500, 488, now + 20 * SDL_NS_PER_MS);
   test::stepFrame(app, 0);
   expect(app.state().settings.gameplayBackgroundTransparency == percent,
          "drag has not committed yet");
 
-  finger(app, SDL_EVENT_FINGER_UP, 1275, 665, SDL_GetTicksNS());
+  finger(app, SDL_EVENT_FINGER_UP, 1500, 488, SDL_GetTicksNS());
   test::stepFrame(app, 0);
   expect(app.state().settings.gameplayBackgroundTransparency != percent,
          "native settings commits horizontal drag");
@@ -56,30 +56,34 @@ int testMain() {
        app.state().settings.gameplayBackgroundTransparency, .001,
        "slider release saves before leaving");
 
-  click(app, 260 + 430 * 2, 305);
+  click(app, 1410, 248);
   expect(app.state().settings.language == languages[2],
          "language updates preserve the form");
-  click(app, 260, 305);
+  click(app, 855, 248);
   expect(app.state().settings.language == Language::English, "select English");
-  click(app, 700, 450);
+  click(app, 1132, 341);
   expect(app.state().settings.frameMode == FrameMode::Fps120 &&
              app.state().render.device().frameMode() == FrameMode::Fps120,
          "apply frame mode immediately");
   app.setFrameMode(FrameMode::Unlimited, false);
-  scrollSettings(app, 13);
-  click(app, 300, 300);
-  click(app, 300, 536);
+  const bool indicatorBefore = app.state().settings.apFcIndicator;
+  click(app, 300, 576);
+  expect(ViewerSettings::load(settingsFile).apFcIndicator == !indicatorBefore,
+         "tapping toggle row flips and saves boolean setting");
+  scrollSettings(app, 8);
+  click(app, 1000, 275);
+  click(app, 1000, 505);
   expect(ViewerSettings::load(settingsFile).gameplayTheme ==
              app.state().themes.entries.at(1).id,
          "select theme from a scrollable popup");
   const auto activeDriver = app.state().render.driverName();
-  click(app, 300, 450);
-  click(app, 300, 610);
+  click(app, 1000, 366);
+  click(app, 1000, 522);
   expect(ViewerSettings::load(settingsFile).rendererBackend ==
                  Renderer::availableDrivers().front() &&
              app.state().render.driverName() == activeDriver,
          "save renderer for next restart");
-  click(app, 960, 700);
+  click(app, 1271, 565);
   near(ViewerSettings::load(settingsFile).volume, .5, .001,
        "tapping the middle of the volume slider saves the value");
   test::fixtureState(app).settings.unlockedDecorations = {"fixture"};

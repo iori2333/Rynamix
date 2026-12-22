@@ -1,9 +1,68 @@
 #include <algorithm>
+#include <cmath>
 
 #include <dnx/ui/screens/settings.h>
 #include <dnx/ui/typography.h>
 
 namespace dnx::ui {
+SettingsPage::SettingRow::SettingRow() { attach(label_); }
+
+void SettingsPage::SettingRow::setControl(Component &control) {
+  control_ = &control;
+  attach(control);
+}
+
+SizeHint SettingsPage::SettingRow::onMeasure(const Layout &layout,
+                                             Extent available) {
+  const auto &style = layout.style;
+  const float size = std::max(style.controlHeight, style.minTouch);
+  const float split = std::floor(available.width * .36f);
+  const float padding = std::min(style.buttonPadding, split / 4);
+  const auto labelHint = label_.measure(
+      layout, {std::max(0.f, split - 2 * padding), available.height});
+  float controlHeight = size;
+  if (control_) {
+    controlHeight =
+        control_
+            ->measure(layout, {std::max(0.f, available.width - split),
+                               available.height})
+            .preferred.height;
+  }
+  const float height =
+      std::max({size, labelHint.preferred.height, controlHeight});
+  return {{available.width, height}, {size, height}};
+}
+
+void SettingsPage::SettingRow::onArrange(const Layout &layout, Rect area) {
+  const auto &style = layout.style;
+  split_ = std::floor(area.w * .36f);
+  const float padding = std::min(style.buttonPadding, split_ / 4);
+  label_.arrange(layout, {area.x + padding, area.y,
+                          std::max(0.f, split_ - 2 * padding), area.h});
+  if (control_) {
+    control_->arrange(layout, {area.x + split_, area.y,
+                               std::max(0.f, area.w - split_), area.h});
+  }
+}
+
+void SettingsPage::SettingRow::onDraw(render::Canvas &canvas,
+                                      const Style &style) const {
+  const auto b = bounds();
+  const float splitX = control_ ? control_->bounds().x : b.x + split_;
+  const float leftWidth = std::max(0.f, splitX - b.x);
+  if (leftWidth <= 0) {
+    return;
+  }
+  if (style.button.a > 0) {
+    canvas.fillRect({b.x, b.y, leftWidth, b.h}, style.button);
+  }
+  const auto view = canvas.viewport();
+  const float scale = view.bounds.h / view.logical.height;
+  const float dividerWidth = std::max(1.f, std::round(scale)) / scale;
+  canvas.fillRect({b.x + leftWidth - dividerWidth, b.y, dividerWidth, b.h},
+                  style.divider);
+}
+
 SettingsPage::SettingsPage() {
   setNavigation(close_);
   theme_.setIcon(IconId::ChevronDown);
@@ -36,11 +95,11 @@ SettingsPage::SettingsPage() {
   addChoice(Setting::FrameRate);
   form.add(fps_);
   addLevel(Level::Background, background_);
-  addChoice(Setting::Indicator);
+  addToggle(ToggleSetting::Indicator);
   addChoice(Setting::Effects);
-  addChoice(Setting::Chord);
-  addChoice(Setting::Chain);
-  addChoice(Setting::Guides);
+  addToggle(ToggleSetting::Chord);
+  addToggle(ToggleSetting::Chain);
+  addToggle(ToggleSetting::Guides);
   addMenu(Setting::Theme, theme_);
   addMenu(Setting::Renderer, renderer_);
   form.add(hint_);
@@ -50,21 +109,31 @@ SettingsPage::SettingsPage() {
   addLevel(Level::Sound, sound_);
   addLevel(Level::Speed, speed_);
   form.add(debug_);
-  addChoice(Setting::DebugHud);
+  addToggle(ToggleSetting::DebugHud);
 }
 
 void SettingsPage::addChoice(Setting key) {
   auto &group = groups_[static_cast<std::size_t>(key)];
-  form_.content().add(choiceLabels_[key]);
-  form_.content().add(group);
+  auto &row = choiceRows_[key];
+  row.setControl(group);
+  form_.content().add(row);
   group.options.onChange = [this, key](std::string id) {
     actions_.push(ChooseSetting{key, std::move(id)});
   };
 }
 
+void SettingsPage::addToggle(ToggleSetting key) {
+  auto &control = toggles_[key];
+  form_.content().add(control);
+  control.onChange = [this, key](bool value) {
+    actions_.push(SetToggle{key, value});
+  };
+}
+
 void SettingsPage::addMenu(Setting key, Select &menu) {
-  form_.content().add(choiceLabels_[key]);
-  form_.content().add(menu);
+  auto &row = choiceRows_[key];
+  row.setControl(menu);
+  form_.content().add(row);
   menu.onChange = [this, key](std::string id) {
     actions_.push(ChooseSetting{key, std::move(id)});
   };
@@ -72,8 +141,9 @@ void SettingsPage::addMenu(Setting key, Select &menu) {
 
 void SettingsPage::addLevel(Level key, Slider &control) {
   sliders_[key] = &control;
-  form_.content().add(levelLabels_[key]);
-  form_.content().add(control);
+  auto &row = levelRows_[key];
+  row.setControl(control);
+  form_.content().add(row);
   control.onEdit = [this, key](Edit edit) {
     actions_.push(EditLevel{key, edit});
   };
@@ -93,23 +163,29 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
     version_ = labels.version;
     invalidatePaint();
   }
-  for (std::size_t i = 0; i < choiceLabels_.values.size(); ++i) {
+  for (std::size_t i = 0; i < choiceRows_.values.size(); ++i) {
     const auto &field = labels.choices.values[i];
-    choiceLabels_.values[i].setText(field.label);
+    choiceRows_.values[i].setLabel(field.label);
     if (i < groups_.size()) {
       groups_[i].options.setOptions(field.options);
     }
   }
+  for (std::size_t i = 0; i < toggles_.values.size(); ++i) {
+    toggles_.values[i].setText(labels.toggles.values[i]);
+  }
   theme_.setOptions(labels.choices[Setting::Theme].options);
   renderer_.setOptions(labels.choices[Setting::Renderer].options);
-  for (std::size_t i = 0; i < levelLabels_.values.size(); ++i) {
-    levelLabels_.values[i].setText(labels.levels.values[i]);
+  for (std::size_t i = 0; i < levelRows_.values.size(); ++i) {
+    levelRows_.values[i].setLabel(labels.levels.values[i]);
   }
 }
 
 void SettingsPage::update(const SettingsView &view) {
   for (std::size_t i = 0; i < groups_.size(); ++i) {
     groups_[i].options.select(view.choices.values[i]);
+  }
+  for (std::size_t i = 0; i < toggles_.values.size(); ++i) {
+    toggles_.values[i].setChecked(view.toggles.values[i]);
   }
   theme_.setSelectedKey(view.choices[Setting::Theme]);
   const auto backend = view.choices[Setting::Renderer];

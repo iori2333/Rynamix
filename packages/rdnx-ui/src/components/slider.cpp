@@ -36,13 +36,17 @@ SizeHint Slider::onMeasure(const Layout &l, Extent available) {
 
 void Slider::onDraw(render::Canvas &c, const Style &s) const {
   const auto b = bounds();
-  c.fillRect(b, pressed() || hovered() ? s.hover : s.track);
+  const auto visual =
+      s.buttonVisual({enabled(), pressed(), false, hovered(), false});
+  if (visual.background.a > 0) {
+    c.fillRect(b, visual.background);
+  }
   const float w = std::min(b.w, s.minThumb);
   const float x = b.x + (b.w - w) * (value_ - low_) / (high_ - low_);
   const Rect thumb{x, b.y, w, b.h};
   c.fillRect(thumb, s.selected);
   s.drawUnderline(c, thumb);
-  const render::TextRun run{text_, s.font(TextSize::Body), s.primary};
+  const render::TextRun run{text_, s.font(TextSize::Body), visual.icon};
   if (!metrics_) {
     metrics_ = c.measure(run);
   }

@@ -1,11 +1,12 @@
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include <dnx/ui/choices.h>
 
 namespace dnx::ui {
 namespace {
-class TextOptionRow final : public OptionRow {
+class TextOptionRow : public OptionRow {
 public:
   explicit TextOptionRow(Align align)
       : OptionRow(Align::Stretch), label_(TextSize::Body, align) {
@@ -26,6 +27,27 @@ private:
   MarqueeLabel label_;
 };
 
+class ChoiceRow final : public TextOptionRow {
+public:
+  explicit ChoiceRow(const ChoiceGroup &group)
+      : TextOptionRow(Align::Center), group_(group) {}
+
+private:
+  void onDraw(render::Canvas &canvas, const Style &style) const override {
+    TextOptionRow::onDraw(canvas, style);
+    const auto b = bounds();
+    if (b.x <= group_.bounds().x) {
+      return;
+    }
+    const auto view = canvas.viewport();
+    const float scale = view.bounds.h / view.logical.height;
+    const float width = std::max(1.f, std::round(scale)) / scale;
+    canvas.fillRect({b.x, b.y, width, b.h}, style.divider);
+  }
+
+  const ChoiceGroup &group_;
+};
+
 RowFactory textRows(Align align) {
   return [align] { return std::make_unique<TextOptionRow>(align); };
 }
@@ -34,7 +56,9 @@ RowFactory textRows(Align align) {
 ChoiceGroup::ChoiceGroup()
     : Linear(Axis::Horizontal, Justify::Equal, Align::Stretch,
              Scroll::Disabled),
-      options(*this, textRows(Align::Center)) {}
+      options(*this, [this] { return std::make_unique<ChoiceRow>(*this); }) {
+  setGap(0);
+}
 
 Options::Options(Linear &host, RowFactory factory)
     : host_(host), factory_(std::move(factory)) {}

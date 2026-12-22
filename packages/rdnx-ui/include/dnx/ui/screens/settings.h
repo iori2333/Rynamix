@@ -8,19 +8,9 @@
 
 namespace dnx::ui {
 // Keys and translated strings only. The app maps these to its own settings.
-enum class Setting {
-  Language,
-  FrameRate,
-  Indicator,
-  Effects,
-  Chord,
-  Chain,
-  Guides,
-  DebugHud,
-  Theme,
-  Renderer,
-  Count
-};
+enum class Setting { Language, FrameRate, Effects, Theme, Renderer, Count };
+
+enum class ToggleSetting { Indicator, Chord, Chain, Guides, DebugHud, Count };
 
 enum class Level { Background, Master, Music, Sound, Speed, Count };
 
@@ -43,11 +33,13 @@ struct SettingsLabels {
   std::string title, display, audio, debug, tutorial, advancedTutorial, reset,
       backendHint, automatic, version;
   Fields<Setting, ChoiceText> choices;
+  Fields<ToggleSetting, std::string> toggles;
   Fields<Level, std::string> levels;
 };
 
 struct SettingsView {
   Fields<Setting, std::string_view> choices;
+  Fields<ToggleSetting, bool> toggles;
   Fields<Level, float> levels;
   std::string_view fps;
   bool automaticRenderer = false;
@@ -60,6 +52,11 @@ struct ChooseSetting {
   std::string key;
 };
 
+struct SetToggle {
+  ToggleSetting field;
+  bool value;
+};
+
 struct EditLevel {
   Level field;
   Edit edit;
@@ -70,8 +67,8 @@ struct RemoveTheme {
 };
 
 enum class SettingsCommand { Close, Tutorial, AdvancedTutorial, Reset };
-using SettingsAction =
-    std::variant<ChooseSetting, EditLevel, RemoveTheme, SettingsCommand>;
+using SettingsAction = std::variant<ChooseSetting, SetToggle, EditLevel,
+                                    RemoveTheme, SettingsCommand>;
 
 class SettingsPage final : public Page {
 public:
@@ -82,8 +79,24 @@ public:
   Dialog &dialog() { return dialog_; }
 
 private:
+  class SettingRow final : public Component {
+  public:
+    SettingRow();
+    void setLabel(std::string_view text) { label_.setText(text); }
+    void setControl(Component &control);
+
+  private:
+    SizeHint onMeasure(const Layout &, Extent) override;
+    void onArrange(const Layout &, Rect) override;
+    void onDraw(render::Canvas &, const Style &) const override;
+    MarqueeLabel label_{TextSize::Body, Align::Start};
+    Component *control_ = nullptr;
+    float split_ = 0;
+  };
+
   void onDraw(render::Canvas &, const Style &) const override;
   void addChoice(Setting);
+  void addToggle(ToggleSetting);
   void addLevel(Level, Slider &);
   void addMenu(Setting, Select &);
   ActionQueue<SettingsAction> actions_;
@@ -92,10 +105,11 @@ private:
   Row tutorials_;
   IconButton close_{IconId::Close};
   Button tutorial_, advancedTutorial_, reset_;
-  Label display_, audio_, debug_, fps_{TextSize::Caption},
-      hint_{TextSize::Caption};
-  Fields<Setting, Label> choiceLabels_;
-  Fields<Level, Label> levelLabels_;
+  Label display_, audio_, debug_, fps_{TextSize::Caption, Align::End},
+      hint_{TextSize::Caption, Align::End};
+  Fields<Setting, SettingRow> choiceRows_;
+  Fields<ToggleSetting, Toggle> toggles_;
+  Fields<Level, SettingRow> levelRows_;
   std::array<ChoiceGroup, static_cast<std::size_t>(Setting::Theme)> groups_;
   Slider background_, master_, music_, sound_, speed_{.2f, 3.f};
   Fields<Level, Slider *> sliders_;

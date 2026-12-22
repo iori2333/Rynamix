@@ -60,6 +60,7 @@ std::string rendererLabel(const std::string &driver, Texts tr) {
 
 using dnx::ui::Level;
 using dnx::ui::Setting;
+using dnx::ui::ToggleSetting;
 
 constexpr std::string_view importThemeOptionKey = "\x01import-theme";
 
@@ -94,16 +95,12 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
         {std::string(frameModeName(frameModes[i])), tr(rates[i])});
   }
 
-  const auto toggle = [&](TextId label) {
-    return ui::ChoiceText{
-        tr(label),
-        {{"on", tr(TextId::Enabled)}, {"off", tr(TextId::Disabled)}}};
-  };
-  c[Setting::Indicator] = toggle(TextId::ApFcIndicator);
-  c[Setting::Chord] = toggle(TextId::ChordHighlight);
-  c[Setting::Chain] = toggle(TextId::ChainPattern);
-  c[Setting::Guides] = toggle(TextId::MeasureGuides);
-  c[Setting::DebugHud] = toggle(TextId::DebugHud);
+  auto &t = labels.toggles;
+  t[ToggleSetting::Indicator] = tr(TextId::ApFcIndicator);
+  t[ToggleSetting::Chord] = tr(TextId::ChordHighlight);
+  t[ToggleSetting::Chain] = tr(TextId::ChainPattern);
+  t[ToggleSetting::Guides] = tr(TextId::MeasureGuides);
+  t[ToggleSetting::DebugHud] = tr(TextId::DebugHud);
   c[Setting::Effects] = {tr(TextId::ColorfulEffects),
                          {{"more", tr(TextId::EffectsMore)},
                           {"less", tr(TextId::EffectsLess)},
@@ -145,17 +142,18 @@ dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
   auto &choices = view.choices;
   choices[Setting::Language] = languageTag(s.language);
   choices[Setting::FrameRate] = frameModeName(s.frameMode);
-  choices[Setting::Indicator] = s.apFcIndicator ? "on" : "off";
   choices[Setting::Effects] = s.particleDetail == ParticleDetail::More ? "more"
                               : s.particleDetail == ParticleDetail::Less
                                   ? "less"
                                   : "off";
-  choices[Setting::Chord] = s.chordHighlight ? "on" : "off";
-  choices[Setting::Chain] = s.chainCenterPattern ? "on" : "off";
-  choices[Setting::Guides] = s.showMeasureGuides ? "on" : "off";
-  choices[Setting::DebugHud] = s.debugHud ? "on" : "off";
   choices[Setting::Theme] = s.gameplayTheme;
   choices[Setting::Renderer] = s.rendererBackend;
+  auto &toggles = view.toggles;
+  toggles[ToggleSetting::Indicator] = s.apFcIndicator;
+  toggles[ToggleSetting::Chord] = s.chordHighlight;
+  toggles[ToggleSetting::Chain] = s.chainCenterPattern;
+  toggles[ToggleSetting::Guides] = s.showMeasureGuides;
+  toggles[ToggleSetting::DebugHud] = s.debugHud;
   view.automaticRenderer = s.rendererBackend == "auto";
   view.levels[Level::Background] = s.gameplayBackgroundTransparency;
   view.levels[Level::Master] = s.volume;
@@ -187,27 +185,11 @@ void choose(dnx::App &app, dnx::AppState &state,
   case Setting::FrameRate:
     app.setFrameMode(parseFrameMode(key));
     return;
-  case Setting::Indicator:
-    s.apFcIndicator = key == "on";
-    break;
   case Setting::Effects:
     s.particleDetail = key == "more"   ? ParticleDetail::More
                        : key == "less" ? ParticleDetail::Less
                                        : ParticleDetail::Off;
     break;
-  case Setting::Chord:
-    s.chordHighlight = key == "on";
-    break;
-  case Setting::Chain:
-    s.chainCenterPattern = key == "on";
-    break;
-  case Setting::Guides:
-    s.showMeasureGuides = key == "on";
-    break;
-  case Setting::DebugHud:
-    s.debugHud = key == "on";
-    app.applySettings(true);
-    return;
   case Setting::Theme:
     s.gameplayTheme = state.themes.selected(key).id;
     break;
@@ -215,6 +197,37 @@ void choose(dnx::App &app, dnx::AppState &state,
     s.rendererBackend = key;
     break;
   case Setting::Count:
+    return;
+  }
+
+  app.saveSettings();
+}
+
+void setToggle(dnx::App &app, dnx::AppState &state, dnx::ui::SetToggle action) {
+  using namespace dnx;
+  auto &s = state.settings;
+  if (viewOf(s, {}).toggles[action.field] == action.value) {
+    return;
+  }
+
+  switch (action.field) {
+  case ToggleSetting::Indicator:
+    s.apFcIndicator = action.value;
+    break;
+  case ToggleSetting::Chord:
+    s.chordHighlight = action.value;
+    break;
+  case ToggleSetting::Chain:
+    s.chainCenterPattern = action.value;
+    break;
+  case ToggleSetting::Guides:
+    s.showMeasureGuides = action.value;
+    break;
+  case ToggleSetting::DebugHud:
+    s.debugHud = action.value;
+    app.applySettings(true);
+    return;
+  case ToggleSetting::Count:
     return;
   }
 
@@ -275,6 +288,8 @@ void SettingsStage::apply(App &app, AppState &state) {
   for (const auto &action : page_.takeActions()) {
     if (auto choice = std::get_if<ui::ChooseSetting>(&action)) {
       choose(app, state, *choice);
+    } else if (auto toggle = std::get_if<ui::SetToggle>(&action)) {
+      setToggle(app, state, *toggle);
     } else if (auto level = std::get_if<ui::EditLevel>(&action)) {
       editLevel(app, state, *level);
     } else if (auto remove = std::get_if<ui::RemoveTheme>(&action)) {
@@ -341,6 +356,15 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
   }
 
   if (!changed) {
+    for (std::size_t i = 0; i < toggles_.size(); ++i) {
+      if (toggles_[i] != view.toggles.values[i]) {
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  if (!changed) {
     for (std::size_t i = 0; i < levels_.size(); ++i) {
       if (levels_[i] != view.levels.values[i]) {
         changed = true;
@@ -359,6 +383,10 @@ void SettingsStage::prepare(App &app, UiAssets &assets) {
 
   for (std::size_t i = 0; i < choices_.size(); ++i) {
     choices_[i] = view.choices.values[i];
+  }
+
+  for (std::size_t i = 0; i < toggles_.size(); ++i) {
+    toggles_[i] = view.toggles.values[i];
   }
 
   for (std::size_t i = 0; i < levels_.size(); ++i) {

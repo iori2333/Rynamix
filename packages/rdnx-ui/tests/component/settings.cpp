@@ -479,6 +479,73 @@ void checkMenuEdges(dnx::render::Device &device, Style style) {
   }
 }
 
+void checkToggleAndSliderStyle(dnx::render::Device &device, Style style) {
+  auto &canvas = device.canvas();
+  Column rows;
+  Select select(Align::Start);
+  select.setOptions(std::array{Option{"a", "A"}});
+  select.setSelectedKey("a");
+  Slider slider;
+  slider.setValue(.2f);
+  Toggle toggle;
+  toggle.setText("Indicator");
+  toggle.setChecked(false);
+  rows.add(select);
+  rows.add(slider);
+  rows.add(toggle);
+  Context context;
+  context.mount(rows);
+  style.button = {.1f, .2f, .4f, 1.f};
+  style.track = {.05f, .05f, .05f, 1.f};
+  style.selected = {0.f, .8f, .6f, 1.f};
+  style.accent = {1.f, 0.f, 0.f, 1.f};
+  style.primary = {1.f, 1.f, 1.f, 1.f};
+  style.muted = {.4f, .4f, .4f, 1.f};
+  context.setStyle(style);
+  context.layout(canvas);
+  canvas.clear({0, 0, 0, 1});
+  context.draw(canvas);
+  const auto pixel = [&](float x, float y) {
+    const auto p = canvas.viewport().toPixels({x, y});
+    return device.readPixel(int(p.x), int(p.y));
+  };
+  const auto sb = select.bounds();
+  const auto lb = slider.bounds();
+  const auto tb = toggle.bounds();
+  // Sample uncluttered right-side background on both Select and Slider.
+  const auto selectBg = pixel(sb.x + sb.w - 160, sb.y + sb.h / 2);
+  const auto sliderBg = pixel(lb.x + lb.w - 160, lb.y + lb.h / 2);
+  near(sliderBg.r, selectBg.r, .02f, "slider background R matches dropdown");
+  near(sliderBg.g, selectBg.g, .02f, "slider background G matches dropdown");
+  near(sliderBg.b, selectBg.b, .02f, "slider background B matches dropdown");
+  near(tb.h, style.controlHeight, .01f,
+       "toggle title and switch fit on a single control row");
+
+  const float trackRight = tb.x + tb.w - style.buttonPadding;
+  const float trackLeft = trackRight - 84.f;
+  const float trackMidY = tb.y + tb.h / 2;
+  const auto offLeft = pixel(trackLeft + 16, trackMidY);
+  const auto offRight = pixel(trackRight - 16, trackMidY);
+  expect(offLeft.r > offRight.r + .2f, "off toggle keeps thumb on the left");
+
+  bool changed = false;
+  toggle.onChange = [&](bool value) { changed = value; };
+  context.press({tb.x + 120, trackMidY});
+  context.release({tb.x + 120, trackMidY});
+  expect(toggle.checked() && changed, "tapping toggle row activates switch");
+  context.advance(.07f);
+  expect(context.needsRedraw() && !context.needsLayout(),
+         "toggle slide animates without relayout");
+  context.advance(.2f);
+  canvas.clear({0, 0, 0, 1});
+  context.draw(canvas);
+  const auto onLeft = pixel(trackLeft + 16, trackMidY);
+  const auto onRight = pixel(trackRight - 16, trackMidY);
+  const auto onBorder = pixel(trackLeft + 42, trackMidY - 18);
+  expect(onRight.r > .9f && onLeft.g > .6f && onBorder.r > .9f,
+         "on toggle shifts thumb right with selected track and accent border");
+}
+
 void renderPage(SettingsPage &page, Context &context, SettingsView data) {
   using namespace dnx::render;
   std::ifstream input(RDNX_TEST_FONT, std::ios::binary);
@@ -499,6 +566,7 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
     if (size.width == 1920) {
       checkDescenders(*device, style);
       checkMenuEdges(*device, style);
+      checkToggleAndSliderStyle(*device, style);
     }
     checkControlText(*device, style);
     auto &canvas = device->canvas();
@@ -562,11 +630,16 @@ void page() {
   }
   labels.choices[Setting::Theme].options[1].deletable = true;
 
+  for (auto &label : labels.toggles.values) {
+    label = "Switch";
+  }
+
   for (auto &label : labels.levels.values) {
     label = "Volume";
   }
 
   viewData.choices.values.fill("a");
+  viewData.toggles.values.fill(false);
   viewData.levels.values.fill(.4f);
   page.setLabels(labels);
   page.update(viewData);
@@ -587,21 +660,28 @@ void page() {
            "settings control receives tap");
     layout();
   };
-  tap({1400, 330});
+  tap({1500, 252});
   auto actions = page.takeActions();
   expect(actions.size() == 1 &&
              std::get<ChooseSetting>(actions.front()).field ==
                  Setting::Language &&
              std::get<ChooseSetting>(actions.front()).key == "b",
          "language change carries an owned key");
-  expect(context.scroll({300, 400}, 1450), "scroll to the menu controls");
+  tap({300, 696});
+  actions = page.takeActions();
+  expect(actions.size() == 1 &&
+             std::get<SetToggle>(actions.front()).field ==
+                 ToggleSetting::Indicator &&
+             std::get<SetToggle>(actions.front()).value,
+         "tapping a toggle row emits SetToggle");
+  expect(context.scroll({300, 400}, 1000), "scroll to the menu controls");
   layout();
 
-  for (auto [field, y] : {std::pair{Setting::Theme, 390.f},
-                          std::pair{Setting::Renderer, 580.f}}) {
-    tap({300, y});
+  for (auto [field, y] : {std::pair{Setting::Theme, 360.f},
+                          std::pair{Setting::Renderer, 495.f}}) {
+    tap({1000, y});
     expect(context.popupOpen(), "settings menu opens");
-    tap({300, y + 235});
+    tap({1000, y + 235});
     actions = page.takeActions();
     expect(actions.size() == 1 &&
                std::get<ChooseSetting>(actions.front()).field == field &&
@@ -609,18 +689,18 @@ void page() {
            "menu key reaches settings action");
   }
 
-  tap({300, 390});
+  tap({1000, 360});
   expect(context.popupOpen(), "theme menu opens for long press");
-  context.press({300, 625});
+  context.press({1000, 595});
   context.advance(.6f);
-  context.release({300, 625});
+  context.release({1000, 595});
   layout();
   actions = page.takeActions();
   expect(!context.popupOpen() && actions.size() == 1 &&
              std::get<RemoveTheme>(actions.front()).id == "b",
          "long-pressing an external theme requests deletion without selecting");
 
-  tap({960, 830});
+  tap({1271, 700});
   actions = page.takeActions();
   expect(actions.size() == 2 &&
              std::get<EditLevel>(actions.front()).field == Level::Master &&

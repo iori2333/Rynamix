@@ -135,11 +135,11 @@ protected:
   ButtonBase() = default;
   // Each button attaches one content component for the padded area.
   void setContent(Component &content) { attach(content); }
+  void onDraw(render::Canvas &, const Style &) const override;
 
 private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
-  void onDraw(render::Canvas &, const Style &) const override;
   bool interactive() const override { return true; }
 
   void activate() override {
@@ -266,5 +266,26 @@ private:
   bool editing_ = false;
   mutable std::optional<render::TextMetrics> metrics_;
   std::string text_;
+};
+
+class Toggle final : public Component {
+public:
+  Toggle();
+  void setText(std::string_view text);
+  void setChecked(bool checked);
+  bool checked() const { return checked_; }
+  std::function<void(bool)> onChange;
+
+private:
+  SizeHint onMeasure(const Layout &, Extent) override;
+  void onArrange(const Layout &, Rect) override;
+  void onDraw(render::Canvas &, const Style &) const override;
+  void interactionChanged() override { label_.setActive(hovered()); }
+  void tick(float seconds) override;
+  bool interactive() const override { return true; }
+  void activate() override;
+  MarqueeLabel label_{TextSize::Body, Align::Start};
+  bool checked_ = false, initialized_ = false;
+  float position_ = 0;
 };
 } // namespace dnx::ui
