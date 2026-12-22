@@ -91,7 +91,7 @@ int testMain() {
   app.applySettings(true);
   const auto selection = app.state().settings.librarySelection.songKey;
   const auto savedTheme = app.state().settings.gameplayTheme;
-  click(app, 1740, 978);
+  click(app, 1480, 978);
   expect(app.state().settings.debugHud &&
              app.state().settings.gameplayTheme == savedTheme,
          "reset opens confirmation before changing settings");
@@ -99,7 +99,7 @@ int testMain() {
   expect(app.state().settings.debugHud &&
              app.state().settings.gameplayTheme == savedTheme,
          "canceling reset confirmation preserves settings");
-  click(app, 1740, 978);
+  click(app, 1480, 978);
   click(app, 1200, 620);
   const auto reset = ViewerSettings::load(settingsFile);
   expect(reset.frameMode == ViewerSettings{}.frameMode &&
@@ -146,6 +146,31 @@ int testMain() {
   const auto transparency = app.state().settings.gameplayBackgroundTransparency;
   near(ViewerSettings::load(settingsFile).gameplayBackgroundTransparency,
        transparency, .001, "dragged setting persists");
+  click(app, 1740, 978);
+  expect(app.stage() == Stage::Settings,
+         "quit game opens confirmation before leaving settings");
+  click(app, 720, 620);
+  expect(app.stage() == Stage::Settings,
+         "canceling quit game confirmation keeps settings open");
+  const auto themeCountBeforeQuit = app.state().themes.entries.size();
+  std::filesystem::copy_file(std::filesystem::path(DNX_THEME_FIXTURES) /
+                                 "archive.zip",
+                             themeCopy / "archive.zip");
+  click(app, 1740, 978);
+  click(app, 1200, 620);
+  test::waitTransition(app);
+  expect(app.stage() == Stage::Startup && app.state().audio.isLooping() &&
+             app.state().themes.entries.size() == themeCountBeforeQuit + 1,
+         "confirming quit game reloads themes and returns to startup");
+  test::waitFor(
+      app, [&] { return app.state().libraryLoaded; }, std::chrono::seconds(5),
+      "startup reloads library before accepting input");
+  click(app, 960, 540);
+  test::waitTransition(app);
+  expect(app.stage() == Stage::SongSelect,
+         "tapping the startup screen re-enters song selection");
+  click(app, 1800, 89);
+  expect(app.stage() == Stage::Settings, "reopen settings after startup");
   click(app, 1800, 89);
   expect(app.stage() == Stage::SongSelect,
          "native close button returns to library");

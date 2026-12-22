@@ -75,14 +75,17 @@ SettingsPage::SettingsPage() {
   setOverlay(dialog_);
   tutorials_.add(tutorial_);
   tutorials_.add(advancedTutorial_);
+  footerActions_.add(reset_);
+  footerActions_.add(exit_);
   footer_.add(tutorials_);
-  footer_.add(reset_);
+  footer_.add(footerActions_);
   close_.onClick = [this] { actions_.push(SettingsCommand::Close); };
   tutorial_.onClick = [this] { actions_.push(SettingsCommand::Tutorial); };
   advancedTutorial_.onClick = [this] {
     actions_.push(SettingsCommand::AdvancedTutorial);
   };
   reset_.onClick = [this] { actions_.push(SettingsCommand::Reset); };
+  exit_.onClick = [this] { actions_.push(SettingsCommand::Exit); };
 
   for (auto *label : {&display_, &audio_, &debug_, &fps_, &hint_}) {
     label->setMuted(true);
@@ -157,6 +160,7 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   tutorial_.setText(labels.tutorial);
   advancedTutorial_.setText(labels.advancedTutorial);
   reset_.setText(labels.reset);
+  exit_.setText(labels.exit);
   hint_.setText(labels.backendHint);
   automatic_ = labels.automatic;
   if (version_ != labels.version) {
@@ -211,7 +215,7 @@ void SettingsPage::onDraw(render::Canvas &canvas, const Style &style) const {
   }
   const auto footer = footer_.bounds();
   const auto left = tutorials_.bounds();
-  const auto right = reset_.bounds();
+  const auto right = footerActions_.bounds();
   const float minX = left.x + left.w + style.gap;
   const float maxX = right.x - style.gap;
   const float textWidth = canvas.measure({version_, face, style.muted}).width;

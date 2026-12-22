@@ -622,6 +622,7 @@ void page() {
   labels.tutorial = "Tutorial";
   labels.advancedTutorial = "Advanced Tutorial";
   labels.reset = "Reset";
+  labels.exit = "Quit";
   labels.version = "v0.1.0";
   viewData.fps = "60 FPS";
 
@@ -713,7 +714,8 @@ void page() {
   for (auto [x, y, action] :
        {std::tuple{120, 965, SettingsCommand::Tutorial},
         std::tuple{400, 965, SettingsCommand::AdvancedTutorial},
-        std::tuple{1790, 965, SettingsCommand::Reset},
+        std::tuple{1626, 965, SettingsCommand::Reset},
+        std::tuple{1768, 965, SettingsCommand::Exit},
         std::tuple{1800, 89, SettingsCommand::Close}}) {
     context.press({float(x), float(y)});
     context.release({float(x), float(y)});

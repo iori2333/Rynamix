@@ -35,6 +35,7 @@ void StartupStage::begin(Texture logo, std::optional<AnimationScene> scene,
   index_ = index;
   packages_ = packages;
   tr_ = tr;
+  activated_ = false;
   load();
 }
 
@@ -57,7 +58,7 @@ std::optional<StartupContent> StartupStage::poll() {
     return std::exchange(pending_, std::nullopt);
   }
 
-  if (!loading_.ready()) {
+  if (!loading_.valid() || !loading_.ready()) {
     return {};
   }
 

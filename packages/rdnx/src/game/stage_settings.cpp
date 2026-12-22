@@ -75,6 +75,7 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   labels.tutorial = tr(TextId::Tutorial);
   labels.advancedTutorial = tr(TextId::AdvancedTutorial);
   labels.reset = tr(TextId::ResetSettings);
+  labels.exit = tr(TextId::ExitGame);
   labels.version = tr.format(TextId::Version, RDNX_VERSION);
   auto &c = labels.choices;
   auto &language = c[Setting::Language];
@@ -307,6 +308,9 @@ void SettingsStage::apply(App &app, AppState &state) {
         return;
       case ui::SettingsCommand::Reset:
         app.requestResetSettings();
+        break;
+      case ui::SettingsCommand::Exit:
+        app.requestExitToStartup();
         break;
       }
     }

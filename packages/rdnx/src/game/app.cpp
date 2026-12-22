@@ -152,43 +152,10 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
 
   if (startup == StartupMode::Interactive) {
     stage_ = Stage::Startup;
-    startup_ = std::make_unique<StartupStage>();
 #ifdef SDL_PLATFORM_OPENHARMONY
     reportForegroundGameScene(stage_);
 #endif
-    state_.audio.loadMusic(theme, "audio.music.startup");
-    state_.audio.play(true);
-    ThemeLoader loader(state_.render, theme);
-    std::optional<AnimationScene> startupScene;
-    const auto loadScene = [&](const ResourceId &file) {
-      AnimationScene::Cache cache;
-      auto scene = AnimationScene::read(loader.animation(file), cache);
-      const double duration = scene.clip().timeline.duration();
-      if (!(duration > 0 && duration <= 60)) {
-        throw std::invalid_argument("invalid startup animation duration");
-      }
-      return scene;
-    };
-    if (const auto clip = theme.startupAnimation()) {
-      try {
-        startupScene = loadScene(*clip);
-      } catch (const std::exception &error) {
-        dnx::println(stderr, "theme {} / animations.startup: {}", theme.id,
-                     error.what());
-        if (!theme.overrides.contains("startup.logo")) {
-          if (const auto it = theme.defaults->find("animations.startup");
-              it != theme.defaults->end() && it->second != *clip) {
-            startupScene = loadScene(it->second);
-          }
-        }
-      }
-    }
-    startupBackground_ = theme.startupBackground;
-    startup_->begin(loader.image("startup.logo"), std::move(startupScene),
-                    startupBackground_, state_.settings.texts(), libraryIndex,
-                    directory);
-    screens_.context().mount(startup_->page());
-    screens_.context().setStyle(uiAssets_.menuStyle());
+    enterStartup();
   } else {
     try {
       initializeReplayDatabase(replayDatabase());
@@ -260,7 +227,7 @@ void App::requestDeleteTheme(std::string id) {
 }
 
 void App::requestResetSettings() {
-  if (pendingDeletion_ || pendingResetSettings_ || content_.pending() ||
+  if (pendingDeletion_ || pendingConfirm_ || content_.pending() ||
       (activeDialog() && activeDialog()->open())) {
     return;
   }
@@ -268,15 +235,31 @@ void App::requestResetSettings() {
   if (!dialog) {
     return;
   }
-  pendingResetSettings_ = true;
+  pendingConfirm_ = PendingConfirm::ResetSettings;
   prepareModal();
   const auto &tr = state_.settings.texts();
   dialog->show(tr(TextId::ResetSettings), tr(TextId::ResetSettingsPrompt),
                tr(TextId::Confirm), tr(TextId::Cancel));
 }
 
+void App::requestExitToStartup() {
+  if (pendingDeletion_ || pendingConfirm_ || content_.pending() ||
+      (activeDialog() && activeDialog()->open())) {
+    return;
+  }
+  auto *dialog = activeDialog();
+  if (!dialog) {
+    return;
+  }
+  pendingConfirm_ = PendingConfirm::ExitGame;
+  prepareModal();
+  const auto &tr = state_.settings.texts();
+  dialog->show(tr(TextId::ExitGame), tr(TextId::ExitGamePrompt),
+               tr(TextId::Confirm), tr(TextId::Cancel));
+}
+
 void App::requestDelete(ContentKind kind, std::string id) {
-  if (pendingDeletion_ || pendingResetSettings_ || content_.pending() ||
+  if (pendingDeletion_ || pendingConfirm_ || content_.pending() ||
       (activeDialog() && activeDialog()->open()) ||
       !content_.isDeletable(state_, kind, id)) {
     return;
@@ -287,7 +270,7 @@ void App::requestDelete(ContentKind kind, std::string id) {
 }
 
 void App::beginImport(ContentKind kind) {
-  if (pendingDeletion_ || pendingResetSettings_ ||
+  if (pendingDeletion_ || pendingConfirm_ ||
       (activeDialog() && activeDialog()->open())) {
     return;
   }
@@ -335,7 +318,7 @@ void App::prepareModal() {
 
 void App::showNotice(std::string title, std::string message) {
   pendingDeletion_.reset();
-  pendingResetSettings_ = false;
+  pendingConfirm_.reset();
   const auto confirm = state_.settings.texts()(TextId::Confirm);
   if (auto *dialog = activeDialog()) {
     prepareModal();
@@ -365,17 +348,21 @@ void App::pollDialogs() {
   if (!choice) {
     return;
   }
-  if (std::exchange(pendingResetSettings_, false)) {
+  if (const auto confirm = std::exchange(pendingConfirm_, std::nullopt)) {
     if (*choice == ui::Dialog::Choice::Primary) {
-      ViewerSettings defaults;
-      defaults.librarySelection = std::move(state_.settings.librarySelection);
-      defaults.decorations = std::move(state_.settings.decorations);
-      defaults.unlockedDecorations =
-          std::move(state_.settings.unlockedDecorations);
-      defaults.language = state_.settings.language;
-      state_.settings = std::move(defaults);
-      applySettings(true);
-      syncTheme();
+      if (*confirm == PendingConfirm::ResetSettings) {
+        ViewerSettings defaults;
+        defaults.librarySelection = std::move(state_.settings.librarySelection);
+        defaults.decorations = std::move(state_.settings.decorations);
+        defaults.unlockedDecorations =
+            std::move(state_.settings.unlockedDecorations);
+        defaults.language = state_.settings.language;
+        state_.settings = std::move(defaults);
+        applySettings(true);
+        syncTheme();
+      } else {
+        requestStage(Stage::Startup);
+      }
     }
     return;
   }
@@ -966,7 +953,7 @@ void App::applyStage(Stage target) {
 
   cancelMenuInput();
   pendingDeletion_.reset();
-  pendingResetSettings_ = false;
+  pendingConfirm_.reset();
   selection_.reset();
 
   if (stage_ == Stage::Decorations && target != Stage::Decorations) {
@@ -985,6 +972,38 @@ void App::applyStage(Stage target) {
   }
 
   stage_ = target;
+
+  if (target == Stage::Startup) {
+    state_.rankOptions.reset();
+    state_.rankHealth.reset();
+    state_.replay.reset();
+    rankRecording_.clear();
+    replayingRank_ = false;
+    state_.session.setPlaying(false);
+    libraryStage_ = Stage::SongSelect;
+    state_.libraryLoaded = false;
+    state_.library = {};
+    state_.currentSong = 0;
+    state_.currentChart = 0;
+    state_.chartLoaded = false;
+    state_.audio.stop();
+    state_.audio.clearCache();
+    screens_.context().images().clear();
+    presentation_.clear();
+    selectionDecorations_.clear();
+    gameplay_ = std::make_unique<GameplayStage>();
+    gameplay_->setMinimumTouch(uiAssets_.touchSize());
+    RDNX_TRACE(gameplay_->timing.enableCapture(settingsPath_.parent_path() /
+                                               "gameplay-trace"));
+    state_.themes = {};
+    state_.themes = loadThemes(content_.themesDirectory());
+    const auto &theme = state_.themes.selected(state_.settings.gameplayTheme);
+    state_.settings.gameplayTheme = theme.id;
+    activeTheme_.clear();
+    syncTheme();
+    enterStartup();
+    return;
+  }
 
   if (target == Stage::Settings) {
     settings_->enter(*this, uiAssets_);
@@ -1163,6 +1182,44 @@ void App::step(double dt) {
   } else if (stage_ == Stage::Decorations) {
     decorations_->update(dt);
   }
+}
+
+void App::enterStartup() {
+  const auto &theme = state_.theme();
+  startup_ = std::make_unique<StartupStage>();
+  state_.audio.loadMusic(theme, "audio.music.startup");
+  state_.audio.play(true);
+  ThemeLoader loader(state_.render, theme);
+  std::optional<AnimationScene> startupScene;
+  const auto loadScene = [&](const ResourceId &file) {
+    AnimationScene::Cache cache;
+    auto scene = AnimationScene::read(loader.animation(file), cache);
+    const double duration = scene.clip().timeline.duration();
+    if (!(duration > 0 && duration <= 60)) {
+      throw std::invalid_argument("invalid startup animation duration");
+    }
+    return scene;
+  };
+  if (const auto clip = theme.startupAnimation()) {
+    try {
+      startupScene = loadScene(*clip);
+    } catch (const std::exception &error) {
+      dnx::println(stderr, "theme {} / animations.startup: {}", theme.id,
+                   error.what());
+      if (!theme.overrides.contains("startup.logo")) {
+        if (const auto it = theme.defaults->find("animations.startup");
+            it != theme.defaults->end() && it->second != *clip) {
+          startupScene = loadScene(it->second);
+        }
+      }
+    }
+  }
+  startupBackground_ = theme.startupBackground;
+  startup_->begin(loader.image("startup.logo"), std::move(startupScene),
+                  startupBackground_, state_.settings.texts(),
+                  content_.libraryIndex(), content_.musicPackagesDirectory());
+  screens_.context().mount(startup_->page());
+  screens_.context().setStyle(uiAssets_.menuStyle());
 }
 
 void App::enterSelection() {

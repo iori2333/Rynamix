@@ -30,6 +30,10 @@ LOCALIZED(
     "将所有设置恢复为默认值？你的语言、回放记录和已解锁装扮将被保留。",
     "將所有設定還原為預設值？你的語言、重播紀錄與已解鎖裝扮將被保留。",
     "すべての設定を初期値に戻しますか？言語、リプレイ、解放済みの着せ替えは保持されます。")
+LOCALIZED(ExitGame, "Quit game", "退出游戏", "退出遊戲", "ゲームを終了")
+LOCALIZED(ExitGamePrompt, "Return to the title screen?",
+          "确认退出游戏并返回加载界面？", "確定退出遊戲並返回載入畫面？",
+          "タイトル画面に戻りますか？")
 LOCALIZED(Display, "Display", "显示", "顯示", "表示")
 LOCALIZED(FrameRate, "Frame rate", "帧率", "畫面更新率", "フレームレート")
 LOCALIZED(Unlimited, "Unlimited", "无限制", "無限制", "無制限")

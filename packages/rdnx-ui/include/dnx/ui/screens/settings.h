@@ -31,7 +31,7 @@ struct ChoiceText {
 
 struct SettingsLabels {
   std::string title, display, audio, debug, tutorial, advancedTutorial, reset,
-      backendHint, automatic, version;
+      exit, backendHint, automatic, version;
   Fields<Setting, ChoiceText> choices;
   Fields<ToggleSetting, std::string> toggles;
   Fields<Level, std::string> levels;
@@ -66,7 +66,7 @@ struct RemoveTheme {
   std::string id;
 };
 
-enum class SettingsCommand { Close, Tutorial, AdvancedTutorial, Reset };
+enum class SettingsCommand { Close, Tutorial, AdvancedTutorial, Reset, Exit };
 using SettingsAction = std::variant<ChooseSetting, SetToggle, EditLevel,
                                     RemoveTheme, SettingsCommand>;
 
@@ -102,9 +102,9 @@ private:
   ActionQueue<SettingsAction> actions_;
   ScrollView form_;
   Row footer_{Justify::Between};
-  Row tutorials_;
+  Row tutorials_, footerActions_;
   IconButton close_{IconId::Close};
-  Button tutorial_, advancedTutorial_, reset_;
+  Button tutorial_, advancedTutorial_, reset_, exit_;
   Label display_, audio_, debug_, fps_{TextSize::Caption, Align::End},
       hint_{TextSize::Caption, Align::End};
   Fields<Setting, SettingRow> choiceRows_;

@@ -104,6 +104,7 @@ public:
   void requestDeleteSong(std::string id);
   void requestDeleteTheme(std::string id);
   void requestResetSettings();
+  void requestExitToStartup();
   void retryResult();
   const ResultsStage &results() const { return *results_; }
   const JudgmentRun &judgments() const;
@@ -112,6 +113,8 @@ public:
 private:
   friend struct AppTestAccess;
   enum class Entry { Current, Selection, Retry, Tutorial, Replay, Rank };
+  enum class PendingConfirm { ResetSettings, ExitGame };
+  void enterStartup();
   void enterSelection();
   void refreshSelection();
   void applySelection();
@@ -220,7 +223,7 @@ private:
     std::string id;
   };
   std::optional<PendingDeletion> pendingDeletion_;
-  bool pendingResetSettings_ = false;
+  std::optional<PendingConfirm> pendingConfirm_;
   Stage stage_ = Stage::SongSelect;
   bool quit_ = false;
   bool suspended_ = false;
