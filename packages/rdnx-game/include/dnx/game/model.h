@@ -105,6 +105,8 @@ struct NoteJudgment {
 enum class JudgeMode { Default = 0, Fixed = 1, Strict = 2 };
 
 struct JudgeWindows {
+  static constexpr double strictPerfectSeconds = 0.040;
+
   float perfect = 0.0390625f;
   float good = 0.1015625f;
   float miss = 0.15625f;
@@ -176,7 +178,8 @@ constexpr bool gradeAtLeast(Grade value, Grade minimum) {
 }
 
 struct Score {
-  static constexpr double perfectTimingThresholdSeconds = 0.035;
+  static constexpr double perfectTimingThresholdSeconds =
+      JudgeWindows::strictPerfectSeconds;
 
   int perfect = 0, good = 0, miss = 0, comboPeak = 0, total = 0;
   int perfectFast = 0, perfectSlow = 0, goodFast = 0, goodSlow = 0;

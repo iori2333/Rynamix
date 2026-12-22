@@ -39,8 +39,8 @@ JudgeWindows JudgeWindows::scaledForTempo(float barPerMin,
                                           JudgeMode mode) const {
   if (mode == JudgeMode::Strict) {
     const float barsPerSecond = barPerMin / 60.f;
-    return {.040f * barsPerSecond, .110f * barsPerSecond,
-            .160f * barsPerSecond};
+    return {static_cast<float>(strictPerfectSeconds) * barsPerSecond,
+            .110f * barsPerSecond, .160f * barsPerSecond};
   }
   const float reference =
       mode == JudgeMode::Fixed ? 40.f : std::clamp(barPerMin, 30.f, 40.f);

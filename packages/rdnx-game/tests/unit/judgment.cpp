@@ -368,9 +368,9 @@ int testMain() {
     const JudgeWindows timingWindows{.060f, .120f, .160f};
     JudgmentRun timingRun;
     timingRun.reset(timingChart, timingWindows, {AutoMode::Off});
-    tap(timingRun, timingChart, 1.0 - 0.030); // Perfect within +-35ms
-    tap(timingRun, timingChart, 2.0 - 0.045); // Perfect fast (< -35ms)
-    tap(timingRun, timingChart, 3.0 + 0.050); // Perfect slow (> +35ms)
+    tap(timingRun, timingChart, 1.0 - 0.038); // Perfect within +-40ms (Strict)
+    tap(timingRun, timingChart, 2.0 - 0.045); // Perfect fast (< -40ms)
+    tap(timingRun, timingChart, 3.0 + 0.050); // Perfect slow (> +40ms)
     tap(timingRun, timingChart, 4.0 - 0.090); // Good fast
     tap(timingRun, timingChart, 5.0 + 0.090); // Good slow
     // Full Hold completion at exact window entry must not count as fast.
@@ -391,7 +391,7 @@ int testMain() {
     const auto &s = timingRun.score();
     expect(s.perfect == 6 && s.perfectFast == 1 && s.perfectSlow == 1 &&
                s.good == 3 && s.goodFast == 2 && s.goodSlow == 1,
-           "fast/slow counts apply +-35ms threshold to Perfect and full "
+           "fast/slow counts apply +-40ms Strict threshold to Perfect and full "
            "offset to Good without flagging held tails");
   }
   std::println("AUTO judgment checks passed");
