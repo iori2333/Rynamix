@@ -76,14 +76,20 @@ private:
     std::vector<Block> blocks;
   };
 
+  struct BatchSlot {
+    std::vector<render::Vertex> vertices;
+  };
+
   std::array<std::array<Layer, 2>, 3> lanes_;
   std::vector<double> measureGuideTimes_;
+  mutable std::array<BatchSlot, 16> batches_;
 };
 
 enum class HitEffectLayer { Flash, Particles };
 
 class HitEffects {
 public:
+  void prepareChart(const Chart &chart);
   void prepare(render::Canvas &, const Chart &, const HitVisuals &,
                ParticleDetail);
   void draw(render::Canvas &renderer, const HitVisuals &visuals,
@@ -94,6 +100,23 @@ public:
             ParticleDetail detail = ParticleDetail::More) const;
 
 private:
+  struct Block {
+    std::size_t first, count;
+    float minTime, maxTime;
+  };
+
+  struct HoldPair {
+    std::size_t head, tail;
+  };
+
+  struct Lane {
+    const Note *noteData = nullptr;
+    std::size_t noteCount = 0;
+    std::vector<Block> blocks;
+    std::vector<HoldPair> holds;
+  };
+
+  std::array<Lane, 3> lanes_;
   mutable render::CompositionRenderer renderer_;
 };
 

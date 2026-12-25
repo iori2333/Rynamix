@@ -43,6 +43,7 @@ public:
   }
 
 private:
+  friend class FontView;
   std::shared_ptr<detail::FontFace> face_;
 };
 

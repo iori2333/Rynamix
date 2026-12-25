@@ -11,6 +11,7 @@ void PlayfieldRenderer::prepare(const Chart &chart, bool chordCue) {
                        highlights_[static_cast<std::size_t>(side)]);
   }
   notes_.prepareMeasureGuides(chart);
+  effects_.prepareChart(chart);
 }
 
 bool PlayfieldRenderer::needsChordTextures() const {

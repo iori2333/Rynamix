@@ -46,15 +46,37 @@ void healthBar(render::Canvas &canvas, float width, float fraction,
   if (edge <= 0) {
     return;
   }
-  // Split the feather vertically to approximate the product of the two fades.
+  // Split the feather vertically to approximate the product of the two fades,
+  // batched into a single triangles draw call.
   constexpr int bands = 16;
-  for (int i = 0; i < bands; ++i) {
-    const auto a = opacity(color, 1 - float(i) / bands),
-               b = opacity(color, 1 - float(i + 1) / bands);
+  std::array<render::Vertex, (bands + 1) * 4> vertices{};
+  std::array<int, bands * 12> indices{};
+  for (int i = 0; i <= bands; ++i) {
+    const auto fade = opacity(color, 1 - float(i) / bands);
     const float y = i * 144.f / bands;
-    canvas.gradient({left, y, edge, 144.f / bands}, clear, a, b, clear);
-    canvas.gradient({right - edge, y, edge, 144.f / bands}, a, clear, clear, b);
+    const std::size_t base = static_cast<std::size_t>(i) * 4;
+    vertices[base + 0] = {{left, y}, clear, {}};
+    vertices[base + 1] = {{left + edge, y}, fade, {}};
+    vertices[base + 2] = {{right - edge, y}, fade, {}};
+    vertices[base + 3] = {{right, y}, clear, {}};
   }
+  for (int i = 0; i < bands; ++i) {
+    const int r0 = i * 4, r1 = (i + 1) * 4;
+    const std::size_t idx = static_cast<std::size_t>(i) * 12;
+    indices[idx + 0] = r0 + 0;
+    indices[idx + 1] = r0 + 1;
+    indices[idx + 2] = r1 + 1;
+    indices[idx + 3] = r0 + 0;
+    indices[idx + 4] = r1 + 1;
+    indices[idx + 5] = r1 + 0;
+    indices[idx + 6] = r0 + 2;
+    indices[idx + 7] = r0 + 3;
+    indices[idx + 8] = r1 + 3;
+    indices[idx + 9] = r0 + 2;
+    indices[idx + 10] = r1 + 3;
+    indices[idx + 11] = r1 + 2;
+  }
+  canvas.triangles(vertices, indices);
 }
 } // namespace
 

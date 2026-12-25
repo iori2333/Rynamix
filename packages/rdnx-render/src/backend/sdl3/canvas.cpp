@@ -145,11 +145,22 @@ void Canvas::image(const TextureView &view, Rect source, Rect target,
   SDL_FColor previous{};
   SDL_GetTextureColorModFloat(texture, &previous.r, &previous.g, &previous.b);
   SDL_GetTextureAlphaModFloat(texture, &previous.a);
-  SDL_SetTextureColorModFloat(texture, tint.r, tint.g, tint.b);
-  SDL_SetTextureAlphaModFloat(texture, tint.a);
+  const bool colorChanged =
+      previous.r != tint.r || previous.g != tint.g || previous.b != tint.b;
+  const bool alphaChanged = previous.a != tint.a;
+  if (colorChanged) {
+    SDL_SetTextureColorModFloat(texture, tint.r, tint.g, tint.b);
+  }
+  if (alphaChanged) {
+    SDL_SetTextureAlphaModFloat(texture, tint.a);
+  }
   SDL_RenderTexture(backend_.renderer, texture, &src, &dst);
-  SDL_SetTextureColorModFloat(texture, previous.r, previous.g, previous.b);
-  SDL_SetTextureAlphaModFloat(texture, previous.a);
+  if (colorChanged) {
+    SDL_SetTextureColorModFloat(texture, previous.r, previous.g, previous.b);
+  }
+  if (alphaChanged) {
+    SDL_SetTextureAlphaModFloat(texture, previous.a);
+  }
 }
 
 void Canvas::sprite(const TextureView &view, const Sprite &sprite,
@@ -220,15 +231,18 @@ void Canvas::mesh(const TextureView &view, std::span<const Vertex> vertices,
 
 void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
                   BlendMode mode, AddressMode address) {
+  quads(view, vertices, mode, address);
+}
+
+void Canvas::quads(const TextureView &view, std::span<const Vertex> vertices,
+                   BlendMode mode, AddressMode address) {
   auto *texture = detail::Backend::native(view, &backend_);
 
-  if (!texture) {
+  if (!texture || vertices.size() < 4 || vertices.size() % 4 != 0) {
     return;
   }
 
   Blend blend(texture, mode);
-  std::array<SDL_Vertex, 4> v;
-  std::ranges::transform(vertices, v.begin(), convert);
   SDL_TextureAddressMode oldU{}, oldV{};
   SDL_GetRenderTextureAddressMode(backend_.renderer, &oldU, &oldV);
   const auto desired = address == AddressMode::Repeat
@@ -240,13 +254,39 @@ void Canvas::quad(const TextureView &view, std::span<const Vertex, 4> vertices,
     SDL_SetRenderTextureAddressMode(backend_.renderer, desired, desired);
   }
 
-  // Software blits round origin and size separately. Separate triangles
-  // round the shared endpoints consistently on fractional scales.
-  const int count = backend_.software ? 3 : 6;
+  auto &v = backend_.vertices;
+  auto &idx = backend_.indices;
+  const std::size_t totalQuads = vertices.size() / 4;
 
-  for (int i = 0; i < 6; i += count) {
-    SDL_RenderGeometry(backend_.renderer, texture, v.data(), 4,
-                       quadIndices.data() + i, count);
+  if (backend_.software) {
+    // Software blits round origin and size separately. Separate triangles
+    // round the shared endpoints consistently on fractional scales.
+    std::array<SDL_Vertex, 4> single;
+    for (std::size_t q = 0; q < totalQuads; ++q) {
+      std::ranges::transform(vertices.subspan(q * 4, 4), single.begin(),
+                             convert);
+      for (int i = 0; i < 6; i += 3) {
+        SDL_RenderGeometry(backend_.renderer, texture, single.data(), 4,
+                           quadIndices.data() + i, 3);
+      }
+    }
+  } else {
+    std::size_t offset = 0;
+    while (offset < totalQuads) {
+      const int count =
+          static_cast<int>(std::min<std::size_t>(totalQuads - offset, 4096));
+      v.resize(count * 4);
+      std::ranges::transform(vertices.subspan(offset * 4, count * 4), v.begin(),
+                             convert);
+      for (int i = static_cast<int>(idx.size() / 6); i < count; ++i) {
+        for (int j : quadIndices) {
+          idx.push_back(i * 4 + j);
+        }
+      }
+      SDL_RenderGeometry(backend_.renderer, texture, v.data(), count * 4,
+                         idx.data(), count * 6);
+      offset += static_cast<std::size_t>(count);
+    }
   }
 
   if (changed) {

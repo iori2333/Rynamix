@@ -5,8 +5,55 @@
 #include <dnx/game/playfield_renderer.h>
 
 namespace dnx::game {
+void HitEffects::prepareChart(const Chart &chart) {
+  constexpr std::size_t blockSize = 64;
+  for (const auto side : noteSides) {
+    auto &lane = lanes_[static_cast<std::size_t>(side)];
+    const auto notes = notesFor(chart, side);
+    lane.noteData = notes.data();
+    lane.noteCount = notes.size();
+    lane.blocks.clear();
+    lane.holds.clear();
+    if (notes.empty()) {
+      continue;
+    }
+
+    // Precompute Hold head->tail pairs and map each Sub note to its head time
+    // so early Hold tail breaks are always covered by block time bounds.
+    std::vector<float> effectiveMin(notes.size());
+    for (std::size_t i = 0; i < notes.size(); ++i) {
+      effectiveMin[i] = notes[i].time;
+    }
+    for (std::size_t i = 0; i < notes.size(); ++i) {
+      if (notes[i].type != NoteType::Hold) {
+        continue;
+      }
+      const auto tail = findNoteById(notes, notes[i].subId);
+      if (tail == notes.end()) {
+        continue;
+      }
+      const auto tailIndex = static_cast<std::size_t>(tail - notes.begin());
+      lane.holds.push_back({i, tailIndex});
+      effectiveMin[tailIndex] =
+          std::min(effectiveMin[tailIndex], notes[i].time);
+    }
+
+    for (std::size_t first = 0; first < notes.size(); first += blockSize) {
+      const auto count = std::min(blockSize, notes.size() - first);
+      float minTime = effectiveMin[first];
+      float maxTime = notes[first].time;
+      for (std::size_t k = 1; k < count; ++k) {
+        minTime = std::min(minTime, effectiveMin[first + k]);
+        maxTime = std::max(maxTime, notes[first + k].time);
+      }
+      lane.blocks.push_back({first, count, minTime, maxTime});
+    }
+  }
+}
+
 void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
                          const HitVisuals &visuals, ParticleDetail detail) {
+  prepareChart(chart);
   if (detail == ParticleDetail::Off) {
     return;
   }
@@ -82,32 +129,32 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   std::array<std::size_t, 10> active;
   std::size_t activeCount = 0;
 
-  for (std::size_t index = 0; index < notes.size(); ++index) {
+  const auto consider = [&](std::size_t index) {
     const auto &state = judgments[index];
     if (!state.result) {
-      continue;
+      return;
     }
     const auto &note = notes[index];
     // An expired Hold tail still counts in the score. Only an early tail
     // Miss represents a break that needs to flash at the judgment line.
     if (state.result == Judgment::Miss &&
         (mixer || (note.type == NoteType::Sub && state.time >= note.time))) {
-      continue;
+      return;
     }
     const double age = (now - state.time) * barTime / rate;
     if (age < 0) {
-      continue;
+      return;
     }
     if (layer == HitEffectLayer::Particles) {
       if (state.result == Judgment::Miss) {
-        continue;
+        return;
       }
       const auto &hit = burstFor(*state.result);
       if (age >= hit.maxParticleLife() || !hit.hasBurst(note.width)) {
-        continue;
+        return;
       }
     } else if (flashFor(*state.result).isFinished(age)) {
-      continue;
+      return;
     }
     auto end = active.begin() + activeCount;
     auto position = std::upper_bound(
@@ -115,7 +162,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
         [&](double time, std::size_t i) { return time < judgments[i].time; });
     if (activeCount == capacity) {
       if (position == active.begin()) {
-        continue;
+        return;
       }
       std::move(active.begin() + 1, position, active.begin());
       --position;
@@ -124,6 +171,43 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       ++activeCount;
     }
     *position = index;
+  };
+
+  const auto &lane = lanes_[static_cast<std::size_t>(side)];
+  const bool prepared = lane.noteData == notes.data() &&
+                        lane.noteCount == notes.size() && !lane.blocks.empty();
+  if (prepared && barTime > 0 && rate > 0) {
+    double maxEffectSec = 0;
+    if (layer == HitEffectLayer::Particles) {
+      if (mixer) {
+        maxEffectSec = visuals.mixer.maxParticleLife();
+      } else {
+        maxEffectSec = std::max(visuals.perfect[laneIndex].maxParticleLife(),
+                                visuals.good[laneIndex].maxParticleLife());
+      }
+    } else if (mixer) {
+      maxEffectSec = visuals.mixerFlash.duration;
+    } else {
+      for (const auto &comp : visuals.flash[laneIndex]) {
+        maxEffectSec = std::max(maxEffectSec, comp.duration);
+      }
+    }
+    // Pad by 1 second in bars to cover judgment windows before/after note time.
+    const double padBars = 1.0 * rate / barTime;
+    const double earliestBar = now - maxEffectSec * rate / barTime - padBars;
+    const double latestBar = now + padBars;
+    for (const auto &block : lane.blocks) {
+      if (block.maxTime < earliestBar || block.minTime > latestBar) {
+        continue;
+      }
+      for (std::size_t i = block.first; i < block.first + block.count; ++i) {
+        consider(i);
+      }
+    }
+  } else {
+    for (std::size_t index = 0; index < notes.size(); ++index) {
+      consider(index);
+    }
   }
 
   for (std::size_t event = 0; event < activeCount; ++event) {
@@ -167,30 +251,25 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   }
 
   const auto &holdComp = visuals.hold[laneIndex];
-
-  for (std::size_t index = 0; index < notes.size(); ++index) {
+  const auto drawHold = [&](std::size_t index, std::size_t tailIndex) {
     const auto &note = notes[index];
     const auto &state = judgments[index];
-    if (note.type != NoteType::Hold || !state.result ||
-        *state.result == Judgment::Miss) {
-      continue;
-    }
-    const auto tail = findNoteById(notes, note.subId);
-    if (tail == notes.end()) {
-      continue;
+    if (!state.result || *state.result == Judgment::Miss) {
+      return;
     }
     const double age = (now - state.time) * barTime / rate;
-    const double duration = (tail->time - state.time) * barTime / rate;
-    const auto &tailState = judgments[tail - notes.begin()];
-    if (tailState.result && *tailState.result != Judgment::Miss) {
-      continue;
+    if (age < 0) {
+      return;
     }
+    const auto &tailState = judgments[tailIndex];
+    if (tailState.result && *tailState.result != Judgment::Miss) {
+      return;
+    }
+    const double duration =
+        (notes[tailIndex].time - state.time) * barTime / rate;
     const bool interrupted = tailState.result.has_value();
     const double emitEnd =
         interrupted ? (tailState.time - state.time) * barTime / rate : duration;
-    if (age < 0) {
-      continue;
-    }
 
     renderer_.draw(
         renderer, holdComp,
@@ -203,6 +282,22 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
             .withWidth(note.width)
             .withParticles(particleStep,
                            static_cast<unsigned>(note.id) * 104729u));
+  };
+
+  if (prepared) {
+    for (const auto &pair : lane.holds) {
+      drawHold(pair.head, pair.tail);
+    }
+  } else {
+    for (std::size_t index = 0; index < notes.size(); ++index) {
+      if (notes[index].type != NoteType::Hold) {
+        continue;
+      }
+      const auto tail = findNoteById(notes, notes[index].subId);
+      if (tail != notes.end()) {
+        drawHold(index, static_cast<std::size_t>(tail - notes.begin()));
+      }
+    }
   }
 }
 } // namespace dnx::game

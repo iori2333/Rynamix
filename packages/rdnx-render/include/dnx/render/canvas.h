@@ -47,6 +47,10 @@ public:
   void quad(const TextureView &texture, std::span<const Vertex, 4> vertices,
             BlendMode blend = BlendMode::Alpha,
             AddressMode address = AddressMode::Clamp);
+  // Batched quad rendering: vertices.size() must be a multiple of 4.
+  void quads(const TextureView &texture, std::span<const Vertex> vertices,
+             BlendMode blend = BlendMode::Alpha,
+             AddressMode address = AddressMode::Clamp);
 
   class Clip {
   public:

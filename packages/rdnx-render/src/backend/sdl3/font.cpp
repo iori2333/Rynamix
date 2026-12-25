@@ -61,18 +61,30 @@ struct FontFace {
     std::uint64_t stamp = 0;
   };
 
+  struct InkEntry {
+    Rect bounds{};
+    std::uint64_t stamp = 0;
+  };
+
   static constexpr std::size_t measuredLimit = 512;
 
   // Keep logical metrics stable. Only the drawing face follows the target
   // density, with one reusable copy per face even during continuous resizing.
   Face raster{nullptr, TTF_CloseFont};
+  float rasterScale = 0;
   mutable std::unordered_map<std::string, Measured, StringHash, StringEqual>
       measured;
   mutable std::uint64_t measuredClock = 0;
+  mutable std::unordered_map<std::string, InkEntry, StringHash, StringEqual>
+      inkCache;
+  mutable std::uint64_t inkClock = 0;
 
   TTF_Font *atScale(float scale) {
     if (scale == 1) {
       return font.get();
+    }
+    if (raster && rasterScale == scale) {
+      return raster.get();
     }
     auto *substitute = fallback ? fallback->atScale(scale) : nullptr;
     if (!raster) {
@@ -88,6 +100,7 @@ struct FontFace {
         !TTF_SetFontSize(raster.get(), pixels)) {
       throw std::runtime_error(SDL_GetError());
     }
+    rasterScale = scale;
     return raster.get();
   }
 };
@@ -97,10 +110,14 @@ struct TextEngine {
     std::weak_ptr<FontFace> face;
     std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text{nullptr,
                                                                TTF_DestroyText};
+    int lineOffsetY = 0;
+    bool hasLineOffset = false;
+    bool hasColor = false;
+    Color lastColor{};
     std::uint64_t stamp = 0;
   };
 
-  static constexpr std::size_t cacheLimit = 128;
+  static constexpr std::size_t cacheLimit = 256;
   TtfRuntime runtime;
   std::unique_ptr<TTF_TextEngine, decltype(&TTF_DestroyRendererTextEngine)>
       engine;
@@ -119,8 +136,8 @@ struct TextEngine {
     }
   }
 
-  TTF_Text *get(const std::shared_ptr<FontFace> &face, TTF_Font *font,
-                std::string_view value) {
+  CachedText &get(const std::shared_ptr<FontFace> &face, TTF_Font *font,
+                  std::string_view value) {
     auto fontIt = cache.find(font);
 
     if (fontIt != cache.end()) {
@@ -129,7 +146,7 @@ struct TextEngine {
       if (textIt != fontIt->second.end()) {
         if (!textIt->second.face.expired()) {
           textIt->second.stamp = ++clock;
-          return textIt->second.text.get();
+          return textIt->second;
         }
 
         fontIt->second.erase(textIt);
@@ -156,9 +173,12 @@ struct TextEngine {
     auto &entry = cache[font][std::string(value)];
     entry.face = face;
     entry.text = std::move(created);
+    entry.lineOffsetY = 0;
+    entry.hasLineOffset = false;
+    entry.hasColor = false;
     entry.stamp = ++clock;
     ++entries;
-    return entry.text.get();
+    return entry;
   }
 
   void evict() {
@@ -215,6 +235,12 @@ Rect FontView::inkBounds(std::string_view value) const {
     throw std::invalid_argument("Expired font");
   }
 
+  if (const auto cached = face->inkCache.find(value);
+      cached != face->inkCache.end()) {
+    cached->second.stamp = ++face->inkClock;
+    return cached->second.bounds;
+  }
+
   // Ask SDL_ttf for its positioned glyph rectangles, including fallback faces.
   // A layout-only text needs neither a renderer nor a glyph atlas.
   std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text(
@@ -243,12 +269,23 @@ Rect FontView::inkBounds(std::string_view value) const {
     SDL_GetRectUnion(&bounds, &op.copy.dst, &bounds);
   }
 
-  if (bounds.h == 0) {
-    return {};
-  }
+  const Rect result = bounds.h == 0
+                          ? Rect{}
+                          : Rect{float(bounds.x), float(bounds.y - offsetY),
+                                 float(bounds.w), float(bounds.h)};
 
-  return {float(bounds.x), float(bounds.y - offsetY), float(bounds.w),
-          float(bounds.h)};
+  if (face->inkCache.size() >= detail::FontFace::measuredLimit) {
+    auto oldest = face->inkCache.begin();
+    for (auto it = std::next(oldest); it != face->inkCache.end(); ++it) {
+      if (it->second.stamp < oldest->second.stamp) {
+        oldest = it;
+      }
+    }
+    face->inkCache.erase(oldest);
+  }
+  face->inkCache.emplace(std::string(value),
+                         detail::FontFace::InkEntry{result, ++face->inkClock});
+  return result;
 }
 
 Font FontView::resized(float size) const {
@@ -256,13 +293,34 @@ Font FontView::resized(float size) const {
   if (!face) {
     throw std::invalid_argument("Expired font");
   }
+  if (!std::isfinite(size) || size <= 0) {
+    throw std::invalid_argument("Invalid font size");
+  }
   Font fallback;
   if (face->fallback) {
     FontView view;
     view.face_ = face->fallback;
     fallback = view.resized(size);
   }
-  return Font::load(face->data, size, fallback.view());
+  Font result;
+  result.face_ = std::make_shared<detail::FontFace>();
+  auto &copied = *result.face_;
+  copied.data = face->data;
+  copied.font.reset(TTF_CopyFont(face->font.get()));
+  if (!copied.font || !TTF_SetFontSize(copied.font.get(), size)) {
+    throw std::runtime_error(SDL_GetError());
+  }
+  copied.fallback = fallback.face_;
+  if (copied.fallback &&
+      !TTF_AddFallbackFont(copied.font.get(), copied.fallback->font.get())) {
+    throw std::runtime_error(SDL_GetError());
+  }
+  auto *font = copied.font.get();
+  copied.baseline = float(TTF_GetFontAscent(font));
+  copied.lineHeight = float(TTF_GetFontHeight(font));
+  copied.lineAdvance =
+      std::max(copied.lineHeight, float(TTF_GetFontLineSkip(font)));
+  return result;
 }
 
 Font Font::load(std::shared_ptr<const std::vector<std::uint8_t>> data,
@@ -306,9 +364,9 @@ namespace {
 // Draw native glyphs 1:1 inside the existing logical presentation. SDL
 // rescales the current clip when the renderer scale changes, so carry the
 // same clip into pixel coordinates for the duration of the draw.
-bool drawPixels(SDL_Renderer *renderer, TTF_Text *text, Point origin, float sx,
-                float sy) {
-  const float y = std::round(origin.y * sy) - lineOffset(text);
+bool drawPixels(SDL_Renderer *renderer, TTF_Text *text, int offsetY,
+                Point origin, float sx, float sy) {
+  const float y = std::round(origin.y * sy) - offsetY;
   SDL_FRect clip{};
   const bool clipped = SDL_RenderClipEnabled(renderer);
   if (clipped && !SDL_GetRenderClipRectFloat(renderer, &clip)) {
@@ -383,8 +441,8 @@ void Canvas::prepareText(const TextRun &run) {
     text_ = std::make_unique<detail::TextEngine>(backend_.renderer);
   }
   auto *font = face->atScale(view.bounds.h / view.logical.height);
-  auto *text = text_->get(face, font, run.text);
-  if (!TTF_UpdateText(text)) {
+  auto &cached = text_->get(face, font, run.text);
+  if (!TTF_UpdateText(cached.text.get())) {
     throw std::runtime_error(SDL_GetError());
   }
 }
@@ -413,22 +471,35 @@ TextMetrics Canvas::text(Point topLeft, const TextRun &run) {
   const float sx = view.bounds.w / view.logical.width,
               sy = view.bounds.h / view.logical.height;
   auto *font = face->atScale(sy);
-  auto *text = text_->get(face, font, run.text);
+  auto &cached = text_->get(face, font, run.text);
+  auto *text = cached.text.get();
   const auto c = run.color;
 
-  if (!TTF_SetTextColorFloat(text, c.r, c.g, c.b, c.a)) {
-    throw std::runtime_error(SDL_GetError());
+  if (!cached.hasColor || cached.lastColor.r != c.r ||
+      cached.lastColor.g != c.g || cached.lastColor.b != c.b ||
+      cached.lastColor.a != c.a) {
+    if (!TTF_SetTextColorFloat(text, c.r, c.g, c.b, c.a)) {
+      throw std::runtime_error(SDL_GetError());
+    }
+    cached.lastColor = c;
+    cached.hasColor = true;
+  }
+
+  if (!cached.hasLineOffset) {
+    cached.lineOffsetY = lineOffset(text);
+    cached.hasLineOffset = true;
   }
 
   if (sx != 1 || sy != 1) {
-    if (!drawPixels(backend_.renderer, text, topLeft, sx, sy)) {
+    if (!drawPixels(backend_.renderer, text, cached.lineOffsetY, topLeft, sx,
+                    sy)) {
       throw std::runtime_error(SDL_GetError());
     }
     return measure(run);
   }
 
   int w, h;
-  const float y = topLeft.y - lineOffset(text);
+  const float y = topLeft.y - cached.lineOffsetY;
 
   if (!TTF_GetTextSize(text, &w, &h) ||
       !TTF_DrawRendererText(text, topLeft.x, y)) {

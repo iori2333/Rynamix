@@ -112,6 +112,19 @@ void AnimationComposition::ParticleEmitter::append(
 
   const float progress = age / lifetime;
   const float r = random[1];
+
+  // Evaluate visibility before running motion integration.
+  const Color c = color.sampleAt(progress, clipTime, r);
+  const Color tColor = tint.sampleAt(0, clipTime, random[8]);
+  const float a = std::clamp(alpha.sampleAt(progress, clipTime, r), 0.f, 1.f);
+  const Color finalColor{
+      c.r * tColor.r * parentColor.r, c.g * tColor.g * parentColor.g,
+      c.b * tColor.b * parentColor.b, c.a * tColor.a * a * parentColor.a};
+
+  if (!(finalColor.a > 0)) {
+    return;
+  }
+
   const float startSpeed = speed.sampleAt(0, clipTime, random[4]);
   const bool mirrorX = worldScale.x < 0;
   const Point absScale{std::abs(worldScale.x), std::abs(worldScale.y)};
@@ -198,60 +211,104 @@ void AnimationComposition::ParticleEmitter::append(
   p[1] *= shapeScale.y;
 
   // Integrate particle motion in emitter-local space (before worldScale).
-  if (startSpeed != 0 || hasVelocity || hasLimit) {
+  const bool applyDrag = hasLimit && drag > 0;
+  if (!hasVelocity && !applyDrag) {
+    if (startSpeed != 0) {
+      p[0] += v[0] * age;
+      p[1] += v[1] * age;
+      p[2] += v[2] * age;
+    }
+  } else if (startSpeed != 0 || hasVelocity || applyDrag) {
+    const bool constVel = hasVelocity && velocity[0].isConstant() &&
+                          velocity[1].isConstant() && velocity[2].isConstant();
+    std::array<float, 3> constAdded{};
+    if (constVel) {
+      constAdded = {velocity[0].constantValue(), velocity[1].constantValue(),
+                    velocity[2].constantValue()};
+      if (!worldVelocity) {
+        constAdded = applyRotation(constAdded);
+        if (mirrorX) {
+          constAdded[0] = -constAdded[0];
+        }
+      }
+    }
+    const bool constSpeedBound =
+        applyDrag && !separateLimit && speedLimit.isConstant();
+    const float fixedSpeedBound =
+        constSpeedBound ? std::max(0.f, speedLimit.constantValue()) : 0.f;
+    const bool constAxisBounds =
+        applyDrag && separateLimit && axisLimit[0].isConstant() &&
+        axisLimit[1].isConstant() && axisLimit[2].isConstant();
+    const std::array<float, 3> fixedAxisBounds =
+        constAxisBounds ? std::array{std::abs(axisLimit[0].constantValue()),
+                                     std::abs(axisLimit[1].constantValue()),
+                                     std::abs(axisLimit[2].constantValue())}
+                        : std::array<float, 3>{};
+
+    constexpr float fixedStep = 1.f / 60.f;
+    const float invLifetime = 1.f / lifetime;
     float elapsed = 0;
     const double birthClipTime = clipTime - age;
     while (elapsed < age) {
-      const float dt = std::min(1.f / 60.f, age - elapsed);
-      const float t = (elapsed + dt) / lifetime;
+      const float remaining = age - elapsed;
+      const bool fullStep = remaining >= fixedStep;
+      const float dt = fullStep ? fixedStep : remaining;
+      const float t = (elapsed + dt) * invLifetime;
       const double stepClipTime = birthClipTime + elapsed + dt;
       std::array<float, 3> added{};
 
       if (hasVelocity) {
-        for (int axis = 0; axis < 3; ++axis) {
-          added[axis] =
-              velocity[axis].sampleAt(t, stepClipTime, random[11 + axis]);
-        }
-        if (!worldVelocity) {
-          added = applyRotation(added);
-          if (mirrorX) {
-            added[0] = -added[0];
+        if (constVel) {
+          added = constAdded;
+        } else {
+          for (int axis = 0; axis < 3; ++axis) {
+            added[axis] =
+                velocity[axis].sampleAt(t, stepClipTime, random[11 + axis]);
+          }
+          if (!worldVelocity) {
+            added = applyRotation(added);
+            if (mirrorX) {
+              added[0] = -added[0];
+            }
           }
         }
       }
 
-      if (hasLimit && drag > 0) {
-        const float factorScale = 1 - std::pow(1 - drag, dt * 60);
+      if (applyDrag) {
+        const float factorScale =
+            fullStep ? drag : (1.f - std::pow(1.f - drag, dt * 60.f));
         if (separateLimit) {
           for (int axis = 0; axis < 3; ++axis) {
             const float bound =
-                std::abs(axisLimit[axis].sampleAt(t, stepClipTime, r));
+                constAxisBounds
+                    ? fixedAxisBounds[axis]
+                    : std::abs(axisLimit[axis].sampleAt(t, stepClipTime, r));
             const float total = v[axis] + added[axis];
             if (std::abs(total) > bound) {
               v[axis] += (std::copysign(bound, total) - total) * factorScale;
             }
           }
         } else {
-          float length = 0;
-          for (int axis = 0; axis < 3; ++axis) {
-            const float total = v[axis] + added[axis];
-            length += total * total;
-          }
-          length = std::sqrt(length);
+          const float tx = v[0] + added[0];
+          const float ty = v[1] + added[1];
+          const float tz = v[2] + added[2];
+          const float length = std::sqrt(tx * tx + ty * ty + tz * tz);
           const float bound =
-              std::max(0.f, speedLimit.sampleAt(t, stepClipTime, r));
+              constSpeedBound
+                  ? fixedSpeedBound
+                  : std::max(0.f, speedLimit.sampleAt(t, stepClipTime, r));
           if (length > bound && length > 0) {
             const float factor = std::lerp(1.f, bound / length, factorScale);
-            for (int axis = 0; axis < 3; ++axis) {
-              v[axis] = (v[axis] + added[axis]) * factor - added[axis];
-            }
+            v[0] = tx * factor - added[0];
+            v[1] = ty * factor - added[1];
+            v[2] = tz * factor - added[2];
           }
         }
       }
 
-      for (int axis = 0; axis < 3; ++axis) {
-        p[axis] += (v[axis] + added[axis]) * dt;
-      }
+      p[0] += (v[0] + added[0]) * dt;
+      p[1] += (v[1] + added[1]) * dt;
+      p[2] += (v[2] + added[2]) * dt;
 
       elapsed += dt;
     }
@@ -259,17 +316,6 @@ void AnimationComposition::ParticleEmitter::append(
 
   const float wx = emitterOrigin.x + p[0] * absScale.x;
   const float wy = emitterOrigin.y + p[1] * absScale.y;
-
-  const Color c = color.sampleAt(progress, clipTime, r);
-  const Color tColor = tint.sampleAt(0, clipTime, random[8]);
-  const float a = std::clamp(alpha.sampleAt(progress, clipTime, r), 0.f, 1.f);
-  const Color finalColor{
-      c.r * tColor.r * parentColor.r, c.g * tColor.g * parentColor.g,
-      c.b * tColor.b * parentColor.b, c.a * tColor.a * a * parentColor.a};
-
-  if (!(finalColor.a > 0)) {
-    return;
-  }
 
   const float diameter = size.sampleAt(0, clipTime, r) *
                          sizeOverLife.sampleAt(progress, clipTime, r);

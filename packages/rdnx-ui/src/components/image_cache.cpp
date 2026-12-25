@@ -13,9 +13,24 @@ struct Key {
   std::string id;
   int maxSide;
   bool operator==(const Key &) const = default;
+};
 
-  bool operator<(const Key &other) const {
-    return id == other.id ? maxSide < other.maxSide : id < other.id;
+struct KeyView {
+  std::string_view id;
+  int maxSide;
+};
+
+struct KeyLess {
+  using is_transparent = void;
+
+  bool operator()(const Key &a, const Key &b) const noexcept {
+    return a.id == b.id ? a.maxSide < b.maxSide : a.id < b.id;
+  }
+  bool operator()(const Key &a, const KeyView &b) const noexcept {
+    return a.id == b.id ? a.maxSide < b.maxSide : a.id < b.id;
+  }
+  bool operator()(const KeyView &a, const Key &b) const noexcept {
+    return a.id == b.id ? a.maxSide < b.maxSide : a.id < b.id;
   }
 };
 
@@ -44,7 +59,7 @@ render::Image decodeImage(const ImageCache::Loader &loader, const Key &key) {
 
 struct ImageCache::State {
   Loader loader;
-  std::map<Key, Entry> textures_;
+  std::map<Key, Entry, KeyLess> textures_;
   std::array<Pending, 2> pending;
   std::uint64_t clock_ = 0, pixels_ = 0;
 
@@ -80,7 +95,7 @@ void ImageCache::clear() {
   state_ = std::move(fresh);
 }
 
-std::optional<render::Texture> ImageCache::request(const std::string &id,
+std::optional<render::Texture> ImageCache::request(std::string_view id,
                                                    int maxSide) {
   auto &state = *state_;
 
@@ -88,9 +103,9 @@ std::optional<render::Texture> ImageCache::request(const std::string &id,
     return render::Texture{};
   }
 
-  Key key{id, maxSide};
+  const KeyView view{id, maxSide};
 
-  if (auto it = state.textures_.find(key); it != state.textures_.end()) {
+  if (auto it = state.textures_.find(view); it != state.textures_.end()) {
     it->second.lastUse = ++state.clock_;
     return it->second.texture;
   }
@@ -101,12 +116,13 @@ std::optional<render::Texture> ImageCache::request(const std::string &id,
   for (auto &job : state.pending) {
     if (!job.decode.valid()) {
       free = &job;
-    } else if (job.key == key) {
+    } else if (job.key.maxSide == maxSide && job.key.id == id) {
       return std::nullopt;
     }
   }
 
   if (free) {
+    Key key{std::string(id), maxSide};
     free->key = key;
     free->decode.start([loader = state.loader, key = std::move(key)] {
       return decodeImage(loader, key);
@@ -116,20 +132,20 @@ std::optional<render::Texture> ImageCache::request(const std::string &id,
   return std::nullopt;
 }
 
-render::TextureView ImageCache::preview(const std::string &id, int maxSide) {
+render::TextureView ImageCache::preview(std::string_view id, int maxSide) {
   auto &state = *state_;
-  if (auto it = state.textures_.find({id, maxSide});
+  if (auto it = state.textures_.find(KeyView{id, maxSide});
       it != state.textures_.end()) {
     it->second.lastUse = ++state.clock_;
     return it->second.texture.view();
   }
-  const Key full{id, 0};
-  if (auto it = state.textures_.find(full); it != state.textures_.end()) {
+  if (auto it = state.textures_.find(KeyView{id, 0});
+      it != state.textures_.end()) {
     it->second.lastUse = ++state.clock_;
     return it->second.texture.view();
   }
   for (const auto &job : state.pending) {
-    if (job.decode.valid() && job.key == full) {
+    if (job.decode.valid() && job.key.maxSide == 0 && job.key.id == id) {
       return {};
     }
   }

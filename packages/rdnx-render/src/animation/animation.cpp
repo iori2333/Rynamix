@@ -24,16 +24,26 @@ float applyEase(Interpolation mode, float t) {
     return t * t;
   case Interpolation::EaseOutQuad:
     return 1 - (1 - t) * (1 - t);
-  case Interpolation::EaseInOutQuad:
-    return t < .5f ? 2 * t * t : 1 - std::pow(-2 * t + 2, 2.f) / 2;
+  case Interpolation::EaseInOutQuad: {
+    if (t < .5f) {
+      return 2 * t * t;
+    }
+    const float u = -2 * t + 2;
+    return 1 - u * u / 2;
+  }
   case Interpolation::EaseInCubic:
     return t * t * t;
   case Interpolation::EaseOutCubic: {
     const float u = 1 - t;
     return 1 - u * u * u;
   }
-  case Interpolation::EaseInOutCubic:
-    return t < .5f ? 4 * t * t * t : 1 - std::pow(-2 * t + 2, 3.f) / 2;
+  case Interpolation::EaseInOutCubic: {
+    if (t < .5f) {
+      return 4 * t * t * t;
+    }
+    const float u = -2 * t + 2;
+    return 1 - u * u * u / 2;
+  }
   case Interpolation::EaseOutBack: {
     constexpr float c1 = 1.70158f;
     constexpr float c3 = c1 + 1.f;

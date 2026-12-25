@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include <dnx/render/image.h>
 #include <dnx/render/texture.h>
@@ -22,11 +23,10 @@ public:
   void clear();
   // Retry on the next draw while pending. Failed images return an empty
   // texture.
-  std::optional<render::Texture> request(const std::string &id,
-                                         int maxSide = 0);
+  std::optional<render::Texture> request(std::string_view id, int maxSide = 0);
   // A thumbnail can reuse a full-size background already requested by the
   // scene.
-  render::TextureView preview(const std::string &id, int maxSide);
+  render::TextureView preview(std::string_view id, int maxSide);
   bool upload(render::Device &);
 
 private:
