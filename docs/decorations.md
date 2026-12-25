@@ -33,37 +33,33 @@ A minimal static decoration needs only `{"id": "example-background", "image": "e
   "start": "idle",
   "actions": {
     "idle": {
-      "images": ["example-idle-1.png", "example-idle-2.png"],
-      "duration": 0.5,
-      "tracks": {
-        "frame": {"interpolation": "step", "keys": [[0, 0], [0.25, 1]]}
-      },
+      "frames": ["example-idle-1.png", "example-idle-2.png"],
+      "fps": 4,
       "loop": true,
       "edge": "hit-wall"
     },
     "hit-wall": {
-      "images": ["example-hit-wall.png"],
+      "frames": ["example-hit-wall.png"],
       "duration": 0.2,
-      "tracks": {"frame": 0},
       "next": "idle"
     }
   }
 }
 ```
 
-`frame` is an [animation track](animations.md) of 0-based integer indices into `images` (constant or `step` keyframes). Optional `start` names the initial action (or candidate list). Character playback speed scales with the currently selected song's BPM. Multi-part characters can declare back-to-front `layers`, each with its own static `image` or `actions`.
+Actions play sprite frame sequences using either uniform `fps` or explicit `duration` + `frame` (a 0-based step [animation track](animations.md) indexing `frames`), plus an optional `opacity` track. Optional `start` names the initial action (or candidate list). Character playback speed scales with the currently selected song's BPM. Multi-part characters can declare back-to-front `layers`, each with its own static `image` or `actions`.
 
 `edge`, `move`, `stop`, and `next` define transitions on wall collision, drag start, drag stop, and action completion — either as target action name(s) or `{"to": "idle", "at": 1}`.
 
 | Field | Purpose |
 | --- | --- |
-| `clips` | Reusable named sprite clips (`name`, `images`, `duration`, `tracks.frame`, optional `loop`) |
+| `clips` | Reusable named sprite clip map (`<name>: {frames, fps / duration, frame, opacity, loop}`) |
 | `clip`, `loop`, `speed` | Action reference to a named clip, loop toggle, and playback speed (negative reverses playback) |
 | `transitions` | Ordered state or layer transitions (`to`, `at`, `when`, `blend`, `self`) |
 | `when` | Conditions that must all hold: `["Collision", true]`, `["Moving", false]`, or `["Ran", "==", 2]` (`==`, `!=`, `>`, `<`) |
 | `blend`, `self` | Transition blend `[duration, "seconds" | "cycles"]`; `self: false` prevents self-transitions |
 | `random`, `after` | Random integer parameter ranges on entry, or post-cycle transition/trigger (`cycles`, `trigger`) |
-| `additive`, `weight` | Per-layer additive blending and weight (`0`–`1`) |
+| `blend` (layer), `weight` | Per-layer blend mode (`"alpha"` / `"add"`) and weight (`0`–`1`) |
 
 ## Character Effects
 

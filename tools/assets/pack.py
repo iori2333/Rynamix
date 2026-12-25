@@ -65,18 +65,28 @@ def decoration_path(value):
 
 
 def sprite_images(clip):
+    if "frames" in clip:
+        frames = clip["frames"]
+        if not isinstance(frames, list) or not frames:
+            raise ValueError("Decoration clip requires non-empty frames")
+        return frames
     if "frame" not in clip.get("tracks", {}):
-        raise ValueError("Decoration clip requires a frame track")
+        raise ValueError("Decoration clip requires non-empty frames")
     return clip["images"]
 
 
 def decoration_images(data):
     yield from (data[key] for key in ("preview", "image") if key in data)
     yield from data.get("images", ())
-    for clip in data.get("clips", ()):
-        yield from sprite_images(clip)
+    clips = data.get("clips")
+    if isinstance(clips, dict):
+        for clip in clips.values():
+            yield from sprite_images(clip)
+    elif isinstance(clips, list):
+        for clip in clips:
+            yield from sprite_images(clip)
     for action in data.get("actions", {}).values():
-        if "tracks" in action or "images" in action:
+        if "frames" in action or "images" in action or "tracks" in action:
             yield from sprite_images(action)
     for layer in data.get("layers", ()):
         yield from decoration_images(layer)

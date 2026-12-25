@@ -7,6 +7,7 @@
 #include <dnx/animation_reader.h>
 #include <dnx/decoration_assets.h>
 #include <dnx/json.h>
+#include "assets/animation_values.h"
 
 namespace dnx {
 namespace {
@@ -34,7 +35,9 @@ struct Images {
 
 SpriteClip still(std::size_t image) {
   return {{image},
-          readAnimationClip({{"duration", 1}, {"tracks", {{"frame", 0}}}})};
+          render::AnimationClip(
+              1, false, {{"frame", render::AnimationTrack::constant(0)}}),
+          render::AnimationTrack::constant(1)};
 }
 
 std::vector<std::string> choices(const Json &value) {
@@ -124,13 +127,65 @@ std::vector<Transition> transitions(const Json &data) {
   return result;
 }
 
+Json normalizeFrameTrack(const Json &raw) {
+  if (!raw.is_object() || !raw.contains("interpolation")) {
+    return raw;
+  }
+  Json copy = raw;
+  if (!copy.contains("ease")) {
+    copy["ease"] = copy["interpolation"];
+  }
+  copy.erase("interpolation");
+  return copy;
+}
+
 SpriteClip readSprites(const Json &data, Images &images) {
   SpriteClip result;
-  for (const auto &image : data.at("images")) {
+  const auto &frames =
+      data.contains("frames") ? data.at("frames") : data.at("images");
+  if (!frames.is_array() || frames.empty()) {
+    throw std::invalid_argument("decoration clip requires non-empty frames");
+  }
+  for (const auto &image : frames) {
     result.images.push_back(images.resolve(image.get<std::string>()));
   }
-  result.timeline = readAnimationClip(data);
-  result.timeline.track("frame").validateFrames(result.images.size());
+
+  double duration = 0;
+  render::AnimationTrack frameTrack = render::AnimationTrack::constant(0);
+
+  if (data.contains("fps")) {
+    const double fps = animation::number(data.at("fps"), 1e-3f, 240.f);
+    duration = data.contains("duration")
+                   ? animation::number(data.at("duration"), 1e-4f)
+                   : static_cast<double>(result.images.size()) / fps;
+    render::AnimationTrack::Curve curve;
+    curve.mode = render::Interpolation::Step;
+    for (std::size_t i = 0; i < result.images.size(); ++i) {
+      const double t = static_cast<double>(i) / fps;
+      if (t <= duration + 1e-6) {
+        curve.keys.push_back({t, static_cast<float>(i), 0, 0, std::nullopt});
+      }
+    }
+    frameTrack = render::AnimationTrack(std::move(curve));
+  } else {
+    duration = data.contains("duration")
+                   ? animation::number(data.at("duration"), 1e-4f)
+                   : 1.0;
+    if (data.contains("frame")) {
+      frameTrack =
+          readAnimationTrack(normalizeFrameTrack(data.at("frame")), duration);
+    } else if (data.contains("tracks") && data.at("tracks").contains("frame")) {
+      frameTrack = readAnimationTrack(
+          normalizeFrameTrack(data.at("tracks").at("frame")), duration);
+    }
+  }
+  frameTrack.validateFrames(result.images.size());
+
+  result.timeline = render::AnimationClip(duration, data.value("loop", false),
+                                          {{"frame", std::move(frameTrack)}});
+  if (data.contains("opacity")) {
+    result.opacity = readAnimationTrack(data.at("opacity"), duration);
+  }
   return result;
 }
 
@@ -138,10 +193,10 @@ Action readAction(const Json &data, Images &images,
                   const std::unordered_map<std::string, SpriteClip> &clips) {
   Action action;
 
-  if (data.contains("tracks")) {
+  if (data.contains("frames") || data.contains("images") ||
+      data.contains("tracks")) {
     action.sprites = readSprites(data, images);
   } else if (const auto clip = clips.find(data.value("clip", std::string{}));
-
              clip != clips.end()) {
     action.sprites = clip->second;
     if (data.contains("loop")) {
@@ -179,7 +234,10 @@ Layer readLayer(const Json &data, Images &images,
                 const SpriteClip &fallback) {
   Layer layer;
   layer.weight = std::clamp(data.value("weight", 1.f), 0.f, 1.f);
-  layer.additive = data.value("additive", false);
+  layer.blend = data.contains("blend") ? animation::blend(data)
+                                       : (data.value("additive", false)
+                                              ? render::BlendMode::Add
+                                              : render::BlendMode::Alpha);
   layer.transitions = transitions(data);
 
   if (const auto actions = data.find("actions"); actions != data.end()) {
@@ -236,7 +294,6 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
   loadAnchor("backgroundPosition", data.anchors.background);
 
   if (const auto transforms = definition.find("spriteTransforms");
-
       transforms != definition.end()) {
     for (const auto &[file, transform] : transforms->items()) {
       const auto image = images.resolve(file);
@@ -247,20 +304,30 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
   SpriteClip fallback;
 
   if (const auto values = definition.find("clips");
-
       values != definition.end()) {
-    for (const auto &clip : *values) {
+    const auto addClip = [&](const std::string &name, const Json &clip) {
       auto frames = readSprites(clip, images);
       if (fallback.images.empty()) {
         fallback = frames;
         fallback.timeline.setLoop(clip.value("loop", true));
       }
-      clips.emplace(clip.at("name").get<std::string>(), std::move(frames));
+      clips.emplace(name, std::move(frames));
+    };
+    if (values->is_object()) {
+      for (const auto &[name, clip] : values->items()) {
+        addClip(name, clip);
+      }
+    } else if (values->is_array()) {
+      for (const auto &clip : *values) {
+        addClip(clip.at("name").get<std::string>(), clip);
+      }
+    } else {
+      throw std::invalid_argument(
+          "decoration clips must be an object or array");
     }
   }
 
   if (const auto list = definition.find("images");
-
       list != definition.end() && !list->empty()) {
     auto image = images.resolve(list->front().get<std::string>());
     fallbackId = image;
@@ -270,7 +337,6 @@ DecorationClip readDecoration(const DecorationEntry &entry) {
   }
 
   if (const auto layers = definition.find("layers");
-
       layers != definition.end() && !layers->empty()) {
     for (const auto &layer : *layers) {
       definitions.push_back(readLayer(layer, images, clips, {}));

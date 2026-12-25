@@ -52,7 +52,7 @@ public:
     render::TextureView image;
     std::optional<DecorationQuad> transform;
     float opacity;
-    bool additive;
+    render::BlendMode blend;
   };
 
   struct Part {

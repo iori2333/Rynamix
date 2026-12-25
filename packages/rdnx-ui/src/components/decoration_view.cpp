@@ -54,9 +54,9 @@ void DecorationView::draw(render::Canvas &canvas, float opacity) const {
         continue;
       }
       const auto *quad = sprite.transform ? &*sprite.transform : nullptr;
-      canvas.quad(
-          sprite.image, vertices(sprite.image, quad, anchor, scale, alpha),
-          sprite.additive ? render::BlendMode::Add : render::BlendMode::Alpha);
+      canvas.quad(sprite.image,
+                  vertices(sprite.image, quad, anchor, scale, alpha),
+                  sprite.blend);
     }
   }
 }

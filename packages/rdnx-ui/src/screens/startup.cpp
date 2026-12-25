@@ -11,7 +11,7 @@
 namespace dnx::ui {
 void StartupPage::setContent(render::TextureView logo, std::string loading,
                              std::string prompt, std::string version,
-                             const render::LayeredClip *scene,
+                             const render::AnimationComposition *scene,
                              render::Color background) {
   logo_ = logo;
   scene_ = scene;
@@ -34,7 +34,7 @@ void StartupPage::update(bool loaded, bool activated, float seconds) {
 
 void StartupPage::onDrawUnderlay(render::Canvas &canvas, float fade) const {
   if (scene_) {
-    layered_.draw(canvas, *scene_, elapsed_, fade);
+    renderer_.draw(canvas, *scene_, elapsed_, fade);
   }
 }
 
@@ -76,7 +76,7 @@ void StartupPage::onDrawOverlay(render::Canvas &canvas, float fade) const {
 
 void StartupPage::onDraw(render::Canvas &canvas, const Style &style) const {
   if (scene_ && !overlayEnabled()) {
-    layered_.draw(canvas, *scene_, elapsed_);
+    renderer_.draw(canvas, *scene_, elapsed_);
   }
   const auto b = bounds();
   const bool light = lightBackground();

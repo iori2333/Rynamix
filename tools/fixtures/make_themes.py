@@ -47,62 +47,114 @@ def folder(key, files):
 
 
 folder("default", tap)  # Must never shadow the built-in theme.
-sprite = {"images": ["art/west.png", "art/east.png"], "duration": 1, "loop": True,
-          "tracks": {"frame": {"interpolation": "step", "keys": [[0, 0], [0.25, 1]]}}}
+sprite = {"frames": ["art/west.png", "art/east.png"], "duration": 1, "loop": True,
+          "frame": {"ease": "step", "keys": [[0, 0], [0.25, 1]]}}
 folder("folder", {**tap, "sprite.json": json.dumps({"actions": {"idle": sprite}}).encode()})
 folder("oversized", art(10))
 
 # Stationary, additive particles make emission counts observable as brightness.
-identity = {"position": [0, 0, 0], "rotation": [0, 0, 0, 1]}
+particle_layer = {
+    "type": "particles", "texture": "particle", "blend": "add",
+    "emit": {"burst": 1}, "life": 1, "size": 18,
+    "tint": [.06, .06, .06, 1],
+}
 particle = {
-    "duration": 1, "textures": {"particle": "art/emblem.png"},
-    "tracks": {"life": 1, "speed": 0, "size": 18, "rotation": 0, "spin": 0,
-               "sizeScale": 1, "magnitude": 0, **{"color." + c: 1 for c in "rgba"},
-               **{key + axis: 0 for key in ("velocity.", "limit.") for axis in "xyz"}},
-    "startColor": [.06, .06, .06, 1], "shape": [0, 0, 0], "transform": identity,
-    "velocityEnabled": False, "worldVelocity": False, "limitEnabled": False,
-    "separateLimit": False, "dampen": 0,
+    "textures": {"particle": "art/emblem.png"},
+    "layers": {"main": particle_layer},
 }
 hits = {
-    "perfect": {"_base": "particle.json", "burst": 3, "scaleWithWidth": True,
-                "referenceWidth": 150, "transform": {"position": [10, 0, 0]},
-                "pad": {**identity, "burst": 2}},
-    "good": {"_base": "perfect.json", "burst": 0, "pad": {"burst": 0}},
-    "mixer": {"_base": "particle.json", "burst": 1},
-    "hold": {"_base": "particle.json", "emission": 4, "releaseDuration": .25,
-             "scaleWithWidth": True, "transform": {"position": [30, 0, 0], "offset": [20, 0]},
-             "velocityEnabled": True, "tracks": {"velocity.x": 80},
-             "pad": {**identity, "emission": 2, "scaleWithWidth": False}},
+    "perfect": {
+        "_base": "particle.json",
+        "space": {"referenceWidth": 150},
+        "layers": {"main": {"pos": [10, 0], "emit": {"burst": 3, "scaleWithWidth": True}}},
+        "variants": {"pad": {"layers": {"main": {"pos": [0, 0], "emit": {"burst": 2}}}}},
+    },
+    "good": {
+        "_base": "perfect.json",
+        "layers": {"main": {"emit": {"burst": 0}}},
+        "variants": {"pad": {"layers": {"main": {"emit": {"burst": 0}}}}},
+    },
+    "mixer": {"_base": "particle.json"},
+    "hold": {
+        "_base": "particle.json",
+        "layers": {
+            "main": {
+                "pos": [30, 0], "offset": [20, 0], "velocity": [80, 0],
+                "emit": {"burst": 0, "rate": 4, "release": .25, "scaleWithWidth": True},
+            }
+        },
+        "variants": {
+            "pad": {
+                "layers": {
+                    "main": {"pos": [0, 0], "offset": [0, 0],
+                             "emit": {"rate": 2, "scaleWithWidth": False}}
+                }
+            }
+        },
+    },
 }
-flash = {
-    "referenceWidth": 300, "pivot": [.5, 1], "padYOffset": -150,
-    "judgments": {key: {"size": [40, 20], "pianoYOffset": -40 * i, "padXOffset": -40 * i}
-                  for i, key in enumerate(("perfect", "good", "miss"), 1)}
-}
-motion = {"duration": 1, "tracks": {"scaleX": 1, "opacity": 1}}
 flashes = {
-    "normal": {**motion, **flash, "textures": {"perfect": strip["left"], "good": strip["body"],
-                                               "miss": strip["right"]}},
-    "mixer": {**motion, "size": [60, 40], "pivot": [.25, .5], "textures": {"mixer": "art/emblem.png"}},
+    "normal": {
+        "duration": 1,
+        "space": {"referenceWidth": 300},
+        "textures": {"perfect": strip["left"], "good": strip["body"], "miss": strip["right"]},
+        "layers": {
+            "beam": {
+                "type": "sprite", "texture": "perfect", "size": [40, 20],
+                "pivot": [.5, 1], "scaleWithWidth": True, "pos": [0, -40],
+            }
+        },
+        "variants": {
+            "good": {"layers": {"beam": {"texture": "good", "pos": [0, -80]}}},
+            "miss": {"layers": {"beam": {"texture": "miss", "pos": [0, -120]}}},
+        },
+    },
+    "mixer": {
+        "duration": 1,
+        "textures": {"mixer": "art/emblem.png"},
+        "layers": {
+            "beam": {"type": "sprite", "texture": "mixer", "size": [60, 40], "pivot": [.25, .5]}
+        },
+    },
 }
 grades = {
-    "A": {"_base": "particle.json", "textures": {"badge": "art/clear.png"}, "emission": 4,
-          "referenceSize": 120, "glowOffset": [20, -60], "glowScale": 2, "textWhiteMix": 0,
-          "prewarm": True, "blend": "add"},
-    "B": {"_base": "A.json", "textWhiteMix": 1, "prewarm": False},
-    "C": {"_base": "A.json", "blend": "alpha"},
-    "S": {"_base": "A.json",
-          "textures": {"spark": "art/emblem.png"},
-          "emitters": {
-              "sparks": {
-                  **{k: v for k, v in particle.items() if k not in ("textures", "startColor")},
-                  "texture": "spark",
-                  "emission": 4,
-                  "glowOffset": [-40, -60],
-                  "glowScale": 1,
-                  "prewarm": False,
-              }
-          }},
+    "A": {
+        "space": {"referenceSize": 120},
+        "meta": {"textWhiteMix": 0},
+        "textures": {"particle": "art/emblem.png", "badge": "art/clear.png"},
+        "layers": {
+            "glow": {
+                "type": "particles", "order": 0, "texture": "particle", "blend": "add",
+                "pos": [20, -60], "scale": 2,
+                "emit": {"rate": 4, "prewarm": True},
+                "life": 1, "size": 18, "tint": [.06, .06, .06, 1],
+            },
+            "badge": {
+                "type": "sprite", "order": 10, "texture": "badge", "size": [120, 120],
+            },
+        },
+    },
+    "B": {
+        "_base": "A.json",
+        "meta": {"textWhiteMix": 1},
+        "layers": {"glow": {"emit": {"prewarm": False}}},
+    },
+    "C": {
+        "_base": "A.json",
+        "layers": {"glow": {"blend": "alpha"}},
+    },
+    "S": {
+        "_base": "A.json",
+        "textures": {"spark": "art/emblem.png"},
+        "layers": {
+            "sparks": {
+                "type": "particles", "order": 1, "texture": "spark", "blend": "add",
+                "pos": [-40, -60], "scale": 1,
+                "emit": {"rate": 4, "prewarm": False},
+                "life": 1, "size": 18, "tint": [.06, .06, .06, 1],
+            }
+        },
+    },
 }
 folder("effects", {**tap,
     "theme.json": manifest("effects", hud={"colors": {"apGlow": "#FF600080"}}, layout={
@@ -138,10 +190,9 @@ folder("corrupt", {**tap, "art/east.png": b"invalid", "broken.bin": b"123",
                    "theme.json": manifest("corrupt", notes=notes,
                        layout={"slider": {"body": strip["left"], "frame": strip["body"]}}, animations={
                        "ending": {"fc": "fc.json", "failed": "failed.json"}}),
-                   "fc.json": b'{"vertices":"broken.bin","textures":{"a":"art/west.png"},"meshes":{"m":{}}}',
+                   "fc.json": b'{"vertices":"broken.bin","textures":{"a":"art/west.png"},"meshes":{"m":{}},"layers":{"x":{"type":"mesh","texture":"a","mesh":"m"}}}',
                    "failed.json": json.dumps({"duration": .1, "textures": {"title": "art/east.png"},
-                       "tracks": {"shade": 0, "opacity": 1}, "layers": {"label": {
-                           "type": "sprite", "texture": "title", "size": [32, 32], "tracks": {}}}}).encode()})
+                       "layers": {"label": {"type": "sprite", "texture": "title", "size": [32, 32]}}}).encode()})
 folder("unlisted", {"theme.json": manifest("unlisted", background={"video": "unlisted.mp4"}),
                     **{f"notes/tap/note-tap-{part}.png": pixel for part in ("left", "body", "right")}})
 folder("invalid", {**tap, "theme.json": manifest("invalid",
@@ -168,17 +219,31 @@ folder("visual", {"theme.json": manifest("visual",
                 "sideCue": "motion/light.json", "flash": {"normal": "motion/light.json"},
                 "ending": {"fc": "motion/fc.json", "failed": "motion/failed.json"}}),
     "motion/base/splash.png": pixel,
-    "motion/base/title.json": json.dumps({"textures": {"splash": "splash.png"}, "duration": 1, "tracks": {"opacity": 1, "shade": .5},
-        "layers": {"title": {"type": "sprite", "texture": "splash", "size": [100, 100],
-                             "tracks": {"x": 30, "scaleY": 1}}}}).encode(),
-    "motion/base/shared.json": b'{"_base":"title.json","tracks":{"shade":0.25}}',
-    "motion/fc.json": b'{"_base":"base/shared.json","layers":{"title":{"size":[75,50],"tracks":{"x":null}}}}',
+    "motion/base/title.json": json.dumps({
+        "textures": {"splash": "splash.png"}, "duration": 1, "opacity": 1,
+        "layers": {
+            "shade": {"type": "fill", "order": -1, "color": "#000000", "opacity": .5},
+            "title": {"type": "sprite", "texture": "splash", "size": [100, 100],
+                      "pos": [30, 0], "scale": [1, 1]},
+        },
+    }).encode(),
+    "motion/base/shared.json": b'{"_base":"title.json","layers":{"shade":{"opacity":0.25}}}',
+    "motion/fc.json": b'{"_base":"base/shared.json","layers":{"title":{"size":[75,50],"pos":null}}}',
     "motion/failed.json": b'{"_base":"base/shared.json","duration":0.5}',
     "motion/outside.json": b'{"_base":"../theme.json"}',
     "motion/pulse.json": json.dumps({"colors": [[1, 0, 0]] * 3, "opacity": [1, .5, 0],
                                     "duration": 1, "tracks": {"pulse": 0}, "midpoint": .45}).encode(),
-    "motion/light.json": json.dumps({**flash, "duration": .05, "tracks": {"opacity": .5, "scaleX": .75},
-                                    "textures": {key: "light.png" for key in ("perfect", "good", "miss")}}).encode(),
+    "motion/light.json": json.dumps({
+        "duration": .05, "space": {"referenceWidth": 300},
+        "textures": {key: "light.png" for key in ("perfect", "good", "miss")},
+        "layers": {"beam": {"type": "sprite", "texture": "perfect", "size": [40, 20],
+                            "pivot": [.5, 1], "scaleWithWidth": True,
+                            "scale": [.75, 1], "opacity": .5}},
+        "variants": {
+            "good": {"layers": {"beam": {"texture": "good"}}},
+            "miss": {"layers": {"beam": {"texture": "miss"}}},
+        },
+    }).encode(),
     "motion/light.png": pixel,
     "custom/badge.png": pixel, "custom/splash.png": pixel})
 folder("wrong", {"theme.json": manifest("other")})
@@ -197,9 +262,19 @@ for key in ("folder", "archive"):
             archive.writestr("fx/sample.wav", tone(.5, rate=16000))
             archive.writestr("fx/cup.svg", b'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16">'
                              b'<rect width="16" height="16" fill="red"/></svg>')
-            archive.writestr("fx/flash.json", b'{"_base":"_common.json","tracks":{"scaleX":0.75}}')
-            archive.writestr("fx/_common.json", json.dumps({**flash, "duration": .2, "tracks": {"scaleX": 1, "opacity": .5},
-                "textures": {key: "light.png" for key in ("perfect", "good", "miss")}}))
+            archive.writestr("fx/flash.json",
+                             b'{"_base":"_common.json","layers":{"beam":{"scale":[0.75,1]}}}')
+            archive.writestr("fx/_common.json", json.dumps({
+                "duration": .2, "space": {"referenceWidth": 300},
+                "textures": {key: "light.png" for key in ("perfect", "good", "miss")},
+                "layers": {"beam": {"type": "sprite", "texture": "perfect", "size": [40, 20],
+                                    "pivot": [.5, 1], "scaleWithWidth": True,
+                                    "scale": [1, 1], "opacity": .5}},
+                "variants": {
+                    "good": {"layers": {"beam": {"texture": "good"}}},
+                    "miss": {"layers": {"beam": {"texture": "miss"}}},
+                },
+            }))
             archive.writestr("fx/light.png", pixel)
             for path, data in tap.items():
                 archive.writestr(path, data)

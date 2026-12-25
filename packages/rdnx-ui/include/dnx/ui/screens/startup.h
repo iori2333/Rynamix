@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include <dnx/render/layered_clip.h>
+#include <dnx/render/composition.h>
 #include <dnx/ui/dialog.h>
 
 namespace dnx::ui {
@@ -12,7 +12,7 @@ public:
   Dialog &dialog() { return dialog_; }
   void setContent(render::TextureView logo, std::string loading,
                   std::string prompt, std::string version = {},
-                  const render::LayeredClip *scene = nullptr,
+                  const render::AnimationComposition *scene = nullptr,
                   render::Color background = {1, 1, 1, 1});
   void update(bool loaded, bool activated, float seconds);
 
@@ -35,10 +35,10 @@ private:
   void onDraw(render::Canvas &, const Style &) const override;
   void onDrawOverlay(render::Canvas &, float) const override;
   mutable std::size_t warmup_ = 0;
-  mutable render::LayeredRenderer layered_;
+  mutable render::CompositionRenderer renderer_;
   Dialog dialog_;
   render::TextureView logo_;
-  const render::LayeredClip *scene_ = nullptr;
+  const render::AnimationComposition *scene_ = nullptr;
   render::Color background_{1, 1, 1, 1};
   std::string loading_, prompt_, version_;
   bool loaded_ = false, activated_ = false;

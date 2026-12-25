@@ -114,16 +114,15 @@ def default_theme(archive, themes, font):
     asset("mesh.bin", struct.pack("<12f", 0, 0, 64, 0, 0, 64, 0, 0, 192, 0, 0, 128))
     animations["ending"] = {}
     for key, texture in (("ap", "art/west.png"), ("fc", "art/east.png"), ("failed", fill)):
-        scene = {"duration": 2, "textures": {"marker": texture}, "tracks": {"opacity": 1, "shade": 0}}
-        layer = {"texture": "marker", "tracks": {"x": 800, "y": 480}}
+        scene = {"duration": 2, "textures": {"marker": texture}}
+        layer = {"texture": "marker", "pos": [800, 480]}
         if key == "failed":
-            layer.update(type="sprite", size=[90, 90])
-            layer["tracks"]["x"] = {"keys": [[0, 500], [2, 1000]]}
+            layer.update(type="sprite", size=[90, 90],
+                         pos=[{"from": 500, "to": 1000}, 480])
         else:
-            scene["tracks"]["frame"] = {"keys": [[0, 0], [2, 1]]}
             scene.update(vertices="mesh.bin", meshes={"triangle": {
                 "uv": [[0, 0], [1, 0], [0, 1]], "indices": [0, 1, 2], "offset": 0, "frames": 2}})
-            layer.update(type="mesh", geometry="triangle")
+            layer.update(type="mesh", mesh="triangle", frame={"from": 0, "to": 1})
         scene["layers"] = {"marker": layer}
         animations["ending"][key] = asset(f"ending-{key}.json", scene)
     asset("theme.json", theme)

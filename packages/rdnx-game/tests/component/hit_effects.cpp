@@ -7,24 +7,33 @@ using namespace dnx;
 void flashes(test::Scene &scene) {
   game::HitEffects effects;
   game::HitVisuals hits;
-  auto &flash = hits.flash;
-  flash.clip = {
-      .15,
-      false,
-      {{"scaleX", test::constant(1)}, {"opacity", test::constant(1)}}};
-  flash.pivot = {.5f, 1};
-  flash.referenceWidth = 300;
-  flash.padYOffset = -150;
 
   for (int i = 0; i < 3; i++) {
     const auto color = (0xff000000u >> (8 * i)) | 255;
     const auto offset = -40.f * (i + 1);
-    flash.sprites[i] = {scene.solid(1, 1, color), {40, 20}, offset, offset};
+    render::AnimationComposition comp;
+    comp.duration = .15;
+    comp.referenceWidth = 300;
+    auto &beam = comp.layers.emplace_back();
+    beam.type = render::AnimationComposition::Layer::Type::Sprite;
+    beam.texture = scene.solid(1, 1, color);
+    beam.size = {40, 20};
+    beam.pivot = {.5f, 1};
+    beam.scaleWithWidth = true;
+    beam.y = render::AnimationTrack::constant(offset);
+    hits.flash[0][i] = comp;
+    hits.flash[1][i] = comp;
   }
 
-  hits.mixerFlash.clip = flash.clip;
-  hits.mixerFlash.pivot = {.25f, .5f};
-  hits.mixerFlash.sprites.fill({scene.solid(1, 1, 0xffffffff), {60, 40}});
+  hits.mixerFlash.duration = .15;
+  {
+    auto &beam = hits.mixerFlash.layers.emplace_back();
+    beam.type = render::AnimationComposition::Layer::Type::Sprite;
+    beam.texture = scene.solid(1, 1, 0xffffffff);
+    beam.size = {60, 40};
+    beam.pivot = {.25f, .5f};
+  }
+
   const std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2}};
   const float x = game::field::sideX;
   const float y = game::field::pianoY;
@@ -72,38 +81,53 @@ void flashes(test::Scene &scene) {
 void particles(test::Scene &scene) {
   game::HitEffects effects;
   game::HitVisuals hits;
-  game::HitParticles emitter;
-  emitter.texture = scene.solid(1, 1, 0xffffffff);
-  auto &profile = emitter.profile;
-  profile.maxLife = 1;
-  profile.life = profile.sizeCurve = test::constant(1);
-  profile.size = test::constant(18);
-  profile.colorTracks.fill(test::constant(1));
-  profile.startColor = {.06f, .06f, .06f, 1};
-  profile.quaternion = {0, 0, 0, 1};
-  profile.burst = 1;
-  hits.mixer = emitter;
-  profile.scaleWithWidth = true;
-  profile.referenceWidth = 150;
-  profile.burst = 2;
-  hits.perfect[1] = emitter;
-  profile.burst = 3;
-  profile.position[0] = 10;
-  hits.perfect[0] = emitter;
 
-  profile.burst = 0;
-  profile.releaseDuration = .25f;
-  profile.hasVelocity = true;
-  profile.velocity[0] = test::constant(80);
-  profile.position[0] = 30;
-  profile.offset = {20, 0};
-  profile.emission = 4;
-  hits.hold[0] = emitter;
-  profile.position = {};
-  profile.offset = {};
-  profile.emission = 2;
-  profile.scaleWithWidth = false;
-  hits.hold[1] = emitter;
+  const auto makeParticleComp = [&](render::TextureView tex) {
+    render::AnimationComposition comp;
+    auto &layer = comp.layers.emplace_back();
+    layer.type = render::AnimationComposition::Layer::Type::Particles;
+    layer.blend = render::BlendMode::Add;
+    auto &em = layer.particles.emplace();
+    em.texture = tex;
+    em.maxLife = 1;
+    em.life = render::AnimationTrack::constant(1);
+    em.size = render::AnimationTrack::constant(18);
+    em.tint = render::ColorTrack::constant({.06f, .06f, .06f, 1});
+    em.burst = 1;
+    return comp;
+  };
+
+  const auto tex = scene.solid(1, 1, 0xffffffff);
+  auto comp = makeParticleComp(tex);
+  hits.mixer = comp;
+
+  comp.referenceWidth = 150;
+  comp.layers[0].particles->scaleCountWithWidth = true;
+  comp.layers[0].particles->burst = 2;
+  hits.perfect[1] = comp;
+
+  comp.layers[0].particles->burst = 3;
+  comp.layers[0].x = render::AnimationTrack::constant(10);
+  hits.perfect[0] = comp;
+
+  auto holdComp = makeParticleComp(tex);
+  holdComp.layers[0].particles->burst = 0;
+  holdComp.layers[0].particles->rate = 4;
+  holdComp.layers[0].particles->releaseDuration = .25f;
+  holdComp.layers[0].particles->scaleCountWithWidth = true;
+  holdComp.layers[0].particles->hasVelocity = true;
+  holdComp.layers[0].particles->velocity[0] =
+      render::AnimationTrack::constant(80);
+  holdComp.layers[0].x = render::AnimationTrack::constant(30);
+  holdComp.layers[0].particles->offset = {20, 0};
+  hits.hold[0] = holdComp;
+
+  holdComp.layers[0].x = render::AnimationTrack::constant(0);
+  holdComp.layers[0].particles->offset = {};
+  holdComp.layers[0].particles->rate = 2;
+  holdComp.layers[0].particles->scaleCountWithWidth = false;
+  hits.hold[1] = holdComp;
+
   std::array notes{Note{NoteId{1}, NoteType::Tap, 0, 1.5f, 2, NoteId{2}},
                    Note{NoteId{2}, NoteType::Sub, 2, 1.5f, 2}};
   Chart chart;
@@ -159,10 +183,12 @@ void particles(test::Scene &scene) {
   draw(NoteSide::Center, .7);
   expect(brightness(1096, y) > 0, "Hold continues after interruption");
 
-  auto extra = hits.perfect[0].profile;
-  extra.burst = 1;
-  extra.position = {-10, 0, 0};
-  hits.perfect[0].extraLayers.push_back({hits.perfect[0].texture, extra, 1});
+  auto extra = hits.perfect[0].layers[0];
+  extra.particles->burst = 1;
+  extra.particles->seedOffset = 1009u;
+  extra.x = render::AnimationTrack::constant(-10);
+  extra.order = 1;
+  hits.perfect[0].layers.push_back(extra);
   notes[0].type = NoteType::Tap;
   judgments[0] = {Judgment::Perfect, 0};
   judgments[1] = {};
@@ -170,6 +196,9 @@ void particles(test::Scene &scene) {
   expect(brightness(1000, y) == 6 * one && brightness(920, y) == 2 * one,
          "extra hit particle layers draw independently alongside the primary "
          "burst");
+  notes[0].type = NoteType::Hold;
+  judgments[0].result = Judgment::Good;
+  judgments[1] = {Judgment::Miss, .5};
   draw(NoteSide::Center, .8);
   expect(brightness(1104, y) == 0,
          "Hold ends at its configured release duration");

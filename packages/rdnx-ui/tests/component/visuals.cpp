@@ -101,8 +101,8 @@ void layers() {
   DecorationView view;
   view.origin = {32, 32};
   const DecorationQuad quad{-10, -10, 20, 0, 0, 20};
-  view.character.sprites.push_back({red.view(), quad, 1, false});
-  view.background.sprites.push_back({green.view(), quad, 1, false});
+  view.character.sprites.push_back({red.view(), quad, 1, BlendMode::Alpha});
+  view.background.sprites.push_back({green.view(), quad, 1, BlendMode::Alpha});
   auto &canvas = device->canvas();
   canvas.clear({0, 0, 0, 1});
   view.draw(canvas, 1);

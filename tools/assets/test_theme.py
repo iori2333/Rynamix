@@ -233,14 +233,25 @@ class ThemeTests(unittest.TestCase):
                 "animations": {"flash": paths, "hit": {}, "grade": {}, "ending": {}}})
             states = ("perfect", "good", "miss")
             normal = {
+                "duration": .25,
+                "space": {"referenceWidth": 192},
                 "textures": {key: f"art/{key}.png" for key in states},
-                "referenceWidth": 192, "padYOffset": -96, "pivot": [.5, .75],
-                "judgments": {key: {"size": [320, 160], "pianoYOffset": 0, "padXOffset": 0}
-                              for key in states},
+                "layers": {
+                    "beam": {"type": "sprite", "texture": "perfect", "size": [320, 160],
+                             "pivot": [.5, .75], "scaleWithWidth": True}
+                },
+                "variants": {
+                    "good": {"layers": {"beam": {"texture": "good"}}},
+                    "miss": {"layers": {"beam": {"texture": "miss"}}},
+                },
             }
-            mixer = {"textures": {"mixer": "slider.png"}, "size": [384, 240], "pivot": [.5, .75]}
+            mixer = {
+                "duration": .25,
+                "textures": {"mixer": "slider.png"},
+                "layers": {"beam": {"type": "sprite", "texture": "mixer",
+                                    "size": [384, 240], "pivot": [.5, .75]}},
+            }
             for name, definition in (("normal", normal), ("mixer", mixer)):
-                definition.update(duration=.25, tracks={"opacity": 1, "scaleX": 1})
                 write_json(default / f"animations/flash/{name}.json", definition)
             with patch("tools.assets.generate.prepare.DEFAULT_THEME", default):
                 prepare_resources(assets, root / "roots.json")
@@ -276,15 +287,15 @@ class ThemeTests(unittest.TestCase):
                 "animations": {"flash": {}, "hit": paths, "grade": {}, "ending": {}}})
             definitions = {}
             for kind in paths:
+                emit = {"rate": 1} if kind == "hold" else {"burst": 1}
                 definition = {
-                    "textures": {"particle": "textures/square.png"}, "duration": 1, "tracks": {},
-                    "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0, 1]},
-                    "shape": [1, 1, 1], "startColor": [1, 1, 1, 1],
-                    "velocityEnabled": False, "worldVelocity": False,
-                    "limitEnabled": False, "separateLimit": False, "dampen": 0,
-                    "marker": kind,
+                    "textures": {"particle": "textures/square.png"},
+                    "layers": {
+                        "main": {"type": "particles", "texture": "particle",
+                                 "blend": "add", "emit": emit, "life": 1, "size": 32}
+                    },
+                    "meta": {"textWhiteMix": 0},
                 }
-                definition["emission" if kind == "hold" else "burst"] = 1
                 definitions[kind] = definition
                 write_json(default / f"animations/hit/{kind}.json", definition)
             with patch("tools.assets.generate.prepare.DEFAULT_THEME", default):
@@ -319,18 +330,13 @@ class ThemeTests(unittest.TestCase):
                 "animations": {"flash": {}, "hit": {}, "grade": {}, "ending": paths}})
             success = {
                 "duration": 3.2,
-                "tracks": {
-                    "shade": {"interpolation": "smoothStep", "keys": [[0, 0], [0.32, 0.89]]},
-                    "opacity": {"interpolation": "smoothStep", "keys": [[2.75, 1], [3.2, 0]]},
-                    "frame": {"keys": [[0, 0], [3.2, 1]]},
-                },
+                "shade": {"from": 0, "to": 0.89, "at": [0, 0.32], "ease": "smooth"},
+                "opacity": {"from": 1, "to": 0, "at": [2.75, 3.2], "ease": "smooth"},
             }
             failed = {
                 "duration": 2.4,
-                "tracks": {
-                    "shade": {"interpolation": "smoothStep", "keys": [[0, 0], [0.32, 0.76]]},
-                    "opacity": {"interpolation": "smoothStep", "keys": [[1.85, 1], [2.4, 0]]},
-                },
+                "shade": {"from": 0, "to": 0.76, "at": [0, 0.32], "ease": "smooth"},
+                "opacity": {"from": 1, "to": 0, "at": [1.85, 2.4], "ease": "smooth"},
             }
             write_json(default / "animations/ending/success.json", success)
             write_json(default / "animations/ending/failed.json", failed)
@@ -342,32 +348,22 @@ class ThemeTests(unittest.TestCase):
                 data = json.loads(path.read_bytes())
                 timing = failed if kind == "failed" else success
                 self.assertEqual(data["duration"], timing["duration"])
-                self.assertEqual(data["tracks"]["shade"], timing["tracks"]["shade"])
-                self.assertEqual(data["tracks"]["opacity"], timing["tracks"]["opacity"])
-                self.assertNotIn("shade", data)
-                self.assertNotIn("opacity", data)
-                self.assertNotIn("frame", data["tracks"])
-                self.assertTrue(all(layer["type"] == "sprite"
-                                    and layer["texture"] in data["textures"]
-                                    for layer in data["layers"].values()))
+                self.assertEqual(data["layers"]["shade"]["opacity"], timing["shade"])
+                self.assertEqual(data["opacity"], timing["opacity"])
                 for relative in data["textures"].values():
                     self.assertTrue((path.parent / relative).is_file())
                 clips[kind] = data
             for kind in ("ap", "fc"):
                 clip = clips[kind]
-                self.assertTrue({"grid", "ticks-top", "ticks-bottom", "glint-top",
-                                 "glint-bottom", "sweep"} <= set(clip["layers"]))
+                self.assertTrue({"stage", "ticks-top", "ticks-bottom", "glint-top",
+                                 "glint-bottom", "sweep", "ambient-squares", "ambient-rings",
+                                 "rule-sparks-top", "rule-sparks-bottom"} <= set(clip["layers"]))
                 self.assertTrue({"solid", "hollow", "grid", "ticks", "glint", "sweep",
                                  "titleglow", "word1", "word2"} <= set(clip["textures"]))
-                self.assertTrue(any(name.startswith("float-solid-") for name in clip["layers"]))
-                self.assertTrue(any(name.startswith("rule-spark-") for name in clip["layers"]))
             failed_clip = clips["failed"]
             self.assertEqual(set(failed_clip["textures"]),
                              {"solid", "hollow", "titleglow", "word1"})
-            for name in ("band", "rule-top-accent", "rule-top-core", "rule-bottom-accent",
-                         "rule-bottom-core", "title-glow", "word-1"):
-                self.assertEqual(set(failed_clip["layers"][name]["tracks"]),
-                                 {"x", "y", "opacity"})
+            self.assertIn("ambient-squares", failed_clip["layers"])
             files = set(theme_files(json.loads((default / "theme.json").read_text()),
                                     assets / theme))
             for relative in clips["ap"]["textures"].values():
@@ -397,17 +393,16 @@ class ThemeTests(unittest.TestCase):
 
             grade_dir = assets / theme / "animations/grade"
             common = json.loads((grade_dir / "_common.json").read_bytes())
-            self.assertEqual(common["duration"], 1)
+            self.assertEqual(common["space"]["referenceSize"], 540)
             self.assertEqual(common["textures"], {
-                "particle": "textures/halo.png",
+                "halo": "textures/halo.png",
                 "mote": "textures/mote.png",
             })
-            self.assertAlmostEqual(common["emission"], 4 / 6.0)
-            self.assertEqual(common["glowOffset"], [0, 0])
-            self.assertEqual(common["glowScale"], .8)
+            common_halo = common["layers"]["halo"]
+            common_motes = common["layers"]["motes"]
+            self.assertEqual(common_halo["emit"]["rate"], 4)
+            self.assertEqual(common_halo["scale"], .8)
             self.assertNotIn("badge", common["textures"])
-            self.assertIn("motes", common["emitters"])
-            common_motes = common["emitters"]["motes"]
             self.assertEqual(common_motes["texture"], "mote")
             emissions = []
             spins = []
@@ -416,32 +411,28 @@ class ThemeTests(unittest.TestCase):
                 clip = json.loads((grade_dir / f"{symbol}.json").read_bytes())
                 self.assertEqual(clip["_base"], "_common.json")
                 self.assertEqual(clip["textures"]["badge"], f"textures/{symbol}.png")
-                self.assertNotIn("particle", clip["textures"])
+                self.assertNotIn("halo", clip["textures"])
+                halo = clip["layers"]["halo"]
+                motes = clip["layers"]["motes"]
                 if symbol == "O":
-                    self.assertEqual(clip["startColor"], [1.0, 1.0, 1.0, 1.0])
-                    self.assertEqual(clip["startColorMinimum"], [1.0, 1.0, 1.0, 1.0])
-                    self.assertIn("color.r", clip["tracks"])
-                    self.assertIn("color.g", clip["tracks"])
-                    self.assertIn("color.b", clip["tracks"])
-                    mote_tracks = clip["emitters"]["motes"]["tracks"]
-                    self.assertIn("color.r", mote_tracks)
-                    self.assertIn("color.g", mote_tracks)
-                    self.assertIn("color.b", mote_tracks)
+                    self.assertEqual(halo["tint"], [1.0, 1.0, 1.0, 1.0])
+                    self.assertIn("stops", halo["color"])
+                    self.assertIn("stops", motes["color"])
                 else:
                     source = GRADE_COLORS[symbol]
-                    self.assertEqual(clip["startColor"], [*source["max"], 1.0])
-                    self.assertEqual(clip["startColorMinimum"], [*source["min"], 1.0])
-                emissions.append(clip.get("emission", common["emission"]))
-                spin = clip.get("tracks", {}).get("spin", common["tracks"]["spin"])
-                spins.append(spin["max"])
-                motes_patch = clip.get("emitters", {}).get("motes", common_motes)
+                    self.assertEqual(halo["tint"], {
+                        "between": [[*source["min"], 1.0], [*source["max"], 1.0]]
+                    })
+                emissions.append(halo.get("emit", {}).get("rate", common_halo["emit"]["rate"]))
+                spin = halo.get("spin", common_halo["spin"])
+                spins.append(spin["range"][1])
                 if symbol == "F":
-                    self.assertIsNone(motes_patch)
+                    self.assertIsNone(motes)
                     mote_emissions.append(0.0)
                 else:
-                    mote_emissions.append(motes_patch.get("emission", common_motes["emission"]))
+                    mote_emissions.append(motes.get("emit", {}).get("rate", common_motes["emit"]["rate"]))
                     if symbol in ("X", "Y", "O"):
-                        self.assertGreater(motes_patch["tracks"]["speed"]["max"], 0)
+                        self.assertGreater(motes["speed"]["range"][1], 0)
             self.assertEqual(emissions, sorted(emissions))
             self.assertLess(emissions[0], emissions[-1])
             self.assertEqual(spins, sorted(spins))
@@ -537,9 +528,11 @@ class ThemeTests(unittest.TestCase):
             scene_path = theme / "animations/startup/scene.json"
             scene = json.loads(scene_path.read_bytes())
             self.assertTrue(scene["loop"])
+            self.assertEqual(scene["bpm"], 120)
             self.assertNotIn("bg", scene["layers"])
-            self.assertTrue(any(name.startswith("particle-solid-") for name in scene["layers"]))
-            self.assertTrue(any(name.startswith("particle-hollow-") for name in scene["layers"]))
+            self.assertIn("particle-solid", scene["layers"])
+            self.assertIn("particle-hollow", scene["layers"])
+            self.assertIn("beat-sparks", scene["layers"])
             for relative in scene["textures"].values():
                 self.assertTrue((scene_path.parent / relative).is_file())
             files = set(theme_files(json.loads((default / "theme.json").read_text()), theme))

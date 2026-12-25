@@ -68,9 +68,9 @@ Exports the built-in default theme as an editable `themes/example.classic.zip` w
 | [`hud.colors`](#hud-colors) | Per-key `#RRGGBBAA` overrides for gameplay HUD |
 | `fonts` | `text`, `title` |
 | `animations.flash` | `normal`, `mixer` |
-| [`animations.hit`](animations.md#hit-particles) | `perfect`, `good`, `hold`, `mixer` |
+| [`animations.hit`](animations.md#particles) | `perfect`, `good`, `hold`, `mixer` |
 | `animations.ending` | `ap`, `fc`, `failed` |
-| `animations.startup` | Optional startup screen background animation (layered scene JSON, or `null` to disable) |
+| `animations.startup` | Optional startup screen background animation (unified animation JSON, or `null` to disable) |
 | `animations.grade` | `O`, `Y`, `X`, `S`, `A`, `B`, `C`, `D`, `E`, `F` |
 
 Each animation slot replaces as a whole; composite strips and slider layers fall back as a unit if any part is missing, corrupt, or has mismatched height/dimensions. PNG width and height are capped at 4096 px.

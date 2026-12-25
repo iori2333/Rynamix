@@ -2,12 +2,13 @@
 
 #include <vector>
 
+#include <dnx/animation_asset.h>
 #include <dnx/game/playfield_visuals.h>
 
 namespace dnx {
 class ThemeLoader;
 
-// Own the textures behind a single theme's non-owning visual data.
+// Own the textures and animation assets behind a single theme's visual data.
 class PlayfieldAssets {
 public:
   void loadField(ThemeLoader &loader);
@@ -17,7 +18,9 @@ public:
 
 private:
   render::TextureView keep(render::Texture image);
+  render::AnimationComposition keep(AnimationAsset asset);
   std::vector<render::Texture> textures_;
+  std::vector<AnimationAsset> animations_;
   game::PlayfieldVisuals visuals_;
 };
 } // namespace dnx

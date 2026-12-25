@@ -1,8 +1,3 @@
-#include <array>
-#include <cmath>
-#include <memory>
-#include <utility>
-
 #include <dnx/game/presentation.h>
 #include <dnx/game/session.h>
 #include <dnx/render/device.h>
@@ -14,16 +9,14 @@ int testMain() {
   auto &canvas = device->canvas();
   using namespace dnx;
   using namespace dnx::render;
-  const auto constant = [](float value) {
-    AnimationTrack::Curve curve;
-    curve.constant = value;
-    return AnimationTrack(std::move(curve));
-  };
 
   const auto makeClip = [&](float shade) {
-    LayeredClip clip;
-    clip.timeline = AnimationClip(
-        1, false, {{"opacity", constant(1)}, {"shade", constant(shade)}});
+    AnimationComposition clip;
+    clip.duration = 1;
+    auto &bg = clip.layers.emplace_back();
+    bg.type = AnimationComposition::Layer::Type::Fill;
+    bg.color = ColorTrack::constant({0, 0, 0, 1});
+    bg.opacity = AnimationTrack::constant(shade);
     return clip;
   };
   auto ap = makeClip(.25f), fc = makeClip(.5f), failed = makeClip(1);

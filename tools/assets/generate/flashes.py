@@ -58,14 +58,16 @@ def prepare_flashes(source, outputs):
 
     for kind, path in outputs.items():
         data = json.loads((source / f"{kind}.json").read_bytes())
+        beam = data["layers"]["beam"]
+        base_size = beam["size"]
+        pivot = beam.get("pivot", [0.5, 0.5])
+        ref_width = data.get("space", {}).get("referenceWidth")
+        variants = data.get("variants", {})
         for name, relative in data["textures"].items():
             target = path.parent / check_relative_path(relative)
             target.parent.mkdir(parents=True, exist_ok=True)
-            if kind == "mixer":
-                size = data["size"]
-                span = size[0] * 2 / 3
-            else:
-                size = data["judgments"][name]["size"]
-                span = data["referenceWidth"]
-            flash_image(name, size, data["pivot"], span).save(target)
+            v_beam = variants.get(name, {}).get("layers", {}).get("beam", {})
+            size = v_beam.get("size", base_size)
+            span = size[0] * 2 / 3 if kind == "mixer" or ref_width is None else ref_width
+            flash_image(name, size, pivot, span).save(target)
         write_definition(path, data)

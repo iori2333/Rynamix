@@ -90,10 +90,10 @@ class AssetPackTests(unittest.TestCase):
                                  {"file": video, "loop": {"start": 0.25, "end": 3}})
                 self.assertEqual(archive.read(video), shared.read_bytes())
 
-    def test_decoration_clips_require_frame_tracks(self):
-        clip = {"name": "idle", "images": ["a.png"], "duration": 1}
-        for data in ({"clips": [clip]}, {"actions": {"idle": clip}}):
-            with self.assertRaisesRegex(ValueError, "frame track"):
+    def test_decoration_clips_require_frames(self):
+        clip = {"frames": [], "duration": 1}
+        for data in ({"clips": {"idle": clip}}, {"actions": {"idle": clip}}):
+            with self.assertRaisesRegex(ValueError, "frames"):
                 list(decoration_images(data))
 
     def test_external_rank_references(self):
@@ -152,8 +152,7 @@ class AssetPackTests(unittest.TestCase):
                 write_json(package / "package.json", metadata)
                 write_json(decoration / "decoration.json", {"id": "item", "name": "Item",
                                                            "preview": "thumb.png", "images": ["frame.png"],
-                                                           "clips": [{"name": "idle", "duration": 1, "tracks": {"frame": 0},
-                                                                      "images": ["idle.png"]}],
+                                                           "clips": {"idle": {"frames": ["idle.png"], "fps": 1}},
                                                            "events": ["edge"], "start": "rest",
                                                            "actions": {"rest": {"clip": "idle",
                                                                                 "transitions": [{"to": "rest", "at": 1}]}}})
@@ -168,8 +167,8 @@ class AssetPackTests(unittest.TestCase):
                 decoration = song / "decorations/characters/other"
                 write_json(decoration / "decoration.json", {"id": "other", "name": "Other",
                                                            "preview": "preview.png", "layers": [
-                    {"image": "body.png"}, {"actions": {"idle": {"images": ["frame.png"],
-                                                                  "duration": 0.5, "tracks": {"frame": 0}}}}]})
+                    {"image": "body.png"}, {"actions": {"idle": {"frames": ["frame.png"],
+                                                                  "duration": 0.5, "frame": 0}}}]})
                 for file in (song / "cover.png", song / "music.ogg", decoration / "preview.png",
                              decoration / "body.png", decoration / "frame.png"):
                     file.write_bytes(b"data")

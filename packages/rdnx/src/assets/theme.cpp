@@ -327,17 +327,34 @@ void ThemeBatch::prepareAnimation(const ResourceId &file) {
   }
   Source source;
   source.definition = readAnimationJson(file);
-  const auto &textures = source.definition.at("textures");
-  if (!textures.is_object() || textures.empty() || textures.size() > 64) {
-    throw std::invalid_argument("invalid animation textures");
-  }
-  for (const auto &[key, value] : textures.items()) {
-    auto path = relativeFile(file.parent(), value.get<std::string>());
-    prepareImage(path);
-    source.textures.emplace(key, std::move(path));
+  const auto collectTextures = [&](const nlohmann::json &obj) {
+    const auto it = obj.find("textures");
+    if (it == obj.end() || it->is_null()) {
+      return;
+    }
+    if (!it->is_object() || it->size() > 64) {
+      throw std::invalid_argument("invalid animation textures");
+    }
+    for (const auto &[key, value] : it->items()) {
+      if (value.is_null()) {
+        continue;
+      }
+      auto path = relativeFile(file.parent(), value.get<std::string>());
+      prepareImage(path);
+      source.textures[key] = std::move(path);
+    }
+  };
+  collectTextures(source.definition);
+  if (const auto variants = source.definition.find("variants");
+      variants != source.definition.end() && variants->is_object()) {
+    for (const auto &variant : *variants) {
+      if (variant.is_object()) {
+        collectTextures(variant);
+      }
+    }
   }
   if (const auto vertices = source.definition.find("vertices");
-      vertices != source.definition.end()) {
+      vertices != source.definition.end() && !vertices->is_null()) {
     source.vertices = relativeFile(file.parent(), vertices->get<std::string>());
   }
   sources_.emplace(file, std::move(source));
@@ -358,6 +375,26 @@ AnimationAssets ThemeLoader::animation(const ResourceId &file) {
     assets.textures.emplace(key, texture);
   }
   return assets;
+}
+
+AnimationAsset
+ThemeLoader::readAnimation(const AnimationAssets &assets,
+                           std::initializer_list<std::string_view> variants) {
+  return AnimationAsset::read(assets, animationCache_, variants);
+}
+
+AnimationAsset
+ThemeLoader::loadAnimation(const ResourceId &file,
+                           std::initializer_list<std::string_view> variants) {
+  return AnimationAsset::read(animation(file), animationCache_, variants);
+}
+
+AnimationAsset
+ThemeLoader::loadAnimation(std::string_view key,
+                           std::initializer_list<std::string_view> variants) {
+  return theme_.load(key, [&](const ResourceId &file) {
+    return loadAnimation(file, variants);
+  });
 }
 
 void Theme::report(std::string_view key, const std::exception &error) const {

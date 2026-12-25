@@ -2,63 +2,111 @@
 
 English | [简体中文](zh-CN/animations.md)
 
-Each theme animation file describes a single clip (validated by [`schemas/v1/animation.schema.json`](../schemas/v1/animation.schema.json)). A merged clip defines a positive `duration`, an optional `loop` flag, and named numeric `tracks`. Example `animations.flash.normal`:
+Every theme animation (flashes, hit particles, grade badges, ending presentations, and startup scenes) uses a single unified **Animation Composition** schema ([`schemas/v1/animation.schema.json`](../schemas/v1/animation.schema.json)). A composition combines arbitrary layers (`group`, `sprite`, `sequence`, `fill`, `mesh`, `particles`) on one timeline, with optional `_base` cross-file inheritance, intra-file `presets`/`extends`, and context `variants`.
+
+## Composition Structure
 
 ```json
 {
+  "duration": 0.4,
+  "space": { "referenceWidth": 256 },
   "textures": {
     "perfect": "textures/perfect.png",
     "good": "textures/good.png",
     "miss": "textures/miss.png"
   },
-  "referenceWidth": 256,
-  "pivot": [0.5, 0.875],
-  "padYOffset": -128,
-  "judgments": {
-    "perfect": {"size": [384, 480], "pianoYOffset": 0, "padXOffset": 0},
-    "good": {"size": [384, 360], "pianoYOffset": 0, "padXOffset": 0},
-    "miss": {"size": [384, 184], "pianoYOffset": 0, "padXOffset": 0}
+  "layers": {
+    "beam": {
+      "type": "sprite",
+      "channel": "flash",
+      "texture": "perfect",
+      "size": [384, 640],
+      "pivot": [0.5, 0.875],
+      "scaleWithWidth": true,
+      "scale": [
+        { "ease": "smooth", "keys": [[0, 1], [0.069, 1.09], [0.4, 0.76]] },
+        1
+      ],
+      "opacity": { "keys": [[0, 1], [0.043, 1], [0.131, 0.66], [0.246, 0.19], [0.4, 0]] }
+    }
   },
-  "duration": 0.4,
-  "tracks": {
-    "scaleX": {"interpolation": "smoothStep", "keys": [[0, 1], [0.069, 1.09], [0.4, 0.76]]},
-    "opacity": {"keys": [[0, 1], [0.043, 1], [0.131, 0.66], [0.246, 0.19], [0.4, 0]]}
+  "variants": {
+    "good": { "layers": { "beam": { "texture": "good" } } },
+    "miss": { "layers": { "beam": { "texture": "miss" } } }
   }
 }
 ```
 
-- Normal hit flashes select the texture and `judgments` entry matching the judgment. Rendered width is `size[0] × noteWidth / referenceWidth × scaleX`; height is `size[1]`. `pivot` is normalized `[0..1, 0..1]` from top-left.
-- Bottom-lane anchors align to note center with vertical offset `pianoYOffset`; right-lane anchors offset horizontally by `padXOffset` and vertically from the note's lower edge by `padYOffset × noteWidth / referenceWidth` (mirrored for the left lane). Coordinates use +X right, +Y down.
-- `animations.flash.mixer` uses `textures.mixer`, `size` (default `[320, 584]`), `pivot` (default `[0.5, 0.958904]`), and the same `scaleX`/`opacity` tracks. It tracks the Mixer slider center, scales width only by `scaleX`, and does not display on Miss.
+- `duration` (optional): finite clip length in seconds (`0 < duration <= 60`). Omit for continuous/unbounded compositions (such as grade badges or hit particle emitters).
+- `loop` (default `false`): wraps sampling time modulo `duration`.
+- `bpm` (optional): enables beat-addressed time literals like `"1b"` or `"0.5b"` (`60 / bpm * beats`).
+- `space` (optional): reference coordinate metadata (`size: [w, h]`, `referenceWidth`, or `referenceSize`).
+- `opacity` (optional): global clip opacity track (default `1`).
+- `textures` (optional): named relative PNG paths (up to 64). Paths resolve relative to the file that declares them.
+- `vertices` / `meshes` (optional): binary little-endian `float32` XY vertex buffer and mesh UV/index slices for `mesh` layers.
+- `meta` (optional): host metadata such as `textWhiteMix` (`0`–`1`) or explicit `textColor` for grade summaries.
 
-## Inheritance & Overrides
+## Inheritance, Presets & Variants
 
-`_base` points to a base JSON relative to the current file's directory (RFC 7396 JSON Merge Patch):
+- **Cross-file `_base`**: RFC 7396 JSON Merge Patch relative to the current file (up to 16 deep, safe relative paths only, no cycles). Objects merge recursively, arrays/scalars replace wholesale, and `null` deletes a key. Export and packing tools automatically traverse `_base` chains and collect referenced textures and vertex buffers.
+- **Intra-file `presets` / `extends`**: Define reusable partial layer templates in top-level `presets` and apply `"extends": "<presetName>"` on any layer to avoid copy-pasting shared particle or sprite settings.
+- **Context `variants`**: Named RFC 7396 merge patches applied by the host for context variations:
+  - `animations.flash.normal`: `perfect`, `good`, `miss`, plus optional `pad` and `pad.<judgment>` overrides for side lanes.
+  - `animations.hit.{perfect,good,hold}`: optional `pad` override for side lanes.
 
-```json
-{
-  "_base": "_common.json",
-  "textures": {"badge": "textures/A.png"},
-  "emission": 12,
-  "tracks": {"size": {"max": 48}}
-}
-```
+Any failure in an animation slot falls back to the built-in default theme for that entire slot.
 
-- Objects merge recursively; arrays and scalars replace wholesale; `null` deletes a key. Full validation runs after merging.
-- Base files may chain up to 16 files deep using safe relative paths (no absolute paths, backslashes, `.`, `..`, or cycles).
-- Export and packing tools automatically walk `_base` chains and collect referenced textures and vertex buffers relative to each declaring file. Any failure in an animation slot falls back to the built-in default theme for that entire slot.
+## Layer Types
 
-## Animation Texture Bindings
+`layers` is a named map (1–128 entries) drawn in ascending `order` (default `0`, tie-broken by layer name). Every layer shares optional `order`, `channel`, `blend` (`"alpha"` or `"add"`), `time` (`[start, end]` active window), `pos` (`[xTrack, yTrack]`), `scale` (uniform track or `[scaleX, scaleY]`), `rotate` (clockwise degrees), `opacity`, and `color`.
 
-Every animation declares between 1 and 64 named PNG entries in `textures`, plus an optional binary `vertices` file for mesh scenes. Paths resolve relative to the file that declares them.
+| Type | Required Fields | Optional Fields |
+| --- | --- | --- |
+| `group` | `layers` | Hierarchical transform/opacity/color container (up to 8 levels deep) |
+| `sprite` | `texture` | `size` (defaults to texture dimensions), `pivot` (default `[0.5, 0.5]`), `scaleWithWidth` |
+| `sequence` | `frames` (texture key list) | `fps` (uniform frame rate) or `frame` track, `size`, `pivot`, `scaleWithWidth` |
+| `fill` | — | `size` (omitted fills the entire logical viewport), `pivot`, `scaleWithWidth` |
+| `mesh` | `texture`, `mesh` | Per-layer `frame` track interpolating vertex frames |
+| `particles` | `texture`, `emit` | `shape`, `offset`, `life`, `speed`, `direction`, `rotate3d`, `size`, `sizeOverLife`, `angle`, `spin`, `velocity`, `worldVelocity`, `drag`, `speedLimit`, `tint`, `color`, `alpha` |
 
-| Animation Slot | Required Texture Names |
+## Particles
+
+All particle properties are optional with sensible defaults; omitted physics modules (`velocity`, `drag`, `speedLimit`) incur zero boilerplate and zero simulation cost. Angles (`rotate`, `direction`, `angle`, `spin`) use clockwise degrees. Coordinates use +X right, +Y down.
+
+- **`emit`**: `burst` (one-shot count, `0`–`4096`), `rate` (particles/sec, `0`–`4096`, optionally divided by `per`), `onBeat` / `beatOffset` (periodic beat-triggered bursts), `release` (Hold post-release duration, `0`–`30` s), `prewarm` (pre-populate particles across one max life at `t = 0` without shifting beat/pulse clocks), `scaleWithWidth` (multiply count/rate by note width), `seed`.
+- **`shape`**:
+  - `{"type": "point"}` (default)
+  - `{"type": "box", "size": [w, h]}` (or `[w, h, d]`, optional `scaleWithWidth`, `referenceWidth`)
+  - `{"type": "ring", "radius": [min, max], "outward": true}` (2D radial annulus)
+  - `{"type": "rect", "size": [w, h], "exclude": [[x, y, w, h], ...]}` (2D field with optional clear zones)
+- **Motion & Appearance**: `life` (default `1`), `speed` (default `0`), `direction` (default `[0, 360]`), `size` (default `32`), `sizeOverLife` (default `1`), `angle` (default `0`), `spin` (default `0`), `velocity` (`[vx, vy]` or `[vx, vy, vz]`), `worldVelocity`, `drag` (`0`–`1`), `speedLimit` (scalar magnitude or `[lx, ly]` axis caps), `tint` (start color or `{"between": [c1, c2]}`), `color` (over-life gradient), `alpha` (over-life opacity).
+
+## Tracks, Colors & Procedural Expressions
+
+Numeric tracks (`AnimationTrack`) support concise semantic forms:
+
+- **Constant**: `1.0`
+- **Random range**: `{"range": [0.36, 0.52]}` or `{"min": trackA, "max": trackB}`
+- **Tween shorthand**: `{"from": 0, "to": 1, "at": [0.1, 0.36], "ease": "outCubic"}` (`at` defaults to `[0, duration]`)
+- **Keyframe curve**: `{"ease": "smooth", "keys": [[0, 0], [0.25, 1, "outBack"], [1, 0]]}` (per-keyframe ease optional; `hermite` uses `[time, value, inSlope, outSlope]`)
+- **Ease modes**: `linear` (default), `step`, `smooth`, `inQuad`, `outQuad`, `inOutQuad`, `inCubic`, `outCubic`, `inOutCubic`, `outBack`, `sqrt`, `hermite`
+- **Envelope**: `{"fadeIn": 0.16, "fadeOut": 0.2, "peak": 0.8, "base": 0}`
+- **Wave**: `{"wave": "sine" | "cosine" | "triangle", "period": "4b", "amp": 0.05, "base": 1, "phase": 0, "clock": "clip" | "local"}`
+- **Rhythmic pulse**: `{"pulse": {"every": "2b", "duty": 0.32, "attack": 0.25, "amp": 0.45, "offset": 0, "stagger": 1, "base": 0, "clock": "clip" | "local"}}`
+- **Composition**: `{"add": [track1, track2, ...]}` and `{"mul": [track1, track2, ...]}`
+
+Color tracks (`ColorTrack`) accept `#RRGGBB`, `#RRGGBBAA`, `[r, g, b]`, `[r, g, b, a]`, random `{"between": [colorA, colorB]}`, or keyframed gradients `{"ease": "smooth", "stops": [[0, "#FFFCF5"], [0.26, "#85F0FF"], [1, "#38D6FA"]]}`.
+
+## Animation Slots & Constraints
+
+| Slot | Host Context & Constraints |
 | --- | --- |
-| `animations.flash.normal` | `perfect`, `good`, `miss` |
-| `animations.flash.mixer` | `mixer` |
-| `animations.hit.*` | `particle` |
-| `animations.grade.*` | `badge`, `particle`, plus any custom keys referenced by `emitters.<name>.texture` |
-| `animations.ending.*`, `animations.startup` | Custom names referenced by each layer's `texture` field |
+| `animations.flash.{normal,mixer}` | Anchored to judgment center (rotated/mirrored on side lanes); `loop: false`, `0 < duration <= 5`. `normal` resolves `perfect`/`good`/`miss` (+ `pad`) variants. |
+| `animations.hit.{perfect,good,hold,mixer}` | Anchored to hit/hold/slider position; `perfect`/`good`/`hold` resolve `pad` variant on side lanes. |
+| `animations.grade.{O..F}` | Centered in badge bounds, scaled by `bounds.w / space.referenceSize`. `meta.textColor` or first particle `tint` + `meta.textWhiteMix` drives summary text color. |
+| `animations.ending.{ap,fc,failed}` | Full `1920 × 1080` canvas; `loop: false`, `0 < duration <= 15`. On failure, music fades over `failed` duration. |
+| `animations.startup` | Full `1920 × 1080` canvas; `loop: true` recommended, `duration <= 60` (or continuous). |
+| [Decorations](decorations.md#animations) | State-machine actions sharing unified `frames`/`fps`/`frame`/`opacity`/`blend`. |
 
 ## Note States
 
@@ -72,72 +120,5 @@ Note approach, exit, and miss fade are driven by `rdnx-game` while [theme note t
 | Tap / Chain exit | Opacity `1 − t` |
 | Hold head hit | Switches fill from `notes.hold.pattern.normal` to `holding`; removed on completion |
 | Hold miss / break | Keeps active fill and fades linearly to 0 over 0.5 s |
-
-## Grade Badges
-
-Results and summary badges share `animations.grade.{O,Y,X,S,A,B,C,D,E,F}`. Default fields (defined in `animations/grade/_common.json` and generated by [generate/grades.py](../tools/assets/generate/grades.py)):
-
-| Field | Default | Meaning |
-| --- | --- | --- |
-| `referenceSize` | `540` | Badge display size divided by `referenceSize` scales the particle glow |
-| `glowOffset` | `[0, 0]` | Glow offset from badge center in playfield units (scales with badge) |
-| `glowScale` | `0.8` | Additional scale on emitter shape and particle size (`0` hides glow) |
-| `textWhiteMix` | `0.55` | Blends summary text from midpoint of particle start color toward white (`0`–`1`) |
-| `prewarm` | `true` | Simulates one max particle lifetime ahead of display so frame 0 is full |
-| `blend` | `"add"` | `"add"` or `"alpha"` (default `"alpha"`) |
-| `emitters` | `{"motes": ...}` | Optional map (up to 16) of additional particle layers, each specifying `texture`, `emission`, particle tracks/transform/shape (plus optional 2D radial ring `emitRadius: [min, max]` launching strictly outward in XY), and optional `order` (default `0`, `< 0` renders behind the primary layer), `glowOffset`, `glowScale`, `prewarm`, `blend`, `startColor`, and `startColorMinimum` (omitted fields inherit from the badge) |
-
-## Hit Particles
-
-Emitter `position`, `offset`, and velocity use +X right, +Y down. `transform.rotation` is a quaternion `[x, y, z, w]`; `rotation` and `spin` tracks are in radians and radians/sec (clockwise positive).
-
-Perfect, Good, and Mixer use `burst` (particles per hit, `0`–`4096`); Hold uses `emission` (particles/sec, `0`–`4096`) and optional `releaseDuration` (`0`–`30` s, default `0`, `0.5` in the default theme). Optional `scaleWithWidth` (default `false`) multiplies particle count by chart note width (still capped at 4096). Perfect and Good also accept optional `referenceWidth` (`>= 1`, default `310`) to scale spawn spread along note width.
-
-Bottom-lane and Mixer transforms live in `transform` (`position`, `rotation`, optional `offset`); side-lane overrides live in `pad` (same transform fields plus optional emission overrides). Optional `emitters` maps up to 16 additional named particle layers (each referencing a key in `textures`, with optional `order`, `pad`, `startColor`/`startColorMinimum`, `referenceWidth`, and `releaseDuration` inheriting from the main layer when omitted). Default hit particle definitions are stored under [tools/assets/generate/animations/hit/](../tools/assets/generate/animations/hit/) and use soft-edged square sprites rendered by [generate/hits.py](../tools/assets/generate/hits.py).
-
-## Curve Sampling Rules
-
-- A bare number is a constant track. Curve objects require a non-empty `keys` array with strictly increasing times inside `[0, duration]`, clamping to endpoint values outside the key range.
-- Interpolation modes: `linear` (default), `step`, `easeInQuad`, `sqrt`, `smoothStep` using `[time, value]` keyframes, or `hermite` using `[time, value, inSlope, outSlope]`.
-- Particle tracks also accept `{"min": curve, "max": curve}` ranges sampled deterministically per particle seed.
-- `loop` defaults to `false`. Decoration `frame` tracks accept only integer constants or `step` curves.
-
-## Time Units & Required Tracks
-
-| Source | Time Unit | Constraints & Required Tracks |
-| --- | --- | --- |
-| `animations.flash.{normal,mixer}` | Seconds after judgment | `scaleX`, `opacity`; `loop: false`, `0 < duration <= 5` |
-| `animations.ending.{ap,fc,failed}` | Presentation seconds | `shade`, `opacity` (plus `frame` if mesh layers exist); `loop: false`, `0 < duration <= 15` |
-| `animations.startup` | Startup seconds | `shade`, `opacity` (plus `frame` if mesh layers exist); `loop` optional (`true` recommended), `0 < duration <= 60` |
-| `animations.hit.*`, `animations.grade.*` | Normalized lifetime | `duration: 1`, `loop: false`; requires `life`, `speed`, `size`, `rotation`, `sizeScale`, `spin`, `magnitude`, `velocity.{x,y,z}`, `limit.{x,y,z}`, `color.{r,g,b,a}` |
-| [Decorations](decorations.md#animations) | Action seconds | `frame` indexing `images` |
-
-## Live Ending Presentations
-
-Default theme `animations/ending/{ap,fc,failed}.json` are generated by [generate/endings.py](../tools/assets/generate/endings.py) from the timelines in [tools/assets/generate/animations/ending/](../tools/assets/generate/animations/ending/) (`ap` and `fc`: 3.2 s; `failed`: 2.4 s). On failure, gameplay music fades out over the `failed` clip duration; on AP/FC, results wait until the music finishes.
-
-```json
-{
-  "duration": 2.4,
-  "textures": {"title": "art/failed.png"},
-  "tracks": {
-    "shade": 0.76,
-    "opacity": {"interpolation": "smoothStep", "keys": [[1.85, 1], [2.4, 0]]}
-  },
-  "layers": {
-    "title": {
-      "type": "sprite",
-      "texture": "title",
-      "size": [400, 80],
-      "color": [1, 0.46, 0.54],
-      "tracks": {"x": 960, "y": 540, "opacity": {"keys": [[0, 0], [0.36, 1]]}}
-    }
-  }
-}
-```
-
-- `layers` is a named map (up to 128 layers) sorted by `order` ascending (default `0`, tie-broken by layer name). Each layer supports `blend` (`alpha`/`add`), RGB `color` multiplier, and `tracks` (`x`, `y`, `scaleX`, `scaleY`, `rotation` in degrees clockwise, `opacity`) on the `1920 × 1080` canvas.
-- `sprite` layers specify positive `size` and optional `pivot` (default `[0.5, 0.5]`).
-- `mesh` layers reference a named entry in top-level `meshes` (`uv`, triangle `indices`, 8-byte-aligned `offset`, and `frames`), backed by little-endian `float32` XY pairs in `vertices` and interpolated via the clip's `frame` track.
 
 Run `python -m tools.assets.generate --animations-only` to regenerate all default theme animations and `theme.json`.

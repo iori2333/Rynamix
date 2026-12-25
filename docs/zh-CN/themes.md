@@ -68,9 +68,9 @@ python tools/assets/export_theme.py
 | [`hud.colors`](#hud-配色) | 游玩 HUD 的逐项 `#RRGGBBAA` 配色覆写 |
 | `fonts` | `text`、`title` |
 | `animations.flash` | `normal`、`mixer` |
-| [`animations.hit`](animations.md#打击粒子) | `perfect`、`good`、`hold`、`mixer` |
+| [`animations.hit`](animations.md#粒子图层) | `perfect`、`good`、`hold`、`mixer` |
 | `animations.ending` | `ap`、`fc`、`failed` |
-| `animations.startup` | 可选启动页背景动画（分层场景 JSON，或设 `null` 关闭） |
+| `animations.startup` | 可选启动页背景动画（统一动画 JSON，或设 `null` 关闭） |
 | `animations.grade` | `O`、`Y`、`X`、`S`、`A`、`B`、`C`、`D`、`E`、`F` |
 
 动画按槽位整体替换；拼接贴图与滑块图层任一部件缺失、损坏或高度/尺寸不匹配时整组回退。单张 PNG 宽高上限为 4096 像素。

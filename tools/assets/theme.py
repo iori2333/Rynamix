@@ -56,6 +56,7 @@ def animation_files(root, path):
 
     # References are relative to their declaring file. Only package the final bindings.
     assets = {}
+    variant_assets = []
     for directory, definitions, data in reversed(chain):
         if definitions is None:
             assets.clear()
@@ -65,7 +66,20 @@ def animation_files(root, path):
                     assets.pop(name, None)
                 else:
                     assets[name] = (directory / check_relative_path(value)).as_posix()
+        variants = data.get("variants")
+        if isinstance(variants, dict):
+            for variant in variants.values():
+                if not isinstance(variant, dict):
+                    continue
+                vtex = variant.get("textures")
+                if isinstance(vtex, dict):
+                    for value in vtex.values():
+                        if value is not None:
+                            variant_assets.append((directory / check_relative_path(value)).as_posix())
     yield from assets.values()
+    for path in variant_assets:
+        if path not in assets.values():
+            yield path
     for directory, _, data in chain:
         if "vertices" in data:
             if data["vertices"] is not None:

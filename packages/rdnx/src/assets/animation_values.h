@@ -20,8 +20,8 @@ inline float number(const nlohmann::json &value, float low = -65536,
   return n;
 }
 
-inline Point point(const nlohmann::json &value, float low = -65536,
-                   float high = 65536) {
+inline render::Point point(const nlohmann::json &value, float low = -65536,
+                           float high = 65536) {
   if (!value.is_array() || value.size() != 2) {
     throw std::invalid_argument("expected animation point");
   }

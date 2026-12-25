@@ -4,7 +4,7 @@ target_include_directories(rdnx-test-frame-pacer PRIVATE "$<TARGET_PROPERTY:rdnx
 rdnx_test(rdnx-test-video-player component/video_player.cpp rdnx-render rdnx_video_player render smoke)
 rdnx_test(rdnx-test-animation unit/animation.cpp rdnx-render rdnx_animation animation smoke)
 rdnx_test(rdnx-test-render-audio component/audio.cpp rdnx-render rdnx_render_audio audio smoke)
-rdnx_test(rdnx-test-layered-clip component/layered_clip.cpp rdnx-render rdnx_layered_clip animation smoke)
+rdnx_test(rdnx-test-composition component/composition.cpp rdnx-render rdnx_composition animation smoke)
 rdnx_test(rdnx-test-viewport unit/viewport.cpp rdnx-render rdnx_render_viewport render smoke)
 rdnx_test(rdnx-test-canvas component/canvas.cpp rdnx-render rdnx_render_canvas render smoke)
 

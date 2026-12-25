@@ -2,63 +2,111 @@
 
 [English](../animations.md) | 简体中文
 
-每份主题动画文件描述一个片段（由 [`schemas/v1/animation.schema.json`](../../schemas/v1/animation.schema.json) 校验）。合并后的片段包含正数 `duration`、可选 `loop` 与具名数值轨道 `tracks`。示例 `animations.flash.normal`：
+所有主题动画（判定闪光、打击/长按粒子、评级徽章、结算演出、启动页场景）统一使用同一套**动画合成定义（Animation Composition）**，由 [`schemas/v1/animation.schema.json`](../../schemas/v1/animation.schema.json) 校验。一份定义即可在同一时间轴上任意混排 `group`、`sprite`、`sequence`、`fill`、`mesh`、`particles` 图层，并支持 `_base` 跨文件继承、文件内 `presets`/`extends` 模板复用以及 `variants` 情境变体。
+
+## 合成文档结构
 
 ```json
 {
+  "duration": 0.4,
+  "space": { "referenceWidth": 256 },
   "textures": {
     "perfect": "textures/perfect.png",
     "good": "textures/good.png",
     "miss": "textures/miss.png"
   },
-  "referenceWidth": 256,
-  "pivot": [0.5, 0.875],
-  "padYOffset": -128,
-  "judgments": {
-    "perfect": {"size": [384, 480], "pianoYOffset": 0, "padXOffset": 0},
-    "good": {"size": [384, 360], "pianoYOffset": 0, "padXOffset": 0},
-    "miss": {"size": [384, 184], "pianoYOffset": 0, "padXOffset": 0}
+  "layers": {
+    "beam": {
+      "type": "sprite",
+      "channel": "flash",
+      "texture": "perfect",
+      "size": [384, 640],
+      "pivot": [0.5, 0.875],
+      "scaleWithWidth": true,
+      "scale": [
+        { "ease": "smooth", "keys": [[0, 1], [0.069, 1.09], [0.4, 0.76]] },
+        1
+      ],
+      "opacity": { "keys": [[0, 1], [0.043, 1], [0.131, 0.66], [0.246, 0.19], [0.4, 0]] }
+    }
   },
-  "duration": 0.4,
-  "tracks": {
-    "scaleX": {"interpolation": "smoothStep", "keys": [[0, 1], [0.069, 1.09], [0.4, 0.76]]},
-    "opacity": {"keys": [[0, 1], [0.043, 1], [0.131, 0.66], [0.246, 0.19], [0.4, 0]]}
+  "variants": {
+    "good": { "layers": { "beam": { "texture": "good" } } },
+    "miss": { "layers": { "beam": { "texture": "miss" } } }
   }
 }
 ```
 
-- 普通闪光按判定选择贴图和 `judgments` 中对应项。绘制宽为 `size[0] × 音符宽 / referenceWidth × scaleX`，高为 `size[1]`。`pivot` 从左上角起算，范围为 `[0..1, 0..1]`。
-- 底轨锚点对准音符中心并纵向偏移 `pianoYOffset`；右轨横向偏移 `padXOffset`、纵向从音符下端偏移 `padYOffset × 音符宽 / referenceWidth`（左轨镜像）。坐标轴向右、向下为正。
-- `animations.flash.mixer` 使用 `textures.mixer`、`size`（默认 `[320, 584]`）、`pivot`（默认 `[0.5, 0.958904]`）以及相同的 `scaleX`/`opacity` 轨道，跟随 Mixer 滑块中心，仅随 `scaleX` 缩放宽度，Miss 不显示。
+- `duration`（可选）：有限片段时长（秒，`0 < duration <= 60`）；纯持续型动画（如评级徽章、打击粒子）可省略。
+- `loop`（默认 `false`）：循环采样开关。
+- `bpm`（可选）：声明后支持 `"1b"`、`"0.5b"` 等拍号时间（按 `60 / bpm × 拍数` 换算为秒）。
+- `space`（可选）：参考坐标系元信息（`size: [w, h]`、`referenceWidth` 或 `referenceSize`）。
+- `opacity`（可选）：全局透明度轨道（默认 `1`）。
+- `textures`（可选）：最多 64 个命名 PNG 贴图，路径相对于**声明该路径的文件**解析。
+- `vertices` / `meshes`（可选）：供 `mesh` 图层使用的小端 `float32` XY 顶点缓冲与 UV/索引定义。
+- `meta`（可选）：宿主扩展元信息，如评级摘要文字的 `textWhiteMix`（`0`–`1`）或显式 `textColor`。
 
-## 继承与覆盖
+## 继承、模板与变体
 
-`_base` 指向同目录或子目录下的基础定义（按 RFC 7396 JSON Merge Patch 合并）：
+- **跨文件 `_base`**：按 RFC 7396 JSON Merge Patch 合并相对路径的基础文件（最多 16 层，仅允许安全相对路径且禁止循环）。对象递归合并，数组与标量整体替换，`null` 删除键。导出与打包工具自动遍历 `_base` 链并收集贴图与顶点缓冲。
+- **文件内 `presets` / `extends`**：在顶层 `presets` 声明可复用局部图层模板，任意图层通过 `"extends": "<模板名>"` 继承并覆写差异字段，避免同一文件内大段复制粘贴。
+- **情境 `variants`**：宿主按上下文自动应用的具名 RFC 7396 局部补丁：
+  - `animations.flash.normal`：`perfect`、`good`、`miss`，以及侧轨可选 `pad` 与 `pad.<判定>` 覆写。
+  - `animations.hit.{perfect,good,hold}`：侧轨可选 `pad` 覆写。
 
-```json
-{
-  "_base": "_common.json",
-  "textures": {"badge": "textures/A.png"},
-  "emission": 12,
-  "tracks": {"size": {"max": 48}}
-}
-```
+任一槽位加载失败时仅该槽位回退到默认主题。
 
-- 对象递归合并，数组与标量整体替换，`null` 删除键；合并完成后执行完整校验。
-- 基础链最多 16 层，仅允许安全相对路径（禁止绝对路径、反斜杠、`.`、`..` 或循环）。
-- 导出与打包工具自动遍历 `_base` 链并按各自声明文件解析贴图与顶点文件。任一槽位加载失败时仅该槽位回退到默认主题。
+## 统一图层类型
 
-## 动画贴图绑定
+`layers` 为具名映射（1–128 层），按 `order` 升序绘制（默认 `0`，同值按名称排序）。所有图层共用可选字段：`order`、`channel`、`blend`（`"alpha"` 或 `"add"`）、`time`（`[start, end]` 存活窗口）、`pos`（`[xTrack, yTrack]`）、`scale`（单一等比轨道或 `[scaleX, scaleY]`）、`rotate`（顺时针角度）、`opacity` 与 `color`。
 
-每份动画在 `textures` 中声明 1 至 64 个命名 PNG，网格演出还可使用可选二进制 `vertices`。素材路径相对于**声明该路径的文件**解析。
+| 类型 | 必填字段 | 说明与可选字段 |
+| --- | --- | --- |
+| `group` | `layers` | 层级变换与透明/染色容器（最多嵌套 8 层） |
+| `sprite` | `texture` | `size`（省略时取贴图原始尺寸）、`pivot`（默认 `[0.5, 0.5]`）、`scaleWithWidth` |
+| `sequence` | `frames`（贴图键列表） | `fps`（匀速帧率）或 `frame` 轨道、`size`、`pivot`、`scaleWithWidth` |
+| `fill` | — | 纯色矩形或遮罩（省略 `size` 时填充整个逻辑视口）、`pivot`、`scaleWithWidth` |
+| `mesh` | `texture`、`mesh` | 每层独立的 `frame` 顶点帧插值轨道 |
+| `particles` | `texture`、`emit` | `shape`、`offset`、`life`、`speed`、`direction`、`rotate3d`、`size`、`sizeOverLife`、`angle`、`spin`、`velocity`、`worldVelocity`、`drag`、`speedLimit`、`tint`、`color`、`alpha` |
 
-| 动画槽位 | 必需贴图名 |
+## 粒子图层
+
+所有粒子属性均为可选并提供合理默认值；省略 `velocity`、`drag`、`speedLimit` 即关闭对应物理项，不再需要填写无用零轨或布尔开关。角度单位全局统一为顺时针**角度（deg）**，坐标轴向右、向下为正。
+
+- **`emit`**：`burst`（单次粒子数，`0`–`4096`）、`rate`（每秒粒子数，`0`–`4096`，可选配合 `per` 表示 `rate / per`）、`onBeat` / `beatOffset`（按拍周期触发爆发）、`release`（Hold 松手后延续秒数，`0`–`30`）、`prewarm`（在 `t = 0` 时预填充一个最长寿命的粒子，不偏移节拍/脉冲时钟）、`scaleWithWidth`（按音符宽度倍增数量）、`seed`。
+- **`shape`**：
+  - `{"type": "point"}`（默认）
+  - `{"type": "box", "size": [w, h]}`（或 `[w, h, d]`，可选 `scaleWithWidth`、`referenceWidth`）
+  - `{"type": "ring", "radius": [min, max], "outward": true}`（二维环形径向发射）
+  - `{"type": "rect", "size": [w, h], "exclude": [[x, y, w, h], ...]}`（支持避让区域的二维发射场）
+- **运动与外观**：`life`（默认 `1`）、`speed`（默认 `0`）、`direction`（默认 `[0, 360]`）、`size`（默认 `32`）、`sizeOverLife`（默认 `1`）、`angle`（默认 `0`）、`spin`（默认 `0`）、`velocity`（`[vx, vy]` 或 `[vx, vy, vz]`）、`worldVelocity`、`drag`（`0`–`1`）、`speedLimit`（标量限速或 `[lx, ly]` 分轴限速）、`tint`（起始色或 `{"between": [c1, c2]}`）、`color`（生命周期颜色渐变）、`alpha`（生命周期透明度）。
+
+## 轨道、颜色与程序化语义
+
+数值轨道（`AnimationTrack`）支持丰富的精简语义：
+
+- **常量**：`1.0`
+- **随机区间**：`{"range": [0.36, 0.52]}` 或 `{"min": trackA, "max": trackB}`
+- **单段补间**：`{"from": 0, "to": 1, "at": [0.1, 0.36], "ease": "outCubic"}`（省略 `at` 默认 `[0, duration]`）
+- **关键帧曲线**：`{"ease": "smooth", "keys": [[0, 0], [0.25, 1, "outBack"], [1, 0]]}`（支持逐段覆盖缓动；`hermite` 使用 `[time, value, inSlope, outSlope]`）
+- **缓动模式**：`linear`（默认）、`step`、`smooth`、`inQuad`、`outQuad`、`inOutQuad`、`inCubic`、`outCubic`、`inOutCubic`、`outBack`、`sqrt`、`hermite`
+- **淡入淡出包络**：`{"fadeIn": 0.16, "fadeOut": 0.2, "peak": 0.8, "base": 0}`
+- **周期波形**：`{"wave": "sine" | "cosine" | "triangle", "period": "4b", "amp": 0.05, "base": 1, "phase": 0, "clock": "clip" | "local"}`
+- **节拍脉冲**：`{"pulse": {"every": "2b", "duty": 0.32, "attack": 0.25, "amp": 0.45, "offset": 0, "stagger": 1, "base": 0, "clock": "clip" | "local"}}`
+- **表达式组合**：`{"add": [track1, track2, ...]}`、`{"mul": [track1, track2, ...]}`
+
+颜色轨道（`ColorTrack`）支持 `#RRGGBB`、`#RRGGBBAA`、`[r, g, b]`、`[r, g, b, a]`、随机插值 `{"between": [colorA, colorB]}` 以及关键帧渐变 `{"ease": "smooth", "stops": [[0, "#FFFCF5"], [0.26, "#85F0FF"], [1, "#38D6FA"]]}`。
+
+## 槽位契约与约束
+
+| 槽位 | 宿主上下文与约束 |
 | --- | --- |
-| `animations.flash.normal` | `perfect`、`good`、`miss` |
-| `animations.flash.mixer` | `mixer` |
-| `animations.hit.*` | `particle` |
-| `animations.grade.*` | `badge`、`particle`，以及 `emitters.<name>.texture` 引用的自定义贴图键 |
-| `animations.ending.*`、`animations.startup` | 由各图层的 `texture` 字段自定义引用 |
+| `animations.flash.{normal,mixer}` | 锚定于音符/滑块中心（侧轨自动旋转镜像）；`loop: false`，`0 < duration <= 5`。`normal` 自动应用 `perfect`/`good`/`miss`（及 `pad`）变体。 |
+| `animations.hit.{perfect,good,hold,mixer}` | 锚定于判定/长按/滑块位置；`perfect`/`good`/`hold` 在侧轨应用 `pad` 变体。 |
+| `animations.grade.{O..F}` | 居中于徽章框内，按 `bounds.w / space.referenceSize` 缩放；摘要文字色取自 `meta.textColor` 或首层粒子 `tint` 与 `meta.textWhiteMix`。 |
+| `animations.ending.{ap,fc,failed}` | `1920 × 1080` 画布；`loop: false`，`0 < duration <= 15`。失败时歌曲按 `failed` 时长淡出。 |
+| `animations.startup` | `1920 × 1080` 画布；推荐 `loop: true`，`duration <= 60`（或无界持续）。 |
+| [装扮动画](decorations.md#动画) | 状态机动作，复用统一的 `frames`/`fps`/`frame`/`opacity`/`blend`。 |
 
 ## 音符状态
 
@@ -72,72 +120,5 @@
 | Tap / Chain 退场 | 透明度 `1 − t` |
 | Hold 头部命中 | 填充由 `notes.hold.pattern.normal` 切至 `holding`，完成后移除 |
 | Hold 漏击 / 中断 | 保留当前填充并在 0.5 秒内线性淡出 |
-
-## 评级徽章
-
-结算页与成绩摘要共用 `animations.grade.{O,Y,X,S,A,B,C,D,E,F}`。默认主题由 [generate/grades.py](../../tools/assets/generate/grades.py) 生成 `animations/grade/_common.json` 与各等级覆盖：
-
-| 字段 | 默认值 | 作用 |
-| --- | --- | --- |
-| `referenceSize` | `540` | 徽章显示尺寸除以 `referenceSize` 缩放粒子光效 |
-| `glowOffset` | `[0, 0]` | 光效相对徽章中心的偏移（游玩坐标，随徽章等比缩放） |
-| `glowScale` | `0.8` | 额外缩放发射区域与粒子大小，`0` 隐藏光效 |
-| `textWhiteMix` | `0.55` | 摘要文字由粒子起始色中点向白色混合比例（`0`–`1`） |
-| `prewarm` | `true` | 显示前预模拟一个最长寿命，使首帧即呈现完整光效 |
-| `blend` | `"add"` | `"add"` 或 `"alpha"`（省略默认 `"alpha"`） |
-| `emitters` | `{"motes": ...}` | 可选的附加粒子层映射（最多 16 层），每层包含 `texture`、`emission` 及粒子轨道/变换/形状字段（支持可选二维环形径向发射 `emitRadius: [min, max]`，在 XY 平面内纯向外发射），可选覆写 `order`（默认 `0`，`< 0` 在主层下方绘制）、`glowOffset`、`glowScale`、`prewarm`、`blend`、`startColor` 与 `startColorMinimum`（省略时继承徽章主层） |
-
-## 打击粒子
-
-发射器 `position`、`offset` 与速度向右、向下为正；`transform.rotation` 为四元数 `[x, y, z, w]`；`rotation` 与 `spin` 轨道单位为弧度与弧度/秒（顺时针为正）。
-
-Perfect、Good、Mixer 用 `burst`（单次粒子数，`0`–`4096`），Hold 用 `emission`（每秒粒子数，`0`–`4096`）及可选 `releaseDuration`（`0`–`30` 秒，默认 `0`，默认主题 `0.5`）。可选 `scaleWithWidth`（默认 `false`）将数量乘以音符宽度（仍以 4096 为上限）。Perfect 和 Good 还支持可选 `referenceWidth`（`>= 1`，默认 `310`）沿宽度缩放发射范围。
-
-底轨与 Mixer 变换位于 `transform`（`position`、`rotation`、可选 `offset`）；侧轨覆写位于 `pad`（相同变换字段及可选发射参数）。可选的 `emitters` 支持最多 16 个附加粒子层（每层通过 `texture` 引用 `textures` 键，并支持可选 `order`、`pad`、`startColor`/`startColorMinimum`、`referenceWidth`、`releaseDuration`，省略时继承主层）。默认打击粒子定义位于 [tools/assets/generate/animations/hit/](../../tools/assets/generate/animations/hit/)，贴图由 [generate/hits.py](../../tools/assets/generate/hits.py) 生成。
-
-## 曲线采样规则
-
-- 裸数字表示常量轨道。曲线对象要求非空 `keys`，时间在 `[0, duration]` 内严格递增，超出端点时钳位到首尾值。
-- 插值模式：`linear`（默认）、`step`、`easeInQuad`、`sqrt`、`smoothStep` 使用 `[time, value]`，`hermite` 使用 `[time, value, inSlope, outSlope]`。
-- 粒子轨道额外支持 `{"min": curve, "max": curve}`，按粒子种子固定抽样比例。
-- `loop` 默认 `false`；装扮 `frame` 轨道仅支持非负整数常量或 `step` 曲线。
-
-## 时间单位与必需轨道
-
-| 来源 | 时间单位 | 约束与必需轨道 |
-| --- | --- | --- |
-| `animations.flash.{normal,mixer}` | 判定后秒数 | `scaleX`、`opacity`；`loop: false`，`0 < duration <= 5` |
-| `animations.ending.{ap,fc,failed}` | 演出秒数 | `shade`、`opacity`（含网格图层时需 `frame`）；`loop: false`，`0 < duration <= 15` |
-| `animations.startup` | 启动页秒数 | `shade`、`opacity`（含网格图层时需 `frame`）；支持 `loop: true`，`0 < duration <= 60` |
-| `animations.hit.*`、`animations.grade.*` | 归一化寿命 | `duration: 1`、`loop: false`；需 `life`、`speed`、`size`、`rotation`、`sizeScale`、`spin`、`magnitude`、`velocity.{x,y,z}`、`limit.{x,y,z}`、`color.{r,g,b,a}` |
-| [装扮动画](decorations.md#动画) | 动作秒数 | 索引 `images` 的 `frame` 轨道 |
-
-## 实时结算演出
-
-默认主题的 `animations/ending/{ap,fc,failed}.json` 由 [generate/endings.py](../../tools/assets/generate/endings.py) 基于 [tools/assets/generate/animations/ending/](../../tools/assets/generate/animations/ending/) 生成（`ap`/`fc` 3.2 秒，`failed` 2.4 秒）。失败时歌曲按 `failed` 时长淡出；AP/FC 演出结束后等待音乐播放完毕。
-
-```json
-{
-  "duration": 2.4,
-  "textures": {"title": "art/failed.png"},
-  "tracks": {
-    "shade": 0.76,
-    "opacity": {"interpolation": "smoothStep", "keys": [[1.85, 1], [2.4, 0]]}
-  },
-  "layers": {
-    "title": {
-      "type": "sprite",
-      "texture": "title",
-      "size": [400, 80],
-      "color": [1, 0.46, 0.54],
-      "tracks": {"x": 960, "y": 540, "opacity": {"keys": [[0, 0], [0.36, 1]]}}
-    }
-  }
-}
-```
-
-- `layers` 为具名对象（最多 128 层），按 `order` 升序绘制（默认 `0`，同值按名称排序）。每层支持 `blend`（`alpha`/`add`）、RGB `color` 乘数与画布坐标 `tracks`（`x`、`y`、`scaleX`、`scaleY`、顺时针角度 `rotation`、`opacity`）。
-- `sprite` 图层需正尺寸 `size` 与可选 `pivot`（默认 `[0.5, 0.5]`）。
-- `mesh` 图层通过 `geometry` 引用顶层 `meshes`（`uv`、三角形 `indices`、8 字节对齐 `offset` 和 `frames`），顶点取自小端 `float32` 坐标文件 `vertices`，按片段 `frame` 轨道插值。
 
 运行 `python -m tools.assets.generate --animations-only` 可重建默认主题全部动画与清单。

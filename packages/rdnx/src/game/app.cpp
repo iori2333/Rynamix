@@ -1190,12 +1190,10 @@ void App::enterStartup() {
   state_.audio.loadMusic(theme, "audio.music.startup");
   state_.audio.play(true);
   ThemeLoader loader(state_.render, theme);
-  std::optional<AnimationScene> startupScene;
+  std::optional<AnimationAsset> startupScene;
   const auto loadScene = [&](const ResourceId &file) {
-    AnimationScene::Cache cache;
-    auto scene = AnimationScene::read(loader.animation(file), cache);
-    const double duration = scene.clip().timeline.duration();
-    if (!(duration > 0 && duration <= 60)) {
+    auto scene = loader.loadAnimation(file);
+    if (scene.composition().duration > 60) {
       throw std::invalid_argument("invalid startup animation duration");
     }
     return scene;

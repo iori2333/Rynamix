@@ -33,78 +33,79 @@ OMEGA_OUTLINE = [
     (1.00, (.96, .74, .44)),
 ]
 PERIOD = 6.0
-BASE_SIZE = {"min": 820.0, "max": 950.0}
+BASE_SIZE = {"range": [820.0, 950.0]}
 TIER_PROFILES = {
     "F": {
-        "emission": 2 / PERIOD, "life": 4.8, "size": {"min": 760.0, "max": 840.0},
-        "spin": {"min": -.01, "max": .01},
-        "sizeScale": [[0, .96], [.50, .92], [1, .86]],
+        "rate": 2, "life": 4.8, "size": {"range": [760.0, 840.0]},
+        "spin": {"range": [-0.6, 0.6]},
+        "sizeOverLife": [[0, .96], [.50, .92], [1, .86]],
         "alpha": [[0, 0], [.25, .42], [.65, .30], [1, 0]],
         "motes": None,
     },
     "E": {
-        "emission": 3 / PERIOD, "life": 4.4, "size": {"min": 790.0, "max": 900.0},
-        "spin": {"min": -.03, "max": .03},
-        "sizeScale": [[0, .88], [.50, .96], [1, 1.00]],
+        "rate": 3, "life": 4.4, "size": {"range": [790.0, 900.0]},
+        "spin": {"range": [-1.7, 1.7]},
+        "sizeOverLife": [[0, .88], [.50, .96], [1, 1.00]],
         "alpha": [[0, 0], [.22, .38], [.60, .30], [1, 0]],
-        "motes": {"emission": 12 / PERIOD, "speed": {"min": 18.0, "max": 36.0},
-                  "magnitude": [[0, 48.0], [.55, 22.0], [1, 8.0]]},
+        "motes": {"rate": 12, "speed": {"range": [18.0, 36.0]},
+                  "speedLimit": [[0, 48.0], [.55, 22.0], [1, 8.0]]},
     },
     "D": {
-        "emission": 3 / PERIOD, "life": 4.4, "size": {"min": 790.0, "max": 900.0},
-        "spin": {"min": -.03, "max": .03},
-        "sizeScale": [[0, .88], [.50, .96], [1, 1.00]],
+        "rate": 3, "life": 4.4, "size": {"range": [790.0, 900.0]},
+        "spin": {"range": [-1.7, 1.7]},
+        "sizeOverLife": [[0, .88], [.50, .96], [1, 1.00]],
         "alpha": [[0, 0], [.22, .38], [.60, .30], [1, 0]],
-        "motes": {"emission": 12 / PERIOD, "speed": {"min": 18.0, "max": 36.0},
-                  "magnitude": [[0, 48.0], [.55, 22.0], [1, 8.0]]},
+        "motes": {"rate": 12, "speed": {"range": [18.0, 36.0]},
+                  "speedLimit": [[0, 48.0], [.55, 22.0], [1, 8.0]]},
     },
     "A": {
-        "emission": 4 / PERIOD, "life": 4.0, "size": {"min": 840.0, "max": 980.0},
-        "spin": {"min": -.06, "max": .06},
-        "sizeScale": [[0, .78], [.48, 1.00], [1, 1.10]],
+        "rate": 4, "life": 4.0, "size": {"range": [840.0, 980.0]},
+        "spin": {"range": [-3.4, 3.4]},
+        "sizeOverLife": [[0, .78], [.48, 1.00], [1, 1.10]],
         "alpha": [[0, 0], [.18, .48], [.55, .38], [1, 0]],
-        "motes": {"emission": 36 / PERIOD, "speed": {"min": 38.0, "max": 72.0},
-                  "magnitude": [[0, 88.0], [.50, 34.0], [1, 12.0]]},
+        "motes": {"rate": 36, "speed": {"range": [38.0, 72.0]},
+                  "speedLimit": [[0, 88.0], [.50, 34.0], [1, 12.0]]},
     },
     "S": {
-        "emission": 5 / PERIOD, "life": 3.8, "size": {"min": 860.0, "max": 1020.0},
-        "spin": {"min": -.08, "max": .08},
-        "sizeScale": [[0, .72], [.45, 1.02], [1, 1.14]],
+        "rate": 5, "life": 3.8, "size": {"range": [860.0, 1020.0]},
+        "spin": {"range": [-4.6, 4.6]},
+        "sizeOverLife": [[0, .72], [.45, 1.02], [1, 1.14]],
         "alpha": [[0, 0], [.16, .54], [.55, .42], [1, 0]],
-        "motes": {"emission": 48 / PERIOD, "speed": {"min": 52.0, "max": 96.0},
-                  "magnitude": [[0, 110.0], [.48, 42.0], [1, 16.0]]},
+        "motes": {"rate": 48, "speed": {"range": [52.0, 96.0]},
+                  "speedLimit": [[0, 110.0], [.48, 42.0], [1, 16.0]]},
     },
     "X": {
-        "emission": 5 / PERIOD, "life": 3.7, "size": {"min": 880.0, "max": 1060.0},
-        "spin": {"min": -.09, "max": .09},
-        "sizeScale": [[0, .66], [.42, 1.04], [1, 1.20]],
+        "rate": 5, "life": 3.7, "size": {"range": [880.0, 1060.0]},
+        "spin": {"range": [-5.2, 5.2]},
+        "sizeOverLife": [[0, .66], [.42, 1.04], [1, 1.20]],
         "alpha": [[0, 0], [.15, .62], [.52, .48], [1, 0]],
-        "motes": {"emission": 66 / PERIOD, "speed": {"min": 78.0, "max": 140.0},
-                  "size": {"min": 22.0, "max": 42.0},
-                  "magnitude": [[0, 155.0], [.45, 58.0], [1, 22.0]]},
+        "motes": {"rate": 66, "speed": {"range": [78.0, 140.0]},
+                  "size": {"range": [22.0, 42.0]},
+                  "speedLimit": [[0, 155.0], [.45, 58.0], [1, 22.0]]},
     },
     "Y": {
-        "emission": 6 / PERIOD, "life": 3.6, "size": {"min": 900.0, "max": 1100.0},
-        "spin": {"min": -.10, "max": .10},
-        "sizeScale": [[0, .62], [.40, 1.05], [1, 1.24]],
+        "rate": 6, "life": 3.6, "size": {"range": [900.0, 1100.0]},
+        "spin": {"range": [-5.7, 5.7]},
+        "sizeOverLife": [[0, .62], [.40, 1.05], [1, 1.24]],
         "alpha": [[0, 0], [.14, .60], [.52, .46], [1, 0]],
-        "motes": {"emission": 84 / PERIOD, "speed": {"min": 95.0, "max": 168.0},
-                  "size": {"min": 22.0, "max": 44.0},
-                  "magnitude": [[0, 185.0], [.42, 68.0], [1, 26.0]]},
+        "motes": {"rate": 84, "speed": {"range": [95.0, 168.0]},
+                  "size": {"range": [22.0, 44.0]},
+                  "speedLimit": [[0, 185.0], [.42, 68.0], [1, 26.0]]},
     },
     "O": {
-        "emission": 6 / PERIOD, "life": 3.6, "size": {"min": 920.0, "max": 1140.0},
-        "spin": {"min": -.11, "max": .11},
-        "sizeScale": [[0, .58], [.38, 1.06], [1, 1.28]],
+        "rate": 6, "life": 3.6, "size": {"range": [920.0, 1140.0]},
+        "spin": {"range": [-6.3, 6.3]},
+        "sizeOverLife": [[0, .58], [.38, 1.06], [1, 1.28]],
         "alpha": [[0, 0], [.14, .64], [.50, .50], [1, 0]],
-        "color": {
-            "r": [[0, .42], [.35, .60], [.70, .96], [1, 1.00]],
-            "g": [[0, .92], [.35, .66], [.70, .60], [1, .84]],
-            "b": [[0, 1.00], [.35, 1.00], [.70, .88], [1, .50]],
-        },
-        "motes": {"emission": 108 / PERIOD, "speed": {"min": 110.0, "max": 195.0},
-                  "size": {"min": 22.0, "max": 46.0},
-                  "magnitude": [[0, 210.0], [.40, 76.0], [1, 30.0]]},
+        "colorStops": [
+            [0.0, [.42, .92, 1.00]],
+            [.35, [.60, .66, 1.00]],
+            [.70, [.96, .60, .88]],
+            [1.0, [1.00, .84, .50]],
+        ],
+        "motes": {"rate": 108, "speed": {"range": [110.0, 195.0]},
+                  "size": {"range": [22.0, 46.0]},
+                  "speedLimit": [[0, 210.0], [.40, 76.0], [1, 30.0]]},
     },
 }
 
@@ -458,84 +459,61 @@ def _color(values):
     return [float(values[0]), float(values[1]), float(values[2]), 1.0]
 
 
-def _common_mote_emitter():
-    return {
-        "texture": "mote",
-        "duration": 1,
-        "tracks": {
-            "life": {"min": 2.4, "max": 3.4},
-            "speed": {"min": 28.0, "max": 54.0},
-            "size": {"min": 20.0, "max": 38.0},
-            "rotation": {"min": 0.0, "max": 2 * math.pi},
-            "magnitude": {"interpolation": "smoothStep",
-                          "keys": [[0, 70.0], [.52, 28.0], [1, 10.0]]},
-            "velocity.x": 0.0, "limit.x": 1.0,
-            "velocity.y": 0.0, "limit.y": 1.0,
-            "velocity.z": 0.0, "limit.z": 1.0,
-            "sizeScale": {"interpolation": "smoothStep",
-                          "keys": [[0, .25], [.18, 1.0], [.72, .85], [1, .15]]},
-            "spin": {"min": -.36, "max": .36},
-            "color.r": {"keys": [[0, 1], [1, 1]]},
-            "color.g": {"keys": [[0, 1], [1, 1]]},
-            "color.b": {"keys": [[0, 1], [1, 1]]},
-            "color.a": {"interpolation": "smoothStep",
-                        "keys": [[0, 0], [.20, .62], [.68, .48], [1, 0]]},
-        },
-        "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0, 1]},
-        "shape": [0, 0, 0],
-        "emitRadius": [210, 300],
-        "velocityEnabled": False,
-        "worldVelocity": False,
-        "limitEnabled": True,
-        "separateLimit": False,
-        "dampen": 0.05,
-        "emission": 24 / PERIOD,
-    }
-
-
 def _common_definition():
     return {
+        "space": {"referenceSize": 540},
+        "meta": {"textWhiteMix": .55},
         "textures": {
-            "particle": "textures/halo.png",
+            "halo": "textures/halo.png",
             "mote": "textures/mote.png",
         },
-        "duration": 1,
-        "tracks": {
-            "life": 4.2,
-            "speed": 0.0,
-            "size": dict(BASE_SIZE),
-            "rotation": {"min": 0.0, "max": 2 * math.pi},
-            "magnitude": 1.0,
-            "velocity.x": 0.0, "limit.x": 1.0,
-            "velocity.y": 0.0, "limit.y": 1.0,
-            "velocity.z": 0.0, "limit.z": 1.0,
-            "sizeScale": {"interpolation": "smoothStep",
-                          "keys": [[0, .82], [.48, .98], [1, 1.06]]},
-            "spin": {"min": -.05, "max": .05},
-            "color.r": {"keys": [[0, 1], [1, 1]]},
-            "color.g": {"keys": [[0, 1], [1, 1]]},
-            "color.b": {"keys": [[0, 1], [1, 1]]},
-            "color.a": {"interpolation": "smoothStep",
-                        "keys": [[0, 0], [.20, .44], [.58, .34], [1, 0]]},
-        },
-        "transform": {"position": [0, 0, 0], "rotation": [0, 0, 0, 1]},
-        "shape": [1, 1, 1],
-        "emission": 4 / PERIOD,
-        "startColor": [1.0, 1.0, 1.0, 1.0],
-        "startColorMinimum": [1.0, 1.0, 1.0, 1.0],
-        "velocityEnabled": False,
-        "worldVelocity": False,
-        "limitEnabled": False,
-        "separateLimit": False,
-        "dampen": 1.0,
-        "referenceSize": 540,
-        "glowOffset": [0, 0],
-        "glowScale": .8,
-        "textWhiteMix": .55,
-        "prewarm": True,
-        "blend": "add",
-        "emitters": {
-            "motes": _common_mote_emitter(),
+        "layers": {
+            "halo": {
+                "type": "particles",
+                "order": 0,
+                "texture": "halo",
+                "blend": "add",
+                "scale": .8,
+                "emit": {"rate": 4, "per": PERIOD, "prewarm": True},
+                "life": 4.2,
+                "size": dict(BASE_SIZE),
+                "angle": {"range": [0, 360]},
+                "spin": {"range": [-2.9, 2.9]},
+                "sizeOverLife": {"ease": "smooth",
+                                 "keys": [[0, .82], [.48, .98], [1, 1.06]]},
+                "alpha": {"ease": "smooth",
+                          "keys": [[0, 0], [.20, .44], [.58, .34], [1, 0]]},
+                "tint": [1.0, 1.0, 1.0, 1.0],
+            },
+            "motes": {
+                "type": "particles",
+                "order": 1,
+                "texture": "mote",
+                "blend": "add",
+                "scale": .8,
+                "emit": {"rate": 24, "per": PERIOD, "prewarm": True},
+                "shape": {"type": "ring", "radius": [210, 300], "outward": True},
+                "life": {"range": [2.4, 3.4]},
+                "speed": {"range": [28.0, 54.0]},
+                "size": {"range": [20.0, 38.0]},
+                "angle": {"range": [0, 360]},
+                "spin": {"range": [-20.6, 20.6]},
+                "drag": 0.05,
+                "speedLimit": {"ease": "smooth",
+                               "keys": [[0, 70.0], [.52, 28.0], [1, 10.0]]},
+                "sizeOverLife": {"ease": "smooth",
+                                 "keys": [[0, .25], [.18, 1.0], [.72, .85], [1, .15]]},
+                "alpha": {"ease": "smooth",
+                          "keys": [[0, 0], [.20, .62], [.68, .48], [1, 0]]},
+                "tint": [1.0, 1.0, 1.0, 1.0],
+            },
+            "badge": {
+                "type": "sprite",
+                "order": 10,
+                "texture": "badge",
+                "size": [540, 540],
+                "pivot": [.5, .5],
+            },
         },
     }
 
@@ -579,56 +557,44 @@ def prepare_grades(outputs):
 
     write_definition(base / "_common.json", _common_definition())
     for symbol in GRADES:
-        data = {"_base": "_common.json",
-                "textures": {"badge": f"textures/{symbol}.png"}}
-        if symbol == "O":
-            data["startColor"] = [1.0, 1.0, 1.0, 1.0]
-            data["startColorMinimum"] = [1.0, 1.0, 1.0, 1.0]
-        else:
-            data["startColor"] = _color(GRADE_COLORS[symbol]["max"])
-            data["startColorMinimum"] = _color(GRADE_COLORS[symbol]["min"])
+        tint = ([1.0, 1.0, 1.0, 1.0] if symbol == "O"
+                else {"between": [_color(GRADE_COLORS[symbol]["min"]),
+                                  _color(GRADE_COLORS[symbol]["max"])]})
+        halo_patch = {"tint": tint}
+        motes_patch = {"tint": tint}
         if symbol in TIER_PROFILES:
             profile = TIER_PROFILES[symbol]
-            tracks = data.setdefault("tracks", {})
-            tracks["life"] = profile["life"]
-            tracks["size"] = dict(profile["size"])
-            tracks["spin"] = dict(profile["spin"])
-            tracks["sizeScale"] = {"interpolation": "smoothStep",
-                                   "keys": profile["sizeScale"]}
-            tracks["color.a"] = {"interpolation": "smoothStep",
-                                 "keys": profile["alpha"]}
-            if "color" in profile:
-                for channel, keys in profile["color"].items():
-                    tracks[f"color.{channel}"] = {"interpolation": "smoothStep",
-                                                  "keys": keys}
-            data["emission"] = profile["emission"]
-            if "shape" in profile:
-                data["shape"] = list(profile["shape"])
+            halo_patch.update({
+                "emit": {"rate": profile["rate"]},
+                "life": profile["life"],
+                "size": dict(profile["size"]),
+                "spin": dict(profile["spin"]),
+                "sizeOverLife": {"ease": "smooth", "keys": profile["sizeOverLife"]},
+                "alpha": {"ease": "smooth", "keys": profile["alpha"]},
+            })
+            if "colorStops" in profile:
+                color = {"ease": "smooth", "stops": profile["colorStops"]}
+                halo_patch["color"] = color
+                motes_patch["color"] = color
             if "motes" in profile:
                 motes = profile["motes"]
                 if motes is None:
-                    data["emitters"] = {"motes": None}
+                    motes_patch = None
                 else:
-                    emitter = {"emission": motes["emission"]}
-                    mote_tracks = {}
+                    motes_patch["emit"] = {"rate": motes["rate"]}
                     if "speed" in motes:
-                        mote_tracks["speed"] = dict(motes["speed"])
+                        motes_patch["speed"] = dict(motes["speed"])
                     if "size" in motes:
-                        mote_tracks["size"] = dict(motes["size"])
-                    if "magnitude" in motes:
-                        mote_tracks["magnitude"] = {
-                            "interpolation": "smoothStep",
-                            "keys": motes["magnitude"],
+                        motes_patch["size"] = dict(motes["size"])
+                    if "speedLimit" in motes:
+                        motes_patch["speedLimit"] = {
+                            "ease": "smooth", "keys": motes["speedLimit"],
                         }
-                    if "color" in profile:
-                        for channel, keys in profile["color"].items():
-                            mote_tracks[f"color.{channel}"] = {
-                                "interpolation": "smoothStep",
-                                "keys": keys,
-                            }
-                    if mote_tracks:
-                        emitter["tracks"] = mote_tracks
-                    data["emitters"] = {"motes": emitter}
+        data = {
+            "_base": "_common.json",
+            "textures": {"badge": f"textures/{symbol}.png"},
+            "layers": {"halo": halo_patch, "motes": motes_patch},
+        }
         write_definition(outputs[symbol], data)
 
     for name in ("light.png", "halo-f.png", "halo-s.png", "halo-x.png",

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rynamix.dev/schemas/v1/decoration.schema.json",
   "title": "Rynamix Decoration Manifest (v1)",
-  "description": "Definition for a character, background, foreground, or title decoration (decoration.json).",
+  "description": "Definition for a character, background, foreground, or title decoration (decoration.json), sharing unified animation tracks, frame sequences, and blend modes.",
   "allOf": [
     { "$ref": "common.schema.json#/$defs/document" },
     { "$ref": "#/$defs/layerCore" }
@@ -44,8 +44,17 @@
       }
     },
     "clips": {
-      "type": "array",
-      "items": { "$ref": "#/$defs/namedClip" }
+      "oneOf": [
+        {
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/namedClip" }
+        },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/arrayClip" }
+        }
+      ]
     },
     "layers": {
       "type": "array",
@@ -94,6 +103,7 @@
           "required": ["keys"],
           "additionalProperties": false,
           "properties": {
+            "ease": { "const": "step" },
             "interpolation": { "const": "step" },
             "keys": {
               "type": "array",
@@ -120,9 +130,12 @@
     "spriteClipCore": {
       "type": "object",
       "properties": {
+        "frames": { "$ref": "#/$defs/imageList" },
         "images": { "$ref": "#/$defs/imageList" },
+        "fps": { "type": "number", "exclusiveMinimum": 0, "maximum": 240 },
         "duration": { "type": "number", "exclusiveMinimum": 0 },
         "loop": { "type": "boolean" },
+        "frame": { "$ref": "#/$defs/frameTrack" },
         "tracks": {
           "type": "object",
           "required": ["frame"],
@@ -130,12 +143,25 @@
           "properties": {
             "frame": { "$ref": "#/$defs/frameTrack" }
           }
-        }
+        },
+        "opacity": { "$ref": "common.schema.json#/$defs/animationTrack" }
       }
     },
     "namedClip": {
       "allOf": [{ "$ref": "#/$defs/spriteClipCore" }],
-      "required": ["name", "images", "duration", "tracks"],
+      "anyOf": [
+        { "required": ["frames"] },
+        { "required": ["images"] }
+      ],
+      "unevaluatedProperties": false
+    },
+    "arrayClip": {
+      "allOf": [{ "$ref": "#/$defs/spriteClipCore" }],
+      "required": ["name"],
+      "anyOf": [
+        { "required": ["frames"] },
+        { "required": ["images"] }
+      ],
       "properties": {
         "name": { "$ref": "common.schema.json#/$defs/nonEmptyString" }
       },
@@ -255,6 +281,7 @@
       "allOf": [{ "$ref": "#/$defs/layerCore" }],
       "properties": {
         "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+        "blend": { "$ref": "common.schema.json#/$defs/blendMode" },
         "additive": { "type": "boolean" }
       },
       "unevaluatedProperties": false

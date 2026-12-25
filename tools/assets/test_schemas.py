@@ -445,12 +445,16 @@ class SchemaValidationTest(unittest.TestCase):
             "id": "char_1", "name": "Char 1", "preview": "thumb.png",
             "health": {"max": 25, "perfect": 10, "good": -50, "miss": -10},
             "start": "idle",
+            "clips": {
+                "loop": {"frames": ["idle_0.png", "idle_1.png"], "fps": 4, "loop": True}
+            },
             "actions": {
                 "idle": {
-                    "images": ["idle_0.png", "idle_1.png"],
+                    "frames": ["idle_0.png", "idle_1.png"],
                     "duration": 0.5,
                     "loop": True,
-                    "tracks": {"frame": {"interpolation": "step", "keys": [[0, 0], [0.25, 1]]}},
+                    "frame": {"ease": "step", "keys": [[0, 0], [0.25, 1]]},
+                    "opacity": {"from": 0.5, "to": 1, "ease": "smooth"},
                     "edge": {"to": "idle", "at": 1, "when": [["Collision", True]], "blend": [0.2, "cycles"]},
                     "after": {"to": "idle", "cycles": [1, 2], "trigger": "done"},
                 }
@@ -506,10 +510,10 @@ class SchemaValidationTest(unittest.TestCase):
         self.assertValid({**theme, "animations": {"startup": None}}, "theme.schema.json")
         self.assertInvalid({**theme, "startup": {"background": "#FFF"}}, "theme.schema.json")
         self.assertValid(
-            {"duration": 8, "loop": True, "textures": {"solid": "textures/solid.png"},
-             "tracks": {"opacity": 1, "shade": 0},
+            {"duration": 8, "loop": True, "bpm": 120, "textures": {"solid": "textures/solid.png"},
              "layers": {"bg": {"type": "sprite", "texture": "solid", "size": [1920, 1080],
-                               "tracks": {"x": 960, "y": 540, "opacity": 1}}}},
+                               "pos": [960, 540],
+                               "opacity": {"wave": "sine", "period": "4b", "amp": 0.2, "base": 0.8}}}},
             "animation.schema.json",
         )
         self.assertInvalid({**theme, "formatVersion": 2}, "theme.schema.json")
@@ -518,29 +522,21 @@ class SchemaValidationTest(unittest.TestCase):
         self.assertInvalid({**theme, "extra": 1}, "theme.schema.json")
 
         patch = {"_base": "_common.json", "textures": {"badge": "textures/A.png", "old": None},
-                 "tracks": {"size": {"max": 48}}}
+                 "layers": {"halo": {"size": {"range": [48, 64]}}}}
         self.assertValid(patch, "animation.schema.json")
         self.assertInvalid({"_base": "../escape.json"}, "animation.schema.json")
         self.assertInvalid(
-            {"textures": {"mixer": "m.png"}, "size": [320, 584], "pivot": [0.5, 0.5],
-             "duration": 0.4, "loop": True, "tracks": {"scaleX": 1, "opacity": 1}},
+            {"duration": 0.4, "layers": {"beam": {"type": "sprite", "texture": "mixer", "size": [0, 10]}}},
             "animation.schema.json",
         )
         self.assertInvalid(
-            {"textures": {"mixer": "m.png"}, "size": [320, 584], "pivot": [0.5, 0.5],
-             "duration": 0.4, "tracks": {"scaleX": 1, "opacity": 1}, "extra": 1},
-            "animation.schema.json",
-        )
-        self.assertInvalid(
-            {"duration": 2, "textures": {"t": "a.png"}, "tracks": {"opacity": 1, "shade": 0},
-             "layers": {"l": {"type": "sprite", "texture": "t", "size": [0, 10], "tracks": {}}}},
+            {"duration": 0.4, "layers": {"beam": {"type": "sprite", "texture": "mixer"}}, "extra": 1},
             "animation.schema.json",
         )
         self.assertInvalid(
             {"duration": 2, "vertices": "v.bin", "textures": {"t": "a.png"},
              "meshes": {"m": {"uv": [[0, 0]], "indices": [0, 0, 0], "offset": 4, "frames": 1}},
-             "tracks": {"opacity": 1, "shade": 0, "frame": 0},
-             "layers": {"l": {"type": "mesh", "texture": "t", "geometry": "m", "tracks": {}}}},
+             "layers": {"l": {"type": "mesh", "texture": "t", "mesh": "m", "frame": 0}}},
             "animation.schema.json",
         )
 

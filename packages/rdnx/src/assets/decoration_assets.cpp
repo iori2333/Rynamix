@@ -70,7 +70,7 @@ void DecorationAssets::Part::prepare(ui::ImageCache &images,
     pendingSprites.push_back(
         {texture->view(),
          quad == clip.quads.end() ? std::nullopt : std::optional(quad->second),
-         sprite.opacity, sprite.additive});
+         sprite.opacity, sprite.blend});
   };
   if (clip.animation) {
     clip.animation->update(seconds, moving, edge);
@@ -78,7 +78,7 @@ void DecorationAssets::Part::prepare(ui::ImageCache &images,
       append(sprite);
     }
   } else {
-    append({0, 1, false});
+    append({0, 1, render::BlendMode::Alpha});
   }
   if (ready) {
     out.sprites.swap(pendingSprites);

@@ -1,7 +1,6 @@
 """Generate the default theme's startup logo and looping startup animation."""
 
 import math
-import random
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -19,13 +18,16 @@ SHADOW_ALPHA = .65
 COLOR = (244, 253, 254)
 SHADOW_COLOR = (36, 196, 216)
 
+SCENE_BPM = 120
 SCENE_DURATION = 8.0  # 16 beats at 120 BPM (0.5s per beat)
-BEAT = .5
-CYAN = (36 / 255, 196 / 255, 216 / 255)
-LIGHT = (149 / 255, 237 / 255, 239 / 255)
-WHITE = (244 / 255, 253 / 255, 254 / 255)
-EMERALD = (29 / 255, 196 / 255, 143 / 255)
-CORAL = (244 / 255, 75 / 255, 105 / 255)
+CYAN = "#24C4D8"
+LIGHT = "#95EDEF"
+WHITE = "#F4FDFE"
+EMERALD = "#1DC48F"
+CLEAR_ZONES = [
+    [470, 350, 980, 260],  # logo clear zone
+    [660, 760, 600, 85],   # prompt clear zone
+]
 
 
 def _italic_mask(text, font_size, slant):
@@ -98,10 +100,8 @@ def _save_alpha(path, alpha):
 
 def _write_scene_textures(directory):
     directory.mkdir(parents=True, exist_ok=True)
-    # 4x4 pure white solid texture (tinted per layer).
     Image.fromarray(np.full((4, 4, 4), 255, dtype=np.uint8), "RGBA").save(directory / "solid.png")
 
-    # Crisp right-angled hollow square particle.
     size, border = 64, 8
     hollow = np.zeros((size, size), dtype=np.float32)
     hollow[4:size - 4, 4:size - 4] = 1
@@ -119,260 +119,135 @@ def _write_scene_textures(directory):
     }
 
 
-def _track(keys, smooth=False):
-    rounded = [[round(t, 4), round(v, 5)] for t, v in keys]
-    if any(rounded[i][0] >= rounded[i + 1][0] for i in range(len(rounded) - 1)):
-        raise ValueError(f"Non-monotonic keyframes: {rounded}")
-    return {"interpolation": "smoothStep", "keys": rounded} if smooth else {"keys": rounded}
-
-
-def _in_clear_zone(x, y):
-    in_logo = 470 < x < 1450 and 350 < y < 610
-    in_prompt = 660 < x < 1260 and 760 < y < 845
-    return in_logo or in_prompt
-
-
-def _pick_position(rng, margin_x=60, margin_y=60):
-    for _ in range(50):
-        x = rng.uniform(margin_x, 1920 - margin_x)
-        y = rng.uniform(margin_y, 1080 - margin_y)
-        if not _in_clear_zone(x, y):
-            return x, y
-    return rng.uniform(margin_x, 420), rng.uniform(margin_y, 1080 - margin_y)
-
-
-def _sample_pulse(t, period, phase_offset=0.0, duty=.32):
-    """Rhythmic beat pulse with snappy attack and smooth decay."""
-    phase = ((t - phase_offset) % period) / period
-    if phase >= duty:
-        return 0.0
-    attack = duty * .25
-    if phase < attack:
-        return phase / attack
-    s = 1.0 - (phase - attack) / (duty - attack)
-    return s * s
-
-
-def _rhythmic_drift_tracks(start, life, x0, y0, dx, dy, peak, *,
-                           scale_lo=.72, scale_hi=1.0, rot0=0.0, drot=0.0,
-                           beat_period=BEAT * 2, beat_offset=0.0,
-                           beat_scale=.35, beat_op=.45, sway_x=0.0,
-                           duration=SCENE_DURATION):
-    """Build seamlessly looping rhythmic tracks over [0, duration]."""
-    fade_in = life * .16
-    fade_out = life * .20
-
-    def envelope(age):
-        if age <= 0 or age >= life:
-            return 0.0
-        if age < fade_in:
-            s = age / fade_in
-            return s * s * (3 - 2 * s)
-        if age > life - fade_out:
-            s = (life - age) / fade_out
-            return s * s * (3 - 2 * s)
-        return 1.0
-
-    def eval_at(t):
-        age = (t - start) % duration
-        if age >= life:
-            return None
-        p = age / life
-        env = envelope(age)
-        pulse = _sample_pulse(t, beat_period, beat_offset) if beat_period else 0.0
-        x = x0 + dx * p + sway_x * math.sin(2 * math.pi * t / duration + start)
-        y = y0 + dy * p
-        scale = scale_lo + (scale_hi - scale_lo) * math.sin(p * math.pi) + beat_scale * pulse * env
-        op = min(1.0, peak * env * (1.0 + beat_op * pulse))
-        rot = rot0 + drot * p
-        return x, y, scale, op, rot
-
-    step = BEAT / 4.0  # 1/16 note resolution for crisp rhythmic groove
-    times = {0.0, duration}
-    t = 0.0
-    while t < duration - 1e-4:
-        times.add(round(t, 4))
-        t += step
-    for mark in (start, start + fade_in, start + life - fade_out, start + life):
-        times.add(round(mark % duration, 4))
-    ordered = sorted(times)
-    xs, ys, ss, ops, rots = [], [], [], [], []
-    for t in ordered:
-        sample = eval_at(t)
-        if sample is None:
-            xs.append((t, x0))
-            ys.append((t, y0))
-            ss.append((t, scale_lo))
-            ops.append((t, 0.0))
-            rots.append((t, rot0))
-        else:
-            x, y, s, op, rot = sample
-            xs.append((t, x))
-            ys.append((t, y))
-            ss.append((t, s))
-            ops.append((t, op))
-            rots.append((t, rot))
-    for arr in (xs, ys, ss, ops, rots):
-        arr[-1] = (duration, arr[0][1])
-
-    tracks = {
-        "x": _track(xs),
-        "y": _track(ys),
-        "scaleX": _track(ss),
-        "scaleY": _track(ss),
-        "opacity": _track(ops),
-    }
-    if drot != 0.0 or rot0 != 0.0:
-        tracks["rotation"] = _track(rots)
-    return tracks
-
-
-def _beat_burst_tracks(beat_t, life, x0, y0, dx, dy, peak, s0, s_peak, s_end, rot0=0.0, drot=0.0):
-    """Short punchy beat-synced spark or expanding hollow pulse inside [0, SCENE_DURATION]."""
-    t0 = beat_t
-    t_peak = min(SCENE_DURATION - .02, t0 + .09)
-    t_end = min(SCENE_DURATION, t0 + life)
-    tracks = {
-        "x": _track([[t0, x0], [t_end, x0 + dx]]),
-        "y": _track([[t0, y0], [t_end, y0 + dy]]),
-        "scaleX": _track([[t0, s0], [t_peak, s_peak], [t_end, s_end]], smooth=True),
-        "scaleY": _track([[t0, s0], [t_peak, s_peak], [t_end, s_end]], smooth=True),
-        "opacity": _track([[t0, 0.0], [t_peak, peak], [t_end, 0.0]], smooth=True),
-    }
-    if drot != 0.0 or rot0 != 0.0:
-        tracks["rotation"] = _track([[t0, rot0], [t_end, rot0 + drot]])
-    return tracks
-
-
 def startup_scene(atlas):
-    """Build the default looping startup particle scene drawn over startup.background."""
-    layers = {}
-
-    rng = random.Random(2026)
-    cool_palette = [CYAN, CYAN, LIGHT, LIGHT, WHITE]
-    accent_palette = [CYAN, CYAN, LIGHT, WHITE, EMERALD, CORAL]
-
-    # 1. Deep backdrop large geometric hollow & solid blocks (depth + downbeat breath).
-    for index in range(12):
-        x, y = _pick_position(rng, margin_x=100, margin_y=100)
-        life = rng.uniform(5.8, 7.2)
-        start = round(((index + .2) / 12.0) * SCENE_DURATION / BEAT) * BEAT
-        start = max(.25, min(SCENE_DURATION - .25, start))
-        size = round(rng.uniform(28.0, 48.0), 2)
-        hollow = index % 3 != 0
-        color = CYAN if index % 2 == 0 else LIGHT
-        rot0 = rng.uniform(0, 90)
-        drot = rng.choice((-1, 1)) * rng.uniform(25, 55)
-        layers[f"particle-deep-{index + 1}"] = {
-            "type": "sprite", "texture": "hollow" if hollow else "solid", "order": 1,
-            "size": [size, size], "pivot": [.5, .5], "color": list(color),
-            "tracks": _rhythmic_drift_tracks(
-                start, life, x, y, rng.uniform(-24, 24), rng.uniform(-90, -45),
-                rng.uniform(.14, .24) if hollow else rng.uniform(.08, .15),
-                scale_lo=.80, scale_hi=1.05, rot0=rot0, drot=drot,
-                beat_period=BEAT * 4, beat_offset=(index % 2) * BEAT * 2,
-                beat_scale=.22, beat_op=.55, sway_x=rng.uniform(-14, 14)),
+    """Build the default looping startup particle scene using unified semantic layers."""
+    def pulse_scale(base_lo, base_hi, every, amp, *, duty=0.40, attack=0.35, stagger=2):
+        pulse = {"every": every, "amp": amp, "duty": duty, "attack": attack, "stagger": stagger}
+        return {
+            "add": [
+                {"ease": "smooth", "keys": [[0, base_lo], [0.5, base_hi], [1, base_lo]]},
+                {"mul": [{"fadeIn": 0.16, "fadeOut": 0.2}, {"pulse": pulse}]},
+            ],
         }
 
-    # 2. Ambient crisp micro-squares drifting steadily across the full field.
-    for index in range(24):
-        x, y = _pick_position(rng, margin_x=50, margin_y=60)
-        life = rng.uniform(5.4, 7.0)
-        start = ((index + .3) / 24.0) * SCENE_DURATION
-        start = max(.2, min(SCENE_DURATION - .2, start))
-        size = round(rng.uniform(4.5, 8.0), 2)
-        color = cool_palette[rng.randrange(len(cool_palette))]
-        layers[f"particle-dust-{index + 1}"] = {
-            "type": "sprite", "texture": "solid", "order": 2,
-            "size": [size, size], "pivot": [.5, .5], "color": list(color),
-            "tracks": _rhythmic_drift_tracks(
-                start, life, x, y, rng.uniform(-22, 22), rng.uniform(-125, -70),
-                rng.uniform(.26, .52), scale_lo=.70, scale_hi=1.0,
-                beat_period=BEAT * 2, beat_offset=(index % 4) * BEAT * .5,
-                beat_scale=.28, beat_op=.35),
-        }
-
-    # 3. Midground rhythmic solid squares (pulse crisply on 120 BPM beats with note palette accents).
-    for index in range(24):
-        x, y = _pick_position(rng, margin_x=80, margin_y=90)
-        life = rng.uniform(5.5, 7.0)
-        start = round(((index + .5) / 24.0) * SCENE_DURATION / BEAT) * BEAT
-        start = max(.25, min(SCENE_DURATION - .25, start))
-        size = round(rng.uniform(8.5, 14.5), 2)
-        color = accent_palette[rng.randrange(len(accent_palette))] if index % 4 == 0 else cool_palette[rng.randrange(len(cool_palette))]
-        rot0 = 45.0 if index % 3 == 0 else 0.0
-        drot = rng.choice((-1, 1)) * rng.uniform(20, 60) if index % 3 == 0 else 0.0
-        layers[f"particle-solid-{index + 1}"] = {
-            "type": "sprite", "texture": "solid", "order": 3,
-            "size": [size, size], "pivot": [.5, .5], "color": list(color),
-            "tracks": _rhythmic_drift_tracks(
-                start, life, x, y, rng.uniform(-34, 34), rng.uniform(-180, -110),
-                rng.uniform(.38, .66), scale_lo=.75, scale_hi=1.0,
-                rot0=rot0, drot=drot,
-                beat_period=BEAT if index % 2 == 0 else BEAT * 2,
-                beat_offset=(index % 2) * BEAT,
-                beat_scale=.48, beat_op=.55, sway_x=rng.uniform(-10, 10)),
-        }
-
-    # 4. Crisp rotating hollow squares pulsing in sync with the groove.
-    for index in range(18):
-        x, y = _pick_position(rng, margin_x=90, margin_y=90)
-        life = rng.uniform(5.6, 7.1)
-        start = max(.25, min(SCENE_DURATION - .25, ((index + .4) / 18.0) * SCENE_DURATION))
-        size = round(rng.uniform(15.0, 26.0), 2)
-        color = accent_palette[rng.randrange(len(accent_palette))] if index % 5 == 0 else cool_palette[rng.randrange(len(cool_palette))]
-        rot0 = rng.uniform(0, 90)
-        drot = rng.choice((-1, 1)) * rng.uniform(40, 85)
-        layers[f"particle-hollow-{index + 1}"] = {
-            "type": "sprite", "texture": "hollow", "order": 4,
-            "size": [size, size], "pivot": [.5, .5], "color": list(color),
-            "tracks": _rhythmic_drift_tracks(
-                start, life, x, y, rng.uniform(-26, 26), rng.uniform(-130, -65),
-                rng.uniform(.32, .56), scale_lo=.78, scale_hi=1.05,
-                rot0=rot0, drot=drot,
-                beat_period=BEAT * 2, beat_offset=(index % 2) * BEAT,
-                beat_scale=.35, beat_op=.45),
-        }
-
-    # 5. Punchy 120 BPM beat sparks (popping brightly on every 0.5s beat).
-    for beat_index in range(16):
-        beat_t = beat_index * BEAT
-        x, y = _pick_position(rng, margin_x=110, margin_y=120)
-        size = round(rng.uniform(9.0, 14.0), 2)
-        downbeat = beat_index % 4 == 0
-        color = WHITE if downbeat else (LIGHT if beat_index % 2 == 0 else CYAN)
-        life = min(.95, SCENE_DURATION - beat_t)
-        layers[f"beat-spark-{beat_index + 1}"] = {
-            "type": "sprite", "texture": "solid", "blend": "add", "order": 5,
-            "size": [size, size], "pivot": [.5, .5], "color": list(color),
-            "tracks": _beat_burst_tracks(
-                beat_t, life, x, y, rng.uniform(-28, 28), rng.uniform(-135, -75),
-                .90 if downbeat else .70, .25, 1.50 if downbeat else 1.25, .40,
-                rot0=45.0 if downbeat else 0.0, drot=rng.choice((-1, 1)) * 55.0),
-        }
-
-    # 6. Expanding hollow square pulse blooms on every 2nd beat (1.0s groove).
-    for pulse_index in range(8):
-        beat_t = pulse_index * (BEAT * 2)
-        x, y = _pick_position(rng, margin_x=140, margin_y=140)
-        size = round(rng.uniform(20.0, 28.0), 2)
-        color = WHITE if pulse_index % 4 == 0 else (CYAN if pulse_index % 2 == 0 else LIGHT)
-        life = min(1.25, SCENE_DURATION - beat_t)
-        layers[f"beat-ring-{pulse_index + 1}"] = {
-            "type": "sprite", "texture": "hollow", "blend": "add", "order": 5,
-            "size": [size, size], "pivot": [.5, .5], "color": list(color),
-            "tracks": _beat_burst_tracks(
-                beat_t, life, x, y, rng.uniform(-14, 14), rng.uniform(-55, -25),
-                .68, .45, 1.55, 2.25,
-                rot0=rng.uniform(0, 45), drot=rng.choice((-1, 1)) * 30.0),
+    def pulse_alpha(peak, every, amp, *, duty=0.40, attack=0.35, stagger=2):
+        pulse = {"every": every, "amp": amp, "duty": duty, "attack": attack, "stagger": stagger}
+        return {
+            "mul": [
+                {"fadeIn": 0.16, "fadeOut": 0.2, "peak": peak},
+                {"add": [1, {"pulse": pulse}]},
+            ],
         }
 
     return {
         "duration": SCENE_DURATION,
         "loop": True,
-        "tracks": {"opacity": 1, "shade": 0},
+        "bpm": SCENE_BPM,
+        "space": {"size": [1920, 1080]},
         "textures": atlas,
-        "layers": layers,
+        "presets": {
+            "ambient": {
+                "type": "particles",
+                "pos": [960, 540],
+                "shape": {"type": "rect", "size": [1760, 920], "exclude": CLEAR_ZONES},
+                "emit": {"prewarm": True},
+                "angle": {"range": [0, 90]},
+            },
+            "beatBurst": {
+                "type": "particles",
+                "pos": [960, 540],
+                "blend": "add",
+                "shape": {"type": "rect", "size": [1680, 840], "exclude": CLEAR_ZONES},
+                "emit": {"prewarm": True},
+                "angle": {"range": [0, 45]},
+            },
+        },
+        "layers": {
+            "particle-deep": {
+                "extends": "ambient",
+                "order": 1,
+                "texture": "hollow",
+                "emit": {"rate": 1.5},
+                "life": {"range": [5.8, 7.2]},
+                "size": {"range": [28, 48]},
+                "velocity": [
+                    {"mul": [{"range": [-12, 12]}, {"wave": "sine", "period": "16b"}]},
+                    {"range": [-14, -7]},
+                ],
+                "spin": {"range": [-8, 8]},
+                "tint": {"between": [CYAN, LIGHT]},
+                "sizeOverLife": pulse_scale(0.80, 1.05, "4b", 0.17, duty=0.42, attack=0.32, stagger=2),
+                "alpha": pulse_alpha(0.18, "4b", 0.42, duty=0.42, attack=0.32, stagger=2),
+            },
+            "particle-dust": {
+                "extends": "ambient",
+                "order": 2,
+                "texture": "solid",
+                "emit": {"rate": 3.0},
+                "life": {"range": [5.4, 7.0]},
+                "size": {"range": [4.5, 8.0]},
+                "angle": 0,
+                "velocity": [{"range": [-4, 4]}, {"range": [-20, -11]}],
+                "tint": {"between": [CYAN, WHITE]},
+                "sizeOverLife": pulse_scale(0.70, 1.00, "2b", 0.18, stagger=4),
+                "alpha": pulse_alpha(0.39, "2b", 0.22, stagger=4),
+            },
+            "particle-solid": {
+                "extends": "ambient",
+                "order": 3,
+                "texture": "solid",
+                "emit": {"rate": 3.0},
+                "life": {"range": [5.5, 7.0]},
+                "size": {"range": [8.5, 14.5]},
+                "velocity": [
+                    {"mul": [{"range": [-8, 8]}, {"wave": "sine", "period": "16b"}]},
+                    {"range": [-28, -17]},
+                ],
+                "spin": {"range": [-9, 9]},
+                "tint": {"between": [CYAN, EMERALD]},
+                "sizeOverLife": pulse_scale(0.75, 1.00, "2b", 0.30, stagger=2),
+                "alpha": pulse_alpha(0.52, "2b", 0.35, stagger=2),
+            },
+            "particle-hollow": {
+                "extends": "ambient",
+                "order": 4,
+                "texture": "hollow",
+                "emit": {"rate": 2.25},
+                "life": {"range": [5.6, 7.1]},
+                "size": {"range": [15, 26]},
+                "velocity": [{"range": [-5, 5]}, {"range": [-21, -10]}],
+                "spin": {"range": [-12, 12]},
+                "tint": {"between": [CYAN, LIGHT]},
+                "sizeOverLife": pulse_scale(0.78, 1.05, "2b", 0.22, stagger=2),
+                "alpha": pulse_alpha(0.44, "2b", 0.28, stagger=2),
+            },
+            "beat-sparks": {
+                "extends": "beatBurst",
+                "order": 5,
+                "texture": "solid",
+                "emit": {"onBeat": "1b", "burst": 1},
+                "life": 0.9,
+                "size": {"range": [9, 14]},
+                "velocity": [{"range": [-30, 30]}, {"range": [-140, -80]}],
+                "spin": {"range": [-55, 55]},
+                "tint": {"between": [CYAN, WHITE]},
+                "sizeOverLife": {"ease": "smooth", "keys": [[0, 0.25], [0.1, 1.35], [1, 0.4]]},
+                "alpha": {"ease": "smooth", "keys": [[0, 0], [0.1, 0.8], [1, 0]]},
+            },
+            "beat-rings": {
+                "extends": "beatBurst",
+                "order": 5,
+                "texture": "hollow",
+                "emit": {"onBeat": "2b", "burst": 1},
+                "life": 1.2,
+                "size": {"range": [20, 28]},
+                "velocity": [{"range": [-14, 14]}, {"range": [-50, -22]}],
+                "spin": {"range": [-30, 30]},
+                "tint": {"between": [CYAN, WHITE]},
+                "sizeOverLife": {"ease": "smooth", "keys": [[0, 0.45], [0.1, 1.55], [1, 2.25]]},
+                "alpha": {"ease": "smooth", "keys": [[0, 0], [0.1, 0.68], [1, 0]]},
+            },
+        },
     }
 
 

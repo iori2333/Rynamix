@@ -3,11 +3,10 @@
 
 namespace dnx {
 void EndingAssets::load(ThemeLoader &loader) {
-  AnimationScene::Cache cache;
   const auto load = [&](const ResourceId &file) {
-    auto scene = AnimationScene::read(loader.animation(file), cache);
-    game::EndingClips::validate(scene.clip());
-    return scene;
+    auto asset = loader.loadAnimation(file);
+    game::EndingClips::validate(asset.composition());
+    return asset;
   };
   ap_ = loader.theme().load("animations.ending.ap", load);
   fc_ = loader.theme().load("animations.ending.fc", load);

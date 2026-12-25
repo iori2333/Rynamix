@@ -94,7 +94,7 @@ public:
             ParticleDetail detail = ParticleDetail::More) const;
 
 private:
-  mutable std::vector<render::Sprite> particles_;
+  mutable render::CompositionRenderer renderer_;
 };
 
 struct PlayfieldOptions {

@@ -41,6 +41,15 @@ struct Player : Layer {
     return action.sprites.images.at(frame);
   }
 
+  float opacity() const {
+    if (active.empty()) {
+      return 0;
+    }
+    const auto &action = actions.at(active);
+    const double t = action.sprites.timeline.localTime(player.elapsed());
+    return std::clamp(action.sprites.opacity.sample(t), 0.f, 1.f);
+  }
+
   void enter(const std::string &id, std::mt19937 &rng) {
     active = id;
     player.seek();
@@ -241,13 +250,14 @@ void Animation::update(double seconds, bool moving, bool edge) {
       offset = layer.fadeRemaining / layer.fadeDuration;
       data.sprites.push_back({*layer.fadingImage,
                               layer.weight * static_cast<float>(offset),
-                              layer.additive});
+                              layer.blend});
     }
 
     if (const auto image = layer.image(); image) {
-      data.sprites.push_back({*image,
-                              layer.weight * static_cast<float>(1 - offset),
-                              layer.additive});
+      data.sprites.push_back(
+          {*image,
+           layer.weight * layer.opacity() * static_cast<float>(1 - offset),
+           layer.blend});
     }
   }
 
@@ -256,7 +266,7 @@ void Animation::update(double seconds, bool moving, bool edge) {
   }
 
   if (data.sprites.empty() && data.fallback) {
-    data.sprites.push_back({*data.fallback, 1.f, false});
+    data.sprites.push_back({*data.fallback, 1.f, render::BlendMode::Alpha});
   }
 }
 

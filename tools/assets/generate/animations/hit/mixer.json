@@ -2,330 +2,43 @@
   "textures": {
     "particle": "textures/square.png"
   },
-  "duration": 1,
-  "tracks": {
-    "life": {
-      "min": 0.26,
-      "max": 0.42
-    },
-    "speed": {
-      "min": 320.0,
-      "max": 720.0
-    },
-    "size": {
-      "min": 84.0,
-      "max": 110.0
-    },
-    "rotation": {
-      "min": 0.0,
-      "max": 6.2831853
-    },
-    "magnitude": 0.0,
-    "velocity.x": 0.0,
-    "limit.x": 0.0,
-    "velocity.y": 0.0,
-    "limit.y": 0.0,
-    "velocity.z": 0.0,
-    "limit.z": 0.0,
-    "sizeScale": {
-      "interpolation": "smoothStep",
-      "keys": [
-        [
-          0,
-          0.5
-        ],
-        [
-          0.1,
-          1.16
-        ],
-        [
-          0.36,
-          1.0
-        ],
-        [
-          1,
-          0.45
-        ]
-      ]
-    },
-    "spin": {
-      "min": -1.1,
-      "max": 1.1
-    },
-    "color.r": {
-      "interpolation": "smoothStep",
-      "keys": [
-        [
-          0,
-          1.0
-        ],
-        [
-          0.26,
-          0.52
-        ],
-        [
-          1,
-          0.24
-        ]
-      ]
-    },
-    "color.g": {
-      "interpolation": "smoothStep",
-      "keys": [
-        [
-          0,
-          0.99
-        ],
-        [
-          0.26,
-          0.94
-        ],
-        [
-          1,
-          0.84
-        ]
-      ]
-    },
-    "color.b": {
-      "interpolation": "smoothStep",
-      "keys": [
-        [
-          0,
-          0.96
-        ],
-        [
-          0.26,
-          1.0
-        ],
-        [
-          1,
-          0.98
-        ]
-      ]
-    },
-    "color.a": {
-      "interpolation": "smoothStep",
-      "keys": [
-        [
-          0,
-          0
-        ],
-        [
-          0.04,
-          0.94
-        ],
-        [
-          0.5,
-          0.86
-        ],
-        [
-          1,
-          0
-        ]
-      ]
+  "presets": {
+    "mixerBase": {
+      "type": "particles",
+      "channel": "particles",
+      "texture": "particle",
+      "blend": "add",
+      "angle": { "range": [0, 360] },
+      "drag": 0.045
     }
   },
-  "transform": {
-    "position": [
-      0,
-      0,
-      0
-    ],
-    "rotation": [
-      0,
-      0,
-      0,
-      1
-    ]
-  },
-  "shape": [
-    30,
-    200,
-    1
-  ],
-  "startColor": [
-    1,
-    1,
-    1,
-    1
-  ],
-  "startColorMinimum": [
-    0.84,
-    0.95,
-    1.0,
-    0.78
-  ],
-  "velocityEnabled": false,
-  "worldVelocity": false,
-  "limitEnabled": true,
-  "separateLimit": false,
-  "dampen": 0.045,
-  "scaleWithWidth": false,
-  "burst": 9,
-  "emitters": {
+  "layers": {
+    "main": {
+      "extends": "mixerBase",
+      "emit": { "burst": 9 },
+      "shape": { "type": "box", "size": [30, 200] },
+      "life": { "range": [0.26, 0.42] },
+      "speed": { "range": [320, 720] },
+      "size": { "range": [84, 110] },
+      "spin": { "range": [-63, 63] },
+      "sizeOverLife": { "ease": "smooth", "keys": [[0, 0.5], [0.1, 1.16], [0.36, 1.0], [1, 0.45]] },
+      "tint": { "between": [[0.84, 0.95, 1.0, 0.78], [1, 1, 1, 1]] },
+      "color": { "ease": "smooth", "stops": [[0, [1.0, 0.99, 0.96]], [0.26, [0.52, 0.94, 1.0]], [1, [0.24, 0.84, 0.98]]] },
+      "alpha": { "ease": "smooth", "keys": [[0, 0], [0.04, 0.94], [0.5, 0.86], [1, 0]] }
+    },
     "accents": {
-      "texture": "particle",
+      "extends": "mixerBase",
       "order": 1,
-      "duration": 1,
-      "tracks": {
-        "life": {
-          "min": 0.22,
-          "max": 0.36
-        },
-        "speed": {
-          "min": 380.0,
-          "max": 820.0
-        },
-        "size": {
-          "min": 54.0,
-          "max": 78.0
-        },
-        "rotation": {
-          "min": 0.0,
-          "max": 6.2831853
-        },
-        "magnitude": 0.0,
-        "velocity.x": 0.0,
-        "limit.x": 0.0,
-        "velocity.y": 0.0,
-        "limit.y": 0.0,
-        "velocity.z": 0.0,
-        "limit.z": 0.0,
-        "sizeScale": {
-          "interpolation": "smoothStep",
-          "keys": [
-            [
-              0,
-              0.46
-            ],
-            [
-              0.12,
-              1.14
-            ],
-            [
-              0.48,
-              0.9
-            ],
-            [
-              1,
-              0.3
-            ]
-          ]
-        },
-        "spin": {
-          "min": -1.5,
-          "max": 1.5
-        },
-        "color.r": {
-          "interpolation": "smoothStep",
-          "keys": [
-            [
-              0,
-              0.92
-            ],
-            [
-              0.28,
-              0.48
-            ],
-            [
-              1,
-              0.56
-            ]
-          ]
-        },
-        "color.g": {
-          "interpolation": "smoothStep",
-          "keys": [
-            [
-              0,
-              0.94
-            ],
-            [
-              0.28,
-              0.54
-            ],
-            [
-              1,
-              0.42
-            ]
-          ]
-        },
-        "color.b": {
-          "interpolation": "smoothStep",
-          "keys": [
-            [
-              0,
-              1.0
-            ],
-            [
-              0.28,
-              1.0
-            ],
-            [
-              1,
-              1.0
-            ]
-          ]
-        },
-        "color.a": {
-          "interpolation": "smoothStep",
-          "keys": [
-            [
-              0,
-              0
-            ],
-            [
-              0.05,
-              0.88
-            ],
-            [
-              0.48,
-              0.74
-            ],
-            [
-              1,
-              0
-            ]
-          ]
-        }
-      },
-      "transform": {
-        "position": [
-          0,
-          0,
-          0
-        ],
-        "rotation": [
-          0,
-          0,
-          0,
-          1
-        ]
-      },
-      "shape": [
-        28,
-        190,
-        1
-      ],
-      "startColor": [
-        1,
-        1,
-        1,
-        1
-      ],
-      "startColorMinimum": [
-        0.68,
-        0.64,
-        1.0,
-        0.74
-      ],
-      "velocityEnabled": false,
-      "worldVelocity": false,
-      "limitEnabled": true,
-      "separateLimit": false,
-      "dampen": 0.045,
-      "scaleWithWidth": false,
-      "burst": 6
+      "emit": { "burst": 6 },
+      "shape": { "type": "box", "size": [28, 190] },
+      "life": { "range": [0.22, 0.36] },
+      "speed": { "range": [380, 820] },
+      "size": { "range": [54, 78] },
+      "spin": { "range": [-86, 86] },
+      "sizeOverLife": { "ease": "smooth", "keys": [[0, 0.46], [0.12, 1.14], [0.48, 0.9], [1, 0.3]] },
+      "tint": { "between": [[0.68, 0.64, 1.0, 0.74], [1, 1, 1, 1]] },
+      "color": { "ease": "smooth", "stops": [[0, [0.92, 0.94, 1.0]], [0.28, [0.48, 0.54, 1.0]], [1, [0.56, 0.42, 1.0]]] },
+      "alpha": { "ease": "smooth", "keys": [[0, 0], [0.05, 0.88], [0.48, 0.74], [1, 0]] }
     }
   }
 }

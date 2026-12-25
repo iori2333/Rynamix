@@ -1,13 +1,10 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
-#include <vector>
 
 #include <dnx/game/geometry.h>
-#include <dnx/render/animation.h>
+#include <dnx/render/composition.h>
 #include <dnx/render/image.h>
-#include <dnx/render/particles.h>
 
 namespace dnx::render {
 class Device;
@@ -49,55 +46,13 @@ struct FieldVisuals {
   render::Color apGlow, fcGlow, missGlow;
 };
 
-struct FlashSprite {
-  render::TextureView image;
-  Point size{};
-  float pianoYOffset = 0, padXOffset = 0;
-};
-
-struct Flash {
-  render::AnimationClip clip;
-  Point pivot{};
-  float referenceWidth = 1, padYOffset = 0;
-  std::array<FlashSprite, 3> sprites;
-};
-
-struct HitParticles {
-  struct Layer {
-    render::TextureView texture;
-    render::ParticleProfile profile;
-    int order = 0;
-  };
-
-  render::TextureView texture;
-  render::ParticleProfile profile;
-  std::vector<Layer> extraLayers;
-
-  float maxLife() const {
-    float limit = profile.maxLife;
-    for (const auto &layer : extraLayers) {
-      limit = std::max(limit, layer.profile.maxLife);
-    }
-    return limit;
-  }
-
-  bool hasBurst(float width) const {
-    if (profile.burstCount(width) > 0) {
-      return true;
-    }
-    for (const auto &layer : extraLayers) {
-      if (layer.profile.burstCount(width) > 0) {
-        return true;
-      }
-    }
-    return false;
-  }
-};
-
 struct HitVisuals {
-  Flash flash, mixerFlash;
-  std::array<HitParticles, 2> perfect, good, hold;
-  HitParticles mixer;
+  // [0] = piano (center), [1] = pad (side); inner index = Judgment (Perfect,
+  // Good, Miss).
+  std::array<std::array<render::AnimationComposition, 3>, 2> flash;
+  render::AnimationComposition mixerFlash;
+  std::array<render::AnimationComposition, 2> perfect, good, hold;
+  render::AnimationComposition mixer;
 };
 
 struct PlayfieldVisuals {

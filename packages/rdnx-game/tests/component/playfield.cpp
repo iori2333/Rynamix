@@ -31,7 +31,7 @@ int testMain() {
   session.start(info);
   game::PlayfieldRenderer playfield;
   playfield.prepare(session.chart(), false);
-  const render::LayeredClip clip;
+  const render::AnimationComposition clip;
   auto draw = [&] {
     device->canvas().clear({0, 0, 0, 1});
     playfield.seek(session, 1);

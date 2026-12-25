@@ -1,18 +1,22 @@
-#include <algorithm>
+#include <array>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 
-#include <dnx/animation_reader.h>
-#include <dnx/particles.h>
 #include <dnx/playfield_assets.h>
 #include <dnx/theme.h>
-#include "assets/animation_values.h"
 
 namespace dnx {
 
 render::TextureView PlayfieldAssets::keep(render::Texture image) {
   textures_.push_back(std::move(image));
   return textures_.back().view();
+}
+
+render::AnimationComposition PlayfieldAssets::keep(AnimationAsset asset) {
+  auto comp = asset.take();
+  animations_.push_back(std::move(asset));
+  return comp;
 }
 
 void PlayfieldAssets::loadField(ThemeLoader &loader) {
@@ -86,112 +90,51 @@ void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
 void PlayfieldAssets::loadHits(ThemeLoader &loader) {
   auto &hits = visuals_.hits;
 
-  const auto particles = [&](const AnimationAssets &assets, ParticleMode mode,
-                             bool withPad) {
-    auto primary = readParticles(assets, mode);
-    game::HitParticles piano{
-        keep(std::move(primary.texture)), std::move(primary.profile), {}};
-    game::HitParticles pad;
-    if (withPad) {
-      pad = piano;
-      readParticleVariant(pad.profile, assets.definition.at("pad"), mode);
-    }
-
-    const auto &data = assets.definition;
-    if (const auto emitters = data.find("emitters"); emitters != data.end()) {
-      if (!emitters->is_object() || emitters->size() > 16) {
-        throw std::invalid_argument("invalid hit particle emitters");
-      }
-      for (const auto &[name, item] : emitters->items()) {
-        if (name.empty() || !item.is_object()) {
-          throw std::invalid_argument("invalid hit particle emitter");
-        }
-        const auto textureKey = item.at("texture").get<std::string>();
-        if (textureKey.empty()) {
-          throw std::invalid_argument("missing hit particle emitter texture");
-        }
-        const auto texture = keep(*assets.textures.at(textureKey));
-        auto profile = readParticleProfile(item, mode, &piano.profile);
-        if (mode == ParticleMode::Continuous &&
-            !item.contains("releaseDuration")) {
-          profile.releaseDuration = piano.profile.releaseDuration;
-        }
-        if (mode == ParticleMode::Burst && !item.contains("referenceWidth")) {
-          profile.referenceWidth = piano.profile.referenceWidth;
-        }
-        const int order = item.value("order", 0);
-        piano.extraLayers.push_back({texture, profile, order});
-        if (withPad) {
-          auto padProfile = profile;
-          if (item.contains("pad")) {
-            readParticleVariant(padProfile, item.at("pad"), mode);
-          } else {
-            readParticleVariant(padProfile, data.at("pad"), mode);
-          }
-          pad.extraLayers.push_back({texture, std::move(padProfile), order});
-        }
-      }
-      std::ranges::stable_sort(piano.extraLayers, {},
-                               &game::HitParticles::Layer::order);
-      if (withPad) {
-        std::ranges::stable_sort(pad.extraLayers, {},
-                                 &game::HitParticles::Layer::order);
-      }
-    }
-
-    return std::array{std::move(piano), std::move(pad)};
-  };
-
-  const auto readFlash = [&](const ResourceId &file, bool mixer) {
-    const auto assets = loader.animation(file);
-    game::Flash flash;
-    flash.clip = readAnimationClip(assets.definition);
-    if (flash.clip.loops() || flash.clip.duration() > 5) {
+  const auto validateFlash = [](const render::AnimationComposition &comp) {
+    if (comp.loop || !(comp.duration > 0 && comp.duration <= 5)) {
       throw std::invalid_argument("invalid hit flash duration");
     }
-    flash.clip.track("scaleX");
-    flash.clip.track("opacity");
-    const auto &data = assets.definition;
-    flash.pivot = animation::point(data.at("pivot"), 0, 1);
-    if (mixer) {
-      flash.sprites.fill({keep(*assets.textures.at("mixer")),
-                          animation::point(data.at("size"), 1)});
-    } else {
-      flash.referenceWidth = animation::number(data.at("referenceWidth"), 1);
-      flash.padYOffset = animation::number(data.at("padYOffset"));
-      const auto &variants = data.at("judgments");
-      const auto sprite = [&](const char *name) {
-        const auto &variant = variants.at(name);
-        return game::FlashSprite{keep(*assets.textures.at(name)),
-                                 animation::point(variant.at("size"), 1),
-                                 animation::number(variant.at("pianoYOffset")),
-                                 animation::number(variant.at("padXOffset"))};
-      };
-      flash.sprites = {sprite("perfect"), sprite("good"), sprite("miss")};
-    }
-    return flash;
   };
 
   hits.flash = loader.theme().load(
-      "animations.flash.normal",
-      [&](const ResourceId &file) { return readFlash(file, false); });
-  hits.mixerFlash = loader.theme().load(
-      "animations.flash.mixer",
-      [&](const ResourceId &file) { return readFlash(file, true); });
+      "animations.flash.normal", [&](const ResourceId &file) {
+        const auto assets = loader.animation(file);
+        std::array<std::array<render::AnimationComposition, 3>, 2> result;
+        constexpr std::array<std::string_view, 3> names{"perfect", "good",
+                                                        "miss"};
+        for (std::size_t i = 0; i < 3; ++i) {
+          auto piano = loader.readAnimation(assets, {names[i]});
+          validateFlash(piano.composition());
+          result[0][i] = keep(std::move(piano));
 
-  const auto loadPair = [&](std::string_view key, ParticleMode mode) {
+          const std::string padSpecific = "pad." + std::string(names[i]);
+          auto pad =
+              loader.readAnimation(assets, {names[i], "pad", padSpecific});
+          validateFlash(pad.composition());
+          result[1][i] = keep(std::move(pad));
+        }
+        return result;
+      });
+
+  hits.mixerFlash = loader.theme().load(
+      "animations.flash.mixer", [&](const ResourceId &file) {
+        auto asset = loader.loadAnimation(file);
+        validateFlash(asset.composition());
+        return keep(std::move(asset));
+      });
+
+  const auto loadPair = [&](std::string_view key) {
     return loader.theme().load(key, [&](const ResourceId &file) {
-      return particles(loader.animation(file), mode, true);
+      const auto assets = loader.animation(file);
+      return std::array{keep(loader.readAnimation(assets)),
+                        keep(loader.readAnimation(assets, {"pad"}))};
     });
   };
 
-  hits.perfect = loadPair("animations.hit.perfect", ParticleMode::Burst);
-  hits.good = loadPair("animations.hit.good", ParticleMode::Burst);
-  hits.hold = loadPair("animations.hit.hold", ParticleMode::Continuous);
-  hits.mixer =
-      loader.theme().load("animations.hit.mixer", [&](const ResourceId &file) {
-        return particles(loader.animation(file), ParticleMode::Burst, false)[0];
-      });
+  hits.perfect = loadPair("animations.hit.perfect");
+  hits.good = loadPair("animations.hit.good");
+  hits.hold = loadPair("animations.hit.hold");
+  hits.mixer = keep(loader.loadAnimation("animations.hit.mixer"));
 }
 
 } // namespace dnx

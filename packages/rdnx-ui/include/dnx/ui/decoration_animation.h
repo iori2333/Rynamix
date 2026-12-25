@@ -9,11 +9,13 @@
 #include <vector>
 
 #include <dnx/render/animation.h>
+#include <dnx/render/canvas.h>
 
 namespace dnx::ui::decoration {
 struct SpriteClip {
   std::vector<std::size_t> images;
   render::AnimationClip timeline;
+  render::AnimationTrack opacity = render::AnimationTrack::constant(1);
 };
 
 struct Condition {
@@ -51,13 +53,13 @@ struct Layer {
   std::vector<Transition> transitions;
   std::vector<std::string> starts;
   float weight = 1;
-  bool additive = false;
+  render::BlendMode blend = render::BlendMode::Alpha;
 };
 
 struct Sprite {
   std::size_t image;
   float opacity;
-  bool additive;
+  render::BlendMode blend;
 };
 
 class Animation {

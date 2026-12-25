@@ -26,13 +26,7 @@ void checkRelativePath(const std::string &path) {
 }
 
 // Preserve the directory of each inherited asset even after merging the JSON.
-void rebaseAssets(nlohmann::json &data, const ResourceId &root,
-                  const ResourceId &file) {
-  const auto directory = file.parent().path();
-  const auto prefix =
-      directory == root.path()
-          ? std::string{}
-          : directory.substr(root.empty() ? 0 : root.path().size() + 1) + "/";
+void rebaseAssetFields(nlohmann::json &data, const std::string &prefix) {
   const auto rebase = [&](nlohmann::json &value) {
     if (value.is_null()) {
       return;
@@ -53,6 +47,23 @@ void rebaseAssets(nlohmann::json &data, const ResourceId &root,
 
   if (data.contains("vertices")) {
     rebase(data.at("vertices"));
+  }
+}
+
+void rebaseAssets(nlohmann::json &data, const ResourceId &root,
+                  const ResourceId &file) {
+  const auto directory = file.parent().path();
+  const auto prefix =
+      directory == root.path()
+          ? std::string{}
+          : directory.substr(root.empty() ? 0 : root.path().size() + 1) + "/";
+  rebaseAssetFields(data, prefix);
+  if (auto it = data.find("variants"); it != data.end() && it->is_object()) {
+    for (auto &variant : *it) {
+      if (variant.is_object()) {
+        rebaseAssetFields(variant, prefix);
+      }
+    }
   }
 }
 } // namespace

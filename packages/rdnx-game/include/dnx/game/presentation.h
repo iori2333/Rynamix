@@ -1,16 +1,16 @@
 #pragma once
 
-#include <dnx/render/layered_clip.h>
+#include <dnx/render/composition.h>
 
 namespace dnx::game {
 struct EndingState;
 struct EndingDurations;
 
 struct EndingClips {
-  const render::LayeredClip &allPerfect;
-  const render::LayeredClip &fullCombo;
-  const render::LayeredClip &failed;
-  static void validate(const render::LayeredClip &clip);
+  const render::AnimationComposition &allPerfect;
+  const render::AnimationComposition &fullCombo;
+  const render::AnimationComposition &failed;
+  static void validate(const render::AnimationComposition &clip);
   EndingDurations durations() const;
 };
 
@@ -20,6 +20,6 @@ public:
             const EndingState &state);
 
 private:
-  render::LayeredRenderer layers_;
+  render::CompositionRenderer renderer_;
 };
 } // namespace dnx::game

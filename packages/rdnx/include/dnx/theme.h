@@ -2,6 +2,7 @@
 
 #include <array>
 #include <filesystem>
+#include <initializer_list>
 #include <map>
 #include <memory>
 #include <optional>
@@ -13,6 +14,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <dnx/animation_asset.h>
 #include <dnx/game/playfield_visuals.h>
 #include <dnx/render.h>
 #include <dnx/resources.h>
@@ -98,6 +100,15 @@ public:
   render::Device &device() const { return device_; }
   const Theme &theme() const { return theme_; }
   AnimationAssets animation(const ResourceId &file);
+  AnimationAsset
+  readAnimation(const AnimationAssets &assets,
+                std::initializer_list<std::string_view> variants = {});
+  AnimationAsset
+  loadAnimation(const ResourceId &file,
+                std::initializer_list<std::string_view> variants = {});
+  AnimationAsset
+  loadAnimation(std::string_view key,
+                std::initializer_list<std::string_view> variants = {});
   Texture image(std::string_view key);
 
   template <std::size_t N>
@@ -137,6 +148,7 @@ private:
   const Theme &theme_;
   ThemeBatch batch_;
   std::map<ResourceId, std::shared_ptr<Texture>> textures_;
+  AnimationAsset::Cache animationCache_;
   bool readGroup(const Theme::Slots &slots, std::string_view key,
                  std::span<const std::string_view> parts,
                  std::span<render::Image> result);

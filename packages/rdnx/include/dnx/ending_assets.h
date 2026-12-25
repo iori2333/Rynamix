@@ -1,6 +1,6 @@
 #pragma once
 
-#include <dnx/animation_scene.h>
+#include <dnx/animation_asset.h>
 #include <dnx/game/presentation.h>
 #include <dnx/game/session.h>
 
@@ -12,12 +12,12 @@ public:
   void load(ThemeLoader &loader);
 
   game::EndingClips clips() const {
-    return {ap_.clip(), fc_.clip(), failed_.clip()};
+    return {ap_.composition(), fc_.composition(), failed_.composition()};
   }
 
   game::EndingDurations durations() const { return clips().durations(); }
 
 private:
-  AnimationScene ap_, fc_, failed_;
+  AnimationAsset ap_, fc_, failed_;
 };
 } // namespace dnx

@@ -348,7 +348,8 @@ void checkGradeStyles(dnx::AppState &state) {
 
   const auto b = draw(Grade::B, 60);
   const int cold = samplePixel(b, 970, 510) & 255;
-  expect(&grades.badge(loader, Grade::A) == &badgeA && badgeA.image.valid(),
+  expect(&grades.badge(loader, Grade::A) == &badgeA &&
+             !badgeA.composition.layers.empty(),
          "loading another replay grade preserves the first badge");
   expect(cold > 0 && warm == cold * 4 &&
              grades.badge(loader, Grade::B).textColor().r == 1 &&
@@ -360,10 +361,10 @@ void checkGradeStyles(dnx::AppState &state) {
 
   const auto s = draw(Grade::S, 120);
   const auto &badgeS = grades.badge(loader, Grade::S);
-  expect(badgeS.extraLayers.size() == 1 &&
+  expect(badgeS.composition.layers.size() == 3 &&
              (samplePixel(s, 980, 480) & 255) == warm &&
              (samplePixel(s, 920, 480) & 255) == cold,
-         "extra grade emitters render independently and inherit badge tint");
+         "extra grade emitters render independently alongside the badge");
 }
 
 void checkHitAssets(dnx::AppState &state) {
@@ -373,20 +374,20 @@ void checkHitAssets(dnx::AppState &state) {
     assets.loadHits(loader);
   }
   const auto &hits = assets.visuals().hits;
-  expect(hits.flash.sprites[2].padXOffset == -120 &&
-             hits.flash.referenceWidth == 300 &&
-             hits.mixerFlash.pivot.x == .25f &&
-             hits.mixerFlash.sprites[0].image.valid(),
+  expect(hits.flash[1][2].layers[0].y.sample(0) == -120 &&
+             hits.flash[0][0].referenceWidth == 300 &&
+             hits.mixerFlash.layers[0].pivot.x == .25f &&
+             hits.mixerFlash.layers[0].texture.valid(),
          "theme resolves flash variants and mixer sprite");
-  expect(hits.perfect[0].profile.burst == 3 &&
-             hits.perfect[1].profile.burst == 2 &&
-             hits.perfect[1].profile.scaleWithWidth &&
-             !hits.mixer.profile.scaleWithWidth &&
-             hits.hold[0].profile.emission == 4 &&
-             hits.hold[1].profile.emission == 2 &&
-             hits.hold[1].profile.releaseDuration == .25f &&
-             !hits.hold[1].profile.scaleWithWidth,
-         "pad profiles inherit and override the declared particle values");
+  expect(hits.perfect[0].layers[0].particles->burst == 3 &&
+             hits.perfect[1].layers[0].particles->burst == 2 &&
+             hits.perfect[1].layers[0].particles->scaleCountWithWidth &&
+             !hits.mixer.layers[0].particles->scaleCountWithWidth &&
+             hits.hold[0].layers[0].particles->rate == 4 &&
+             hits.hold[1].layers[0].particles->rate == 2 &&
+             hits.hold[1].layers[0].particles->releaseDuration == .25f &&
+             !hits.hold[1].layers[0].particles->scaleCountWithWidth,
+         "pad variants inherit and override the declared particle values");
 }
 
 void checkNoteAssets(dnx::AppState &state) {
@@ -458,8 +459,8 @@ int testMain() {
   app.runFor(0);
   const auto zipped = readAnimationJson(
       state.themes.selected("archive").file("animations.flash.normal"));
-  expect(zipped.at("tracks").at("scaleX") == .75 &&
-             zipped.at("tracks").at("opacity") == .5,
+  expect(zipped.at("layers").at("beam").at("scale").at(0) == .75 &&
+             zipped.at("layers").at("beam").at("opacity") == .5,
          "ZIP themes resolve sibling bases and override a single field");
   const auto gradeA = readAnimationJson(builtin.file("animations.grade.A"));
   expect(gradeA.at("textures").at("particle") == "textures/light.png" &&
@@ -557,11 +558,9 @@ int testMain() {
            "inherited texture paths are relative to the declaring file");
     const auto &title = inherited.at("layers").at("title");
     expect(!inherited.contains("_base") &&
-               inherited.at("tracks").at("shade") == .25 &&
-               inherited.at("tracks").at("opacity") == 1 &&
-               title.at("size").at(0) == 75 &&
-               !title.at("tracks").contains("x") &&
-               title.at("tracks").at("scaleY") == 1,
+               inherited.at("layers").at("shade").at("opacity") == .25 &&
+               inherited.at("opacity") == 1 && title.at("size").at(0) == 75 &&
+               !title.contains("pos") && title.at("scale").at(1) == 1,
            "inherit nested objects across folders, replace arrays and delete "
            "with null");
 

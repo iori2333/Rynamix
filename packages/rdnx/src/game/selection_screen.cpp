@@ -229,7 +229,7 @@ void SelectionScreen::replays(ui::SelectionDetail &detail, ThemeLoader &loader,
     const auto accent = judgeColor(entry.judgeMode);
     const auto &badge = grades_.badge(loader, entry.result.grade);
     detail.replays.push_back({
-        .icon = badge.image.view(),
+        .icon = badge.icon(),
         .scoreColor = badge.textColor(),
         .score = std::format("{:07d}", entry.result.score),
         .timestamp = timestamp(entry, tr),
