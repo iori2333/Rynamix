@@ -69,14 +69,10 @@ public:
   void set(const PackageEntry &entry) {
     interactive_ = entry.toggleable;
     active_ = entry.active;
+    lockedToggle_ = entry.lockedToggle;
     title_.setText(entry.title);
     subtitle_.setText(entry.subtitle);
     badge_ = entry.badge;
-    if (active_ && !entry.lockedToggle) {
-      title_.setColor(Style{}.accent);
-    } else {
-      title_.clearColor();
-    }
     invalidate();
   }
 
@@ -85,6 +81,11 @@ public:
 private:
   SizeHint onMeasure(const Layout &layout, Extent available) override {
     const auto &style = layout.style;
+    if (active_ && !lockedToggle_) {
+      title_.setColor(style.accent);
+    } else {
+      title_.clearColor();
+    }
     badgeWidth_ = 0;
     if (!badge_.empty()) {
       const auto metrics =
@@ -150,7 +151,7 @@ private:
   MarqueeLabel subtitle_{TextSize::Caption, Align::Start};
   std::string badge_;
   float badgeWidth_ = 0, titleHeight_ = 0, subtitleHeight_ = 0;
-  bool interactive_ = false, active_ = false;
+  bool interactive_ = false, active_ = false, lockedToggle_ = false;
 };
 
 class SwitchPill final : public Component {

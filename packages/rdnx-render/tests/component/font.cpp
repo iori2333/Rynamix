@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <stdexcept>
@@ -75,6 +76,69 @@ void checkDensity(const Font &logical, const Font &native, int width,
   }
   expect(ink > 0, "reference text has visible glyphs");
 }
+
+void checkTypoNormalization(
+    const std::shared_ptr<const std::vector<std::uint8_t>> &data) {
+  auto inflated = std::make_shared<std::vector<std::uint8_t>>(*data);
+  const auto u16 = [&](std::size_t at) -> std::uint16_t {
+    return static_cast<std::uint16_t>((std::uint16_t((*inflated)[at]) << 8) |
+                                      (*inflated)[at + 1]);
+  };
+  const auto u32 = [&](std::size_t at) -> std::uint32_t {
+    return (std::uint32_t((*inflated)[at]) << 24) |
+           (std::uint32_t((*inflated)[at + 1]) << 16) |
+           (std::uint32_t((*inflated)[at + 2]) << 8) | (*inflated)[at + 3];
+  };
+  const auto writeI16 = [&](std::size_t at, std::int16_t v) {
+    const auto bits = static_cast<std::uint16_t>(v);
+    (*inflated)[at] = static_cast<std::uint8_t>(bits >> 8);
+    (*inflated)[at + 1] = static_cast<std::uint8_t>(bits & 0xff);
+  };
+
+  bool patched = false;
+  const std::uint16_t numTables = u16(4);
+  for (std::uint16_t i = 0; i < numTables; ++i) {
+    const std::size_t rec = 12 + std::size_t(i) * 16;
+    if ((*inflated)[rec] == 'h' && (*inflated)[rec + 1] == 'h' &&
+        (*inflated)[rec + 2] == 'e' && (*inflated)[rec + 3] == 'a') {
+      const std::size_t offset = u32(rec + 8);
+      const auto asc = static_cast<std::int16_t>(u16(offset + 4));
+      const auto desc = static_cast<std::int16_t>(u16(offset + 6));
+      writeI16(offset + 4, static_cast<std::int16_t>(asc + 600));
+      writeI16(offset + 6, static_cast<std::int16_t>(desc - 300));
+      patched = true;
+      break;
+    }
+  }
+  expect(patched, "patch synthetic hhea vertical metrics in test font");
+
+  const auto base = Font::load(data, 32);
+  const auto alt = Font::load(inflated, 32);
+  const auto baseInk = base.view().inkBounds("Hgy");
+  const auto altInk = alt.view().inkBounds("Hgy");
+  expect(baseInk.x == altInk.x && baseInk.y == altInk.y &&
+             baseInk.w == altInk.w && baseInk.h == altInk.h,
+         "inflated hhea metrics preserve normalized ink bounds");
+
+  for (const int scale : {1, 2}) {
+    auto target = Device::offscreen({128 * scale, 64 * scale}, {128, 64});
+    auto &canvas = target->canvas();
+    const auto mBase = canvas.measure({"Ag", base.view()});
+    const auto mAlt = canvas.measure({"Ag", alt.view()});
+    expect(mBase.baseline == mAlt.baseline &&
+               mBase.lineHeight == mAlt.lineHeight &&
+               mBase.height == mAlt.height,
+           "OS/2 typographic metrics ignore arbitrary hhea headroom");
+
+    const auto render = [&](FontView face) {
+      canvas.clear({0, 0, 0, 1});
+      canvas.text({8, 12}, {"Ag", face});
+      return target->readPixels(0, 0, {128 * scale, 64 * scale});
+    };
+    expect(render(base.view()) == render(alt.view()),
+           "inflated hhea metrics render at the exact same baseline");
+  }
+}
 } // namespace
 
 int testMain() {
@@ -126,6 +190,7 @@ int testMain() {
   checkDensity(font, render::Font::load(data, 64), 256, 128);
   checkDensity(font, render::Font::load(data, 48), 192, 96);
   checkDensity(font, render::Font::load(data, 16), 64, 32);
+  checkTypoNormalization(data);
   expect(canvas.measure(run).width == size.width,
          "changing density leaves the base face unchanged");
   font = {};

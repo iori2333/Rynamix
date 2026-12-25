@@ -4,6 +4,8 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -17,6 +19,107 @@
 
 namespace dnx::render {
 namespace detail {
+struct TypoMetrics {
+  float ascentRatio = 0;
+  float descentRatio = 0;
+  float lineGapRatio = 0;
+  float capRatio = 0;
+  bool valid = false;
+};
+
+// FreeType/SDL_ttf populate font ascent and height from the SFNT hhea table,
+// whose values vary wildly across fonts (e.g. OTF CJK fonts often bake win
+// headroom into hhea while TTF conversions put leading in hhea.lineGap).
+// Normalize vertical metrics against the OS/2 typographic em-box when present
+// so single-line height and baseline stay consistent across font formats.
+TypoMetrics parseTypoMetrics(std::span<const std::uint8_t> data) {
+  const auto u16 = [&](std::size_t at) -> std::uint16_t {
+    return static_cast<std::uint16_t>((std::uint16_t(data[at]) << 8) |
+                                      data[at + 1]);
+  };
+  const auto i16 = [&](std::size_t at) -> std::int16_t {
+    return static_cast<std::int16_t>(u16(at));
+  };
+  const auto u32 = [&](std::size_t at) -> std::uint32_t {
+    return (std::uint32_t(data[at]) << 24) |
+           (std::uint32_t(data[at + 1]) << 16) |
+           (std::uint32_t(data[at + 2]) << 8) | data[at + 3];
+  };
+  const auto tagIs = [&](std::size_t at, const char (&tag)[5]) {
+    return data[at] == static_cast<std::uint8_t>(tag[0]) &&
+           data[at + 1] == static_cast<std::uint8_t>(tag[1]) &&
+           data[at + 2] == static_cast<std::uint8_t>(tag[2]) &&
+           data[at + 3] == static_cast<std::uint8_t>(tag[3]);
+  };
+
+  if (data.size() < 12) {
+    return {};
+  }
+
+  std::size_t sfntOffset = 0;
+  if (tagIs(0, "ttcf")) {
+    if (data.size() < 16 || u32(8) == 0) {
+      return {};
+    }
+    sfntOffset = u32(12);
+    if (sfntOffset > data.size() || data.size() - sfntOffset < 12) {
+      return {};
+    }
+  }
+
+  const std::uint16_t numTables = u16(sfntOffset + 4);
+  if (numTables == 0 ||
+      sfntOffset + 12 + std::size_t(numTables) * 16 > data.size()) {
+    return {};
+  }
+
+  std::optional<std::size_t> headOffset, os2Offset;
+  std::size_t os2Length = 0;
+  for (std::uint16_t i = 0; i < numTables; ++i) {
+    const std::size_t rec = sfntOffset + 12 + std::size_t(i) * 16;
+    const std::size_t offset = u32(rec + 8);
+    const std::size_t length = u32(rec + 12);
+    if (offset > data.size() || length > data.size() - offset) {
+      continue;
+    }
+    if (tagIs(rec, "head") && length >= 20) {
+      headOffset = offset;
+    } else if (tagIs(rec, "OS/2") && length >= 74) {
+      os2Offset = offset;
+      os2Length = length;
+    }
+  }
+
+  if (!headOffset || !os2Offset) {
+    return {};
+  }
+
+  const std::uint16_t upem = u16(*headOffset + 18);
+  const std::int16_t asc = i16(*os2Offset + 68);
+  const std::int16_t desc = i16(*os2Offset + 70);
+  const std::int16_t gap = i16(*os2Offset + 72);
+  if (upem == 0 || asc <= 0 || asc <= desc) {
+    return {};
+  }
+
+  float capRatio = 0;
+  if (u16(*os2Offset) >= 2 && os2Length >= 90) {
+    const std::int16_t cap = i16(*os2Offset + 88);
+    if (cap > 0 && cap <= asc - desc) {
+      capRatio = float(cap) / float(upem);
+    }
+  }
+
+  const float inv = 1.f / float(upem);
+  return {
+      .ascentRatio = float(asc) * inv,
+      .descentRatio = float(-desc) * inv,
+      .lineGapRatio = std::max(0.f, float(gap) * inv),
+      .capRatio = capRatio,
+      .valid = true,
+  };
+}
+
 struct StringHash {
   using is_transparent = void;
   std::size_t operator()(std::string_view text) const noexcept {
@@ -50,10 +153,60 @@ struct FontFace {
   std::shared_ptr<FontFace> fallback;
   using Face = std::unique_ptr<TTF_Font, decltype(&TTF_CloseFont)>;
   Face font{nullptr, TTF_CloseFont};
+  TypoMetrics typo;
+  float logicalSize = 0;
+  float rawHeight = 0;
   float baseline = 0, lineHeight = 0, lineAdvance = 0;
+  float ascentOffset = 0;
+
+  float normalizedLineHeight(float pixelSize) const {
+    return std::max(
+        1.f, std::round((typo.ascentRatio + typo.descentRatio) * pixelSize));
+  }
+
+  float normalizedBaseline(float pixelSize) const {
+    if (typo.capRatio > 0) {
+      return std::round(
+          (normalizedLineHeight(pixelSize) + typo.capRatio * pixelSize) / 2.f);
+    }
+    return std::round(typo.ascentRatio * pixelSize);
+  }
+
+  void initMetrics(float size) {
+    logicalSize = size;
+    auto *f = font.get();
+    const float rawAscent = float(TTF_GetFontAscent(f));
+    rawHeight = float(TTF_GetFontHeight(f));
+    const float rawLineSkip = float(TTF_GetFontLineSkip(f));
+    if (typo.valid) {
+      lineHeight = normalizedLineHeight(size);
+      baseline = normalizedBaseline(size);
+      const float gap = std::round(typo.lineGapRatio * size);
+      lineAdvance = std::max({lineHeight, lineHeight + gap, rawLineSkip});
+      ascentOffset = rawAscent - baseline;
+    } else {
+      baseline = rawAscent;
+      lineHeight = rawHeight;
+      lineAdvance = std::max(rawHeight, rawLineSkip);
+      ascentOffset = 0;
+    }
+  }
+
+  float ascentOffsetFor(TTF_Font *active, float scale) const {
+    if (!typo.valid) {
+      return 0;
+    }
+    if (scale == 1) {
+      return ascentOffset;
+    }
+    return float(TTF_GetFontAscent(active)) -
+           normalizedBaseline(logicalSize * scale);
+  }
 
   TextMetrics metrics(int w, int h) const {
-    return {float(w), float(h), baseline, lineHeight, lineAdvance};
+    const float normalizedH =
+        h > 0 ? std::max(1.f, float(h) + (lineHeight - rawHeight)) : 0.f;
+    return {float(w), normalizedH, baseline, lineHeight, lineAdvance};
   }
 
   struct Measured {
@@ -72,6 +225,7 @@ struct FontFace {
   // density, with one reusable copy per face even during continuous resizing.
   Face raster{nullptr, TTF_CloseFont};
   float rasterScale = 0;
+  std::uint64_t rasterVersion = 0;
   mutable std::unordered_map<std::string, Measured, StringHash, StringEqual>
       measured;
   mutable std::uint64_t measuredClock = 0;
@@ -79,14 +233,14 @@ struct FontFace {
       inkCache;
   mutable std::uint64_t inkClock = 0;
 
-  TTF_Font *atScale(float scale) {
+  std::pair<TTF_Font *, std::uint64_t> atScale(float scale) {
     if (scale == 1) {
-      return font.get();
+      return {font.get(), 0};
     }
     if (raster && rasterScale == scale) {
-      return raster.get();
+      return {raster.get(), rasterVersion};
     }
-    auto *substitute = fallback ? fallback->atScale(scale) : nullptr;
+    auto *substitute = fallback ? fallback->atScale(scale).first : nullptr;
     if (!raster) {
       Face copy{TTF_CopyFont(font.get()), TTF_CloseFont};
       if (!copy ||
@@ -101,7 +255,8 @@ struct FontFace {
       throw std::runtime_error(SDL_GetError());
     }
     rasterScale = scale;
-    return raster.get();
+    ++rasterVersion;
+    return {raster.get(), rasterVersion};
   }
 };
 
@@ -110,6 +265,7 @@ struct TextEngine {
     std::weak_ptr<FontFace> face;
     std::unique_ptr<TTF_Text, decltype(&TTF_DestroyText)> text{nullptr,
                                                                TTF_DestroyText};
+    std::uint64_t version = 0;
     int lineOffsetY = 0;
     bool hasLineOffset = false;
     bool hasColor = false;
@@ -137,14 +293,15 @@ struct TextEngine {
   }
 
   CachedText &get(const std::shared_ptr<FontFace> &face, TTF_Font *font,
-                  std::string_view value) {
+                  std::uint64_t version, std::string_view value) {
     auto fontIt = cache.find(font);
 
     if (fontIt != cache.end()) {
       auto textIt = fontIt->second.find(value);
 
       if (textIt != fontIt->second.end()) {
-        if (!textIt->second.face.expired()) {
+        if (!textIt->second.face.expired() &&
+            textIt->second.version == version) {
           textIt->second.stamp = ++clock;
           return textIt->second;
         }
@@ -173,6 +330,7 @@ struct TextEngine {
     auto &entry = cache[font][std::string(value)];
     entry.face = face;
     entry.text = std::move(created);
+    entry.version = version;
     entry.lineOffsetY = 0;
     entry.hasLineOffset = false;
     entry.hasColor = false;
@@ -271,7 +429,8 @@ Rect FontView::inkBounds(std::string_view value) const {
 
   const Rect result = bounds.h == 0
                           ? Rect{}
-                          : Rect{float(bounds.x), float(bounds.y - offsetY),
+                          : Rect{float(bounds.x),
+                                 float(bounds.y - offsetY) - face->ascentOffset,
                                  float(bounds.w), float(bounds.h)};
 
   if (face->inkCache.size() >= detail::FontFace::measuredLimit) {
@@ -306,6 +465,7 @@ Font FontView::resized(float size) const {
   result.face_ = std::make_shared<detail::FontFace>();
   auto &copied = *result.face_;
   copied.data = face->data;
+  copied.typo = face->typo;
   copied.font.reset(TTF_CopyFont(face->font.get()));
   if (!copied.font || !TTF_SetFontSize(copied.font.get(), size)) {
     throw std::runtime_error(SDL_GetError());
@@ -315,11 +475,7 @@ Font FontView::resized(float size) const {
       !TTF_AddFallbackFont(copied.font.get(), copied.fallback->font.get())) {
     throw std::runtime_error(SDL_GetError());
   }
-  auto *font = copied.font.get();
-  copied.baseline = float(TTF_GetFontAscent(font));
-  copied.lineHeight = float(TTF_GetFontHeight(font));
-  copied.lineAdvance =
-      std::max(copied.lineHeight, float(TTF_GetFontLineSkip(font)));
+  copied.initMetrics(size);
   return result;
 }
 
@@ -333,6 +489,7 @@ Font Font::load(std::shared_ptr<const std::vector<std::uint8_t>> data,
   result.face_ = std::make_shared<detail::FontFace>();
   auto &face = *result.face_;
   face.data = std::move(data);
+  face.typo = detail::parseTypoMetrics(*face.data);
   auto *stream = SDL_IOFromConstMem(face.data->data(), face.data->size());
 
   if (!stream) {
@@ -352,11 +509,7 @@ Font Font::load(std::shared_ptr<const std::vector<std::uint8_t>> data,
     throw std::runtime_error(SDL_GetError());
   }
 
-  auto *font = face.font.get();
-  face.baseline = float(TTF_GetFontAscent(font));
-  face.lineHeight = float(TTF_GetFontHeight(font));
-  face.lineAdvance =
-      std::max(face.lineHeight, float(TTF_GetFontLineSkip(font)));
+  face.initMetrics(size);
   return result;
 }
 
@@ -365,8 +518,8 @@ namespace {
 // rescales the current clip when the renderer scale changes, so carry the
 // same clip into pixel coordinates for the duration of the draw.
 bool drawPixels(SDL_Renderer *renderer, TTF_Text *text, int offsetY,
-                Point origin, float sx, float sy) {
-  const float y = std::round(origin.y * sy) - offsetY;
+                float ascentOffset, Point origin, float sx, float sy) {
+  const float y = std::round(origin.y * sy) - offsetY - ascentOffset;
   SDL_FRect clip{};
   const bool clipped = SDL_RenderClipEnabled(renderer);
   if (clipped && !SDL_GetRenderClipRectFloat(renderer, &clip)) {
@@ -440,8 +593,9 @@ void Canvas::prepareText(const TextRun &run) {
   if (!text_) {
     text_ = std::make_unique<detail::TextEngine>(backend_.renderer);
   }
-  auto *font = face->atScale(view.bounds.h / view.logical.height);
-  auto &cached = text_->get(face, font, run.text);
+  const auto [font, version] =
+      face->atScale(view.bounds.h / view.logical.height);
+  auto &cached = text_->get(face, font, version, run.text);
   if (!TTF_UpdateText(cached.text.get())) {
     throw std::runtime_error(SDL_GetError());
   }
@@ -470,8 +624,8 @@ TextMetrics Canvas::text(Point topLeft, const TextRun &run) {
 
   const float sx = view.bounds.w / view.logical.width,
               sy = view.bounds.h / view.logical.height;
-  auto *font = face->atScale(sy);
-  auto &cached = text_->get(face, font, run.text);
+  const auto [font, version] = face->atScale(sy);
+  auto &cached = text_->get(face, font, version, run.text);
   auto *text = cached.text.get();
   const auto c = run.color;
 
@@ -490,16 +644,18 @@ TextMetrics Canvas::text(Point topLeft, const TextRun &run) {
     cached.hasLineOffset = true;
   }
 
+  const float ascentOffset = face->ascentOffsetFor(font, sy);
+
   if (sx != 1 || sy != 1) {
-    if (!drawPixels(backend_.renderer, text, cached.lineOffsetY, topLeft, sx,
-                    sy)) {
+    if (!drawPixels(backend_.renderer, text, cached.lineOffsetY, ascentOffset,
+                    topLeft, sx, sy)) {
       throw std::runtime_error(SDL_GetError());
     }
     return measure(run);
   }
 
   int w, h;
-  const float y = topLeft.y - cached.lineOffsetY;
+  const float y = topLeft.y - cached.lineOffsetY - ascentOffset;
 
   if (!TTF_GetTextSize(text, &w, &h) ||
       !TTF_DrawRendererText(text, topLeft.x, y)) {
