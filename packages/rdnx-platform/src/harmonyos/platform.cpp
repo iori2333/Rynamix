@@ -1,12 +1,19 @@
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
+#include <condition_variable>
+#include <cstdio>
 #include <ctime>
 #include <iterator>
 #include <mutex>
 
 #include <multimodalinput/oh_input_manager.h>
 #include <napi/native_api.h>
+#include <native_vsync/native_vsync.h>
 #include <physfs.h>
+#include <qos/qos.h>
+#include <unistd.h>
 #ifdef RDNX_HARMONY_GAME_PERFORMANCE
 #include <GameServiceKit/game_performance.h>
 #endif
@@ -25,6 +32,7 @@ bool touchInterceptorActive = false;
 std::atomic<SDL_WindowID> activeWindowId{0};
 std::atomic<int> activeWindowWidth{0};
 std::atomic<int> activeWindowHeight{0};
+std::atomic<int> displayRefreshRate{120};
 
 std::uint64_t monotonicNowNs() {
   timespec nativeTime{};
@@ -34,6 +42,135 @@ std::uint64_t monotonicNowNs() {
   return std::uint64_t(nativeTime.tv_sec) * SDL_NS_PER_SECOND +
          nativeTime.tv_nsec;
 }
+
+class HarmonyVSync {
+public:
+  ~HarmonyVSync() {
+    if (vsync_) {
+      OH_NativeVSync_Destroy(vsync_);
+      vsync_ = nullptr;
+    }
+  }
+
+  bool wait(int targetFps) {
+    if (!vsync_) {
+      static constexpr char name[] = "RynamixVSync";
+      vsync_ = OH_NativeVSync_Create(name, sizeof(name) - 1);
+      if (!vsync_) {
+        return false;
+      }
+    }
+
+    if (targetFps > 0 && targetFps != configuredRate_) {
+      OH_NativeVSync_ExpectedRateRange range{targetFps, targetFps, targetFps};
+      if (OH_NativeVSync_SetExpectedFrameRateRange(vsync_, &range) == 0) {
+        configuredRate_ = targetFps;
+      }
+    }
+
+    const std::uint64_t periodNs =
+        targetFps > 0
+            ? SDL_NS_PER_SECOND / static_cast<std::uint64_t>(targetFps)
+            : SDL_NS_PER_SECOND / 60;
+    const auto nowNs = monotonicNowNs();
+
+    bool needWait = false;
+    bool needArm = false;
+    std::uint64_t targetSeq = 0;
+
+    {
+      std::lock_guard lock(mutex_);
+      const bool hasFreshTick =
+          signaledSeq_ > consumedSeq_ &&
+          (nowNs <= signaledAtNs_ || (nowNs - signaledAtNs_) <= periodNs);
+
+      if (hasFreshTick) {
+        // The pre-armed VSync tick already fired while this frame was
+        // rendering/presenting. Consume it immediately instead of skipping an
+        // entire extra VSync period.
+        consumedSeq_ = signaledSeq_;
+        needArm = !armed_;
+      } else {
+        consumedSeq_ = signaledSeq_;
+        targetSeq = consumedSeq_ + 1;
+        needWait = true;
+        needArm = !armed_;
+      }
+      if (needArm) {
+        armed_ = true;
+      }
+    }
+
+    if (needArm) {
+      if (OH_NativeVSync_RequestFrame(vsync_, onFrame, this) != 0) {
+        std::lock_guard lock(mutex_);
+        armed_ = false;
+        return false;
+      }
+    }
+
+    if (!needWait) {
+      return true;
+    }
+
+    bool woke = false;
+    bool armNext = false;
+    {
+      std::unique_lock lock(mutex_);
+      // Bound the wait so lifecycle events (background/suspend) never stall.
+      woke = cv_.wait_for(lock, std::chrono::milliseconds(50),
+                          [&] { return signaledSeq_ >= targetSeq; });
+      if (woke) {
+        consumedSeq_ = signaledSeq_;
+        if (!armed_) {
+          armed_ = true;
+          armNext = true;
+        }
+      }
+    }
+
+    // Pre-arm the next VSync immediately at the start of the new frame so
+    // RenderService receives the request with the full frame period of margin
+    // rather than racing its VSync cutoff after SDL_RenderPresent.
+    if (armNext) {
+      if (OH_NativeVSync_RequestFrame(vsync_, onFrame, this) != 0) {
+        std::lock_guard lock(mutex_);
+        armed_ = false;
+      }
+    }
+
+    return woke;
+  }
+
+private:
+  static void onFrame(long long /*timestamp*/, void *data) {
+    auto &self = *static_cast<HarmonyVSync *>(data);
+    const auto nowNs = monotonicNowNs();
+    {
+      std::lock_guard lock(self.mutex_);
+      ++self.signaledSeq_;
+      self.signaledAtNs_ = nowNs;
+      self.armed_ = false;
+    }
+    self.cv_.notify_one();
+  }
+
+  OH_NativeVSync *vsync_ = nullptr;
+  int configuredRate_ = 0;
+  std::mutex mutex_;
+  std::condition_variable cv_;
+  std::uint64_t signaledSeq_ = 0;
+  std::uint64_t consumedSeq_ = 0;
+  std::uint64_t signaledAtNs_ = 0;
+  bool armed_ = false;
+};
+
+HarmonyVSync &harmonyVSync() {
+  static HarmonyVSync instance;
+  return instance;
+}
+
+void promoteRenderThreadQoS() { OH_QoS_SetThreadQoS(QOS_USER_INTERACTIVE); }
 
 void onInterceptedMouseEvent(const Input_MouseEvent *) {}
 void onInterceptedAxisEvent(const Input_AxisEvent *) {}
@@ -157,9 +294,39 @@ napi_value initializeGamePerformance(napi_env env, napi_callback_info info) {
     HMS_GamePerformance_DestroyInitParameters(&parameters);
   }
 
-  gamePerformanceReady.store(result == GAME_PERFORMANCE_SUCCESS);
+  const bool ready = result == GAME_PERFORMANCE_SUCCESS;
+  gamePerformanceReady.store(ready);
   SDL_Log("Game Service Kit initialization result: %d",
           static_cast<int>(result));
+
+  if (ready) {
+    GamePerformance_PackageInfo *packageInfo = nullptr;
+    if (HMS_GamePerformance_CreatePackageInfo(&packageInfo) ==
+            GAME_PERFORMANCE_SUCCESS &&
+        packageInfo) {
+      HMS_GamePerformance_PackageInfo_SetBundleName(packageInfo, bundleName);
+      HMS_GamePerformance_PackageInfo_SetAppVersion(packageInfo, version);
+      HMS_GamePerformance_PackageInfo_SetEngineType(
+          packageInfo, GAME_PERFORMANCE_ENGINE_TYPE_OTHERS);
+      HMS_GamePerformance_PackageInfo_SetGameType(
+          packageInfo, GAME_PERFORMANCE_GAME_TYPE_OTHERS);
+      HMS_GamePerformance_PackageInfo_SetVulkanSupported(packageInfo, true);
+      HMS_GamePerformance_UpdatePackageInfo(packageInfo);
+      HMS_GamePerformance_DestroyPackageInfo(&packageInfo);
+    }
+
+    GamePerformance_ConfigInfo *configInfo = nullptr;
+    if (HMS_GamePerformance_CreateConfigInfo(&configInfo) ==
+            GAME_PERFORMANCE_SUCCESS &&
+        configInfo) {
+      const int rate = displayRefreshRate.load(std::memory_order_relaxed);
+      HMS_GamePerformance_ConfigInfo_SetMaxFrameRate(configInfo, rate);
+      HMS_GamePerformance_ConfigInfo_SetCurrentFrameRate(configInfo, rate);
+      HMS_GamePerformance_ConfigInfo_SetMultithreadingEnabled(configInfo, true);
+      HMS_GamePerformance_UpdateConfigInfo(configInfo);
+      HMS_GamePerformance_DestroyConfigInfo(&configInfo);
+    }
+  }
 #endif
   return nullptr;
 }
@@ -201,6 +368,7 @@ std::uint64_t touchTimestamp(std::uint64_t timestamp) {
 bool initializeVfs() { return PHYSFS_init(nullptr) != 0; }
 
 void initializeNativeProcess() {
+  promoteRenderThreadQoS();
   SDL_SetHint(SDL_HINT_AUDIO_DEVICE_STREAM_ROLE, "Game");
   // OHAudio's fast playback path requires 48 kHz on supported devices.
   SDL_SetHint(SDL_HINT_AUDIO_FREQUENCY, "48000");
@@ -210,6 +378,7 @@ void initializeNativeProcess() {
 }
 
 void onHarmonyWindowCreated(SDL_Window *window) {
+  promoteRenderThreadQoS();
   if (!window) {
     return;
   }
@@ -221,6 +390,15 @@ void onHarmonyWindowCreated(SDL_Window *window) {
   activeWindowId.store(SDL_GetWindowID(window), std::memory_order_relaxed);
   activeWindowWidth.store(w, std::memory_order_relaxed);
   activeWindowHeight.store(h, std::memory_order_relaxed);
+
+  if (const auto display = SDL_GetDisplayForWindow(window)) {
+    if (const auto *mode = SDL_GetCurrentDisplayMode(display);
+        mode && mode->refresh_rate >= 30.f) {
+      const int rate = std::clamp(
+          static_cast<int>(std::lround(mode->refresh_rate)), 60, 144);
+      displayRefreshRate.store(rate, std::memory_order_relaxed);
+    }
+  }
 }
 
 void onHarmonyWindowResized(SDL_WindowID windowId, int width, int height) {
@@ -233,7 +411,13 @@ void onHarmonyWindowResized(SDL_WindowID windowId, int width, int height) {
   }
 }
 
+bool waitForVSync() {
+  return harmonyVSync().wait(
+      displayRefreshRate.load(std::memory_order_relaxed));
+}
+
 void reportGameScene(GameScene scene) {
+  promoteRenderThreadQoS();
   setTouchInterceptorEnabled(scene == GameScene::Playing);
 #ifdef RDNX_HARMONY_GAME_PERFORMANCE
   if (!gamePerformanceReady.load()) {
@@ -246,10 +430,28 @@ void reportGameScene(GameScene scene) {
         report, static_cast<int64_t>(scene));
   }
   if (result == GAME_PERFORMANCE_SUCCESS) {
-    result = HMS_GamePerformance_SceneInfo_SetImportanceLevel(
-        report, GAME_PERFORMANCE_SIL_LEVEL1);
+    const auto importance =
+        scene == GameScene::Playing   ? GAME_PERFORMANCE_SIL_LEVEL5
+        : scene == GameScene::Loading ? GAME_PERFORMANCE_SIL_LEVEL3
+        : scene == GameScene::Ended   ? GAME_PERFORMANCE_SIL_LEVEL1
+                                      : GAME_PERFORMANCE_SIL_LEVEL2;
+    result =
+        HMS_GamePerformance_SceneInfo_SetImportanceLevel(report, importance);
   }
   if (result == GAME_PERFORMANCE_SUCCESS) {
+    const int rate = displayRefreshRate.load(std::memory_order_relaxed);
+    HMS_GamePerformance_SceneInfo_SetMaxFrameRate(report, rate);
+    HMS_GamePerformance_SceneInfo_SetCurrentFrameRate(report, rate);
+    if (scene == GameScene::Playing || scene == GameScene::Loading) {
+      HMS_GamePerformance_SceneInfo_SetRecommendedCpuLevel(
+          report, GAME_PERFORMANCE_CPU_LEVEL_HIGH);
+      HMS_GamePerformance_SceneInfo_SetRecommendedGpuLevel(
+          report, GAME_PERFORMANCE_GPU_LEVEL_MIDDLE);
+    }
+    char keyThread[32]{};
+    std::snprintf(keyThread, sizeof(keyThread), "render|%ld",
+                  static_cast<long>(gettid()));
+    HMS_GamePerformance_SceneInfo_SetKeyThread(report, keyThread);
     result = HMS_GamePerformance_UpdateSceneInfo(report);
   }
   if (report) {

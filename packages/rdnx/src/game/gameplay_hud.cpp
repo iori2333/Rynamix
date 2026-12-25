@@ -134,6 +134,12 @@ void HudPresenter::load(Renderer &renderer, const Theme &theme,
   auto style = assets.gameplayStyle();
   const auto &colors = theme.hudColors;
   style.primary = tint(colors.title);
+  if (const auto caption = style.titleFont(ui::TextSize::Caption);
+      caption.valid()) {
+    renderer.canvas().prepareText(
+        {std::format("Version {} 0123456789 | FPS P99", RDNX_VERSION), caption,
+         style.accent});
+  }
   context_.setStyle(std::move(style));
   hud_.setStyle({assets.digits(), progress.body.view(), progress.head.view(),
                  tint(colors.score), tint(colors.combo), tint(colors.subtitle),

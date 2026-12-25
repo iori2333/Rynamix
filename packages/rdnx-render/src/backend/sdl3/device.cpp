@@ -192,11 +192,21 @@ void Device::beginFrame(Color clear) {
 }
 
 void Device::setFrameMode(FrameMode mode) {
-  if (!SDL_SetRenderVSync(backend_->renderer,
-                          mode == FrameMode::VSync ? 1 : 0)) {
+  const int vsync = (mode == FrameMode::VSync && !backend_->vsyncWait) ? 1 : 0;
+  if (!SDL_SetRenderVSync(backend_->renderer, vsync)) {
     throw std::runtime_error(SDL_GetError());
   }
   backend_->pacer.reset(mode, SDL_GetTicksNS());
+}
+
+void Device::setVSyncWait(std::function<bool()> wait) {
+  backend_->vsyncWait = std::move(wait);
+  if (backend_->pacer.mode() == FrameMode::VSync) {
+    const int vsync = backend_->vsyncWait ? 0 : 1;
+    if (!SDL_SetRenderVSync(backend_->renderer, vsync)) {
+      throw std::runtime_error(SDL_GetError());
+    }
+  }
 }
 
 void Device::setFrameMetricsEnabled(bool enabled) {
@@ -210,7 +220,11 @@ double Device::p99Fps() const { return backend_->pacer.p99Fps(); }
 void Device::present() {
   SDL_RenderPresent(backend_->renderer);
   auto now = SDL_GetTicksNS();
-  if (const auto wait = backend_->pacer.delay(now)) {
+  if (backend_->pacer.mode() == FrameMode::VSync && backend_->vsyncWait) {
+    if (backend_->vsyncWait()) {
+      now = SDL_GetTicksNS();
+    }
+  } else if (const auto wait = backend_->pacer.delay(now)) {
     SDL_DelayPrecise(wait);
     now = SDL_GetTicksNS();
   }

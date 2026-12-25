@@ -124,6 +124,9 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
     saveSettings();
   }
 
+#ifdef SDL_PLATFORM_OPENHARMONY
+  state_.render.device().setVSyncWait([] { return platform::waitForVSync(); });
+#endif
   state_.render.device().setFrameMode(state_.settings.frameMode);
   state_.render.device().setFrameMetricsEnabled(state_.settings.debugHud);
   state_.audio.setVolume(state_.settings.volume);

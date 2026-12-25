@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,7 @@ public:
   Canvas &canvas() { return canvas_; }
   void beginFrame(Color clear);
   void setFrameMode(FrameMode mode);
+  void setVSyncWait(std::function<bool()> wait);
   void setFrameMetricsEnabled(bool enabled);
   FrameMode frameMode() const;
   double fps() const;

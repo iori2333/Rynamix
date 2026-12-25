@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include <fcntl.h>
 #include <multimedia/player_framework/native_avbuffer.h>
@@ -54,15 +55,57 @@ struct OpenFile {
 struct SurfaceState {
   std::mutex mutex;
   std::condition_variable ready;
+  std::mutex releaseMutex;
+  std::vector<OHNativeWindowBuffer *> pendingReleases;
+  bool detached = false;
   OH_NativeImage *image = nullptr;
   OHNativeWindow *window = nullptr;
   int availableFrames = 0;
 
   ~SurfaceState() {
+    flushPendingReleases();
     if (image) {
       OH_NativeImage_UnsetOnFrameAvailableListener(image);
       OH_NativeImage_Destroy(&image);
     }
+  }
+
+  void flushPendingReleases() {
+    std::vector<OHNativeWindowBuffer *> batch;
+    {
+      std::lock_guard lock(releaseMutex);
+      batch.swap(pendingReleases);
+    }
+    if (batch.empty()) {
+      return;
+    }
+    std::lock_guard lock(mutex);
+    for (auto *buffer : batch) {
+      if (image) {
+        OH_NativeImage_ReleaseNativeWindowBuffer(image, buffer, -1);
+      }
+      OH_NativeWindow_NativeObjectUnreference(buffer);
+    }
+  }
+
+  void detachAndDrain() {
+    std::vector<OHNativeWindowBuffer *> batch;
+    {
+      std::lock_guard lock(releaseMutex);
+      detached = true;
+      batch.swap(pendingReleases);
+    }
+    std::lock_guard lock(mutex);
+    if (image) {
+      OH_NativeImage_UnsetOnFrameAvailableListener(image);
+    }
+    for (auto *buffer : batch) {
+      if (image) {
+        OH_NativeImage_ReleaseNativeWindowBuffer(image, buffer, -1);
+      }
+      OH_NativeWindow_NativeObjectUnreference(buffer);
+    }
+    drainLocked();
   }
 
   void drainLocked() {
@@ -96,13 +139,23 @@ struct SurfaceBufferLease {
   SurfaceBufferLease &operator=(const SurfaceBufferLease &) = delete;
 
   ~SurfaceBufferLease() {
-    if (surface && buffer) {
-      std::lock_guard lock(surface->mutex);
-      if (surface->image) {
-        OH_NativeImage_ReleaseNativeWindowBuffer(surface->image, buffer, -1);
-      }
-      OH_NativeWindow_NativeObjectUnreference(buffer);
+    if (!surface || !buffer) {
+      return;
     }
+    {
+      std::lock_guard lock(surface->releaseMutex);
+      if (!surface->detached) {
+        // Defer synchronous BufferQueue Binder IPC to the decoder worker so
+        // SDL_main never blocks waiting on av_codec_service.
+        surface->pendingReleases.push_back(buffer);
+        return;
+      }
+    }
+    std::lock_guard lock(surface->mutex);
+    if (surface->image) {
+      OH_NativeImage_ReleaseNativeWindowBuffer(surface->image, buffer, -1);
+    }
+    OH_NativeWindow_NativeObjectUnreference(buffer);
   }
 };
 
@@ -214,11 +267,7 @@ public:
     // SurfaceState alive via SurfaceBufferLease until released by Vulkan.
     decoder_.reset();
     if (surface_) {
-      std::lock_guard lock(surface_->mutex);
-      if (surface_->image) {
-        OH_NativeImage_UnsetOnFrameAvailableListener(surface_->image);
-      }
-      surface_->drainLocked();
+      surface_->detachAndDrain();
     }
   }
 
@@ -234,6 +283,7 @@ public:
       inputEnded_ = outputEnded_ = false;
     }
     if (surface_) {
+      surface_->flushPendingReleases();
       std::lock_guard lock(surface_->mutex);
       surface_->drainLocked();
     }
@@ -247,6 +297,9 @@ public:
 
   VideoRead read(VideoFrame &frame, VideoFrameRange range) override {
     while (!outputEnded_) {
+      if (surface_) {
+        surface_->flushPendingReleases();
+      }
       Buffer buffer{};
       bool isOutput;
       {
@@ -424,6 +477,7 @@ private:
       return VideoRead::Discarded;
     }
 
+    surface_->flushPendingReleases();
     check(OH_VideoDecoder_RenderOutputBuffer(decoder_.get(), buffer.index),
           "Render the HarmonyOS video frame to surface");
 

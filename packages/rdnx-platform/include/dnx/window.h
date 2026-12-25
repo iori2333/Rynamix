@@ -35,6 +35,7 @@ enum class GameScene {
 };
 
 void reportGameScene(GameScene scene);
+bool waitForVSync();
 #endif
 
 } // namespace dnx::platform

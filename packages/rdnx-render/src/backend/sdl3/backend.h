@@ -11,6 +11,7 @@ struct Backend {
   SDL_Renderer *renderer = nullptr;
   Size logical{}, output{};
   FramePacer pacer;
+  std::function<bool()> vsyncWait;
   bool software = false;
   // Non-owning. Textures can outlive the rendering device.
   std::vector<Image *> images;
