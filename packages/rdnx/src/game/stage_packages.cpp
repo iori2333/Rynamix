@@ -117,7 +117,7 @@ void syncEnabledThemesOrder(std::vector<std::string> &enabled,
   std::vector<std::string> next;
   next.reserve(enabled.size());
   for (const auto &id : priorityOrder) {
-    if (std::ranges::contains(enabled, id)) {
+    if (std::ranges::find(enabled, id) != enabled.end()) {
       next.push_back(id);
     }
   }
@@ -242,7 +242,8 @@ void PackagesStage::prepare(App &app, UiAssets &assets) {
   themeIds_.reserve(externals.size());
   for (const auto index : extOrder) {
     const auto &entry = *externals[index];
-    const bool enabled = std::ranges::contains(s.enabledThemes, entry.id);
+    const bool enabled =
+        std::ranges::find(s.enabledThemes, entry.id) != s.enabledThemes.end();
     themeIds_.push_back(entry.id);
     view.themes.push_back({
         .id = entry.id,
@@ -315,7 +316,7 @@ void PackagesStage::apply(App &app, AppState &state) {
           tog->id != defaultThemeId) {
         auto &enabled = state.settings.enabledThemes;
         if (tog->enabled) {
-          if (!std::ranges::contains(enabled, tog->id)) {
+          if (std::ranges::find(enabled, tog->id) == enabled.end()) {
             enabled.push_back(tog->id);
           }
           syncEnabledThemesOrder(enabled, themeIds_);

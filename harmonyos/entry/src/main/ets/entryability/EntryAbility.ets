@@ -27,6 +27,10 @@ export default class EntryAbility extends UIAbility {
     });
   }
 
+  onBackPressed(): boolean {
+    return true;
+  }
+
   private static archiveFileName(uri: string, fallbackIndex: number): string {
     let tail = uri;
     const query = tail.indexOf('?');

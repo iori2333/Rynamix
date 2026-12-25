@@ -1,7 +1,10 @@
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <locale>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -293,11 +296,17 @@ double readTimeValue(const nlohmann::json &data, double bpm) {
     if (!(bpm > 0 && std::isfinite(bpm))) {
       throw std::invalid_argument("beat time requires positive clip bpm");
     }
-    double beats = 0;
-    const auto end = s.data() + s.size() - 1;
-    const auto res = std::from_chars(s.data(), end, beats);
-    if (res.ec != std::errc{} || res.ptr != end || !std::isfinite(beats) ||
-        beats < 0) {
+    const std::string_view count(s.data(), s.size() - 1);
+    if (count.empty() || count.front() == '+' || count.front() == '-' ||
+        std::isspace(static_cast<unsigned char>(count.front()))) {
+      throw std::invalid_argument("invalid beat count: " + s);
+    }
+    std::istringstream stream{std::string(count)};
+    stream.imbue(std::locale::classic());
+    double beats = -1.0;
+    stream >> beats;
+    if (!stream || stream.peek() != std::char_traits<char>::eof() ||
+        !std::isfinite(beats) || beats < 0) {
       throw std::invalid_argument("invalid beat count: " + s);
     }
     return beats * (60.0 / bpm);

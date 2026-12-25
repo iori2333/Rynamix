@@ -286,11 +286,11 @@ std::size_t AnimationClip::frame(double elapsed, bool reverse) const {
     time = std::nextafter(duration_ - time, -1.);
   }
   const auto value = track("frame").sample(time);
-  if (!(value >= 0 &&
-        value < static_cast<float>(std::numeric_limits<std::size_t>::max()))) {
+  constexpr float maxFrame = 16777216.f;
+  if (!(value >= 0.f && value < maxFrame)) {
     throw std::out_of_range("invalid sprite index");
   }
-  return static_cast<std::size_t>(value);
+  return static_cast<std::size_t>(std::llround(std::floor(value)));
 }
 
 double AnimationClip::localTime(double elapsed) const {

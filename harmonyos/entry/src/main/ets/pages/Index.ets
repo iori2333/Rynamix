@@ -4,26 +4,73 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 @Entry
 @Component
 struct Index {
-  onPageShow(): void {
-    const context = this.getUIContext().getHostContext();
-    if (!context) {
-      return;
+  private mainWindow?: window.Window;
+  private readonly onWindowEvent = (eventType: window.WindowEventType): void => {
+    if (eventType === window.WindowEventType.WINDOW_SHOWN ||
+      eventType === window.WindowEventType.WINDOW_ACTIVE) {
+      if (this.mainWindow) {
+        this.applyGameWindowState(this.mainWindow);
+      }
     }
-    window.getLastWindow(context).then(async mainWindow => {
+  };
+
+  private applyGameWindowState(mainWindow: window.Window): void {
+    void this.configureGameWindow(mainWindow);
+  }
+
+  private async configureGameWindow(mainWindow: window.Window): Promise<void> {
+    try {
       await mainWindow.setWindowKeepScreenOn(true);
       mainWindow.setWindowBackgroundColor('#000000');
       await mainWindow.setWindowLayoutFullScreen(true);
       await mainWindow.setWindowSystemBarEnable([]);
       await mainWindow.setSpecificSystemBarEnabled('navigationIndicator', false);
+      await mainWindow.setGestureBackEnabled(false);
       await mainWindow.setWindowSystemBarProperties({
         statusBarColor: '#000000',
         statusBarContentColor: '#FFFFFF',
         navigationBarColor: '#000000',
         navigationBarContentColor: '#FFFFFF',
       });
-    }).catch((error: Error) => {
+    } catch (error) {
       hilog.warn(0, 'Rynamix', 'Unable to configure the game window: %{public}s', String(error));
+    }
+  }
+
+  onPageShow(): void {
+    if (this.mainWindow) {
+      this.applyGameWindowState(this.mainWindow);
+      return;
+    }
+    const context = this.getUIContext().getHostContext();
+    if (!context) {
+      return;
+    }
+    window.getLastWindow(context).then((mainWindow: window.Window) => {
+      this.mainWindow = mainWindow;
+      try {
+        mainWindow.on('windowEvent', this.onWindowEvent);
+      } catch (error) {
+        hilog.warn(0, 'Rynamix', 'Unable to subscribe to window events: %{public}s', String(error));
+      }
+      this.applyGameWindowState(mainWindow);
+    }).catch((error: Error) => {
+      hilog.warn(0, 'Rynamix', 'Unable to obtain the game window: %{public}s', String(error));
     });
+  }
+
+  aboutToDisappear(): void {
+    if (this.mainWindow) {
+      try {
+        this.mainWindow.off('windowEvent', this.onWindowEvent);
+      } catch (error) {
+      }
+      this.mainWindow = undefined;
+    }
+  }
+
+  onBackPress(): boolean {
+    return true;
   }
 
   build() {
