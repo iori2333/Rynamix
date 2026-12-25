@@ -27,7 +27,6 @@ private:
   ui::Context &context_;
   std::optional<Language> language_;
   std::string theme_, fps_;
-  std::vector<std::string> themeIds_;
   int fpsValue_ = -1;
   std::array<std::string, static_cast<std::size_t>(ui::Setting::Count)>
       choices_;

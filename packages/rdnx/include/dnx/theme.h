@@ -62,12 +62,38 @@ struct HudColors {
   Color pauseOverlay{0, 0, 0, 145};
 };
 
+struct NoteStyleOverrides {
+  std::optional<float> tailPivot;
+  std::optional<float> patternLength;
+  std::optional<float> patternOpacity;
+  std::optional<float> chordLength;
+};
+
+struct HudColorOverrides {
+  std::optional<Color> score, combo, title, subtitle, icon, topGradient,
+      healthGradient, apGlow, fcGlow, missGlow, pauseOverlay;
+};
+
 struct Theme {
-  std::string id, name;
+  std::string id, name, author, version;
 
   using Slots = std::map<std::string, ResourceId, std::less<>>;
+  struct Layer {
+    std::string id;
+    Slots overrides;
+    bool startupAnimationDisabled = false;
+  };
+  struct Declared {
+    NoteStyleOverrides notes;
+    HudColorOverrides hudColors;
+    bool hasStartupSection = false;
+    std::optional<Color> startupBackground;
+  };
+
   std::shared_ptr<const Slots> defaults;
   Slots overrides;
+  std::vector<Layer> layers;
+  Declared declared;
   game::NoteStyle notes;
   HudColors hudColors;
   Color startupBackground = Color::white();
@@ -77,7 +103,18 @@ struct Theme {
   std::optional<ResourceId> startupAnimation() const;
 
   template <class Loader> auto load(std::string_view key, Loader loader) const {
-    if (const auto it = overrides.find(key); it != overrides.end()) {
+    if (!layers.empty()) {
+      for (const auto &layer : layers) {
+        if (const auto it = layer.overrides.find(key);
+            it != layer.overrides.end()) {
+          try {
+            return loader(it->second);
+          } catch (const std::exception &error) {
+            report(key, error);
+          }
+        }
+      }
+    } else if (const auto it = overrides.find(key); it != overrides.end()) {
       try {
         return loader(it->second);
       } catch (const std::exception &error) {
@@ -127,13 +164,26 @@ public:
   template <std::size_t N, class Build>
   auto buildGroup(std::string_view key,
                   const std::array<std::string_view, N> &parts, Build build) {
-    try {
-      std::array<render::Image, N> images;
-      if (readGroup(theme_.overrides, key, parts, images)) {
-        return build(images);
+    if (!theme_.layers.empty()) {
+      for (const auto &layer : theme_.layers) {
+        try {
+          std::array<render::Image, N> images;
+          if (readGroup(layer.overrides, key, parts, images)) {
+            return build(images);
+          }
+        } catch (const std::exception &error) {
+          theme_.report(key, error);
+        }
       }
-    } catch (const std::exception &error) {
-      theme_.report(key, error);
+    } else {
+      try {
+        std::array<render::Image, N> images;
+        if (readGroup(theme_.overrides, key, parts, images)) {
+          return build(images);
+        }
+      } catch (const std::exception &error) {
+        theme_.report(key, error);
+      }
     }
     std::array<render::Image, N> images;
     if (!readGroup(*theme_.defaults, key, parts, images)) {
@@ -158,6 +208,9 @@ struct ThemeCatalog {
   // The first entry always represents the built-in theme.
   std::vector<Theme> entries;
   const Theme &selected(std::string_view id) const;
+  // Composes enabled external themes in descending priority order (top first)
+  // over the built-in default theme at the bottom.
+  Theme compose(std::span<const std::string> enabledIds) const;
 };
 
 ThemeCatalog loadThemes(const std::filesystem::path &directory);

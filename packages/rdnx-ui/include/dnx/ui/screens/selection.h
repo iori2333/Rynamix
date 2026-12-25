@@ -19,9 +19,6 @@ enum class SelectionAction {
   Search,
   Sort,
   Filter,
-  Import,
-  Remove,
-  RemoveItem,
   Select,
   Difficulty,
   Stage,
@@ -38,8 +35,6 @@ struct SelectionEvent {
 struct SelectionList {
   std::string filter, count, empty;
   std::vector<ListItemData> rows, filters, sorting;
-  // Optional action placed at the top of the filter menu.
-  std::string importLabel;
   std::size_t selected = 0, filterIndex = 0, sortIndex = 0;
 };
 

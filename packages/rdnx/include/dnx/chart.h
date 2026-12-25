@@ -44,7 +44,7 @@ struct SongEntry {
   std::string name;
   std::string genre;
   std::string author;
-  double defaultOrder = std::numeric_limits<double>::max();
+  std::size_t orderInPackage = 0;
 
   std::vector<ChartRef> charts;
   std::string id;
@@ -74,7 +74,7 @@ struct RankReward {
 struct RankEntry {
   std::string id, name;
   std::size_t packageIndex;
-  double order;
+  std::size_t orderInPackage;
   int level;
   ResourceId cover, preview;
   std::vector<RankStageRef> stages;

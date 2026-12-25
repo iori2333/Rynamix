@@ -39,8 +39,7 @@ class AssetPackTests(unittest.TestCase):
             with zipfile.ZipFile(archive_path) as archive:
                 self.assertEqual(json.loads(archive.read("song.json")), metadata)
                 self.assertEqual(set(archive.namelist()),
-                                 {"song.json", "map.json", "cover.png", "audio.ogg", "resource-index.json",
-                                  "bga/loop.webm"})
+                                 {"song.json", "map.json", "cover.png", "audio.ogg", "bga/loop.webm"})
                 self.assertEqual(archive.getinfo("audio.ogg").compress_type, zipfile.ZIP_STORED)
                 self.assertEqual(archive.getinfo("bga/loop.webm").compress_type, zipfile.ZIP_STORED)
             with ExitStack() as stack:
@@ -240,7 +239,7 @@ class AssetPackTests(unittest.TestCase):
             write_json(source / "packages/test/package.json", package)
             for id, name in (("_song_Test", "Test"), ("_song_Other", "Other")):
                 folder = source / "packages/test/songs" / id
-                write_json(folder / "song.json", {"id": id, "name": name, "defaultOrder": 2 if name == "Test" else 1,
+                write_json(folder / "song.json", {"id": id, "name": name,
                     "cover": "cover.png", "audio": "audio.ogg", "preview": "preview.ogg", "charts": [{"file": "chart.json"}]})
                 write_json(folder / "chart.json", {})
                 for file in ("cover.png", "audio.ogg", "preview.ogg"):
@@ -272,7 +271,7 @@ class AssetPackTests(unittest.TestCase):
                 self.assertFalse(any(name.startswith(("fonts/", "images/", "data/")) for name in archive.namelist()))
             build(source, manifest, second, [], package_ids=["test"])
             with zipfile.ZipFile(second) as archive:
-                self.assertEqual(json.loads(archive.read("packages/test/package.json"))["songs"], ["_song_Other", "_song_Test"])
+                self.assertEqual(json.loads(archive.read("packages/test/package.json"))["songs"], ["_song_Test", "_song_Other"])
             with self.assertRaisesRegex(ValueError, "Unknown song selectors"):
                 build(source, manifest, second, ["unknown"])
             (source / "packages/test/package.json").write_text("invalid", encoding="utf-8")

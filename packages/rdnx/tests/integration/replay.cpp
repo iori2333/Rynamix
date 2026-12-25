@@ -34,7 +34,7 @@ int testMain() {
   })");
   write(pack / "songs/sample/song.json", R"({
     "formatVersion":1, "id":"sample", "name":"Replay Test", "author":"Test", "genre":"Test",
-    "bpm":240, "duration":1, "defaultOrder":1000,
+    "bpm":240, "duration":1,
     "cover":"", "preview":"", "audio":"",
     "charts":[{"file":"maps/chart.json", "id":"replay-map","difficulty":"NORMAL","level":1}]
   })");

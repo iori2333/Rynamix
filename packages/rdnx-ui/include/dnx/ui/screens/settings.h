@@ -8,7 +8,7 @@
 
 namespace dnx::ui {
 // Keys and translated strings only. The app maps these to its own settings.
-enum class Setting { Language, FrameRate, Effects, Theme, Renderer, Count };
+enum class Setting { Language, FrameRate, Effects, Renderer, Count };
 
 enum class ToggleSetting { Indicator, Chord, Chain, Guides, DebugHud, Count };
 
@@ -31,7 +31,7 @@ struct ChoiceText {
 
 struct SettingsLabels {
   std::string title, display, audio, debug, tutorial, advancedTutorial, reset,
-      exit, backendHint, automatic, version;
+      exit, backendHint, automatic, version, contentLabel, manageContent;
   Fields<Setting, ChoiceText> choices;
   Fields<ToggleSetting, std::string> toggles;
   Fields<Level, std::string> levels;
@@ -62,13 +62,16 @@ struct EditLevel {
   Edit edit;
 };
 
-struct RemoveTheme {
-  std::string id;
+enum class SettingsCommand {
+  Close,
+  ManageContent,
+  Tutorial,
+  AdvancedTutorial,
+  Reset,
+  Exit
 };
-
-enum class SettingsCommand { Close, Tutorial, AdvancedTutorial, Reset, Exit };
-using SettingsAction = std::variant<ChooseSetting, SetToggle, EditLevel,
-                                    RemoveTheme, SettingsCommand>;
+using SettingsAction =
+    std::variant<ChooseSetting, SetToggle, EditLevel, SettingsCommand>;
 
 class SettingsPage final : public Page {
 public:
@@ -105,15 +108,17 @@ private:
   Row tutorials_, footerActions_;
   IconButton close_{IconId::Close};
   Button tutorial_, advancedTutorial_, reset_, exit_;
+  SettingRow contentRow_;
+  Button manageContent_{Align::Start};
   Label display_, audio_, debug_, fps_{TextSize::Caption, Align::End},
       hint_{TextSize::Caption, Align::End};
   Fields<Setting, SettingRow> choiceRows_;
   Fields<ToggleSetting, Toggle> toggles_;
   Fields<Level, SettingRow> levelRows_;
-  std::array<ChoiceGroup, static_cast<std::size_t>(Setting::Theme)> groups_;
+  std::array<ChoiceGroup, static_cast<std::size_t>(Setting::Renderer)> groups_;
   Slider background_, master_, music_, sound_, speed_{.2f, 3.f};
   Fields<Level, Slider *> sliders_;
-  Select theme_{Align::Start}, renderer_{Align::Start};
+  Select renderer_{Align::Start};
   Dialog dialog_;
   std::string automatic_, version_;
 };

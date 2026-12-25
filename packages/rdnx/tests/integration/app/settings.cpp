@@ -71,11 +71,18 @@ int testMain() {
   expect(ViewerSettings::load(settingsFile).apFcIndicator == !indicatorBefore,
          "tapping toggle row flips and saves boolean setting");
   scrollSettings(app, 8);
+  // Open Packs & Themes management page via Settings row and return.
+  const bool previewPlayingBefore = app.state().audio.isPlaying();
   click(app, 1000, 275);
-  click(app, 1000, 505);
-  expect(ViewerSettings::load(settingsFile).gameplayTheme ==
-             app.state().themes.entries.at(1).id,
-         "select theme from a scrollable popup");
+  expect(app.stage() == Stage::Packages,
+         "settings content row opens packages management page");
+  expect(!previewPlayingBefore || app.state().audio.isPlaying(),
+         "entering packages management keeps preview BGM playing");
+  click(app, 1800, 89);
+  expect(app.stage() == Stage::Settings,
+         "closing packages management page returns to settings");
+  expect(!previewPlayingBefore || app.state().audio.isPlaying(),
+         "returning from packages management keeps preview BGM playing");
   const auto activeDriver = app.state().render.driverName();
   click(app, 1000, 366);
   click(app, 1000, 522);
@@ -87,26 +94,28 @@ int testMain() {
   near(ViewerSettings::load(settingsFile).volume, .5, .001,
        "tapping the middle of the volume slider saves the value");
   test::fixtureState(app).settings.unlockedDecorations = {"fixture"};
+  test::fixtureState(app).settings.enabledThemes = {
+      app.state().themes.entries.at(1).id};
+  test::fixtureState(app).refreshTheme();
   test::fixtureState(app).settings.debugHud = true;
   app.applySettings(true);
   const auto selection = app.state().settings.librarySelection.songKey;
-  const auto savedTheme = app.state().settings.gameplayTheme;
+  const auto savedThemes = app.state().settings.enabledThemes;
   click(app, 1480, 978);
   expect(app.state().settings.debugHud &&
-             app.state().settings.gameplayTheme == savedTheme,
+             app.state().settings.enabledThemes == savedThemes,
          "reset opens confirmation before changing settings");
   click(app, 720, 620);
   expect(app.state().settings.debugHud &&
-             app.state().settings.gameplayTheme == savedTheme,
+             app.state().settings.enabledThemes == savedThemes,
          "canceling reset confirmation preserves settings");
   click(app, 1480, 978);
   click(app, 1200, 620);
   const auto reset = ViewerSettings::load(settingsFile);
   expect(reset.frameMode == ViewerSettings{}.frameMode &&
              reset.language == Language::English &&
-             reset.gameplayTheme == defaultThemeId &&
-             reset.rendererBackend == "auto" && !reset.debugHud &&
-             reset.librarySelection.songKey == selection &&
+             reset.enabledThemes.empty() && reset.rendererBackend == "auto" &&
+             !reset.debugHud && reset.librarySelection.songKey == selection &&
              reset.unlockedDecorations == std::vector<std::string>{"fixture"},
          "confirming reset saves defaults and preserves profile");
   app.setFrameMode(FrameMode::Unlimited, false);
@@ -126,7 +135,8 @@ int testMain() {
   test::stepFrame(app, 0);
 
   const auto themeCountBefore = app.state().themes.entries.size();
-  test::fixtureState(app).settings.gameplayTheme = "archive";
+  test::fixtureState(app).settings.enabledThemes = {"archive"};
+  app.onThemeStackChanged();
   app.saveSettings();
   test::stepFrame(app, 0);
   app.requestDeleteTheme("archive");
@@ -134,11 +144,12 @@ int testMain() {
   click(app, 1200, 620);
   test::stepFrame(app, 0);
   expect(app.state().themes.entries.size() == themeCountBefore - 1 &&
-             app.state().settings.gameplayTheme == defaultThemeId &&
-             ViewerSettings::load(settingsFile).gameplayTheme ==
-                 defaultThemeId &&
+             app.state().settings.enabledThemes.empty() &&
+             app.state().theme().id == defaultThemeId &&
+             ViewerSettings::load(settingsFile).enabledThemes.empty() &&
              !std::filesystem::exists(themeCopy / "archive.zip"),
-         "deleting the active theme falls back to default and removes files");
+         "deleting an enabled theme removes it from the stack and falls back "
+         "to default");
 
   test::fixtureState(app).settings.bgmVolume = .35f;
   test::fixtureState(app).settings.hitSoundVolume = .65f;

@@ -30,11 +30,11 @@ def library(archive):
              "notes": [note(0, 2), note(1, 3, 2, 2), note(2, 4, 3)],
              "notesLeft": [note(3, 5, 1)], "notesRight": [note(4, 6)]}
     song = tone(8, 220, 8000)
-    for index, key in enumerate(ids):
+    for key in ids:
         root = f"sample/songs/{key}/"
         write(archive, root + "song.json", {
             "formatVersion": 1, "id": key, "name": key, "author": "Test", "genre": "Test", "bpm": 240,
-            "duration": 8, "defaultOrder": index, "cover": "", "preview": "song.wav",
+            "duration": 8, "cover": "", "preview": "song.wav",
             "audio": "song.wav", "charts": [{"file": "map.json", "id": "map",
                                              "difficulty": "NORMAL", "level": 1}]})
         write(archive, root + "map.json", {**chart, "songId": key, "song": key})

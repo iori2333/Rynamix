@@ -8,6 +8,7 @@
 #include <dnx/ui/fonts.h>
 #include <dnx/ui/screen_host.h>
 #include <dnx/ui/screens/decorations.h>
+#include <dnx/ui/screens/packages.h>
 #include <dnx/ui/screens/results.h>
 #include <dnx/ui/screens/startup.h>
 
@@ -341,6 +342,194 @@ void startup(Device &device, Style style) {
   expect(dialog.takeChoice() == Dialog::Choice::Secondary && !dialog.open(),
          "retry stays accessible while the error list scrolls");
 }
+
+void packages(Device &device, Style style) {
+  PackagesPage page;
+  Context context;
+  context.mount(page);
+  context.setStyle(style);
+  page.setLabels({
+      .title = "Packs & themes",
+      .packagesTab = "Packs",
+      .singlesTab = "Singles",
+      .themesTab = "Themes",
+      .packagesSection = "Music packs",
+      .standaloneSection = "Singles",
+      .themesSection = "Themes",
+      .emptyPackages = "None",
+      .emptyStandalone = "None",
+      .emptyThemes = "None",
+      .importMusic = "Import music",
+      .importTheme = "Import theme",
+      .importing = "Importing",
+      .resetOrder = "Reset order",
+      .hint = "Drag handle to reorder",
+      .themesHint = "Higher themes override lower ones",
+  });
+  PackagesView view;
+  view.tab = PackagesTab::Packages;
+  view.canResetOrder = true;
+  view.packages = {
+      {.id = "builtin",
+       .title = "Built-in",
+       .subtitle = "Author",
+       .badge = "Built-in",
+       .deletable = false},
+      {.id = "ext.one",
+       .title = "External One",
+       .subtitle = "Author",
+       .badge = "",
+       .deletable = true},
+      {.id = "ext.two",
+       .title = "External Two",
+       .subtitle = "Author",
+       .badge = "",
+       .deletable = true},
+  };
+  view.standaloneSongs = {
+      {.id = "single.a",
+       .title = "Single A",
+       .subtitle = "Artist",
+       .badge = "",
+       .deletable = true},
+      {.id = "single.b",
+       .title = "Single B",
+       .subtitle = "Artist",
+       .badge = "",
+       .deletable = true},
+  };
+  view.themes = {
+      {.id = "custom.a",
+       .title = "Custom A",
+       .subtitle = "Author · v1.0",
+       .badge = "",
+       .active = false,
+       .deletable = true,
+       .toggleable = true,
+       .lockedToggle = false,
+       .pinned = false},
+      {.id = "custom.b",
+       .title = "Custom B",
+       .subtitle = "Author · v2.0",
+       .badge = "",
+       .active = true,
+       .deletable = true,
+       .toggleable = true,
+       .lockedToggle = false,
+       .pinned = false},
+      {.id = "default",
+       .title = "Default",
+       .subtitle = "Rynamix · v1.0",
+       .badge = "Built-in",
+       .active = true,
+       .deletable = false,
+       .toggleable = false,
+       .lockedToggle = true,
+       .pinned = true},
+  };
+  page.update(view);
+  const auto render = [&] {
+    context.layout(device.canvas());
+    context.draw(device.canvas());
+  };
+  render();
+
+  // Drag package 0 down past the standalone section; must clamp to package 2.
+  const Point handle0{126, 344};
+  context.press(handle0, 0);
+  context.move({126, 360}, .01);
+  context.move({126, 820}, .02);
+  render();
+  context.release({126, 820}, .03);
+  render();
+  auto actions = page.takeActions();
+  expect(actions.size() == 1, "dragging handle emits one MovePackage");
+  const auto movePkg = std::get<MovePackage>(actions.front());
+  expect(movePkg.section == PackageSection::Packages && movePkg.from == 0 &&
+             movePkg.to == 2,
+         "package drag clamps strictly inside the packages section");
+
+  // Click delete on external package row 1 (built-in row 0 has no delete).
+  click(context, {1788, 344});
+  expect(page.takeActions().empty(),
+         "built-in package row has no delete action");
+  click(context, {1788, 452});
+  actions = page.takeActions();
+  expect(actions.size() == 1 &&
+             std::get<RemovePackage>(actions.front()).section ==
+                 PackageSection::Packages &&
+             std::get<RemovePackage>(actions.front()).id == "ext.one",
+         "delete button removes the corresponding external package");
+
+  // Switch to Singles tab and drag standalone song 1 above standalone song 0.
+  view.tab = PackagesTab::Singles;
+  page.update(view);
+  render();
+  context.press({126, 452}, .04);
+  context.move({126, 430}, .05);
+  context.move({126, 330}, .06);
+  render();
+  context.release({126, 330}, .07);
+  render();
+  actions = page.takeActions();
+  expect(actions.size() == 1 &&
+             std::get<MovePackage>(actions.front()).section ==
+                 PackageSection::StandaloneSongs &&
+             std::get<MovePackage>(actions.front()).from == 1 &&
+             std::get<MovePackage>(actions.front()).to == 0,
+         "standalone songs reorder in their own dedicated tab");
+
+  // Footer commands (ResetOrder on left, Import on right).
+  click(context, {180, 978});
+  click(context, {1740, 978});
+  actions = page.takeActions();
+  expect(actions.size() == 2 &&
+             std::get<PackagesCommand>(actions[0]) ==
+                 PackagesCommand::ResetOrder &&
+             std::get<PackagesCommand>(actions[1]) == PackagesCommand::Import,
+         "footer emits ResetOrder and Import commands");
+
+  // Switch to Themes tab: toggle external theme, verify locked default cannot
+  // be toggled, and verify external drag clamps above pinned default.
+  view.tab = PackagesTab::Themes;
+  page.update(view);
+  render();
+  click(context, {500, 344});
+  actions = page.takeActions();
+  expect(actions.size() == 1 &&
+             std::get<TogglePackage>(actions.front()).section ==
+                 PackageSection::Themes &&
+             std::get<TogglePackage>(actions.front()).id == "custom.a" &&
+             std::get<TogglePackage>(actions.front()).enabled,
+         "clicking an external theme row toggles it on");
+
+  click(context, {500, 560});
+  expect(page.takeActions().empty(),
+         "pinned built-in default theme cannot be toggled off");
+
+  // Drag external theme 0 past pinned default at slot 2 -> clamps to slot 1.
+  context.press({126, 344}, .1);
+  context.move({126, 360}, .11);
+  context.move({126, 700}, .12);
+  render();
+  context.release({126, 700}, .13);
+  render();
+  actions = page.takeActions();
+  expect(actions.size() == 1 &&
+             std::get<MovePackage>(actions.front()).section ==
+                 PackageSection::Themes &&
+             std::get<MovePackage>(actions.front()).from == 0 &&
+             std::get<MovePackage>(actions.front()).to == 1,
+         "dragging an external theme clamps above pinned default theme");
+
+  // Attempting to drag pinned default theme does nothing.
+  context.press({126, 560}, .2);
+  context.move({126, 540}, .21);
+  context.move({126, 330}, .22);
+  render();
+  context.release({126, 330}, .23);
+  expect(page.takeActions().empty(), "pinned default theme cannot be dragged");
+}
 } // namespace
 
 int testMain() {
@@ -370,6 +559,7 @@ int testMain() {
     style.minTouch = size.width == 1920 ? 0 : 96;
     if (size.width == 1920) {
       startup(*device, style);
+      packages(*device, style);
     }
     catalog(*device, style);
     results(*device, style);

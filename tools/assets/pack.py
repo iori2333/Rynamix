@@ -2,7 +2,6 @@
 
 import argparse
 from contextlib import ExitStack
-import hashlib
 import json
 import math
 from pathlib import Path, PurePosixPath
@@ -249,9 +248,11 @@ def collect(source, manifest, selectors, all_songs, stack, package_ids=(), inclu
 def write_archive(output, files, generated):
     payloads = dict(sorted(files.items()))
     output.parent.mkdir(parents=True, exist_ok=True)
-    records = []
+    count = 0
+    total_size = 0
     with zipfile.ZipFile(output, "w", allowZip64=True) as archive:
         def write(path, data):
+            nonlocal count, total_size
             # Fixed timestamps/order make the archive reproducible.
             if path.endswith(".json"):
                 data = (json.dumps(json.loads(data), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
@@ -260,19 +261,14 @@ def write_archive(output, files, generated):
             info.compress_type = zipfile.ZIP_DEFLATED if path.endswith((".json", ".ttf")) else zipfile.ZIP_STORED
             info.external_attr = 0o100644 << 16
             archive.writestr(info, data, compresslevel=6)
-            records.append({"id": "res://" + path, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+            count += 1
+            total_size += len(data)
 
         for path, file in payloads.items():
             write(path, file.read_bytes())
         for path, data in sorted(generated.items()):
             write(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-        index = {"formatVersion": 1, "resources": records}
-        info = zipfile.ZipInfo("resource-index.json", date_time=(1980, 1, 1, 0, 0, 0))
-        info.create_system = 3
-        info.external_attr = 0o100644 << 16
-        info.compress_type = zipfile.ZIP_DEFLATED
-        archive.writestr(info, json.dumps(index, ensure_ascii=False, indent=2).encode("utf-8"))
-    return len(records), sum(record["size"] for record in records)
+    return count, total_size
 
 
 def build(source, manifest, output, selectors, all_songs=False, package_ids=(), bundles=None):
@@ -288,7 +284,7 @@ def build(source, manifest, output, selectors, all_songs=False, package_ids=(), 
 
 def package_manifest(metadata, songs):
     manifest = {"formatVersion": 1, **{key: metadata[key] for key in ("id", "name", "author", "version")}}
-    manifest["songs"] = [song["id"] for song in sorted(songs, key=lambda song: (song.get("defaultOrder", float("inf")), song["id"]))]
+    manifest["songs"] = [song["id"] for song in songs]
     for key in ("decorations", "ranks"):
         if key in metadata:
             manifest[key] = metadata[key]

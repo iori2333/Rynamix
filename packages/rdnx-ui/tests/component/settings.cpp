@@ -573,7 +573,7 @@ void renderPage(SettingsPage &page, Context &context, SettingsView data) {
     auto icons = std::make_shared<IconCache>(*device);
     constexpr std::string_view svg =
         R"(<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="white"/></svg>)";
-    for (auto id : {IconId::Close, IconId::ChevronDown}) {
+    for (auto id : {IconId::Close, IconId::ChevronDown, IconId::Forward}) {
       icons->set(id, {svg.begin(), svg.end()});
     }
     style.icons = icons;
@@ -623,13 +623,14 @@ void page() {
   labels.advancedTutorial = "Advanced Tutorial";
   labels.reset = "Reset";
   labels.exit = "Quit";
+  labels.contentLabel = "Packs & themes";
+  labels.manageContent = "Manage";
   labels.version = "v0.1.0";
   viewData.fps = "60 FPS";
 
   for (auto &c : labels.choices.values) {
     c = {"Title", {{"a", "First"}, {"b", "Second"}}};
   }
-  labels.choices[Setting::Theme].options[1].deletable = true;
 
   for (auto &label : labels.toggles.values) {
     label = "Switch";
@@ -678,28 +679,21 @@ void page() {
   expect(context.scroll({300, 400}, 1000), "scroll to the menu controls");
   layout();
 
-  for (auto [field, y] : {std::pair{Setting::Theme, 360.f},
-                          std::pair{Setting::Renderer, 495.f}}) {
-    tap({1000, y});
-    expect(context.popupOpen(), "settings menu opens");
-    tap({1000, y + 235});
-    actions = page.takeActions();
-    expect(actions.size() == 1 &&
-               std::get<ChooseSetting>(actions.front()).field == field &&
-               std::get<ChooseSetting>(actions.front()).key == "b",
-           "menu key reaches settings action");
-  }
-
   tap({1000, 360});
-  expect(context.popupOpen(), "theme menu opens for long press");
-  context.press({1000, 595});
-  context.advance(.6f);
-  context.release({1000, 595});
-  layout();
   actions = page.takeActions();
-  expect(!context.popupOpen() && actions.size() == 1 &&
-             std::get<RemoveTheme>(actions.front()).id == "b",
-         "long-pressing an external theme requests deletion without selecting");
+  expect(actions.size() == 1 && std::get<SettingsCommand>(actions.front()) ==
+                                    SettingsCommand::ManageContent,
+         "content management row emits ManageContent command");
+
+  tap({1000, 495});
+  expect(context.popupOpen(), "renderer menu opens");
+  tap({1000, 495 + 235});
+  actions = page.takeActions();
+  expect(actions.size() == 1 &&
+             std::get<ChooseSetting>(actions.front()).field ==
+                 Setting::Renderer &&
+             std::get<ChooseSetting>(actions.front()).key == "b",
+         "renderer menu key reaches settings action");
 
   tap({1271, 700});
   actions = page.takeActions();

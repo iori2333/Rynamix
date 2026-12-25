@@ -140,6 +140,29 @@ LOCALIZED(BuiltInPackages, "Built-in music packs", "内建音乐包", "內建音
           "内蔵楽曲パック")
 LOCALIZED(ExternalPackages, "External music packs", "外部音乐包", "外部音樂包",
           "外部楽曲パック")
+LOCALIZED(ContentManagement, "Packs & themes", "曲包与主题", "樂曲包與主題",
+          "パックとテーマ")
+LOCALIZED(ManageContent, "Manage packs & themes", "管理曲包与主题",
+          "管理樂曲包與主題", "パック・テーマを管理")
+LOCALIZED(ThemesTab, "Themes", "主题包", "主題包", "テーマ")
+LOCALIZED(MusicPackagesSection, "Music packs", "曲包", "樂曲包", "楽曲パック")
+LOCALIZED(StandaloneSongsSection, "Standalone singles", "独立单曲", "獨立單曲",
+          "単曲")
+LOCALIZED(ThemesSection, "Installed themes", "已安装主题", "已安裝主題",
+          "インストール済みテーマ")
+LOCALIZED(NoPackagesInstalled, "No music packs installed", "没有已安装的曲包",
+          "沒有已安裝的樂曲包", "楽曲パックがありません")
+LOCALIZED(NoStandaloneSongs, "No standalone singles installed",
+          "没有已安装的独立单曲", "沒有已安裝的獨立單曲", "単曲がありません")
+LOCALIZED(NoThemesInstalled, "No themes installed", "没有已安装的主题",
+          "沒有已安裝的主題", "テーマがありません")
+LOCALIZED(ResetOrder, "Reset order", "恢复默认排序", "還原預設排序",
+          "並び順をリセット")
+LOCALIZED(DragToReorderHint, "Drag handle to reorder", "按住左侧手柄拖拽排序",
+          "按住左側手把拖曳排序", "左のハンドルをドラッグして並び替え")
+LOCALIZED(ThemePriorityHint, "Drag to reorder (top overrides bottom)",
+          "拖拽调整优先级（上方覆盖下方）", "拖曳調整優先順序（上方覆蓋下方）",
+          "ドラッグで優先度を変更（上が優先）")
 LOCALIZED(GameOptions, "Game options", "游戏选项", "遊戲選項",
           "プレイオプション")
 LOCALIZED(Replays, "Replays", "演奏回放", "演奏重播", "リプレイ")

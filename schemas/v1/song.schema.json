@@ -22,10 +22,6 @@
       "$ref": "common.schema.json#/$defs/nonEmptyString",
       "description": "Music genre label."
     },
-    "defaultOrder": {
-      "type": "number",
-      "description": "Optional default sort key within the package."
-    },
     "cover": {
       "$ref": "#/$defs/mediaPath",
       "description": "Cover image path relative to song root (single value or array matching charts)."

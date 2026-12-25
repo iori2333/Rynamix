@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <dnx/app.h>
+#include <dnx/content_order.h>
 #include <dnx/music_package.h>
 #include <dnx/pathutil.h>
 #include <dnx/platform.h>
@@ -15,6 +16,7 @@
 #include <dnx/selection_screen.h>
 #include <dnx/stage_decorations.h>
 #include <dnx/stage_gameplay.h>
+#include <dnx/stage_packages.h>
 #include <dnx/stage_results.h>
 #include <dnx/stage_settings.h>
 #include <dnx/stage_songselect.h>
@@ -46,7 +48,8 @@ void reportForegroundGameScene(Stage stage) {
 #endif
 
 bool isLibraryMenu(Stage stage) {
-  return stage == Stage::Settings || stage == Stage::Decorations;
+  return stage == Stage::Settings || stage == Stage::Packages ||
+         stage == Stage::Decorations;
 }
 
 float pageShade(Stage stage, const ViewerSettings &settings) {
@@ -130,16 +133,16 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
 
   const auto themeDirectory = themes.value_or(platform::themesDirectory());
   state_.themes = loadThemes(themeDirectory);
-  const auto &theme = state_.themes.selected(state_.settings.gameplayTheme);
-
-  if (theme.id != state_.settings.gameplayTheme) {
-    dnx::println(stderr, "theme {} not available, using default",
-                 state_.settings.gameplayTheme);
-  }
-
-  state_.settings.gameplayTheme = theme.id;
+  std::erase_if(state_.settings.enabledThemes, [&](const std::string &id) {
+    return id == defaultThemeId ||
+           std::ranges::none_of(state_.themes.entries, [&](const Theme &entry) {
+             return entry.id == id;
+           });
+  });
+  state_.refreshTheme();
   syncTheme();
   settings_ = std::make_unique<SettingsStage>(screens_.context());
+  packages_ = std::make_unique<PackagesStage>(screens_.context());
   decorations_ = std::make_unique<DecorationStage>();
   results_ = std::make_unique<ResultsStage>();
   select_ = std::make_unique<SongSelectStage>();
@@ -170,13 +173,20 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
   return true;
 }
 
+void App::sortRanks() {
+  const auto pkgRank = orderRanks(
+      std::span<const MusicPackage>(state_.library.packages),
+      state_.settings.packageOrder,
+      [](const MusicPackage &pkg) -> std::string_view { return pkg.id; });
+  std::ranges::sort(state_.library.ranks, [&](const auto &a, const auto &b) {
+    return std::tie(pkgRank[a.packageIndex], a.orderInPackage, a.id) <
+           std::tie(pkgRank[b.packageIndex], b.orderInPackage, b.id);
+  });
+}
+
 void App::acceptContent(StartupContent content) {
   state_.library = std::move(content.library);
-  std::ranges::sort(state_.library.ranks, [&](const auto &a, const auto &b) {
-    const auto &packages = state_.library.packages;
-    return std::tie(packages[a.packageIndex].id, a.order, a.id) <
-           std::tie(packages[b.packageIndex].id, b.order, b.id);
-  });
+  sortRanks();
   state_.libraryLoaded = true;
   applyRankRewardsFromReplays();
 
@@ -287,6 +297,9 @@ ui::Dialog *App::activeDialog() {
   if (stage_ == Stage::Settings && settings_) {
     return &settings_->dialog();
   }
+  if (stage_ == Stage::Packages && packages_) {
+    return &packages_->dialog();
+  }
   if (selection_) {
     return &selection_->page.dialog();
   }
@@ -296,6 +309,9 @@ ui::Dialog *App::activeDialog() {
 const ui::Dialog *App::activeDialog() const {
   if (stage_ == Stage::Settings && settings_) {
     return &settings_->dialog();
+  }
+  if (stage_ == Stage::Packages && packages_) {
+    return &packages_->dialog();
   }
   if (selection_) {
     return &selection_->page.dialog();
@@ -356,8 +372,13 @@ void App::pollDialogs() {
         defaults.decorations = std::move(state_.settings.decorations);
         defaults.unlockedDecorations =
             std::move(state_.settings.unlockedDecorations);
+        defaults.packageOrder = std::move(state_.settings.packageOrder);
+        defaults.standaloneSongOrder =
+            std::move(state_.settings.standaloneSongOrder);
+        defaults.themeOrder = std::move(state_.settings.themeOrder);
         defaults.language = state_.settings.language;
         state_.settings = std::move(defaults);
+        state_.refreshTheme();
         applySettings(true);
         syncTheme();
       } else {
@@ -390,18 +411,31 @@ void App::applyContentUpdate(ContentUpdate update) {
   }
   if (update.musicChanged) {
     refreshImportedMusic(update.musicReset);
+    if (packages_) {
+      packages_->invalidate();
+    }
   }
   if (update.themesChanged) {
-    const auto &active = state_.settings.gameplayTheme;
-    const auto found =
-        std::ranges::any_of(state_.themes.entries, [&](const auto &entry) {
-          return entry.id == active;
+    const auto removed = std::erase_if(
+        state_.settings.enabledThemes, [&](const std::string &id) {
+          return id == defaultThemeId ||
+                 std::ranges::none_of(
+                     state_.themes.entries,
+                     [&](const Theme &entry) { return entry.id == id; });
         });
-    if (!found) {
-      state_.settings.gameplayTheme = defaultThemeId;
+    if (removed > 0) {
       saveSettings();
     }
+    state_.refreshTheme();
     syncTheme();
+    if (packages_) {
+      packages_->invalidate();
+    }
+  }
+  if (update.importStarted || update.importFinished) {
+    if (packages_) {
+      packages_->invalidate();
+    }
   }
   if (update.notice) {
     showNotice(std::move(update.notice->title),
@@ -416,7 +450,7 @@ void App::applyContentUpdate(ContentUpdate update) {
 void App::refreshImportedMusic(bool reset) {
   std::optional<std::pair<std::string, std::string>> previousRank;
   std::optional<std::string> previousRankPackage;
-  if (!reset && stage_ == Stage::RankSelect) {
+  if (!reset) {
     if (selectedRank_ < state_.library.ranks.size()) {
       const auto &rank = state_.library.ranks[selectedRank_];
       previousRank = {state_.library.packages[rank.packageIndex].id, rank.id};
@@ -425,11 +459,7 @@ void App::refreshImportedMusic(bool reset) {
       previousRankPackage = state_.library.packages[*rankPackage_].id;
     }
   }
-  std::ranges::sort(state_.library.ranks, [&](const auto &a, const auto &b) {
-    const auto &packages = state_.library.packages;
-    return std::tie(packages[a.packageIndex].id, a.order, a.id) <
-           std::tie(packages[b.packageIndex].id, b.order, b.id);
-  });
+  sortRanks();
   applyRankRewardsFromReplays();
 
   if (reset) {
@@ -437,67 +467,74 @@ void App::refreshImportedMusic(bool reset) {
     presentation_.clear();
   }
 
+  if (select_) {
+    if (reset) {
+      select_->reload(state_);
+    } else {
+      select_->refreshLibrary(state_);
+    }
+  }
+
+  if (reset) {
+    rankPackage_.reset();
+    rankScoreKey_.clear();
+  } else if (previousRankPackage) {
+    const auto pkg = std::ranges::find(state_.library.packages,
+                                       *previousRankPackage, &MusicPackage::id);
+    if (pkg != state_.library.packages.end()) {
+      rankPackage_ =
+          static_cast<std::size_t>(pkg - state_.library.packages.begin());
+    } else {
+      rankPackage_.reset();
+    }
+  }
+  const auto &ranks = state_.library.ranks;
+  std::optional<std::size_t> nextRank;
+  if (previousRank) {
+    const auto it = std::ranges::find_if(ranks, [&](const auto &rank) {
+      return state_.library.packages[rank.packageIndex].id ==
+                 previousRank->first &&
+             rank.id == previousRank->second &&
+             (!rankPackage_ || rank.packageIndex == *rankPackage_);
+    });
+    if (it != ranks.end()) {
+      nextRank = static_cast<std::size_t>(it - ranks.begin());
+    }
+  }
+  if (!nextRank && rankPackage_) {
+    const auto first =
+        std::ranges::find(ranks, *rankPackage_, &RankEntry::packageIndex);
+    if (first != ranks.end()) {
+      nextRank = static_cast<std::size_t>(first - ranks.begin());
+    } else {
+      rankPackage_.reset();
+    }
+  }
+  const std::size_t targetRank = nextRank.value_or(0);
+  const bool rankChanged =
+      reset || !previousRank || targetRank != selectedRank_;
+  selectedRank_ = targetRank;
+  if (rankChanged) {
+    selectedRankStage_.reset();
+    rankScoreKey_.clear();
+    rankPreview_ = {};
+  }
+  rankCharts_.clear();
+
   if (!selection_) {
     return;
   }
-  if (stage_ == Stage::SongSelect) {
-    if (select_) {
-      if (reset) {
-        select_->reload(state_);
-      } else {
-        select_->refreshLibrary(state_);
-      }
-      refreshSelection();
-    }
-  } else if (stage_ == Stage::RankSelect) {
-    if (reset) {
-      rankPackage_.reset();
-      rankScoreKey_.clear();
-    } else if (previousRankPackage) {
-      const auto pkg = std::ranges::find(
-          state_.library.packages, *previousRankPackage, &MusicPackage::id);
-      if (pkg != state_.library.packages.end()) {
-        rankPackage_ =
-            static_cast<std::size_t>(pkg - state_.library.packages.begin());
-      } else {
-        rankPackage_.reset();
-      }
-    }
-    const auto &ranks = state_.library.ranks;
-    std::optional<std::size_t> nextRank;
-    if (previousRank) {
-      const auto it = std::ranges::find_if(ranks, [&](const auto &rank) {
-        return state_.library.packages[rank.packageIndex].id ==
-                   previousRank->first &&
-               rank.id == previousRank->second &&
-               (!rankPackage_ || rank.packageIndex == *rankPackage_);
-      });
-      if (it != ranks.end()) {
-        nextRank = static_cast<std::size_t>(it - ranks.begin());
-      }
-    }
-    if (!nextRank && rankPackage_) {
-      const auto first =
-          std::ranges::find(ranks, *rankPackage_, &RankEntry::packageIndex);
-      if (first != ranks.end()) {
-        nextRank = static_cast<std::size_t>(first - ranks.begin());
-      } else {
-        rankPackage_.reset();
-      }
-    }
-    const std::size_t targetRank = nextRank.value_or(0);
-    const bool rankChanged =
-        reset || !previousRank || targetRank != selectedRank_;
-    selectedRank_ = targetRank;
-    if (rankChanged) {
-      selectedRankStage_.reset();
-      rankScoreKey_.clear();
-      rankPreview_ = {};
-    }
-    rankCharts_.clear();
+  if (stage_ == Stage::RankSelect) {
     playRankPreview();
-    refreshSelection();
   }
+  refreshSelection();
+}
+
+void App::onContentOrderChanged() { refreshImportedMusic(false); }
+
+void App::onThemeStackChanged() {
+  state_.refreshTheme();
+  syncTheme();
 }
 
 bool App::loadSelectedChart() {
@@ -644,6 +681,18 @@ void App::openSettings() {
 void App::closeSettings() {
   if (stage_ == Stage::Settings) {
     requestStage(libraryStage_);
+  }
+}
+
+void App::openPackages() {
+  if (stage_ == Stage::Settings || selection_) {
+    requestStage(Stage::Packages);
+  }
+}
+
+void App::closePackages() {
+  if (stage_ == Stage::Packages) {
+    requestStage(Stage::Settings);
   }
 }
 
@@ -855,7 +904,8 @@ void App::requestStage(Stage target, Entry entry) {
   // Menu visits retain the source selection. Switching between songs and
   // ranks still changes the preview and uses the scene transition.
   keepPreview_ = (selection_ && isLibraryMenu(target)) ||
-                 (isLibraryMenu(stage_) && target == libraryStage_);
+                 (isLibraryMenu(stage_) &&
+                  (target == libraryStage_ || isLibraryMenu(target)));
   const auto timing =
       keepPreview_ ? ui::Transition::menu : ui::Transition::scene;
   screens_.begin(timing);
@@ -997,8 +1047,13 @@ void App::applyStage(Stage target) {
                                                "gameplay-trace"));
     state_.themes = {};
     state_.themes = loadThemes(content_.themesDirectory());
-    const auto &theme = state_.themes.selected(state_.settings.gameplayTheme);
-    state_.settings.gameplayTheme = theme.id;
+    std::erase_if(state_.settings.enabledThemes, [&](const std::string &id) {
+      return id == defaultThemeId ||
+             std::ranges::none_of(
+                 state_.themes.entries,
+                 [&](const Theme &entry) { return entry.id == id; });
+    });
+    state_.refreshTheme();
     activeTheme_.clear();
     syncTheme();
     enterStartup();
@@ -1007,6 +1062,15 @@ void App::applyStage(Stage target) {
 
   if (target == Stage::Settings) {
     settings_->enter(*this, uiAssets_);
+    if (pendingNotice_) {
+      auto notice = std::exchange(pendingNotice_, std::nullopt);
+      showNotice(std::move(notice->title), std::move(notice->message));
+    }
+    return;
+  }
+
+  if (target == Stage::Packages) {
+    packages_->enter(*this, uiAssets_);
     if (pendingNotice_) {
       auto notice = std::exchange(pendingNotice_, std::nullopt);
       showNotice(std::move(notice->title), std::move(notice->message));
@@ -1291,7 +1355,7 @@ void App::applyResults() {
 }
 
 void App::syncTheme() {
-  if (activeTheme_ == state_.settings.gameplayTheme) {
+  if (activeTheme_ == state_.theme().id) {
     return;
   }
   const auto &theme = state_.theme();
@@ -1302,7 +1366,7 @@ void App::syncTheme() {
     screens_.context().setStyle(uiAssets_.selectionStyle());
     selection_->page.invalidateHeading();
     refreshSelection();
-  } else if (stage_ == Stage::Settings) {
+  } else if (stage_ == Stage::Settings || stage_ == Stage::Packages) {
     screens_.context().setStyle(uiAssets_.menuStyle());
   }
 }
@@ -1382,6 +1446,8 @@ void App::drawFrame(float seconds) {
   if (stage_ != Stage::Gameplay) {
     if (stage_ == Stage::Settings) {
       settings_->prepare(*this, uiAssets_);
+    } else if (stage_ == Stage::Packages) {
+      packages_->prepare(*this, uiAssets_);
     } else if (selection_) {
       selection_->prepare(state_, screens_.context().images(), seconds,
                           decorationRate);
@@ -1441,8 +1507,8 @@ void App::processEvents() {
       }
     }
 
-    if (selection_ || stage_ == Stage::Settings || stage_ == Stage::Results ||
-        stage_ == Stage::Decorations ||
+    if (selection_ || stage_ == Stage::Settings || stage_ == Stage::Packages ||
+        stage_ == Stage::Results || stage_ == Stage::Decorations ||
         (stage_ == Stage::Startup && startup_->dialogOpen())) {
       if (!blocked && !decorationHandled) {
         processMenuInput(event, pointer ? &input_.events().back() : nullptr);
@@ -1532,6 +1598,8 @@ void App::stepFrame(double dt) {
   processEvents();
   if (stage_ == Stage::Settings) {
     settings_->apply(*this, state_);
+  } else if (stage_ == Stage::Packages) {
+    packages_->apply(*this, state_);
   } else if (!screens_.active() && !suspended_) {
     if (selection_) {
       applySelection();
@@ -1567,6 +1635,8 @@ void App::runLoop(std::optional<double> seconds) {
 
     if (stage_ == Stage::Settings) {
       settings_->apply(*this, state_);
+    } else if (stage_ == Stage::Packages) {
+      packages_->apply(*this, state_);
     } else if (!screens_.active() && !suspended_) {
       if (selection_) {
         applySelection();
@@ -1645,6 +1715,7 @@ void App::shutdown() {
   selectionDecorations_.clear();
   results_.reset();
   decorations_.reset();
+  packages_.reset();
   settings_.reset();
   gameplay_.reset();
   select_.reset();

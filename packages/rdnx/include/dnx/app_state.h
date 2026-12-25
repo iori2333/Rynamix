@@ -17,7 +17,11 @@ struct AppState {
   Audio audio;
   Library library;
   ThemeCatalog themes;
-  const Theme &theme() const { return themes.selected(settings.gameplayTheme); }
+  Theme activeTheme;
+  void refreshTheme() { activeTheme = themes.compose(settings.enabledThemes); }
+  const Theme &theme() const {
+    return activeTheme.defaults ? activeTheme : themes.selected(defaultThemeId);
+  }
   bool libraryLoaded = false;
 
   game::Session session;

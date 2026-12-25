@@ -67,5 +67,5 @@ Shared manifest validation and theme file collection live in [theme.py](theme.py
 Registered in [CMakeLists.txt](CMakeLists.txt) and run via CTest:
 
 - `rdnx_theme_assets` ([test_theme.py](test_theme.py)): validates theme manifest rules, animation `_base` inheritance collection, and theme export.
-- `rdnx_asset_pack` ([test_pack.py](test_pack.py)): validates dependency closure, optional roots (such as tutorial), `resource-index.json`, music package merging, and standalone song packing.
-- `rdnx_json_schemas` ([test_schemas.py](test_schemas.py)): validates all 12 Draft 2020-12 schemas under `schemas/v1/`, repo resource JSONs, generated `assets/v1/` files when present, and positive/negative schema constraints with zero third-party dependencies.
+- `rdnx_asset_pack` ([test_pack.py](test_pack.py)): validates dependency closure, optional roots (such as tutorial), music package merging, and standalone song packing.
+- `rdnx_json_schemas` ([test_schemas.py](test_schemas.py)): validates all 11 Draft 2020-12 schemas under `schemas/v1/`, repo resource JSONs, generated `assets/v1/` files when present, and positive/negative schema constraints with zero third-party dependencies.

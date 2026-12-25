@@ -67,5 +67,5 @@ python tools/assets/export_theme.py
 在 [CMakeLists.txt](CMakeLists.txt) 中登记，由 CTest 运行：
 
 - `rdnx_theme_assets`（[test_theme.py](test_theme.py)）：验证主题清单规则、动画 `_base` 继承收集和主题导出。
-- `rdnx_asset_pack`（[test_pack.py](test_pack.py)）：验证依赖闭包、可选入口（如教程）、`resource-index.json`、曲包合并和单曲打包。
-- `rdnx_json_schemas`（[test_schemas.py](test_schemas.py)）：零第三方依赖校验 `schemas/v1/` 下的全部 12 份 Draft 2020-12 Schema、仓库内资源 JSON、已生成的 `assets/v1/` 资源以及正/反向约束用例。
+- `rdnx_asset_pack`（[test_pack.py](test_pack.py)）：验证依赖闭包、可选入口（如教程）、曲包合并和单曲打包。
+- `rdnx_json_schemas`（[test_schemas.py](test_schemas.py)）：零第三方依赖校验 `schemas/v1/` 下的全部 11 份 Draft 2020-12 Schema、仓库内资源 JSON、已生成的 `assets/v1/` 资源以及正/反向约束用例。

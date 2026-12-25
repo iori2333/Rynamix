@@ -578,43 +578,21 @@ void importAndDelete() {
   SelectionList list;
   list.filter = "All";
   list.count = "2";
-  list.importLabel = "Import...";
-  list.filters = {{"All"}, {.title = "External Pack", .deletable = true}};
+  list.filters = {{"All"}, {.title = "External Pack"}};
   list.rows = {{.title = "Built-in", .subtitle = "Author"},
-               {.title = "Single", .subtitle = "Author", .deletable = true}};
+               {.title = "Single", .subtitle = "Author"}};
   page.setList(list);
   layout();
 
-  // Click the import entry at the top of the filter menu.
+  // Filter dropdown selects the chosen package directly without an import row.
   click(context, {300, 170});
   layout();
-  expect(context.popupOpen(), "filter menu opens with import entry");
-  click(context, {320, 240});
+  expect(context.popupOpen(), "filter menu opens");
+  click(context, {320, 315});
   auto events = page.takeEvents();
-  expect(events.size() == 1 && events[0].action == SelectionAction::Import &&
-             !context.popupOpen(),
-         "top filter entry emits Import action");
-
-  // Long-press a deletable package in the filter menu.
-  click(context, {300, 170});
-  layout();
-  context.press({320, 380});
-  context.advance(.6f);
-  context.release({320, 380});
-  events = page.takeEvents();
-  expect(events.size() == 1 && events[0].action == SelectionAction::Remove &&
+  expect(events.size() == 1 && events[0].action == SelectionAction::Filter &&
              events[0].index == 1 && !context.popupOpen(),
-         "long-pressing an external package emits Remove without selecting it");
-
-  // Long-press a deletable standalone song in the main list.
-  context.press({300, 395});
-  context.advance(.6f);
-  context.release({300, 395});
-  events = page.takeEvents();
-  expect(events.size() == 1 &&
-             events[0].action == SelectionAction::RemoveItem &&
-             events[0].index == 1,
-         "long-pressing a standalone song emits RemoveItem without selecting");
+         "filter dropdown selects package directly");
 
   // Modal status and notice dialogs block background clicks and resolve
   // cleanly.

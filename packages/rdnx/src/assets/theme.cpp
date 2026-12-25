@@ -17,6 +17,86 @@ const Theme &ThemeCatalog::selected(std::string_view id) const {
   return it == entries.end() ? entries.at(0) : *it;
 }
 
+Theme ThemeCatalog::compose(std::span<const std::string> enabledIds) const {
+  Theme result = entries.at(0);
+  std::vector<const Theme *> active;
+  for (const auto &id : enabledIds) {
+    if (id.empty() || id == defaultThemeId) {
+      continue;
+    }
+    const auto it = std::ranges::find(entries, id, &Theme::id);
+    if (it == entries.end()) {
+      continue;
+    }
+    if (std::ranges::find(active, &*it) == active.end()) {
+      active.push_back(&*it);
+    }
+  }
+  if (active.empty()) {
+    return result;
+  }
+
+  result.id.clear();
+  for (std::size_t i = 0; i < active.size(); ++i) {
+    if (i > 0) {
+      result.id += '+';
+    }
+    result.id += active[i]->id;
+  }
+  result.name = active.front()->name;
+  result.author = active.front()->author;
+  result.version = active.front()->version;
+
+  // Apply scalar overrides bottom-to-top so higher-priority themes win.
+  const auto applyColor = [](Color &dst, const std::optional<Color> &src) {
+    if (src) {
+      dst = *src;
+    }
+  };
+  const auto applyFloat = [](float &dst, const std::optional<float> &src) {
+    if (src) {
+      dst = *src;
+    }
+  };
+  for (auto it = active.rbegin(); it != active.rend(); ++it) {
+    const auto &decl = (*it)->declared;
+    applyFloat(result.notes.tailPivot, decl.notes.tailPivot);
+    applyFloat(result.notes.patternLength, decl.notes.patternLength);
+    applyFloat(result.notes.patternOpacity, decl.notes.patternOpacity);
+    applyFloat(result.notes.chordLength, decl.notes.chordLength);
+
+    applyColor(result.hudColors.score, decl.hudColors.score);
+    applyColor(result.hudColors.combo, decl.hudColors.combo);
+    applyColor(result.hudColors.title, decl.hudColors.title);
+    applyColor(result.hudColors.subtitle, decl.hudColors.subtitle);
+    applyColor(result.hudColors.icon, decl.hudColors.icon);
+    applyColor(result.hudColors.topGradient, decl.hudColors.topGradient);
+    applyColor(result.hudColors.healthGradient, decl.hudColors.healthGradient);
+    applyColor(result.hudColors.apGlow, decl.hudColors.apGlow);
+    applyColor(result.hudColors.fcGlow, decl.hudColors.fcGlow);
+    applyColor(result.hudColors.missGlow, decl.hudColors.missGlow);
+    applyColor(result.hudColors.pauseOverlay, decl.hudColors.pauseOverlay);
+
+    if (decl.startupBackground) {
+      result.startupBackground = *decl.startupBackground;
+    } else if (decl.hasStartupSection) {
+      result.startupBackground = Color::white();
+    }
+  }
+
+  // Record priority layers top-to-bottom and merge flat override view.
+  result.layers.reserve(active.size());
+  for (const auto *entry : active) {
+    result.layers.push_back(
+        {entry->id, entry->overrides, entry->startupAnimationDisabled});
+    for (const auto &[key, path] : entry->overrides) {
+      result.overrides.try_emplace(key, path);
+    }
+  }
+  result.startupAnimationDisabled = !result.startupAnimation().has_value();
+  return result;
+}
+
 namespace {
 ResourceId themeRoot(std::string_view id) { return ResourceId("themes") / id; }
 
@@ -40,8 +120,8 @@ bool knownResource(const Theme::Slots &defaults, const std::string &key) {
                            key.substr(layer + glow.size()));
 }
 
-bool readNoteStyle(game::NoteStyle &style, std::string_view key,
-                   const nlohmann::json &value) {
+bool readNoteStyle(game::NoteStyle &style, NoteStyleOverrides &declared,
+                   std::string_view key, const nlohmann::json &value) {
   const auto number = [](const nlohmann::json &item, float min, float max) {
     if (!item.is_number()) {
       throw std::invalid_argument("expected a number");
@@ -53,13 +133,13 @@ bool readNoteStyle(game::NoteStyle &style, std::string_view key,
     return v;
   };
   if (key == "notes.hold.tailPivot") {
-    style.tailPivot = number(value, 0, 1);
+    style.tailPivot = *(declared.tailPivot = number(value, 0, 1));
   } else if (key == "notes.hold.patternLength") {
-    style.patternLength = number(value, 1, 65536);
+    style.patternLength = *(declared.patternLength = number(value, 1, 65536));
   } else if (key == "notes.hold.patternOpacity") {
-    style.patternOpacity = number(value, 0, 1);
+    style.patternOpacity = *(declared.patternOpacity = number(value, 0, 1));
   } else if (key == "notes.hold.chordLength") {
-    style.chordLength = number(value, 0, 65536);
+    style.chordLength = *(declared.chordLength = number(value, 0, 65536));
   } else {
     return false;
   }
@@ -90,10 +170,11 @@ void readHudColors(Theme &theme, const nlohmann::json &hud, bool builtin) {
     return;
   }
 
-  const auto read = [&](const char *key, Color &target) {
+  const auto read = [&](const char *key, Color &target,
+                        std::optional<Color> &declared) {
     if (auto it = colors->find(key); it != colors->end()) {
       try {
-        target = hudColor(*it);
+        target = *(declared = hudColor(*it));
       } catch (const std::exception &error) {
         if (builtin) {
           throw;
@@ -104,17 +185,18 @@ void readHudColors(Theme &theme, const nlohmann::json &hud, bool builtin) {
     }
   };
   auto &c = theme.hudColors;
-  read("score", c.score);
-  read("combo", c.combo);
-  read("title", c.title);
-  read("subtitle", c.subtitle);
-  read("icon", c.icon);
-  read("topGradient", c.topGradient);
-  read("healthGradient", c.healthGradient);
-  read("apGlow", c.apGlow);
-  read("fcGlow", c.fcGlow);
-  read("missGlow", c.missGlow);
-  read("pauseOverlay", c.pauseOverlay);
+  auto &d = theme.declared.hudColors;
+  read("score", c.score, d.score);
+  read("combo", c.combo, d.combo);
+  read("title", c.title, d.title);
+  read("subtitle", c.subtitle, d.subtitle);
+  read("icon", c.icon, d.icon);
+  read("topGradient", c.topGradient, d.topGradient);
+  read("healthGradient", c.healthGradient, d.healthGradient);
+  read("apGlow", c.apGlow, d.apGlow);
+  read("fcGlow", c.fcGlow, d.fcGlow);
+  read("missGlow", c.missGlow, d.missGlow);
+  read("pauseOverlay", c.pauseOverlay, d.pauseOverlay);
 }
 
 Theme readTheme(const std::string &id, const Theme *base = nullptr) {
@@ -138,6 +220,9 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
   Theme theme;
   theme.id = id;
   theme.name = data.at("name").get<std::string>();
+  theme.author = data.at("author").get<std::string>();
+  theme.version = data.at("version").get<std::string>();
+  theme.declared.hasStartupSection = data.contains("startup");
 
   if (base) {
     theme.defaults = base->defaults;
@@ -165,12 +250,13 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
           throw std::invalid_argument("invalid theme member");
         }
 
-        if (readNoteStyle(theme.notes, key, value)) {
+        if (readNoteStyle(theme.notes, theme.declared.notes, key, value)) {
           continue;
         }
 
         if (key == "startup.background") {
-          theme.startupBackground = hudColor(value);
+          theme.startupBackground =
+              *(theme.declared.startupBackground = hudColor(value));
           continue;
         }
 
@@ -284,14 +370,26 @@ ThemeBatch ThemeBatch::gameplay(const Theme &theme) {
       }
       return true;
     };
-    try {
-      if (prepare(theme.overrides)) {
-        continue;
+    bool prepared = false;
+    if (!theme.layers.empty()) {
+      for (const auto &layer : theme.layers) {
+        try {
+          if (prepare(layer.overrides)) {
+            prepared = true;
+            break;
+          }
+        } catch (const std::exception &) {
+        }
       }
-    } catch (const std::exception &) {
-      // The loader will report the failing part and fall back as a unit.
+    } else {
+      try {
+        prepared = prepare(theme.overrides);
+      } catch (const std::exception &) {
+      }
     }
-    prepare(*theme.defaults);
+    if (!prepared) {
+      prepare(*theme.defaults);
+    }
   }
 
   return batch;
@@ -402,11 +500,39 @@ void Theme::report(std::string_view key, const std::exception &error) const {
 }
 
 const ResourceId &Theme::file(std::string_view key) const {
-  const auto it = overrides.find(key);
-  return it == overrides.end() ? defaults->at(std::string(key)) : it->second;
+  if (!layers.empty()) {
+    for (const auto &layer : layers) {
+      if (const auto it = layer.overrides.find(key);
+          it != layer.overrides.end()) {
+        return it->second;
+      }
+    }
+  } else if (const auto it = overrides.find(key); it != overrides.end()) {
+    return it->second;
+  }
+  return defaults->at(std::string(key));
 }
 
 std::optional<ResourceId> Theme::startupAnimation() const {
+  if (!layers.empty()) {
+    for (const auto &layer : layers) {
+      if (layer.startupAnimationDisabled) {
+        return std::nullopt;
+      }
+      if (const auto it = layer.overrides.find("animations.startup");
+          it != layer.overrides.end()) {
+        return it->second;
+      }
+      if (layer.overrides.contains("startup.logo")) {
+        return std::nullopt;
+      }
+    }
+    if (const auto it = defaults->find("animations.startup");
+        it != defaults->end()) {
+      return it->second;
+    }
+    return std::nullopt;
+  }
   if (startupAnimationDisabled) {
     return std::nullopt;
   }

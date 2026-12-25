@@ -19,7 +19,6 @@ void ListItem::bindRow(std::size_t index) {
 
 void ListItem::show(const ListItemData &item, bool selected) {
   selected_ = selected;
-  deletable_ = item.deletable;
   suffix_ = item.suffix;
   color_ = item.color;
   cover_ = item.cover;
@@ -35,19 +34,9 @@ void ListItem::interactionChanged() {
   subtitle_.setActive(hovered() || selected_);
 }
 
-bool ListItem::longPressable() const {
-  return deletable_ && static_cast<bool>(onLongPress);
-}
-
 void ListItem::activate() {
   if (onSelect) {
     onSelect(index_);
-  }
-}
-
-void ListItem::longPress() {
-  if (deletable_ && onLongPress) {
-    onLongPress(index_);
   }
 }
 

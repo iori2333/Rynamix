@@ -4,10 +4,12 @@
 
 内置索引 `res://packages/index.json` 使用 `"formatVersion": 1`，通过 `packages` 数组列出内置曲包清单的完整 `res://` URI（标准构建为空）。各平台均从外部曲包目录加载外部曲包、独立单曲、段位与装扮。所有清单格式均在 [`schemas/v1/`](../../schemas/v1/) 提供 Draft 2020-12 Schema。
 
-## 安装、导入与删除
+## 安装、导入、重排与删除
 
-- **游戏内导入 ZIP**：在选曲或段位页的筛选下拉菜单顶部点击「导入曲包 / 单曲…」，可一次选择多个 `.zip`。压缩包根目录须为合法 `package.json` 或独立单曲 `song.json`；保留命名空间（`packages`、`themes`、`tutorial`）、非法路径、Schema 错误或重复 ID 会在弹窗中报错。通过校验的包会在后台解压到外部曲包目录并立即加入曲库。
-- **游戏内删除**：在筛选下拉菜单中**长按**外部曲包可删除整包；在选曲列表中**长按**独立单曲可删除该曲。内置曲包不可删除。
+- **游戏内统一管理**：打开 **设置 → 曲包与主题 → 管理曲包与主题**，分别提供「曲包」、「单曲」与「主题包」三个独立页签：
+  - **导入 ZIP**：在「曲包」或「单曲」页签点击底部「导入曲包 / 单曲…」，可一次选择多个 `.zip`。压缩包根目录须为合法 `package.json` 或独立单曲 `song.json`；保留命名空间（`packages`、`themes`、`tutorial`）、非法路径、Schema 错误或重复 ID 会在弹窗中报错。通过校验的包会在后台解压到外部曲包目录并立即加入曲库。
+  - **拖拽重排**：按住列表项左侧手柄上下拖拽，即可在各自页签中独立调整曲包顺序或独立单曲顺序（独立单曲排在曲包之后，不与曲包混排）。自定义顺序保存在 `settings.json`（`packageOrder`、`standaloneSongOrder`），实时生效于选曲默认排序、选曲筛选与段位筛选；可随时点击「恢复默认排序」单独重置当前页签顺序。
+  - **删除**：点击外部曲包或独立单曲右侧删除按钮并在确认弹窗中确认即可移除。内置曲包不可删除。
 - **手动安装**：将目录或 `.zip` 放入外部曲包目录第一层（桌面默认为仓库根目录 `bundles/`，可用 `RDNX_MUSIC_PACKAGES_DIR` 或 `--packages DIR` 覆盖；移动端位于应用数据目录 `music-packages/`）并重启。同名目录优先于 `.zip`。
 
 ## 曲包清单（`package.json`）
@@ -48,7 +50,6 @@ Schema：[`schemas/v1/song.schema.json`](../../schemas/v1/song.schema.json)。
   "name": "示例曲目",
   "author": "示例作者",
   "genre": "Electronic",
-  "defaultOrder": 10,
   "cover": "example-cover.png",
   "audio": "audio/example-track.ogg",
   "preview": "audio/example-preview.ogg",
@@ -60,7 +61,7 @@ Schema：[`schemas/v1/song.schema.json`](../../schemas/v1/song.schema.json)。
 }
 ```
 
-`formatVersion` 须为 `1`，`charts` 必须非空。`defaultOrder` 可省略（缺省排在末尾，同值按歌曲 ID、包 ID 排序）。媒体路径相对于歌曲目录（封面支持 PNG/JPEG/WebP，时长单位为秒）。
+`formatVersion` 须为 `1`，`charts` 必须非空。默认排序完全取决于 `package.json` 中 `songs` 数组的声明顺序与用户指定的曲包顺序（独立单曲在曲包之后按各自自定义顺序排列）。媒体路径相对于歌曲目录（封面支持 PNG/JPEG/WebP，时长单位为秒）。
 
 `cover`、`audio`、`preview`、`bpm`、`duration` 与可选 `bga` 各自支持单值（全难度共享）或长度为 1 或 `charts.length` 的数组（按谱面下标取值）。`bga` 条目为 `{file, loop?}` 或 `null`（保留 BGA 分类并显示封面）；`file` 可用 `package:bga/<文件名>` 共享包级视频。单曲装扮可声明于可选 `decorations`。详见 [BGA 视频](bga.md)与[主页装扮](decorations.md)。
 
@@ -76,7 +77,6 @@ Schema：[`schemas/v1/rank.schema.json`](../../schemas/v1/rank.schema.json)。
   "id": "example.rank",
   "name": "示例段位",
   "author": "示例作者",
-  "defaultOrder": 10,
   "level": 6,
   "cover": "cover.png",
   "preview": "package:preview/shared.ogg",
@@ -100,7 +100,7 @@ Schema：[`schemas/v1/rank.schema.json`](../../schemas/v1/rank.schema.json)。
 | `formatVersion` | 必填（`1`），独立于曲包发布版本 |
 | `id`、`name` | 必填，`id` 须与段位目录名一致 |
 | `cover`、`preview` | 必填；普通相对路径相对于段位目录，`package:<路径>` 相对于所属包根目录 |
-| `author`、`defaultOrder`、`level` | 可选元数据（`level >= 0`） |
+| `author`、`level` | 可选元数据（`level >= 0`）；段位顺序遵循 `package.json` 中 `ranks` 数组顺序与用户曲包顺序 |
 | `stages` | 必填非空有序 `{packageId, songId, chartId}` 数组（允许重复引用同曲或同谱面） |
 
 加载完所有内置与外部曲包后解析段位引用。缺失依赖的段位仍保留在列表中（禁用开始并标注缺失关卡）；`formatVersion` 不符或 `id` 不一致的段位会被跳过并记录错误。

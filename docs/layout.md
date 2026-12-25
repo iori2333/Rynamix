@@ -35,7 +35,7 @@ Full-page transitions are coordinated by `rdnx-ui`'s `ScreenHost`:
 
 Song selection and rank selection are peer screens switched via the first top-right button (trophy icon for Ranks, music-list icon for Songs). Closing Decorations or Settings returns to whichever screen was active. Both screens share the draggable home character, two-column layout, inertial scrolling, cover background blending, preview playback, and bottom Start bar.
 
-- **Left column**: rank name, cover thumbnail, and rank level, filtered by packages that declare ranks and ordered by `defaultOrder`. Ranks with missing stage dependencies stay listed so users can inspect what is missing.
+- **Left column**: rank name, cover thumbnail, and rank level, filtered by packages that declare ranks and ordered by the user's package order and each package's `ranks` array order. Ranks with missing stage dependencies stay listed so users can inspect what is missing.
 - **Right column**: rank cover, title, level, and the ordered stage list showing stage index, song title, and locked difficulty/level. Selecting a stage switches the background to that song's cover and shows its best-clear stage score; clicking again returns to the rank overview. **Start Rank** always begins at Stage 1 and is disabled if any referenced package, song, or chart is missing.
 
 | Rule | Rank Challenge Setting |

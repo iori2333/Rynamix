@@ -4,6 +4,7 @@
 #include <format>
 
 #include <dnx/app.h>
+#include <dnx/content_order.h>
 #include <dnx/gameplay_hud.h>
 #include <dnx/library_selection.h>
 #include <dnx/print.h>
@@ -118,7 +119,8 @@ void SongSelectStage::rebuildFilter(AppState &st) {
     }
   }
 
-  sortSongs(visible_, st.library, order_, ascending_);
+  sortSongs(visible_, st.library, order_, ascending_,
+            {st.settings.packageOrder, st.settings.standaloneSongOrder});
   const auto current = std::ranges::find(visible_, selected);
 
   if (current != visible_.end()) {
@@ -134,7 +136,8 @@ void SongSelectStage::rebuildFilter(AppState &st) {
 
 void SongSelectStage::reorder(AppState &st) {
   const int selected = selectedLibraryIndex();
-  sortSongs(visible_, st.library, order_, ascending_);
+  sortSongs(visible_, st.library, order_, ascending_,
+            {st.settings.packageOrder, st.settings.standaloneSongOrder});
   const auto current = std::ranges::find(visible_, selected);
   song_ = static_cast<int>(current - visible_.begin());
 }
@@ -195,9 +198,7 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
 
   for (int i = 0; i < static_cast<int>(visible_.size()); ++i) {
     const auto &song = state.library.songs[visible_[i]];
-    list.rows.push_back({.title = song.name,
-                         .subtitle = subtitle(state, i),
-                         .deletable = !song.packageIndex.has_value()});
+    list.rows.push_back({.title = song.name, .subtitle = subtitle(state, i)});
   }
 
   for (auto order : orders) {
@@ -211,37 +212,30 @@ void SongSelectStage::updateList(AppState &state, SelectionScreen &screen) {
 
   filters_.clear();
   auto add = [&](MusicFilter scope, const std::string &name,
-                 std::string id = {}, bool deletable = false) {
+                 std::string id = {}) {
     if (scope == filterScope_ && id == packageFilter_) {
       list.filterIndex = filters_.size();
     }
     filters_.push_back({scope, std::move(id)});
     list.filters.push_back({name});
-    list.filters.back().deletable = deletable;
   };
   add(MusicFilter::All, tr(TextId::AllSongs));
   add(MusicFilter::BuiltIn, tr(TextId::BuiltInSongs));
   add(MusicFilter::External, tr(TextId::ExternalSongs));
   add(MusicFilter::Singles, tr(TextId::StandaloneSongs));
   add(MusicFilter::Bga, tr(TextId::OptionBga));
-  list.importLabel = tr(TextId::ImportMusic);
 
-  for (bool builtIn : {true, false}) {
-    bool first = true;
-    for (const auto &package : state.library.packages) {
-      if (package.builtIn != builtIn) {
-        continue;
-      }
-      if (first) {
-        const auto label =
-            builtIn ? TextId::BuiltInPackages : TextId::ExternalPackages;
-        list.filters.push_back({tr(label), {}, {}, false});
-        filters_.push_back({});
-        first = false;
-      }
+  const auto pkgOrder = orderedIndices(
+      std::span<const MusicPackage>(state.library.packages),
+      state.settings.packageOrder,
+      [](const MusicPackage &pkg) -> std::string_view { return pkg.id; });
+  if (!pkgOrder.empty()) {
+    list.filters.push_back({tr(TextId::MusicPackagesSection), {}, {}, false});
+    filters_.push_back({});
+    for (const auto index : pkgOrder) {
+      const auto &package = state.library.packages[index];
       add(MusicFilter::Package,
-          package.name.empty() ? package.id : package.name, package.id,
-          !package.builtIn);
+          package.name.empty() ? package.id : package.name, package.id);
     }
   }
 
@@ -362,30 +356,9 @@ void SongSelectStage::handle(App &app, AppState &state, SelectionScreen &screen,
     loadSelection(state);
     updateList(state, screen);
     break;
-  case Action::Import:
-    app.openMusicImport();
-    return;
-  case Action::Remove: {
-    if (index < filters_.size()) {
-      const auto &filter = filters_.at(index);
-      if (filter.scope == MusicFilter::Package && !filter.package.empty()) {
-        app.requestDeleteMusic(filter.package);
-      }
-    }
-    return;
-  }
-  case Action::RemoveItem: {
-    if (index < visible_.size()) {
-      const auto &song = state.library.songs[visible_[index]];
-      if (!song.packageIndex) {
-        app.requestDeleteSong(song.resourceRoot.path());
-      }
-    }
-    return;
-  }
   case Action::Sort: {
     const auto order = orders.at(index);
-    ascending_ = order == order_ ? !ascending_ : order != SongOrder::Dynamix;
+    ascending_ = order == order_ ? !ascending_ : true;
     order_ = order;
     reorder(state);
     updateList(state, screen);

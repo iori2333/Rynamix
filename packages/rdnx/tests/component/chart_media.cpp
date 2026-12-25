@@ -30,7 +30,6 @@ int testMain() {
                       {"name", "Test"},
                       {"author", "Artist"},
                       {"genre", "Genre"},
-                      {"defaultOrder", 7},
                       {"cover", "common.png"},
                       {"audio", "common.ogg"},
                       {"preview", "preview.ogg"},
@@ -76,9 +75,6 @@ int testMain() {
              matchesMusicFilter(song, {}, MusicFilter::Bga, {}),
          "an unconverted BGA is classified using metadata alone");
   data.erase("bga");
-  data["defaultOrder"] = 7.5;
-  expect(readSongEntry(data, 0).defaultOrder == 7.5,
-         "a declared numeric order participates without truncation");
   expect(song.charts[2].media.audio == "common.ogg" &&
              song.charts[1].media.duration == 90,
          "scalar media values are shared by all charts");

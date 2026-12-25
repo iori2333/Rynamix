@@ -6,13 +6,15 @@ Theme format v1 (`formatVersion: 1`, validated by [`schemas/v1/theme.schema.json
 
 Playfield geometry on the `1920 × 1080` logical canvas is fixed by `rdnx-game`. The thickness of judgment line `core` strips determines where side lines, lane masks, and bar guide lines terminate. Song BGA playback is independent of themes.
 
-## Installing, Importing & Switching Themes
+## Installing, Importing, Layering & Reordering Themes
 
-- **In-game ZIP import**: open **Settings → Display → Theme**, select **Import theme…** at the top of the dropdown, and pick a `.zip` archive containing a valid `theme.json` at its root (its `id` must not be reserved `default` or conflict with an installed theme). Valid archives extract into `themes/<id>/` in the background and appear immediately.
-- **In-game deletion**: long-press an external theme in the Theme dropdown to delete it from the device; if it was active, the game immediately switches back to `default`. The built-in default theme cannot be deleted.
+- **In-game management**: open **Settings → Packs & themes → Manage packs & themes** and switch to the **Themes** tab:
+  - **Import ZIP**: click **Import theme…** and pick a `.zip` archive containing a valid `theme.json` at its root (its `id` must not be reserved `default` or conflict with an installed theme). Valid archives extract into `themes/<id>/` in the background and appear immediately.
+  - **Toggle & priority layering**: themes stack from top to bottom (higher-priority enabled themes override lower-priority ones; un-overridden or invalid slots fall through to lower enabled themes and finally to the built-in default theme). Toggle any external theme on/off or drag its left handle to adjust priority; the built-in `default` theme stays pinned at the bottom and cannot be disabled.
+  - **Delete**: click the delete button on an external theme and confirm; if it was enabled, it is removed from the active stack immediately. The built-in default theme cannot be deleted.
 - **Manual installation**: place a theme directory or `.zip` directly inside `themes/` (repo root `themes/` on desktop, overridden via `RDNX_THEMES_DIR` or `--themes DIR`; app data `themes/` on mobile) and restart. Directories take precedence over `.zip` archives with the same ID.
 
-The active selection persists in `settings.json` (`gameplayTheme`). Fonts, icons, and sound effects update on the next frame; BGM applies on next track load; gameplay textures/animations apply on next play; the startup logo applies on next launch.
+Enabled themes and priority order persist in `settings.json` (`enabledThemes`, `themeOrder`). Fonts, icons, and sound effects update on the next frame; BGM applies on next track load; gameplay textures/animations apply on next play; the startup logo applies on next launch.
 
 ## Exporting a Starting Template
 

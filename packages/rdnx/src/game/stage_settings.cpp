@@ -62,8 +62,6 @@ using dnx::ui::Level;
 using dnx::ui::Setting;
 using dnx::ui::ToggleSetting;
 
-constexpr std::string_view importThemeOptionKey = "\x01import-theme";
-
 dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   using namespace dnx;
   const auto tr = state.settings.texts();
@@ -76,6 +74,8 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   labels.advancedTutorial = tr(TextId::AdvancedTutorial);
   labels.reset = tr(TextId::ResetSettings);
   labels.exit = tr(TextId::ExitGame);
+  labels.contentLabel = tr(TextId::ContentManagement);
+  labels.manageContent = tr(TextId::ManageContent);
   labels.version = tr.format(TextId::Version, RDNX_VERSION);
   auto &c = labels.choices;
   auto &language = c[Setting::Language];
@@ -106,18 +106,6 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
                          {{"more", tr(TextId::EffectsMore)},
                           {"less", tr(TextId::EffectsLess)},
                           {"off", tr(TextId::Disabled)}}};
-  auto &theme = c[Setting::Theme];
-  theme.label = tr(TextId::Theme);
-  theme.options.push_back(
-      {std::string(importThemeOptionKey), tr(TextId::ImportTheme), true, true});
-
-  for (const auto &entry : state.themes.entries) {
-    theme.options.push_back(
-        {entry.id,
-         entry.id == defaultThemeId ? tr(TextId::DefaultTheme) : entry.name,
-         true, false, entry.id != defaultThemeId});
-  }
-
   auto &backend = c[Setting::Renderer];
   backend = {tr(TextId::RendererBackend), {{"auto", tr(TextId::Automatic)}}};
 
@@ -147,7 +135,6 @@ dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
                               : s.particleDetail == ParticleDetail::Less
                                   ? "less"
                                   : "off";
-  choices[Setting::Theme] = s.gameplayTheme;
   choices[Setting::Renderer] = s.rendererBackend;
   auto &toggles = view.toggles;
   toggles[ToggleSetting::Indicator] = s.apFcIndicator;
@@ -171,10 +158,6 @@ void choose(dnx::App &app, dnx::AppState &state,
   auto &s = state.settings;
   const auto &key = action.key;
 
-  if (action.field == Setting::Theme && key == importThemeOptionKey) {
-    app.openThemeImport();
-    return;
-  }
   if (viewOf(s, {}).choices[action.field] == key) {
     return;
   }
@@ -190,9 +173,6 @@ void choose(dnx::App &app, dnx::AppState &state,
     s.particleDetail = key == "more"   ? ParticleDetail::More
                        : key == "less" ? ParticleDetail::Less
                                        : ParticleDetail::Off;
-    break;
-  case Setting::Theme:
-    s.gameplayTheme = state.themes.selected(key).id;
     break;
   case Setting::Renderer:
     s.rendererBackend = key;
@@ -293,12 +273,13 @@ void SettingsStage::apply(App &app, AppState &state) {
       setToggle(app, state, *toggle);
     } else if (auto level = std::get_if<ui::EditLevel>(&action)) {
       editLevel(app, state, *level);
-    } else if (auto remove = std::get_if<ui::RemoveTheme>(&action)) {
-      app.requestDeleteTheme(remove->id);
     } else {
       switch (std::get<ui::SettingsCommand>(action)) {
       case ui::SettingsCommand::Close:
         app.closeSettings();
+        return;
+      case ui::SettingsCommand::ManageContent:
+        app.openPackages();
         return;
       case ui::SettingsCommand::Tutorial:
         app.startTutorial(TutorialKind::Basic);
@@ -320,22 +301,15 @@ void SettingsStage::apply(App &app, AppState &state) {
 void SettingsStage::prepare(App &app, UiAssets &assets) {
   auto &state = app.state();
   auto &s = state.settings;
-  if (theme_ != s.gameplayTheme ||
+  const auto &currentThemeId = state.theme().id;
+  if (theme_ != currentThemeId ||
       !context_.style().font(ui::TextSize::Body).valid()) {
     context_.setStyle(assets.menuStyle());
-    theme_ = s.gameplayTheme;
+    theme_ = currentThemeId;
   }
-  const bool themesChanged =
-      themeIds_.size() != state.themes.entries.size() ||
-      !std::ranges::equal(themeIds_, state.themes.entries, {}, {}, &Theme::id);
-  if (language_ != s.language || themesChanged) {
+  if (language_ != s.language) {
     page_.setLabels(labelsFor(state));
     language_ = s.language;
-    themeIds_.clear();
-    themeIds_.reserve(state.themes.entries.size());
-    for (const auto &entry : state.themes.entries) {
-      themeIds_.push_back(entry.id);
-    }
     fpsValue_ = -1;
     viewValid_ = false;
   }
@@ -409,7 +383,6 @@ void SettingsStage::enter(App &app, UiAssets &assets) {
   context_.mount(page_);
   theme_.clear();
   language_.reset();
-  themeIds_.clear();
   viewValid_ = false;
   prepare(app, assets);
 }

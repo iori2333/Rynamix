@@ -4,10 +4,12 @@ English | [简体中文](zh-CN/music-packages.md)
 
 The built-in catalog index `res://packages/index.json` uses `"formatVersion": 1` and lists full `res://` URIs to built-in `package.json` manifests (empty in standard builds). All platforms load external packages, standalone songs, ranks, and decorations from their external package directory. Every manifest format has a corresponding Draft 2020-12 schema under [`schemas/v1/`](../schemas/v1/).
 
-## Installation, Import & Deletion
+## Installation, Import, Reordering & Deletion
 
-- **In-game ZIP import**: open the package filter dropdown on the Song or Rank selection screen and choose **Import package / song…** to select one or more `.zip` archives. Each archive root must contain either a valid `package.json` or standalone `song.json`; reserved namespace IDs (`packages`, `themes`, `tutorial`), invalid paths, schema errors, and duplicate package/song IDs are rejected with an error dialog. Valid archives extract into the external package directory in the background and immediately appear in the library.
-- **In-game deletion**: long-press an external music package in the filter dropdown to remove it, or long-press a standalone song in the song list to remove it. Built-in packages cannot be deleted.
+- **In-game management**: open **Settings → Packs & themes → Manage packs & themes** with dedicated **Music packs**, **Singles**, and **Themes** tabs:
+  - **Import ZIP**: click **Import pack / single…** on the Music packs or Singles tab to select one or more `.zip` archives. Each archive root must contain either a valid `package.json` or standalone `song.json`; reserved namespace IDs (`packages`, `themes`, `tutorial`), invalid paths, schema errors, and duplicate package/song IDs are rejected with an error dialog. Valid archives extract into the external package directory in the background and immediately appear in the library.
+  - **Drag to reorder**: drag the handle on the left of any row to reorder music packages or standalone singles independently (standalone singles stay in their own tab and sort after packages). Custom order persists in `settings.json` (`packageOrder`, `standaloneSongOrder`) and applies across song selection, rank selection, and filter menus; click **Reset order** to restore default order for the active tab.
+  - **Delete**: click the delete button on any external music package or standalone single and confirm in the dialog. Built-in packages cannot be deleted.
 - **Manual installation**: place package directories or `.zip` files directly inside the top level of the external package directory (`bundles/` at repo root on desktop, overridden by `RDNX_MUSIC_PACKAGES_DIR` or `--packages DIR`; app data `music-packages/` on mobile) and restart. Directories take precedence over `.zip` archives with the same name.
 
 ## Package Manifest (`package.json`)
@@ -48,7 +50,6 @@ Schema: [`schemas/v1/song.schema.json`](../schemas/v1/song.schema.json).
   "name": "Example Song",
   "author": "Example Artist",
   "genre": "Electronic",
-  "defaultOrder": 10,
   "cover": "example-cover.png",
   "audio": "audio/example-track.ogg",
   "preview": "audio/example-preview.ogg",
@@ -60,7 +61,7 @@ Schema: [`schemas/v1/song.schema.json`](../schemas/v1/song.schema.json).
 }
 ```
 
-`formatVersion` must be `1` and `charts` must be non-empty. `defaultOrder` is optional (omitted entries sort last, tie-broken by song ID and package ID). Media paths resolve relative to the song directory (covers support PNG, JPEG, and WebP; durations are in seconds).
+`formatVersion` must be `1` and `charts` must be non-empty. Default song order follows the `songs` array order in `package.json` combined with the user's package order (standalone singles follow packages in their own customizable order). Media paths resolve relative to the song directory (covers support PNG, JPEG, and WebP; durations are in seconds).
 
 `cover`, `audio`, `preview`, `bpm`, `duration`, and optional `bga` each accept either a single scalar value (shared across all charts) or an array of length 1 or `charts.length` (indexed per chart). `bga` entries are `{file, loop?}` objects or `null` (retaining BGA category while displaying cover art); `file` may use `package:bga/<filename>` to share a package-level video. Song-level decorations may be declared in optional `decorations`. See [BGA Video](bga.md) and [Home Decorations](decorations.md).
 
@@ -76,7 +77,6 @@ Packages may declare an optional `ranks` array of unique rank IDs, each resolvin
   "id": "example.rank",
   "name": "Example Rank",
   "author": "Example Author",
-  "defaultOrder": 10,
   "level": 6,
   "cover": "cover.png",
   "preview": "package:preview/shared.ogg",
@@ -100,7 +100,7 @@ Packages may declare an optional `ranks` array of unique rank IDs, each resolvin
 | `formatVersion` | Required (`1`), independent of package release version |
 | `id`, `name` | Required; `id` must match the rank directory name |
 | `cover`, `preview` | Required; plain relative paths resolve from the rank directory, while `package:<path>` resolves from the package root |
-| `author`, `defaultOrder`, `level` | Optional metadata (`level >= 0`) |
+| `author`, `level` | Optional metadata (`level >= 0`); rank order follows the `ranks` array in `package.json` and the user's package order |
 | `stages` | Required non-empty ordered array of `{packageId, songId, chartId}` references (repeated songs/charts allowed) |
 
 Rank references resolve after all built-in and external packages load. Ranks with missing dependencies remain visible in the list (with Start disabled and missing stages noted). Ranks with unsupported `formatVersion` or mismatched `id` are skipped with an error log.

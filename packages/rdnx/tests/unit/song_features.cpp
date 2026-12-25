@@ -1,22 +1,23 @@
 #include <array>
-#include <cmath>
 #include <print>
-#include <stdexcept>
 
+#include <dnx/content_order.h>
 #include <dnx/song_order.h>
 #include <dnx/tests/test.h>
 
 int testMain() {
   using namespace dnx;
   Library library;
+  library.packages = {{"pack.a", "Pack A", "", "1", {}, true}};
   auto song = [&](const char *name, const char *author, double duration,
-                  int original) {
+                  std::size_t orderInPackage) {
     SongEntry value;
     value.name = name;
     value.author = author;
+    value.packageIndex = 0;
+    value.orderInPackage = orderInPackage;
     value.charts.resize(1);
     value.charts.front().media.duration = duration;
-    value.defaultOrder = original;
     library.songs.push_back(std::move(value));
   };
   song("zulu", "Beta", 180, 2);
@@ -46,26 +47,48 @@ int testMain() {
   sortSongs(unicode, library, SongOrder::Title);
   expect(unicode == std::vector{5, 4},
          "alphabetical sorting uses Unicode case folding");
-  Library optional;
-  optional.packages = {{"pack.a", "A", "", "1", {}, true},
-                       {"pack.b", "B", "", "1", {}, false}};
 
-  for (const auto id : {"b", "a", "c", "a"}) {
+  // Package order + in-package order + separate standalone song order.
+  Library grouped;
+  grouped.packages = {{"pack.a", "A", "", "1", {}, true},
+                      {"pack.b", "B", "", "1", {}, false}};
+  auto addPackSong = [&](std::size_t pkg, std::size_t idx, const char *id) {
+    SongEntry entry;
+    entry.id = entry.name = id;
+    entry.packageIndex = pkg;
+    entry.orderInPackage = idx;
+    grouped.songs.push_back(std::move(entry));
+  };
+  auto addSingle = [&](const char *root, const char *id, const char *name) {
     SongEntry entry;
     entry.id = id;
-    optional.songs.push_back(entry);
-  }
+    entry.name = name;
+    entry.resourceRoot = ResourceId(root);
+    grouped.songs.push_back(std::move(entry));
+  };
+  addPackSong(0, 0, "a0");
+  addPackSong(0, 1, "a1");
+  addPackSong(1, 0, "b0");
+  addSingle("single.one", "s1", "One");
+  addSingle("single.two", "s2", "Two");
 
-  optional.songs[1].defaultOrder = optional.songs[3].defaultOrder = 4;
-  optional.songs[3].packageIndex = 1;
-  std::vector<int> sparse{0, 1, 2, 3};
-  sortSongs(sparse, optional, SongOrder::Dynamix);
-  expect(
-      sparse == std::vector{1, 3, 0, 2},
-      "declared orders precede omitted orders, with song and package ID ties");
-  sortSongs(sparse, optional, SongOrder::Dynamix, false);
-  expect(sparse == std::vector{2, 0, 3, 1},
-         "descending order reverses order, song ID and package ID comparisons");
+  std::vector<int> custom{0, 1, 2, 3, 4};
+  const std::vector<std::string> pkgOrder{"pack.b", "missing.pkg", "pack.a"};
+  const std::vector<std::string> singleOrder{"single.two", "single.one"};
+  sortSongs(custom, grouped, SongOrder::Dynamix, true, {pkgOrder, singleOrder});
+  expect(custom == std::vector{2, 0, 1, 4, 3},
+         "packages follow user order with in-package order; singles follow "
+         "separate user order after packages");
+
+  std::vector<std::string> ids{"a", "b", "c", "d"};
+  expect(moveOrder(ids, 3, 1) &&
+             ids == std::vector<std::string>{"a", "d", "b", "c"},
+         "moveOrder shifts dragged element upward cleanly");
+  expect(moveOrder(ids, 0, 2) &&
+             ids == std::vector<std::string>{"d", "b", "a", "c"},
+         "moveOrder shifts dragged element downward cleanly");
+  expect(!moveOrder(ids, 1, 1) && !moveOrder(ids, 9, 0),
+         "moveOrder ignores no-op and out-of-range moves");
   std::println("song sort checks passed");
   return 0;
 }

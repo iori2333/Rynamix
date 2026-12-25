@@ -11,7 +11,7 @@ root = Path(sys.argv[1])
 
 def song(name, id="same-song-id"):
     return {"formatVersion": 1, "id": id, "name": name, "author": "Test Artist", "genre": "Test", "bpm": 120,
-            "duration": 10, "defaultOrder": 1000, "cover": "", "preview": "", "audio": "",
+            "duration": 10, "cover": "", "preview": "", "audio": "",
             "charts": [{"file": "maps/chart.json", "id": "same-map-id", "difficulty": "NORMAL", "level": 1}]}
 
 
@@ -74,7 +74,6 @@ for name, id in (("priority.zip", "priority"), ("literal.zip.zip", "literal.zip"
 singles = root / "singles"
 singles.mkdir(exist_ok=True)
 single = song("Standalone Song")
-single.pop("defaultOrder")
 single["audio"] = single["preview"] = "audio/test.wav"
 with zipfile.ZipFile(singles / "standalone.zip", "w", compression=zipfile.ZIP_DEFLATED) as archive:
     archive.writestr("song.json", json.dumps(single, indent=2))

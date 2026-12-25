@@ -271,14 +271,6 @@ struct SelectionPage::Impl {
             [this] { return std::make_unique<ReplayRow>(replayMenu, detail); },
             96) {
     menu.onChoose = [this](std::size_t index) {
-      if (menuAction == SelectionAction::Filter && !list.importLabel.empty()) {
-        if (index == 0) {
-          events.push({SelectionAction::Import});
-        } else {
-          events.push({SelectionAction::Filter, index - 1});
-        }
-        return;
-      }
       events.push({menuAction, index});
     };
     replayMenu.setHeaderHeight(60);
@@ -325,11 +317,6 @@ struct SelectionPage::Impl {
     row->onSelect = [this](std::size_t i) {
       events.push({SelectionAction::Select, i});
     };
-    row->onLongPress = [this](std::size_t i) {
-      if (i < list.rows.size() && list.rows[i].deletable) {
-        events.push({SelectionAction::RemoveItem, i});
-      }
-    };
     return row;
   }
 
@@ -348,40 +335,9 @@ struct SelectionPage::Impl {
   std::unique_ptr<ListItem> menuRow() {
     auto row = std::make_unique<ListItem>(
         menuItemStyle, [this](ListItem &row, std::size_t index) {
-          if (menuAction == SelectionAction::Filter &&
-              !list.importLabel.empty()) {
-            if (index == 0) {
-              row.show(ListItemData{.title = list.importLabel,
-                                    .suffix = "ZIP",
-                                    .color = Style{}.accent},
-                       false);
-              return;
-            }
-            row.show(menuItems[index - 1], menu.selected(index));
-            return;
-          }
           row.show(menuItems[index], menu.selected(index));
         });
     row->onSelect = [this](std::size_t index) { menu.choose(index); };
-    row->onLongPress = [this](std::size_t row) {
-      if (menuAction != SelectionAction::Filter) {
-        return;
-      }
-      std::size_t index = row;
-      if (!list.importLabel.empty()) {
-        if (row == 0) {
-          return;
-        }
-        index = row - 1;
-      }
-      if (index >= list.filters.size() || !list.filters[index].deletable) {
-        return;
-      }
-      if (owner) {
-        owner->dismissMenu();
-      }
-      events.push({SelectionAction::Remove, index});
-    };
     return row;
   }
 
@@ -423,15 +379,8 @@ SelectionPage::SelectionPage(SelectionMode mode)
   };
   d.filter.onClick = [this] {
     auto &d = *data_;
-    const bool import = !d.list.importLabel.empty();
-    const auto count = d.list.filters.size() + (import ? 1u : 0u);
-    if (count == 0) {
-      return;
-    }
-    d.menuAction = SelectionAction::Filter;
-    d.menuItems = d.list.filters;
-    d.menu.open(*context(), d.filter, count, 0,
-                d.list.filterIndex + (import ? 1u : 0u));
+    d.open(*context(), d.filter, SelectionAction::Filter, d.list.filters, 0,
+           d.list.filterIndex);
   };
   d.footer.replay.onClick = [this] {
     auto &d = *data_;

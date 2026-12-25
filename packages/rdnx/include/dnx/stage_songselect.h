@@ -54,7 +54,7 @@ private:
   std::string selectedDifficulty_; // Retained while no songs match the filter.
 
   SongOrder order_ = SongOrder::Dynamix;
-  bool ascending_ = false;
+  bool ascending_ = true;
   std::string filter_;
   std::string packageFilter_;
   MusicFilter filterScope_ = MusicFilter::All;

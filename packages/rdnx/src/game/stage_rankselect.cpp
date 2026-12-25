@@ -2,6 +2,7 @@
 #include <format>
 
 #include <dnx/app.h>
+#include <dnx/content_order.h>
 #include <dnx/gameplay_hud.h>
 #include <dnx/print.h>
 #include <dnx/resources.h>
@@ -88,22 +89,36 @@ void App::refreshRanks() {
   rankRows_.clear();
   rankPackages_.clear();
 
-  for (std::size_t i = 0; i < library.ranks.size(); ++i) {
-    const auto &rank = library.ranks[i];
-    if (std::ranges::find(rankPackages_, rank.packageIndex) ==
-        rankPackages_.end()) {
-      rankPackages_.push_back(rank.packageIndex);
+  const auto pkgOrder = orderedIndices(
+      std::span<const MusicPackage>(library.packages),
+      state_.settings.packageOrder,
+      [](const MusicPackage &pkg) -> std::string_view { return pkg.id; });
+  for (const auto pkgIdx : pkgOrder) {
+    if (std::ranges::any_of(library.ranks, [&](const auto &rank) {
+          return rank.packageIndex == pkgIdx;
+        })) {
+      rankPackages_.push_back(pkgIdx);
     }
-    if (rankPackage_ && rank.packageIndex != *rankPackage_) {
+  }
+
+  for (const auto pkgIdx : pkgOrder) {
+    if (rankPackage_ && pkgIdx != *rankPackage_) {
       continue;
     }
-    if (selectedRank_ == i) {
-      list.selected = rankRows_.size();
+    for (std::size_t i = 0; i < library.ranks.size(); ++i) {
+      const auto &rank = library.ranks[i];
+      if (rank.packageIndex != pkgIdx) {
+        continue;
+      }
+      if (selectedRank_ == i) {
+        list.selected = rankRows_.size();
+      }
+      rankRows_.push_back(i);
+      const auto level =
+          rank.level < 0 ? "" : std::format("Lv. {}", rank.level);
+      list.rows.push_back(
+          {.title = rank.name, .subtitle = level, .cover = rank.cover.path()});
     }
-    rankRows_.push_back(i);
-    const auto level = rank.level < 0 ? "" : std::format("Lv. {}", rank.level);
-    list.rows.push_back(
-        {.title = rank.name, .subtitle = level, .cover = rank.cover.path()});
   }
 
   for (auto index : rankPackages_) {
@@ -111,12 +126,10 @@ void App::refreshRanks() {
       list.filterIndex = list.filters.size();
     }
     list.filters.push_back({library.packages[index].name});
-    list.filters.back().deletable = !library.packages[index].builtIn;
   }
 
   list.filter = list.filters[list.filterIndex].title;
   list.count = tr.format(TextId::RankCount, rankRows_.size());
-  list.importLabel = tr(TextId::ImportMusic);
   selection_->page.setList(std::move(list));
   updateRankDetail();
 }
@@ -237,17 +250,6 @@ void App::handleRank(ui::SelectionEvent event) {
       }
     }
     refreshRanks();
-    return;
-  case Action::Import:
-    openMusicImport();
-    return;
-  case Action::Remove:
-    if (index > 0 && index - 1 < rankPackages_.size()) {
-      const auto package = rankPackages_.at(index - 1);
-      if (package < state_.library.packages.size()) {
-        requestDeleteMusic(state_.library.packages[package].id);
-      }
-    }
     return;
   case Action::Select:
     if (selectedRank_ != rankRows_.at(index)) {

@@ -72,7 +72,7 @@ themes/
 
 ## 生成 `resources.rpak`
 
-[packages/rdnx/resources.json](../../packages/rdnx/resources.json)（`formatVersion: 1`）声明 `res://themes/default/theme.json` 为必选入口，并将 `res://tutorial/tutorial.json`、`res://tutorial/advanced.json` 声明为可选入口（源文件存在时打包）。`tools/assets/pack.py` 展开全部 `res://` 与相对引用、重建 `packages/index.json`，并输出确定性 ZIP 及 `resource-index.json`（`formatVersion: 1`，记录 URI、字节数与 SHA-256）。音频、图片、视频等已压缩素材直接存储。
+[packages/rdnx/resources.json](../../packages/rdnx/resources.json)（`formatVersion: 1`）声明 `res://themes/default/theme.json` 为必选入口，并将 `res://tutorial/tutorial.json`、`res://tutorial/advanced.json` 声明为可选入口（源文件存在时打包）。`tools/assets/pack.py` 展开全部 `res://` 与相对引用、重建 `packages/index.json`，并输出确定性 ZIP 归档。音频、图片、视频等已压缩素材直接存储。
 
 桌面 `pack-assets`、Android `packageResources` 与 HarmonyOS `harmonyos/build.sh` 均执行 `--core-only` 打包公共资源与空曲包索引。
 
@@ -115,7 +115,6 @@ auto stream = resources().open(ResourceId::fromUri("res://tutorial/tutorial.ogg"
 | --- | --- |
 | `schemas/v1/common.schema.json` | 公共基类（`document`、`versionedDocument`、`packageHeader`）、路径、`res://` URI、装扮、评级、颜色与动画轨道 |
 | `schemas/v1/resources.schema.json` | `packages/rdnx/resources.json`（运行资源打包入口清单） |
-| `schemas/v1/resource-index.schema.json` | `resource-index.json`（归档与曲包完整性索引） |
 | `schemas/v1/packages-index.schema.json` | `packages/index.json`（内置曲包索引） |
 | `schemas/v1/package.schema.json` | `package.json`（曲包清单） |
 | `schemas/v1/song.schema.json` | `song.json`（歌曲清单） |

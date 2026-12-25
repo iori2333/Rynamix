@@ -72,7 +72,7 @@ Note and Mixer slider rules (`note-tap-*`, `note-chain-*`, `note-hold-*` under `
 
 ## Building `resources.rpak`
 
-[packages/rdnx/resources.json](../packages/rdnx/resources.json) (`formatVersion: 1`) declares `res://themes/default/theme.json` as a required root and `res://tutorial/tutorial.json`, `res://tutorial/advanced.json` as optional roots (packed only when present). `tools/assets/pack.py` expands all `res://` and relative references, rebuilds `packages/index.json`, and writes a deterministic ZIP with `resource-index.json` (`formatVersion: 1`, recording URI, byte size, and SHA-256). Already-compressed media (audio, PNG/JPEG/WebP, video) are stored uncompressed.
+[packages/rdnx/resources.json](../packages/rdnx/resources.json) (`formatVersion: 1`) declares `res://themes/default/theme.json` as a required root and `res://tutorial/tutorial.json`, `res://tutorial/advanced.json` as optional roots (packed only when present). `tools/assets/pack.py` expands all `res://` and relative references, rebuilds `packages/index.json`, and writes a deterministic ZIP archive. Already-compressed media (audio, PNG/JPEG/WebP, video) are stored uncompressed.
 
 Desktop `pack-assets`, Android `packageResources`, and HarmonyOS `harmonyos/build.sh` all run `--core-only` to pack common assets with an empty package index.
 
@@ -115,7 +115,6 @@ Versioned JSON Schemas (Draft 2020-12) live under [`schemas/v1/`](../schemas/v1/
 | --- | --- |
 | `schemas/v1/common.schema.json` | Shared bases (`document`, `versionedDocument`, `packageHeader`), paths, `res://` URIs, decorations, grades, colors, and animation tracks |
 | `schemas/v1/resources.schema.json` | `packages/rdnx/resources.json` (runtime packer roots) |
-| `schemas/v1/resource-index.schema.json` | `resource-index.json` (archive and bundle integrity index) |
 | `schemas/v1/packages-index.schema.json` | `packages/index.json` (built-in music package catalog index) |
 | `schemas/v1/package.schema.json` | `package.json` (music package manifest) |
 | `schemas/v1/song.schema.json` | `song.json` (song manifest) |

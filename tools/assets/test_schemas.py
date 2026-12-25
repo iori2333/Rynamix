@@ -307,7 +307,6 @@ class SchemaValidationTest(unittest.TestCase):
             "package.schema.json",
             "packages-index.schema.json",
             "rank.schema.json",
-            "resource-index.schema.json",
             "resources.schema.json",
             "song.schema.json",
             "theme.schema.json",
@@ -488,15 +487,6 @@ class SchemaValidationTest(unittest.TestCase):
         self.assertValid(tutorial, "tutorial.schema.json")
         self.assertInvalid({**tutorial, "hints": []}, "tutorial.schema.json")
         self.assertInvalid({**tutorial, "appendedVia": "should-fail"}, "tutorial.schema.json")
-
-        self.assertValid(
-            {"formatVersion": 1, "resources": [{"id": "res://a.json", "size": 12, "sha256": "0" * 64}]},
-            "resource-index.schema.json",
-        )
-        self.assertInvalid(
-            {"formatVersion": 1, "resources": [{"id": "res://a.json", "size": 12, "sha256": "not-a-sha"}]},
-            "resource-index.schema.json",
-        )
 
     def test_theme_and_animation_constraints(self):
         theme = {

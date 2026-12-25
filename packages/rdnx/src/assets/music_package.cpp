@@ -65,8 +65,6 @@ SongEntry readSongEntry(const nlohmann::json &data,
   data.at("name").get_to(song.name);
   data.at("author").get_to(song.author);
   data.at("genre").get_to(song.genre);
-  song.defaultOrder =
-      data.value("defaultOrder", std::numeric_limits<double>::max());
   song.packageIndex = packageIndex;
   song.hasBga = data.contains("bga");
   const auto &charts = data.at("charts");
@@ -150,7 +148,9 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
   readDecorationCatalog(library.decorations, manifest.parent(), data);
 
   if (const auto ranks = data.find("ranks"); ranks != data.end()) {
+    std::size_t rankOrder = 0;
     for (const auto &value : *ranks) {
+      const std::size_t orderInPackage = rankOrder++;
       try {
         const auto rankId = value.get<std::string>();
         const auto root = manifest.parent() / "ranks" / rankId;
@@ -169,16 +169,15 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
                            std::string_view(path).substr(shared.size())
                      : root / path;
         };
-        RankEntry entry{
-            rankId,
-            rank.at("name"),
-            packageIndex,
-            rank.value("defaultOrder", std::numeric_limits<double>::max()),
-            rank.value("level", -1),
-            media("cover"),
-            media("preview"),
-            {},
-            {}};
+        RankEntry entry{rankId,
+                        rank.at("name"),
+                        packageIndex,
+                        orderInPackage,
+                        rank.value("level", -1),
+                        media("cover"),
+                        media("preview"),
+                        {},
+                        {}};
 
         for (const auto &stage : rank.at("stages")) {
           entry.stages.push_back(
@@ -215,12 +214,14 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
     }
   }
 
+  std::size_t songOrder = 0;
   for (const auto &songId :
        data.at("songs").get_ref<const nlohmann::json::array_t &>()) {
     const auto root = songsRoot / songId.get<std::string>();
     try {
       const auto manifest = readJson(root / "song.json");
       auto song = readSongEntry(manifest, packageIndex);
+      song.orderInPackage = songOrder++;
       song.resourceRoot = root;
       library.songs.push_back(std::move(song));
       readDecorationCatalog(library.decorations, root, manifest);
@@ -263,7 +264,6 @@ Library loadLibrary(const ResourceId &indexFile,
       loadMusicPackage(library, ResourceId::fromUri(name), true);
     });
   }
-  std::ranges::sort(library.songs, {}, &SongEntry::name);
   return library;
 }
 

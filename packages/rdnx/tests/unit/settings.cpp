@@ -21,6 +21,10 @@ int testMain() {
   settings.librarySelection.filter = MusicFilter::Bga;
   settings.librarySelection.songKey = "sample";
   settings.decorations.paths[0].clear();
+  settings.packageOrder = {"pack.b", "pack.a"};
+  settings.standaloneSongOrder = {"single.one"};
+  settings.themeOrder = {"dynamix", "custom"};
+  settings.enabledThemes = {"dynamix"};
   const Json saved = settings;
   expect(load(saved) == saved, "all saved settings round-trip");
 
@@ -49,8 +53,21 @@ int testMain() {
                {"debugHud", true},
                {"gameOptions", {{"autoMode", "full"}, {"judgeMode", "strict"}}},
                {"librarySelection", {{"filter", "bga"}, {"song", "sample"}}},
-               {"decorations", {{"characters", ""}}}}) == saved,
+               {"decorations", {{"characters", ""}}},
+               {"packageOrder", {"pack.b", "pack.a"}},
+               {"standaloneSongOrder", {"single.one"}},
+               {"themeOrder", {"dynamix", "custom"}},
+               {"enabledThemes", {"dynamix"}}}) == saved,
          "partial settings preserve explicit zero, false and empty paths");
+
+  expect(
+      Json{{"gameplayTheme", "dynamix"}}.get<ViewerSettings>().enabledThemes ==
+          std::vector<std::string>{"dynamix"},
+      "legacy gameplayTheme migrates into enabledThemes");
+  expect(Json{{"gameplayTheme", "default"}}
+             .get<ViewerSettings>()
+             .enabledThemes.empty(),
+         "legacy default gameplayTheme migrates to empty external stack");
 
   const auto rejected = [](const Json &data) {
     try {

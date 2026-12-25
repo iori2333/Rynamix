@@ -65,10 +65,8 @@ void SettingsPage::SettingRow::onDraw(render::Canvas &canvas,
 
 SettingsPage::SettingsPage() {
   setNavigation(close_);
-  theme_.setIcon(IconId::ChevronDown);
-  theme_.onLongPress = [this](std::string id) {
-    actions_.push(RemoveTheme{std::move(id)});
-  };
+  manageContent_.setIcon(IconId::Forward);
+  contentRow_.setControl(manageContent_);
   renderer_.setIcon(IconId::ChevronDown);
   setBody(form_);
   setFooter(footer_);
@@ -80,6 +78,9 @@ SettingsPage::SettingsPage() {
   footer_.add(tutorials_);
   footer_.add(footerActions_);
   close_.onClick = [this] { actions_.push(SettingsCommand::Close); };
+  manageContent_.onClick = [this] {
+    actions_.push(SettingsCommand::ManageContent);
+  };
   tutorial_.onClick = [this] { actions_.push(SettingsCommand::Tutorial); };
   advancedTutorial_.onClick = [this] {
     actions_.push(SettingsCommand::AdvancedTutorial);
@@ -103,7 +104,7 @@ SettingsPage::SettingsPage() {
   addToggle(ToggleSetting::Chord);
   addToggle(ToggleSetting::Chain);
   addToggle(ToggleSetting::Guides);
-  addMenu(Setting::Theme, theme_);
+  form.add(contentRow_);
   addMenu(Setting::Renderer, renderer_);
   form.add(hint_);
   form.add(audio_);
@@ -161,6 +162,8 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   advancedTutorial_.setText(labels.advancedTutorial);
   reset_.setText(labels.reset);
   exit_.setText(labels.exit);
+  contentRow_.setLabel(labels.contentLabel);
+  manageContent_.setText(labels.manageContent);
   hint_.setText(labels.backendHint);
   automatic_ = labels.automatic;
   if (version_ != labels.version) {
@@ -177,7 +180,6 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   for (std::size_t i = 0; i < toggles_.values.size(); ++i) {
     toggles_.values[i].setText(labels.toggles.values[i]);
   }
-  theme_.setOptions(labels.choices[Setting::Theme].options);
   renderer_.setOptions(labels.choices[Setting::Renderer].options);
   for (std::size_t i = 0; i < levelRows_.values.size(); ++i) {
     levelRows_.values[i].setLabel(labels.levels.values[i]);
@@ -191,7 +193,6 @@ void SettingsPage::update(const SettingsView &view) {
   for (std::size_t i = 0; i < toggles_.values.size(); ++i) {
     toggles_.values[i].setChecked(view.toggles.values[i]);
   }
-  theme_.setSelectedKey(view.choices[Setting::Theme]);
   const auto backend = view.choices[Setting::Renderer];
   renderer_.setSelectedKey(backend, view.automaticRenderer
                                         ? std::string_view(automatic_)

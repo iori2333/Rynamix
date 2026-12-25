@@ -9,7 +9,6 @@ struct ListItemData {
   std::optional<render::Color> color{};
   std::string cover{};
   IconId icon = IconId::None;
-  bool deletable = false;
 };
 
 struct ListItemStyle {
@@ -31,23 +30,19 @@ public:
   void show(const ListItemData &item, bool selected);
   void drawCover(render::Canvas &, float opacity) const;
   std::function<void(std::size_t)> onSelect;
-  std::function<void(std::size_t)> onLongPress;
 
 private:
   SizeHint onMeasure(const Layout &, Extent) override;
   void onArrange(const Layout &, Rect) override;
   void onDraw(render::Canvas &, const Style &) const override;
   bool interactive() const override { return true; }
-  bool longPressable() const override;
   void activate() override;
-  void longPress() override;
   void interactionChanged() override;
 
   Bind bind_;
   std::size_t index_ = 0;
   ListItemStyle style_;
   bool selected_ = false;
-  bool deletable_ = false;
   MarqueeLabel title_, subtitle_{TextSize::Caption};
   std::string suffix_;
   std::string cover_;

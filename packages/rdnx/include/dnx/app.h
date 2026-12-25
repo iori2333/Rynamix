@@ -29,6 +29,7 @@ struct SelectionEvent;
 } // namespace ui
 class GameplayStage;
 class SettingsStage;
+class PackagesStage;
 class DecorationStage;
 class ResultsStage;
 class StartupStage;
@@ -40,6 +41,7 @@ enum class Stage {
   SongSelect,
   Gameplay,
   Settings,
+  Packages,
   Results,
   Startup,
   Decorations,
@@ -83,8 +85,13 @@ public:
   const PointerFrame &input() const { return input_; }
   void openSettings();
   void closeSettings();
+  void openPackages();
+  void closePackages();
   void openDecorations();
   void closeDecorations();
+  void onContentOrderChanged();
+  void onThemeStackChanged();
+  bool contentPending() const { return content_.pending(); }
   void applySettings(bool persist);
   void saveSettings();
   void setFrameMode(FrameMode mode, bool persist = true);
@@ -167,6 +174,7 @@ private:
   ui::Dialog *activeDialog();
   const ui::Dialog *activeDialog() const;
   void refreshImportedMusic(bool reset = false);
+  void sortRanks();
   void applyRankRewardsFromReplays();
 
   AppState state_;
@@ -180,6 +188,7 @@ private:
   std::optional<PointerFrame::Id> menuPointer_;
   std::unique_ptr<GameplayStage> gameplay_;
   std::unique_ptr<SettingsStage> settings_;
+  std::unique_ptr<PackagesStage> packages_;
   std::unique_ptr<DecorationStage> decorations_;
   std::unique_ptr<ResultsStage> results_;
   std::unique_ptr<StartupStage> startup_;

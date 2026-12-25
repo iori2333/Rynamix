@@ -52,7 +52,8 @@ void checkThemeMedia(dnx::App &app) {
            (int(std::lround(c.g * 255)) << 8) | int(std::lround(c.b * 255));
   };
 
-  state.settings.gameplayTheme = "archive";
+  state.settings.enabledThemes = {"archive"};
+  app.onThemeStackChanged();
   app.runFor(0);
 
   expect(rankPixel() == 0xff0000,
@@ -69,7 +70,8 @@ void checkThemeMedia(dnx::App &app) {
   state.audio.playFailureSound();
   expect(state.audio.isFailureSoundPlaying(), "theme failure sample starts");
 
-  state.settings.gameplayTheme = "invalid";
+  state.settings.enabledThemes = {"invalid"};
+  app.onThemeStackChanged();
   app.runFor(0);
 
   expect(!state.audio.isFailureSoundPlaying() && state.audio.isPlaying() &&
@@ -91,8 +93,45 @@ void checkThemeMedia(dnx::App &app) {
   expect(state.audio.isFailureSoundPlaying(),
          "missing theme effect uses the default clip");
 
+  // Multi-theme priority stacking: higher-priority theme overrides lower,
+  // lower fills un-overridden slots, reversing order flips overlapping slots,
+  // and corrupt higher slots fall through to lower valid layers before default.
+  {
+    const auto &archive = state.themes.selected("archive");
+    const auto &visual = state.themes.selected("visual");
+    const std::vector<std::string> stackAV{"archive", "visual"};
+    const auto composedAV = state.themes.compose(stackAV);
+    expect(composedAV.id == "archive+visual" &&
+               composedAV.file("animations.flash.normal") ==
+                   archive.file("animations.flash.normal") &&
+               composedAV.file("icons.rank") == archive.file("icons.rank") &&
+               composedAV.file("animations.ending.fc") ==
+                   visual.file("animations.ending.fc"),
+           "higher-priority theme overrides overlapping slots while lower "
+           "theme supplies un-overridden slots");
+
+    const std::vector<std::string> stackVA{"visual", "archive"};
+    const auto composedVA = state.themes.compose(stackVA);
+    expect(composedVA.id == "visual+archive" &&
+               composedVA.file("animations.flash.normal") ==
+                   visual.file("animations.flash.normal") &&
+               composedVA.file("icons.rank") == archive.file("icons.rank") &&
+               tint(composedVA.startupBackground) == tint({16, 32, 48, 255}),
+           "reordering themes flips overlapping slot precedence while keeping "
+           "lower-layer non-overlapping assets and startup settings");
+
+    const std::vector<std::string> stackFallback{"invalid", "archive"};
+    const auto composedFallback = state.themes.compose(stackFallback);
+    expect(dnx::ThemeLoader(state.render, composedFallback)
+                   .image("startup.logo")
+                   .w == 60,
+           "corrupt slot in higher-priority theme falls back to lower-priority "
+           "valid theme before default");
+  }
+
   state.audio.stop();
-  state.settings.gameplayTheme = "folder";
+  state.settings.enabledThemes = {"folder"};
+  app.onThemeStackChanged();
   app.runFor(0);
 }
 
@@ -439,7 +478,7 @@ int testMain() {
   test::TempDirectory profile;
   const auto settings = profile.path / "settings.json";
   ViewerSettings preferences;
-  preferences.gameplayTheme = "folder";
+  preferences.enabledThemes = {"folder"};
   preferences.save(settings);
   App app;
   expect(
@@ -448,9 +487,10 @@ int testMain() {
   app.setFrameMode(FrameMode::Unlimited, false);
   auto &state = test::fixtureState(app);
   expect(
-      state.settings.gameplayTheme == "folder" &&
-          state.themes.entries.size() == 10,
-      "saved theme restored, invalid manifests skipped, directories win ties");
+      state.settings.enabledThemes == std::vector<std::string>{"folder"} &&
+          state.theme().id == "folder" && state.themes.entries.size() == 10,
+      "saved theme stack restored, invalid manifests skipped, directories win "
+      "ties");
   const auto &builtin = state.themes.entries.front();
   expect(builtin.id == "default" && builtin.name == "Default" &&
              &state.themes.selected("") == &builtin,
@@ -513,7 +553,12 @@ int testMain() {
       return device.readPixels(0, 0, device.outputSize());
     };
     const auto frame = [&](std::string id) {
-      state.settings.gameplayTheme = std::move(id);
+      if (id == "default") {
+        state.settings.enabledThemes.clear();
+      } else {
+        state.settings.enabledThemes = {std::move(id)};
+      }
+      state.refreshTheme();
       uiAssets.load(state.render, state.theme());
       stage.enter(state, uiAssets);
       state.render.beginFrame(Color::rgb(10, 20, 30));
@@ -668,7 +713,8 @@ int testMain() {
       state.settings.gameOptions.autoplay.mode =
           fail ? AutoMode::Off : AutoMode::FullAuto;
       state.rankHealth = 500;
-      state.settings.gameplayTheme = "effects";
+      state.settings.enabledThemes = {"effects"};
+      state.refreshTheme();
       uiAssets.load(state.render, state.theme());
       stage.enter(state, uiAssets);
       state.session.setPlaying(true);

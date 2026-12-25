@@ -29,8 +29,11 @@ struct ViewerSettings {
   DecorationSelection decorations;
   Language language = defaultLanguage;
   std::vector<std::string> unlockedDecorations;
+  std::vector<std::string> packageOrder;
+  std::vector<std::string> standaloneSongOrder;
+  std::vector<std::string> themeOrder;
+  std::vector<std::string> enabledThemes;
   float bgmVolume = 1.f;
-  std::string gameplayTheme = defaultThemeId;
   Texts texts() const { return Texts(language); }
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;

@@ -30,7 +30,7 @@ FrameMode parseFrameMode(std::string_view name) {
 
 void to_json(nlohmann::json &data, const ViewerSettings &settings) {
   data = {{"frameMode", frameModeName(settings.frameMode)},
-          {"gameplayTheme", settings.gameplayTheme},
+          {"enabledThemes", settings.enabledThemes},
           {"rendererBackend", settings.rendererBackend},
           {"volume", settings.volume},
           {"bgmVolume", settings.bgmVolume},
@@ -48,7 +48,10 @@ void to_json(nlohmann::json &data, const ViewerSettings &settings) {
           {"debugHud", settings.debugHud},
           {"decorations", settings.decorations},
           {"language", languageTag(settings.language)},
-          {"unlockedDecorations", settings.unlockedDecorations}};
+          {"unlockedDecorations", settings.unlockedDecorations},
+          {"packageOrder", settings.packageOrder},
+          {"standaloneSongOrder", settings.standaloneSongOrder},
+          {"themeOrder", settings.themeOrder}};
 }
 
 void from_json(const nlohmann::json &input, ViewerSettings &settings) {
@@ -56,7 +59,18 @@ void from_json(const nlohmann::json &input, ViewerSettings &settings) {
   nlohmann::json data = ViewerSettings{};
   data.update(input);
   settings.frameMode = parseFrameMode(data.at("frameMode").get<std::string>());
-  data.at("gameplayTheme").get_to(settings.gameplayTheme);
+  if (input.contains("enabledThemes")) {
+    data.at("enabledThemes").get_to(settings.enabledThemes);
+  } else if (const auto legacy = input.find("gameplayTheme");
+             legacy != input.end() && legacy->is_string()) {
+    const auto id = legacy->get<std::string>();
+    settings.enabledThemes.clear();
+    if (!id.empty() && id != defaultThemeId) {
+      settings.enabledThemes.push_back(id);
+    }
+  } else {
+    settings.enabledThemes.clear();
+  }
   data.at("rendererBackend").get_to(settings.rendererBackend);
   data.at("volume").get_to(settings.volume);
   data.at("bgmVolume").get_to(settings.bgmVolume);
@@ -75,6 +89,9 @@ void from_json(const nlohmann::json &input, ViewerSettings &settings) {
   data.at("decorations").get_to(settings.decorations);
   settings.language = parseLanguage(data.at("language").get<std::string>());
   data.at("unlockedDecorations").get_to(settings.unlockedDecorations);
+  data.at("packageOrder").get_to(settings.packageOrder);
+  data.at("standaloneSongOrder").get_to(settings.standaloneSongOrder);
+  data.at("themeOrder").get_to(settings.themeOrder);
 }
 
 ViewerSettings ViewerSettings::load(const std::filesystem::path &file) {

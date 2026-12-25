@@ -88,8 +88,6 @@ protected:
   virtual bool acceptsPoint(Point) const { return true; }
   virtual bool interactive() const { return false; }
   virtual void activate() {}
-  virtual bool longPressable() const { return false; }
-  virtual void longPress() {}
   virtual bool scrollBy(float) { return false; }
   virtual bool scrolls(Axis) const { return false; }
   virtual void reveal(const Component &) {}
@@ -200,8 +198,7 @@ private:
   float velocity_ = 0;
   Axis axis_ = Axis::Vertical;
   bool dragging_ = false, panning_ = false;
-  bool suppressTap_ = false, longPressFired_ = false;
-  float hold_ = 0;
+  bool suppressTap_ = false;
   Style style_;
   Viewport viewport_{};
   Component *root_ = nullptr, *capture_ = nullptr;

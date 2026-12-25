@@ -18,10 +18,6 @@
       "$ref": "common.schema.json#/$defs/nonEmptyString",
       "description": "Optional course author."
     },
-    "defaultOrder": {
-      "type": "number",
-      "description": "Optional default sort key within the package."
-    },
     "level": {
       "$ref": "common.schema.json#/$defs/level",
       "description": "Optional display level of the rank course."
