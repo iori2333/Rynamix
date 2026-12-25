@@ -7,7 +7,7 @@
 #include <memory>
 
 namespace dnx::platform {
-enum class VideoFormat { Unknown, NV12, P010 };
+enum class VideoFormat { Unknown, NV12, P010, External };
 
 // The decoder writes directly into storage provided by the caller.
 struct VideoFrame {
@@ -17,6 +17,11 @@ struct VideoFrame {
   virtual std::uint8_t *mapPixels(int width, int height, int stride,
                                   VideoFormat format) = 0;
   virtual void unmapPixels() = 0;
+  virtual bool attachExternalBuffer(void * /*handle*/, int /*width*/,
+                                    int /*height*/,
+                                    std::shared_ptr<void> /*owner*/) {
+    return false;
+  }
 
 protected:
   ~VideoFrame() = default;

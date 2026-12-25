@@ -39,7 +39,8 @@ endfunction()
 rdnx_patch_sdl_source("src/render/vulkan/SDL_render_vulkan.c" "sdl-vulkan"
   "${CMAKE_CURRENT_LIST_DIR}"
   "${CMAKE_CURRENT_LIST_DIR}/../patches/sdl-vulkan-vertex-buffer.patch"
-  "${CMAKE_CURRENT_LIST_DIR}/../patches/sdl-vulkan-video-upload.patch")
+  "${CMAKE_CURRENT_LIST_DIR}/../patches/sdl-vulkan-video-upload.patch"
+  "${CMAKE_CURRENT_LIST_DIR}/../patches/sdl-vulkan-ohos-external-memory.patch")
 rdnx_patch_sdl_source("src/render/gpu/SDL_render_gpu.c" "sdl-gpu" ""
   "${CMAKE_CURRENT_LIST_DIR}/../patches/sdl-gpu-frame-commands.patch")
 rdnx_patch_sdl_source("src/video/openharmony/SDL_openharmonywindow.c" "sdl-openharmony" ""

@@ -2,6 +2,7 @@
 #include <condition_variable>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -15,6 +16,10 @@
 #include <multimedia/player_framework/native_avdemuxer.h>
 #include <multimedia/player_framework/native_avsource.h>
 #include <native_buffer/buffer_common.h>
+#include <native_buffer/native_buffer.h>
+#include <native_image/native_image.h>
+#include <native_window/external_window.h>
+#include <poll.h>
 #include <unistd.h>
 
 #include <dnx/video_decoder.h>
@@ -42,6 +47,61 @@ struct OpenFile {
   ~OpenFile() {
     if (fd >= 0) {
       close(fd);
+    }
+  }
+};
+
+struct SurfaceState {
+  std::mutex mutex;
+  std::condition_variable ready;
+  OH_NativeImage *image = nullptr;
+  OHNativeWindow *window = nullptr;
+  int availableFrames = 0;
+
+  ~SurfaceState() {
+    if (image) {
+      OH_NativeImage_UnsetOnFrameAvailableListener(image);
+      OH_NativeImage_Destroy(&image);
+    }
+  }
+
+  void drainLocked() {
+    if (!image) {
+      return;
+    }
+    OHNativeWindowBuffer *nwb = nullptr;
+    int fenceFd = -1;
+    while (OH_NativeImage_AcquireNativeWindowBuffer(image, &nwb, &fenceFd) ==
+           0) {
+      if (fenceFd >= 0) {
+        close(fenceFd);
+      }
+      if (nwb) {
+        OH_NativeImage_ReleaseNativeWindowBuffer(image, nwb, -1);
+      }
+      nwb = nullptr;
+      fenceFd = -1;
+    }
+    availableFrames = 0;
+  }
+};
+
+struct SurfaceBufferLease {
+  std::shared_ptr<SurfaceState> surface;
+  OHNativeWindowBuffer *buffer = nullptr;
+
+  SurfaceBufferLease(std::shared_ptr<SurfaceState> s, OHNativeWindowBuffer *b)
+      : surface(std::move(s)), buffer(b) {}
+  SurfaceBufferLease(const SurfaceBufferLease &) = delete;
+  SurfaceBufferLease &operator=(const SurfaceBufferLease &) = delete;
+
+  ~SurfaceBufferLease() {
+    if (surface && buffer) {
+      std::lock_guard lock(surface->mutex);
+      if (surface->image) {
+        OH_NativeImage_ReleaseNativeWindowBuffer(surface->image, buffer, -1);
+      }
+      OH_NativeWindow_NativeObjectUnreference(buffer);
     }
   }
 };
@@ -79,7 +139,6 @@ public:
     }
 
     for (int index = 0;
-
          index < readInt(sourceFormat.get(), OH_MD_KEY_TRACK_COUNT); ++index) {
       const Format track(OH_AVSource_GetTrackFormat(source_.get(), index),
                          OH_AVFormat_Destroy);
@@ -109,10 +168,37 @@ public:
       check(OH_VideoDecoder_RegisterCallback(
                 decoder_.get(), {onError, onFormat, onInput, onOutput}, this),
             "Register the HarmonyOS video callbacks");
-      OH_AVFormat_SetIntValue(track.get(), OH_MD_KEY_PIXEL_FORMAT,
-                              AV_PIXEL_FORMAT_NV12);
-      check(OH_VideoDecoder_Configure(decoder_.get(), track.get()),
-            "Configure the HarmonyOS video decoder");
+
+      std::shared_ptr<SurfaceState> candidateSurface;
+      if (preferred == VideoFormat::External) {
+        candidateSurface = createConsumerSurface();
+      }
+
+      if (candidateSurface) {
+        check(OH_VideoDecoder_Configure(decoder_.get(), track.get()),
+              "Configure the HarmonyOS video decoder");
+        if (OH_VideoDecoder_SetSurface(decoder_.get(),
+                                       candidateSurface->window) == AV_ERR_OK) {
+          surface_ = std::move(candidateSurface);
+        } else {
+          // Fall back to buffer mode if the decoder rejects surface output.
+          OH_VideoDecoder_Reset(decoder_.get());
+          check(
+              OH_VideoDecoder_RegisterCallback(
+                  decoder_.get(), {onError, onFormat, onInput, onOutput}, this),
+              "Register the HarmonyOS video callbacks");
+          OH_AVFormat_SetIntValue(track.get(), OH_MD_KEY_PIXEL_FORMAT,
+                                  AV_PIXEL_FORMAT_NV12);
+          check(OH_VideoDecoder_Configure(decoder_.get(), track.get()),
+                "Configure the HarmonyOS video decoder");
+        }
+      } else {
+        OH_AVFormat_SetIntValue(track.get(), OH_MD_KEY_PIXEL_FORMAT,
+                                AV_PIXEL_FORMAT_NV12);
+        check(OH_VideoDecoder_Configure(decoder_.get(), track.get()),
+              "Configure the HarmonyOS video decoder");
+      }
+
       check(OH_VideoDecoder_Prepare(decoder_.get()),
             "Prepare the HarmonyOS video decoder");
       check(OH_VideoDecoder_Start(decoder_.get()),
@@ -120,6 +206,20 @@ public:
       return;
     }
     throw std::runtime_error("No usable video track in the BGA");
+  }
+
+  ~HarmonyVideo() override {
+    // Destroy the decoder first so no producer callbacks or surface writes can
+    // race with draining the consumer surface. Live frozen textures keep
+    // SurfaceState alive via SurfaceBufferLease until released by Vulkan.
+    decoder_.reset();
+    if (surface_) {
+      std::lock_guard lock(surface_->mutex);
+      if (surface_->image) {
+        OH_NativeImage_UnsetOnFrameAvailableListener(surface_->image);
+      }
+      surface_->drainLocked();
+    }
   }
 
   double duration() const override { return duration_; }
@@ -132,6 +232,10 @@ public:
       input_.clear();
       output_.clear();
       inputEnded_ = outputEnded_ = false;
+    }
+    if (surface_) {
+      std::lock_guard lock(surface_->mutex);
+      surface_->drainLocked();
     }
     check(OH_AVDemuxer_SeekToTime(demuxer_.get(),
                                   static_cast<int64_t>(seconds * 1000),
@@ -175,6 +279,10 @@ public:
         inputEnded_ = (attr.flags & AVCODEC_BUFFER_FLAGS_EOS) != 0;
         check(OH_VideoDecoder_PushInputBuffer(decoder_.get(), buffer.index),
               "Queue a HarmonyOS video sample");
+      } else if (surface_) {
+        if (const auto result = readSurface(frame, range, buffer)) {
+          return *result;
+        }
       } else {
         std::optional<VideoRead> result;
         try {
@@ -207,6 +315,39 @@ private:
     OH_AVBuffer *data;
     Layout layout{};
   };
+
+  static void onFrameAvailable(void *context) {
+    auto &surface = *static_cast<SurfaceState *>(context);
+    {
+      std::lock_guard lock(surface.mutex);
+      ++surface.availableFrames;
+    }
+    surface.ready.notify_one();
+  }
+
+  std::shared_ptr<SurfaceState> createConsumerSurface() const {
+    auto state = std::make_shared<SurfaceState>();
+    state->image = OH_ConsumerSurface_Create();
+    if (!state->image) {
+      return nullptr;
+    }
+    OH_ConsumerSurface_SetDefaultUsage(state->image,
+                                       NATIVEBUFFER_USAGE_HW_TEXTURE |
+                                           NATIVEBUFFER_USAGE_MEM_DMA);
+    if (width_ > 0 && height_ > 0) {
+      OH_ConsumerSurface_SetDefaultSize(state->image, width_, height_);
+    }
+    OH_OnFrameAvailableListener listener{state.get(), onFrameAvailable};
+    if (OH_NativeImage_SetOnFrameAvailableListener(state->image, listener) !=
+        0) {
+      return nullptr;
+    }
+    state->window = OH_NativeImage_AcquireNativeWindow(state->image);
+    if (!state->window) {
+      return nullptr;
+    }
+    return state;
+  }
 
   Layout outputLayout(OH_AVFormat *format) const {
     const auto nativeFormat =
@@ -259,6 +400,93 @@ private:
     std::lock_guard lock(self.mutex_);
     self.output_.push_back({index, data, self.layout_});
     self.ready_.notify_one();
+  }
+
+  std::optional<VideoRead> readSurface(VideoFrame &frame, VideoFrameRange range,
+                                       const Buffer &buffer) {
+    OH_AVCodecBufferAttr attr{};
+    check(OH_AVBuffer_GetBufferAttr(buffer.data, &attr),
+          "Read video output timestamps");
+    const bool eos = (attr.flags & AVCODEC_BUFFER_FLAGS_EOS) != 0;
+    outputEnded_ = eos;
+
+    if (eos || (attr.flags & AVCODEC_BUFFER_FLAGS_CODEC_DATA)) {
+      check(OH_VideoDecoder_FreeOutputBuffer(decoder_.get(), buffer.index),
+            "Release the HarmonyOS video frame");
+      return eos ? std::optional(VideoRead::End) : std::nullopt;
+    }
+
+    frame.seconds = attr.pts / timeUnits;
+
+    if (!range.has(frame.seconds)) {
+      check(OH_VideoDecoder_FreeOutputBuffer(decoder_.get(), buffer.index),
+            "Drop an out-of-range HarmonyOS video frame");
+      return VideoRead::Discarded;
+    }
+
+    check(OH_VideoDecoder_RenderOutputBuffer(decoder_.get(), buffer.index),
+          "Render the HarmonyOS video frame to surface");
+
+    OHNativeWindowBuffer *nwb = nullptr;
+    int fenceFd = -1;
+    {
+      std::unique_lock lock(surface_->mutex);
+      const auto deadline =
+          std::chrono::steady_clock::now() + std::chrono::seconds(1);
+      while (OH_NativeImage_AcquireNativeWindowBuffer(surface_->image, &nwb,
+                                                      &fenceFd) != 0) {
+        surface_->availableFrames = 0;
+        if (!surface_->ready.wait_until(lock, deadline, [&] {
+              return surface_->availableFrames > 0;
+            })) {
+          if (OH_NativeImage_AcquireNativeWindowBuffer(surface_->image, &nwb,
+                                                       &fenceFd) == 0) {
+            break;
+          }
+          throw std::runtime_error(
+              "Timed out waiting for HarmonyOS BGA surface buffer");
+        }
+      }
+      surface_->availableFrames = 0;
+    }
+
+    if (fenceFd >= 0) {
+      pollfd pfd{fenceFd, POLLIN, 0};
+      poll(&pfd, 1, 500);
+      close(fenceFd);
+    }
+
+    if (!nwb) {
+      throw std::runtime_error("Acquired empty HarmonyOS BGA surface buffer");
+    }
+
+    OH_NativeWindow_NativeObjectReference(nwb);
+    auto lease = std::make_shared<SurfaceBufferLease>(surface_, nwb);
+
+    OH_NativeBuffer *nativeBuffer = nullptr;
+    if (OH_NativeBuffer_FromNativeWindowBuffer(nwb, &nativeBuffer) != 0 ||
+        !nativeBuffer) {
+      throw std::runtime_error(
+          "Could not obtain OH_NativeBuffer from HarmonyOS video surface");
+    }
+
+    auto layout = buffer.layout;
+    if (layout.width <= 0 || layout.height <= 0) {
+      const Format format(OH_VideoDecoder_GetOutputDescription(decoder_.get()),
+                          OH_AVFormat_Destroy);
+      if (format) {
+        layout = outputLayout(format.get());
+      }
+    }
+    const int displayWidth = layout.width > 0 ? layout.width : width_;
+    const int displayHeight = layout.height > 0 ? layout.height : height_;
+
+    if (!frame.attachExternalBuffer(nativeBuffer, displayWidth, displayHeight,
+                                    std::move(lease))) {
+      throw std::runtime_error(
+          "Video frame does not accept HarmonyOS external buffers");
+    }
+    return VideoRead::Frame;
   }
 
   std::optional<VideoRead> copy(VideoFrame &frame, VideoFrameRange range,
@@ -314,6 +542,7 @@ private:
       nullptr, OH_AVSource_Destroy};
   std::unique_ptr<OH_AVDemuxer, decltype(&OH_AVDemuxer_Destroy)> demuxer_{
       nullptr, OH_AVDemuxer_Destroy};
+  std::shared_ptr<SurfaceState> surface_;
   std::mutex mutex_;
   std::condition_variable ready_;
   std::deque<Buffer> input_, output_;

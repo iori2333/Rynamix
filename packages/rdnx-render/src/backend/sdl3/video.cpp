@@ -88,6 +88,10 @@ bool uploadPlanes(SDL_Renderer *renderer, SDL_Texture *native,
   return true;
 }
 
+void SDLCALL releaseExternalOwner(void *userdata) {
+  delete static_cast<std::shared_ptr<void> *>(userdata);
+}
+
 } // namespace
 
 struct VideoFrame::Impl {
@@ -96,6 +100,8 @@ struct VideoFrame::Impl {
   SDL_PixelFormat format = SDL_PIXELFORMAT_UNKNOWN;
   std::vector<Uint8> pixels;
   std::size_t uvOffset = 0;
+  void *externalHandle = nullptr;
+  std::shared_ptr<void> externalOwner;
 
   explicit Impl(VideoUploadTarget target)
       : target_(target), transfer_(nullptr, {target.gpu}) {}
@@ -104,6 +110,7 @@ struct VideoFrame::Impl {
 
   Uint8 *mapPixels(int w, int h, int stride, SDL_PixelFormat pixelFormat) {
     releaseVulkanUpload();
+    releaseExternal();
     width = w;
     height = h;
     pitch = stride;
@@ -163,10 +170,28 @@ struct VideoFrame::Impl {
   bool hasVulkanUpload() const { return vulkan_.token != 0; }
   void releaseVulkanUpload() { vulkan_.reset(); }
 
+  bool isExternal() const { return externalHandle != nullptr; }
+
+  void releaseExternal() {
+    externalHandle = nullptr;
+    externalOwner.reset();
+  }
+
   RdnxVulkanUploadResult uploadVulkan(SDL_Texture *texture) const {
     return vulkan_.api->submit(vulkan_.renderer, texture, vulkan_.token,
                                static_cast<Uint32>(pitch),
                                static_cast<Uint32>(uvOffset));
+  }
+
+  RdnxVulkanUploadResult presentExternal(SDL_Texture *texture,
+                                         RdnxVulkanExternalReleaseFn releaseFn,
+                                         void *releaseUserdata) const {
+    if (!target_.vulkan || !target_.vulkan->presentExternal) {
+      return RDNX_VULKAN_UPLOAD_ERROR;
+    }
+    return target_.vulkan->presentExternal(
+        target_.renderer, texture, externalHandle, static_cast<Uint32>(width),
+        static_cast<Uint32>(height), releaseFn, releaseUserdata);
   }
 
   SDL_GPUTransferBuffer *uploadBuffer() const {
@@ -230,6 +255,27 @@ VideoFrame::~VideoFrame() = default;
 VideoFrame::VideoFrame(VideoFrame &&) noexcept = default;
 VideoFrame &VideoFrame::operator=(VideoFrame &&) noexcept = default;
 
+bool Device::supportsVideoFormat(VideoFormat format) const {
+  const auto props = SDL_GetRendererProperties(backend_->renderer);
+  if (format == VideoFormat::External) {
+    const auto *vulkan = static_cast<const RdnxVulkanVideoUpload *>(
+        SDL_GetPointerProperty(props, RDNX_PROP_VULKAN_VIDEO_UPLOAD, nullptr));
+    return vulkan && vulkan->supportsExternal &&
+           vulkan->supportsExternal(backend_->renderer);
+  }
+  const auto pixelFormat =
+      format == VideoFormat::P010 ? SDL_PIXELFORMAT_P010 : SDL_PIXELFORMAT_NV12;
+  const auto *formats =
+      static_cast<const SDL_PixelFormat *>(SDL_GetPointerProperty(
+          props, SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, nullptr));
+  for (; formats && *formats != SDL_PIXELFORMAT_UNKNOWN; ++formats) {
+    if (*formats == pixelFormat) {
+      return true;
+    }
+  }
+  return false;
+}
+
 VideoFrame Device::createVideoFrame() {
   auto *renderer = backend_->renderer;
   VideoUploadTarget upload;
@@ -284,6 +330,27 @@ void VideoFrame::unmap() {
   impl_->ready = true;
 }
 
+void VideoFrame::attachExternal(ExternalVideoBuffer buffer) {
+  if (!impl_ || impl_->mapped) {
+    throw std::logic_error("Invalid external video frame attachment");
+  }
+  if (!buffer.handle || buffer.width <= 0 || buffer.height <= 0) {
+    throw std::invalid_argument("Invalid external video frame dimensions");
+  }
+  impl_->releaseVulkanUpload();
+  impl_->releaseExternal();
+  impl_->width = buffer.width;
+  impl_->height = buffer.height;
+  impl_->pitch = 0;
+  impl_->uvOffset = 0;
+  impl_->format = SDL_PIXELFORMAT_EXTERNAL_OES;
+  impl_->externalHandle = buffer.handle;
+  impl_->externalOwner = std::move(buffer.owner);
+  impl_->ready = true;
+}
+
+bool VideoFrame::isExternal() const { return impl_ && impl_->isExternal(); }
+
 void VideoFrame::recycle() {
   if (!impl_) {
     return;
@@ -292,6 +359,7 @@ void VideoFrame::recycle() {
     unmap();
   }
   impl_->releaseVulkanUpload();
+  impl_->releaseExternal();
   impl_->ready = false;
 }
 
@@ -317,7 +385,18 @@ bool Device::uploadVideo(Texture &current, const VideoFrame &frame) {
     }
   }
 
-  if (data.hasVulkanUpload()) {
+  if (data.isExternal()) {
+    auto owner = std::make_unique<std::shared_ptr<void>>(data.externalOwner);
+    const auto result =
+        data.presentExternal(native, releaseExternalOwner, owner.get());
+    if (result == RDNX_VULKAN_UPLOAD_DISCARDED) {
+      return true;
+    }
+    if (result != RDNX_VULKAN_UPLOAD_OK) {
+      return false;
+    }
+    owner.release();
+  } else if (data.hasVulkanUpload()) {
     const auto result = data.uploadVulkan(native);
     if (result == RDNX_VULKAN_UPLOAD_DISCARDED) {
       return true;

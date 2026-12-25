@@ -79,6 +79,12 @@ struct DecodedFrame final : platform::VideoFrame {
   }
 
   void unmapPixels() override { buffer.unmap(); }
+
+  bool attachExternalBuffer(void *handle, int width, int height,
+                            std::shared_ptr<void> owner) override {
+    buffer.attachExternal({handle, width, height, std::move(owner)});
+    return true;
+  }
 };
 
 class BgaDecoder final : public render::VideoDecoder {
@@ -133,9 +139,12 @@ void BgaVideo::setSource(const BgaSource &source, render::Device *device) {
   if (!device) {
     throw std::invalid_argument("BGA playback requires a render device");
   }
-  const auto preferred = device->supportsVideoFormat(render::VideoFormat::P010)
-                             ? platform::VideoFormat::P010
-                             : platform::VideoFormat::NV12;
+  const auto preferred =
+      device->supportsVideoFormat(render::VideoFormat::External)
+          ? platform::VideoFormat::External
+      : device->supportsVideoFormat(render::VideoFormat::P010)
+          ? platform::VideoFormat::P010
+          : platform::VideoFormat::NV12;
   player_.open(*device, {[path = source.path, open = open_,
                           preferred](const std::atomic_bool &stopping) {
                            return std::make_unique<BgaDecoder>(

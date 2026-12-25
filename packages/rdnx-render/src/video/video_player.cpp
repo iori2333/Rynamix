@@ -116,6 +116,7 @@ struct VideoPlayer::Worker {
   std::deque<DecodedFrame> ready;
   std::array<DecodedFrame, bufferedFrames + 2> spare;
   std::size_t spareCount = 0;
+  std::size_t maxBufferedFrames = bufferedFrames;
   bool failed = false;
   std::string errorMessage;
   std::atomic_bool stopping{false};
@@ -153,6 +154,10 @@ struct VideoPlayer::Worker {
 
   // One slot for each queued frame plus decoding and uploading in flight.
   void prepareFrames(render::Device &device) {
+    // External hardware buffer pools are smaller than staging rings and upload
+    // in place, so bound decode-ahead to avoid exhausting the surface queue.
+    maxBufferedFrames =
+        device.supportsVideoFormat(VideoFormat::External) ? 2 : bufferedFrames;
     for (auto &frame : spare) {
       frame.buffer = device.createVideoFrame();
     }
@@ -172,7 +177,7 @@ struct VideoPlayer::Worker {
         changed.wait(lock, [&] {
           return stopping.load() || request.source != previous.source ||
                  request.seek != previous.seek ||
-                 (stream && !exhausted && ready.size() < bufferedFrames);
+                 (stream && !exhausted && ready.size() < maxBufferedFrames);
         });
         if (stopping.load()) {
           break;

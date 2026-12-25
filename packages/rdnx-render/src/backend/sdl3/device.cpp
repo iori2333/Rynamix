@@ -168,21 +168,6 @@ std::string Device::driverName() const {
   return name ? name : std::string{};
 }
 
-bool Device::supportsVideoFormat(VideoFormat format) const {
-  const auto pixelFormat =
-      format == VideoFormat::P010 ? SDL_PIXELFORMAT_P010 : SDL_PIXELFORMAT_NV12;
-  const auto *formats =
-      static_cast<const SDL_PixelFormat *>(SDL_GetPointerProperty(
-          SDL_GetRendererProperties(backend_->renderer),
-          SDL_PROP_RENDERER_TEXTURE_FORMATS_POINTER, nullptr));
-  for (; formats && *formats != SDL_PIXELFORMAT_UNKNOWN; ++formats) {
-    if (*formats == pixelFormat) {
-      return true;
-    }
-  }
-  return false;
-}
-
 Size Device::outputSize() const {
   Size size{};
   SDL_GetRenderOutputSize(backend_->renderer, &size.width, &size.height);
