@@ -206,6 +206,63 @@ void particles(test::Scene &scene) {
   draw(NoteSide::Center, .6);
   expect(brightness(1088, y) == 0,
          "a successful tail stops Hold emission immediately");
+
+  // Overlapping Holds cap active particle emitters to the newest slots, and
+  // expired Holds do not occupy those slots.
+  {
+    auto stackedComp = makeParticleComp(tex);
+    stackedComp.layers[0].particles->burst = 0;
+    stackedComp.layers[0].particles->rate = 10;
+    stackedComp.layers[0].particles->releaseDuration = .1f;
+    stackedComp.layers[0].particles->maxLife = .25f;
+    stackedComp.layers[0].particles->life =
+        render::AnimationTrack::constant(.25f);
+    hits.hold[0] = stackedComp;
+
+    Chart stackedChart;
+    std::vector<NoteJudgment> stackedJudgments;
+    constexpr int totalHolds = 12;
+    for (int i = 0; i < totalHolds; ++i) {
+      const float pos = 0.2f + i * 0.35f;
+      const float start = i * 0.02f;
+      const auto headId = NoteId{i * 2 + 1};
+      const auto tailId = NoteId{i * 2 + 2};
+      stackedChart.notes.push_back(
+          {headId, NoteType::Hold, start, pos, .2f, tailId});
+      stackedChart.notes.push_back({tailId, NoteType::Sub, 5.f, pos, .2f});
+      stackedJudgments.push_back({Judgment::Perfect, start});
+      stackedJudgments.push_back({});
+    }
+    // Add an already-expired interrupted Hold with a newer head timestamp to
+    // verify expired holds are filtered out before occupying pool slots.
+    stackedChart.notes.push_back(
+        {NoteId{101}, NoteType::Hold, .24f, 4.6f, .2f, NoteId{102}});
+    stackedChart.notes.push_back({NoteId{102}, NoteType::Sub, 5.f, 4.6f, .2f});
+    stackedJudgments.push_back({Judgment::Perfect, .24f});
+    stackedJudgments.push_back({Judgment::Miss, .25f});
+
+    effects.prepareChart(stackedChart);
+    scene.clear();
+    effects.draw(scene.device->canvas(), hits, stackedChart.notes,
+                 NoteSide::Center, std::nullopt, .5, 1, 1, stackedJudgments,
+                 game::HitEffectLayer::Particles, ParticleDetail::More);
+    int litCount = 0;
+    for (int i = 0; i < totalHolds; ++i) {
+      const auto &note = stackedChart.notes[static_cast<std::size_t>(i * 2)];
+      const float cx = noteStart(note, NoteSide::Center) +
+                       noteWidth(note, NoteSide::Center) / 2.f;
+      const bool lit = brightness(cx, y) > 0;
+      if (lit) {
+        ++litCount;
+      }
+      if (i < totalHolds - 8) {
+        expect(!lit, "oldest overlapping holds are evicted past lane cap");
+      } else {
+        expect(lit, "newest overlapping holds remain active within lane cap");
+      }
+    }
+    expect(litCount == 8, "center lane caps simultaneous Hold emitters to 8");
+  }
 }
 
 } // namespace

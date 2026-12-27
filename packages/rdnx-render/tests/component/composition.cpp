@@ -123,5 +123,50 @@ int testMain() {
          "prewarmed onBeat fires at exact beat boundaries without maxLife "
          "phase shift");
 
+  // Batched draws preserve draw order across textures, fills, and blends.
+  {
+    AnimationComposition whiteSprite;
+    whiteSprite.duration = 1;
+    auto &ws = whiteSprite.layers.emplace_back();
+    ws.type = AnimationComposition::Layer::Type::Sprite;
+    ws.texture = white.view();
+    ws.size = {80, 80};
+    ws.pivot = {0, 0};
+
+    AnimationComposition blueSprite;
+    blueSprite.duration = 1;
+    auto &bs = blueSprite.layers.emplace_back();
+    bs.type = AnimationComposition::Layer::Type::Sprite;
+    bs.texture = blue.view();
+    bs.size = {40, 40};
+    bs.pivot = {0, 0};
+
+    AnimationComposition redFill;
+    redFill.duration = 1;
+    auto &rf = redFill.layers.emplace_back();
+    rf.type = AnimationComposition::Layer::Type::Fill;
+    rf.color = ColorTrack::constant({1, 0, 0, 1});
+    rf.size = {20, 20};
+    rf.pivot = {0, 0};
+
+    canvas.clear({0, 0, 0, 1});
+    {
+      const auto scope = renderer.batch(canvas);
+      renderer.draw(canvas, whiteSprite,
+                    AnimationContext::at(.1).atOrigin({20, 20}));
+      renderer.draw(canvas, blueSprite,
+                    AnimationContext::at(.1).atOrigin({20, 20}));
+      renderer.draw(canvas, redFill,
+                    AnimationContext::at(.1).atOrigin({20, 20}));
+    }
+    const auto centerRed = device->readPixel(25, 25);
+    const auto midBlue = device->readPixel(45, 45);
+    const auto outerWhite = device->readPixel(80, 80);
+    expect(centerRed.r > .9f && centerRed.b < .01f && midBlue.b > .9f &&
+               midBlue.r < .01f && outerWhite.r > .9f && outerWhite.b > .9f,
+           "batched composition renderer preserves Z-order across sprites and "
+           "fills");
+  }
+
   return 0;
 }

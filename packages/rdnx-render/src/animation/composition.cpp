@@ -2,13 +2,36 @@
 #include <cmath>
 #include <cstdint>
 #include <numbers>
-#include <random>
 
 #include <dnx/render/composition.h>
 
 namespace dnx::render {
 namespace {
 constexpr float degToRad = std::numbers::pi_v<float> / 180.f;
+
+struct FastRng {
+  std::uint32_t state;
+
+  explicit FastRng(unsigned seed) : state(static_cast<std::uint32_t>(seed)) {}
+
+  float nextUnit() {
+    state += 0x9e3779b9u;
+    std::uint32_t z = state;
+    z = (z ^ (z >> 16)) * 0x85ebca6bu;
+    z = (z ^ (z >> 13)) * 0xc2b2ae35u;
+    z ^= z >> 16;
+    return static_cast<float>(z >> 8) * (1.f / 16777216.f);
+  }
+};
+
+std::array<float, 14> sampleRandom(unsigned seed) {
+  FastRng rng(seed);
+  std::array<float, 14> values;
+  for (auto &value : values) {
+    value = rng.nextUnit();
+  }
+  return values;
+}
 
 std::array<float, 3> rotateQuat(std::array<float, 3> p,
                                 const std::array<float, 4> &q) {
@@ -49,6 +72,20 @@ float maxParticleLifeIn(std::span<const AnimationComposition::Layer> layers) {
   return limit;
 }
 
+float maxReleaseDurationIn(
+    std::span<const AnimationComposition::Layer> layers) {
+  float limit = 0;
+  for (const auto &layer : layers) {
+    if (layer.type == AnimationComposition::Layer::Type::Particles &&
+        layer.particles) {
+      limit = std::max(limit, layer.particles->releaseDuration);
+    } else if (layer.type == AnimationComposition::Layer::Type::Group) {
+      limit = std::max(limit, maxReleaseDurationIn(layer.children));
+    }
+  }
+  return limit;
+}
+
 bool hasBurstIn(std::span<const AnimationComposition::Layer> layers,
                 float widthFactor) {
   for (const auto &layer : layers) {
@@ -80,30 +117,11 @@ float AnimationComposition::ParticleEmitter::emissionRate(
   return scaledAmount(rate, widthFactor);
 }
 
-const std::array<float, 14> &
-AnimationComposition::ParticleEmitter::randomValues(unsigned seed) const {
-  constexpr std::size_t capacity = 1024;
-  if (randomSamples_.empty()) {
-    randomSamples_.resize(capacity);
-  }
-  auto &sample = randomSamples_[seed % capacity];
-  if (!sample.valid || sample.seed != seed) {
-    std::mt19937 rng(seed);
-    std::uniform_real_distribution<float> unit(0, 1);
-    for (auto &value : sample.values) {
-      value = unit(rng);
-    }
-    sample.seed = seed;
-    sample.valid = true;
-  }
-  return sample.values;
-}
-
 void AnimationComposition::ParticleEmitter::append(
     std::vector<Sprite> &batch, float age, double clipTime, unsigned seed,
     Point emitterOrigin, Point worldScale, Point shapeScale,
     float layerRotationDeg, Color parentColor) const {
-  const auto &random = randomValues(seed);
+  const auto random = sampleRandom(seed);
   const float lifetime = life.sampleAt(0, clipTime, random[0]);
 
   if (!(age >= 0 && age < lifetime)) {
@@ -180,8 +198,7 @@ void AnimationComposition::ParticleEmitter::append(
       float rx = (random[5] - .5f) * shapeSize[0];
       float ry = (random[6] - .5f) * shapeSize[1];
       if (!exclude.empty()) {
-        std::mt19937 retryRng(seed ^ 0x9e3779b9u);
-        std::uniform_real_distribution<float> unit(-.5f, .5f);
+        FastRng retryRng(seed ^ 0x9e3779b9u);
         for (int attempt = 0; attempt < 16; ++attempt) {
           const auto rotP = applyRotation({rx, ry, 0});
           const float wx =
@@ -194,8 +211,8 @@ void AnimationComposition::ParticleEmitter::append(
           if (!blocked) {
             break;
           }
-          rx = unit(retryRng) * shapeSize[0];
-          ry = unit(retryRng) * shapeSize[1];
+          rx = (retryRng.nextUnit() - .5f) * shapeSize[0];
+          ry = (retryRng.nextUnit() - .5f) * shapeSize[1];
         }
       }
       p = applyRotation({rx, ry, 0});
@@ -212,38 +229,40 @@ void AnimationComposition::ParticleEmitter::append(
 
   // Integrate particle motion in emitter-local space (before worldScale).
   const bool applyDrag = hasLimit && drag > 0;
-  if (!hasVelocity && !applyDrag) {
-    if (startSpeed != 0) {
-      p[0] += v[0] * age;
-      p[1] += v[1] * age;
-      p[2] += v[2] * age;
-    }
-  } else if (startSpeed != 0 || hasVelocity || applyDrag) {
-    const bool constVel = hasVelocity && velocity[0].isConstant() &&
-                          velocity[1].isConstant() && velocity[2].isConstant();
-    std::array<float, 3> constAdded{};
-    if (constVel) {
-      constAdded = {velocity[0].constantValue(), velocity[1].constantValue(),
-                    velocity[2].constantValue()};
-      if (!worldVelocity) {
-        constAdded = applyRotation(constAdded);
-        if (mirrorX) {
-          constAdded[0] = -constAdded[0];
-        }
+  const bool invariantVel = hasVelocity && velocity[0].isTimeInvariant() &&
+                            velocity[1].isTimeInvariant() &&
+                            velocity[2].isTimeInvariant();
+  std::array<float, 3> fixedAdded{};
+  if (invariantVel) {
+    fixedAdded = {velocity[0].invariantValue(random[11]),
+                  velocity[1].invariantValue(random[12]),
+                  velocity[2].invariantValue(random[13])};
+    if (!worldVelocity) {
+      fixedAdded = applyRotation(fixedAdded);
+      if (mirrorX) {
+        fixedAdded[0] = -fixedAdded[0];
       }
     }
-    const bool constSpeedBound =
-        applyDrag && !separateLimit && speedLimit.isConstant();
+  }
+
+  if (!applyDrag && (!hasVelocity || invariantVel)) {
+    p[0] += (v[0] + fixedAdded[0]) * age;
+    p[1] += (v[1] + fixedAdded[1]) * age;
+    p[2] += (v[2] + fixedAdded[2]) * age;
+  } else if (startSpeed != 0 || hasVelocity || applyDrag) {
+    const bool invariantSpeedBound =
+        applyDrag && !separateLimit && speedLimit.isTimeInvariant();
     const float fixedSpeedBound =
-        constSpeedBound ? std::max(0.f, speedLimit.constantValue()) : 0.f;
-    const bool constAxisBounds =
-        applyDrag && separateLimit && axisLimit[0].isConstant() &&
-        axisLimit[1].isConstant() && axisLimit[2].isConstant();
+        invariantSpeedBound ? std::max(0.f, speedLimit.invariantValue(r)) : 0.f;
+    const bool invariantAxisBounds =
+        applyDrag && separateLimit && axisLimit[0].isTimeInvariant() &&
+        axisLimit[1].isTimeInvariant() && axisLimit[2].isTimeInvariant();
     const std::array<float, 3> fixedAxisBounds =
-        constAxisBounds ? std::array{std::abs(axisLimit[0].constantValue()),
-                                     std::abs(axisLimit[1].constantValue()),
-                                     std::abs(axisLimit[2].constantValue())}
-                        : std::array<float, 3>{};
+        invariantAxisBounds
+            ? std::array{std::abs(axisLimit[0].invariantValue(r)),
+                         std::abs(axisLimit[1].invariantValue(r)),
+                         std::abs(axisLimit[2].invariantValue(r))}
+            : std::array<float, 3>{};
 
     constexpr float fixedStep = 1.f / 60.f;
     const float invLifetime = 1.f / lifetime;
@@ -258,8 +277,8 @@ void AnimationComposition::ParticleEmitter::append(
       std::array<float, 3> added{};
 
       if (hasVelocity) {
-        if (constVel) {
-          added = constAdded;
+        if (invariantVel) {
+          added = fixedAdded;
         } else {
           for (int axis = 0; axis < 3; ++axis) {
             added[axis] =
@@ -280,7 +299,7 @@ void AnimationComposition::ParticleEmitter::append(
         if (separateLimit) {
           for (int axis = 0; axis < 3; ++axis) {
             const float bound =
-                constAxisBounds
+                invariantAxisBounds
                     ? fixedAxisBounds[axis]
                     : std::abs(axisLimit[axis].sampleAt(t, stepClipTime, r));
             const float total = v[axis] + added[axis];
@@ -294,7 +313,7 @@ void AnimationComposition::ParticleEmitter::append(
           const float tz = v[2] + added[2];
           const float length = std::sqrt(tx * tx + ty * ty + tz * tz);
           const float bound =
-              constSpeedBound
+              invariantSpeedBound
                   ? fixedSpeedBound
                   : std::max(0.f, speedLimit.sampleAt(t, stepClipTime, r));
           if (length > bound && length > 0) {
@@ -347,12 +366,46 @@ float AnimationComposition::maxParticleLife() const {
   return maxParticleLifeIn(layers);
 }
 
+float AnimationComposition::maxReleaseDuration() const {
+  return maxReleaseDurationIn(layers);
+}
+
 bool AnimationComposition::hasBurst(float widthFactor) const {
   return hasBurstIn(layers, widthFactor);
 }
 
 bool AnimationComposition::isFinished(double elapsed) const {
   return duration > 0 && !loop && elapsed >= duration;
+}
+
+void CompositionRenderer::beginBatch() { ++batchDepth_; }
+
+void CompositionRenderer::endBatch(Canvas &canvas) {
+  if (batchDepth_ <= 0) {
+    return;
+  }
+  --batchDepth_;
+  if (batchDepth_ == 0) {
+    flushBatch(canvas);
+  }
+}
+
+void CompositionRenderer::flushBatch(Canvas &canvas) {
+  if (!sprites_.empty() && batchTexture_.valid()) {
+    canvas.sprites(batchTexture_, sprites_, batchBlend_);
+  }
+  sprites_.clear();
+  batchTexture_ = {};
+}
+
+void CompositionRenderer::prepareBatch(Canvas &canvas,
+                                       const TextureView &texture,
+                                       BlendMode blend) {
+  if (!sprites_.empty() && (batchTexture_ != texture || batchBlend_ != blend)) {
+    flushBatch(canvas);
+  }
+  batchTexture_ = texture;
+  batchBlend_ = blend;
 }
 
 void CompositionRenderer::draw(Canvas &canvas, const AnimationComposition &comp,
@@ -446,6 +499,9 @@ void CompositionRenderer::drawLayers(
     }
 
     if (layer.type == Type::Fill) {
+      if (batchDepth_ > 0) {
+        flushBatch(canvas);
+      }
       if (layer.size.x <= 0 || layer.size.y <= 0) {
         const auto vp = canvas.viewport().logical;
         canvas.fillRect({0, 0, float(vp.width), float(vp.height)}, worldColor);
@@ -505,17 +561,25 @@ void CompositionRenderer::drawLayers(
       if (layer.scaleWithWidth) {
         baseSize.x *= ctx.widthScale;
       }
-      canvas.sprite(tex,
-                    {worldPos,
-                     {baseSize.x * worldScale.x, baseSize.y * worldScale.y},
-                     layer.pivot,
-                     worldRot,
-                     worldColor},
-                    layer.blend);
+      const Sprite sprite{
+          worldPos,
+          {baseSize.x * worldScale.x, baseSize.y * worldScale.y},
+          layer.pivot,
+          worldRot,
+          worldColor};
+      if (batchDepth_ > 0) {
+        prepareBatch(canvas, tex, layer.blend);
+        sprites_.push_back(sprite);
+      } else {
+        canvas.sprite(tex, sprite, layer.blend);
+      }
       continue;
     }
 
     if (layer.type == Type::Mesh) {
+      if (batchDepth_ > 0) {
+        flushBatch(canvas);
+      }
       if (!layer.texture.valid() || !layer.mesh ||
           *layer.mesh >= comp.meshes.size()) {
         continue;
@@ -600,7 +664,11 @@ void CompositionRenderer::drawParticles(
   const float emitterRot = parent.rotation + localRot;
   const unsigned baseSeed = ctx.seedBase + em.seedOffset;
 
-  sprites_.clear();
+  if (batchDepth_ > 0) {
+    prepareBatch(canvas, em.texture, layer.blend);
+  } else {
+    sprites_.clear();
+  }
 
   // 1) Beat-triggered bursts (e.g. startup rhythmic sparks)
   if (em.onBeat > 0 && em.burst > 0) {
@@ -683,7 +751,7 @@ void CompositionRenderer::drawParticles(
     }
   }
 
-  if (!sprites_.empty()) {
+  if (batchDepth_ == 0 && !sprites_.empty()) {
     canvas.sprites(em.texture, sprites_, layer.blend);
   }
 }
@@ -692,6 +760,9 @@ void CompositionRenderer::warm(Canvas &canvas, const AnimationComposition &comp,
                                const AnimationContext &ctx) {
   if (ctx.particleStep <= 0) {
     return;
+  }
+  if (batchDepth_ > 0) {
+    flushBatch(canvas);
   }
   warmLayers(canvas, comp.layers, ctx);
 }

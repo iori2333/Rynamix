@@ -13,6 +13,10 @@ class TextureView {
 public:
   TextureView() = default;
   bool valid() const;
+  bool operator==(const TextureView &other) const {
+    return w == other.w && h == other.h && !image_.owner_before(other.image_) &&
+           !other.image_.owner_before(image_);
+  }
   int w = 0, h = 0;
 
 private:

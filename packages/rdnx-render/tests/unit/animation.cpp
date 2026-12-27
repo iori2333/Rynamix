@@ -144,5 +144,27 @@ int testMain() {
   expect(std::abs(r0 - 100.f) < .01f && std::abs(r1 - 150.f) < .5f &&
              dot > r0 * r1 * .999f,
          "ring emitter spawns on XY ring and moves strictly outward");
+
+  const auto constTrack = AnimationTrack::constant(5.f);
+  const auto rangeTrack = AnimationTrack::range(10.f, 20.f);
+  expect(constTrack.isTimeInvariant() && rangeTrack.isTimeInvariant() &&
+             !clip.track("mix").isTimeInvariant() && !env.isTimeInvariant(),
+         "time-invariant check accepts constants and static ranges only");
+  near(rangeTrack.invariantValue(.25f), 12.5, 1e-6,
+       "invariantValue interpolates static range");
+
+  AnimationComposition::ParticleEmitter rangedVel;
+  rangedVel.life = AnimationTrack::constant(2);
+  rangedVel.size = AnimationTrack::constant(8);
+  rangedVel.hasVelocity = true;
+  rangedVel.velocity[0] = AnimationTrack::range(100.f, 200.f);
+  batch.clear();
+  rangedVel.append(batch, .5f, .5, 42, {}, {1, 1}, {1, 1}, 0, {1, 1, 1, 1});
+  rangedVel.append(batch, 1.f, 1., 42, {}, {1, 1}, {1, 1}, 0, {1, 1, 1, 1});
+  expect(batch.size() == 2 && batch[0].origin.x >= 50.f &&
+             batch[0].origin.x <= 100.f,
+         "static range velocity moves within expected bounds");
+  near(batch[1].origin.x, batch[0].origin.x * 2.f, 1e-4,
+       "static range velocity integrates linearly without drag");
   return 0;
 }

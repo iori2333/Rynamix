@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -112,8 +113,16 @@ public:
   bool isConstant() const {
     return !range_ && !expr_ && !rangeExpr_ && upper_.keys.empty();
   }
+  bool isTimeInvariant() const {
+    return !expr_ && !rangeExpr_ && upper_.keys.empty() &&
+           (!range_ || lower_.keys.empty());
+  }
   bool isRange() const { return range_; }
   float constantValue() const { return upper_.constant; }
+  float invariantValue(float random = 0) const {
+    return range_ ? std::lerp(lower_.constant, upper_.constant, random)
+                  : upper_.constant;
+  }
 
   void validateFrames(std::size_t imageCount) const;
 

@@ -182,14 +182,20 @@ void NoteRenderer::drawMeasureGuides(render::Canvas &renderer, LineEdges edges,
   }
 }
 
-void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
-                        std::span<const Note> notes, NoteSide side, double now,
-                        float perfectWindow, ScrollTiming timing,
-                        float barPerMin,
-                        std::span<const NoteJudgment> judgments,
-                        NoteLayer layer, double playbackRate,
-                        bool chainCenterPattern,
-                        std::span<const std::uint8_t> highlights) const {
+void NoteRenderer::beginLayer() const {
+  for (auto &slot : batches_) {
+    slot.vertices.clear();
+  }
+}
+
+void NoteRenderer::append(const NoteVisuals &visuals,
+                          std::span<const Note> notes, NoteSide side,
+                          double now, float perfectWindow, ScrollTiming timing,
+                          float barPerMin,
+                          std::span<const NoteJudgment> judgments,
+                          NoteLayer layer, double playbackRate,
+                          bool chainCenterPattern,
+                          std::span<const std::uint8_t> highlights) const {
   if (notes.empty()) {
     return;
   }
@@ -202,32 +208,80 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
   const double first = now - .5 * perfectWindow - timing.travelBars();
   const double last = now + timing.travelBars();
 
-  const auto flushSlot =
-      [&](std::size_t slot, const render::TextureView &texture,
-          render::AddressMode address = render::AddressMode::Clamp) {
-        auto &verts = batches_[slot].vertices;
-        if (!verts.empty()) {
-          renderer.quads(texture, verts, render::BlendMode::Alpha, address);
-          verts.clear();
-        }
-      };
-  const auto flushRegular = [&] {
-    flushSlot(TapLeft, visuals.tap.left);
-    flushSlot(TapBody, visuals.tap.body);
-    flushSlot(TapRight, visuals.tap.right);
-    flushSlot(TapChordLeft, visuals.tapChord.left);
-    flushSlot(TapChordBody, visuals.tapChord.body);
-    flushSlot(TapChordRight, visuals.tapChord.right);
-    flushSlot(ChainLeft, visuals.chain.left);
-    flushSlot(ChainBody, visuals.chain.body);
-    flushSlot(ChainRight, visuals.chain.right);
-    flushSlot(ChainEmblem, visuals.chainEmblem);
-  };
-
-  for (auto &slot : batches_) {
-    slot.vertices.clear();
+  if (hold) {
+    holdScratch_.patterns.clear();
+    holdScratch_.chordFills.clear();
+    holdScratch_.leftRails.clear();
+    holdScratch_.rightRails.clear();
   }
-  bool inHighlightedGroup = false;
+
+  const auto pushHoldRect = [&](std::vector<HoldRect> &dest, Point origin,
+                                float span, float left, float right, float top,
+                                float bottom, render::Color tint,
+                                std::uint8_t slot, std::uint8_t priority,
+                                float repeats = 1.f) {
+    const float start = std::clamp(left, 0.f, span);
+    const float end = std::clamp(right, 0.f, span);
+    if (start == end || bottom <= top) {
+      return;
+    }
+    const float lu0 = (start - left) / (right - left);
+    const float lu1 = (end - left) / (right - left);
+    float a0, a1, b0, b1, u0, u1, v0, v1;
+    float maxA, maxB;
+    if (center) {
+      a0 = origin.x + start;
+      a1 = origin.x + end;
+      b0 = origin.y + top;
+      b1 = origin.y + bottom;
+      u0 = lu0;
+      u1 = lu1;
+      v0 = 0.f;
+      v1 = repeats;
+      maxA = canvas::width;
+      maxB = canvas::height;
+    } else if (side == NoteSide::Right) {
+      a0 = origin.y - end;
+      a1 = origin.y - start;
+      b0 = origin.x + top;
+      b1 = origin.x + bottom;
+      u0 = lu1;
+      u1 = lu0;
+      v0 = 0.f;
+      v1 = repeats;
+      maxA = canvas::height;
+      maxB = canvas::width;
+    } else {
+      a0 = origin.y - end;
+      a1 = origin.y - start;
+      b0 = origin.x - bottom;
+      b1 = origin.x - top;
+      u0 = lu1;
+      u1 = lu0;
+      v0 = repeats;
+      v1 = 0.f;
+      maxA = canvas::height;
+      maxB = canvas::width;
+    }
+    if (a0 > a1) {
+      std::swap(a0, a1);
+      std::swap(u0, u1);
+    }
+    const float ca0 = std::clamp(a0, 0.f, maxA);
+    const float ca1 = std::clamp(a1, 0.f, maxA);
+    const float cb0 = std::clamp(b0, 0.f, maxB);
+    const float cb1 = std::clamp(b1, 0.f, maxB);
+    if (ca1 <= ca0 || cb1 <= cb0) {
+      return;
+    }
+    const float invA = 1.f / (a1 - a0);
+    const float invB = 1.f / (b1 - b0);
+    dest.push_back({ca0, ca1, cb0, cb1, std::lerp(u0, u1, (ca0 - a0) * invA),
+                    std::lerp(u0, u1, (ca1 - a0) * invA),
+                    std::lerp(v0, v1, (cb0 - b0) * invB),
+                    std::lerp(v0, v1, (cb1 - b0) * invB), tint, slot,
+                    priority});
+  };
 
   for (const auto &block : prepared.blocks) {
     if (block.start > last || block.end < first) {
@@ -313,11 +367,6 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
         }
       };
       if (!hold) {
-        const bool entryHighlighted = !highlights.empty() && highlights[index];
-        if (entryHighlighted && !inHighlightedGroup) {
-          flushRegular();
-          inHighlightedGroup = true;
-        }
         const bool chain = note.type == NoteType::Chain;
         if (chain) {
           appendStrip(visuals.chain, ChainLeft, ChainBody, ChainRight,
@@ -354,9 +403,10 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
       if (bodyHeight > 0) {
         auto fill = color;
         fill.a *= visuals.style.patternOpacity;
-        canvas.append(batches_[holding ? HoldingPattern : HoldPattern].vertices,
-                      leftInset, width - rightInset, -railEnd, -railStart, fill,
-                      bodyHeight / visuals.style.patternLength);
+        pushHoldRect(holdScratch_.patterns, origin, width, leftInset,
+                     width - rightInset, -railEnd, -railStart, fill,
+                     holding ? HoldingPattern : HoldPattern, holding ? 1 : 0,
+                     bodyHeight / visuals.style.patternLength);
       }
       const float fillHeight =
           highlighted ? std::min(distance, visuals.style.chordLength) : 0;
@@ -364,37 +414,253 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
       if (accentEnd > railStart) {
         const float left = visuals.holdChordRails[0].w / 2.f;
         const float right = visuals.holdChordRails[1].w / 2.f;
-        canvas.append(batches_[HoldChordFill].vertices, left, width - right,
-                      -accentEnd, -railStart, color);
+        pushHoldRect(holdScratch_.chordFills, origin, width, left,
+                     width - right, -accentEnd, -railStart, color,
+                     HoldChordFill, 0);
       }
       for (std::size_t i = 0; i < visuals.holdRails.size(); ++i) {
-        const auto appendRail = [&](std::size_t slot,
-                                    const render::TextureView &rail, float from,
-                                    float to) {
-          canvas.append(batches_[slot].vertices, i == 0 ? 0 : width - rail.w,
-                        i == 0 ? rail.w : width, -to, -from, color);
+        auto &railDest =
+            i == 0 ? holdScratch_.leftRails : holdScratch_.rightRails;
+        const auto pushRail = [&](std::uint8_t slot, std::uint8_t priority,
+                                  const render::TextureView &rail, float from,
+                                  float to) {
+          pushHoldRect(railDest, origin, width, i == 0 ? 0 : width - rail.w,
+                       i == 0 ? rail.w : width, -to, -from, color, slot,
+                       priority);
         };
         if (accentEnd > railStart) {
-          appendRail(i == 0 ? HoldChordRail0 : HoldChordRail1,
-                     visuals.holdChordRails[i], railStart, accentEnd);
+          pushRail(i == 0 ? HoldChordRail0 : HoldChordRail1, 1,
+                   visuals.holdChordRails[i], railStart, accentEnd);
         }
-        appendRail(i == 0 ? HoldRail0 : HoldRail1, visuals.holdRails[i],
-                   accentEnd, railEnd);
+        pushRail(i == 0 ? HoldRail0 : HoldRail1, 0, visuals.holdRails[i],
+                 accentEnd, railEnd);
       }
-      appendStrip(visuals.holdTail, HoldTailLeft, HoldTailBody, HoldTailRight,
-                  -distance - tailAnchor);
-      if (highlighted) {
-        appendStrip(visuals.holdChordHead, HoldChordHeadLeft, HoldChordHeadBody,
-                    HoldChordHeadRight, -railStart);
-      } else {
-        appendStrip(visuals.holdHead, HoldHeadLeft, HoldHeadBody, HoldHeadRight,
-                    -railStart);
+      const float visTop =
+          center ? -origin.y
+                 : (side == NoteSide::Right ? -origin.x
+                                            : origin.x - canvas::width);
+      const float visBottom =
+          center
+              ? canvas::height - origin.y
+              : (side == NoteSide::Right ? canvas::width - origin.x : origin.x);
+      const float tailTop = -distance - tailAnchor;
+      if (tailTop + visuals.holdTail.body.h > visTop && tailTop < visBottom) {
+        appendStrip(visuals.holdTail, HoldTailLeft, HoldTailBody, HoldTailRight,
+                    tailTop);
+      }
+      if (-railStart + head.body.h > visTop && -railStart < visBottom) {
+        if (highlighted) {
+          appendStrip(visuals.holdChordHead, HoldChordHeadLeft,
+                      HoldChordHeadBody, HoldChordHeadRight, -railStart);
+        } else {
+          appendStrip(visuals.holdHead, HoldHeadLeft, HoldHeadBody,
+                      HoldHeadRight, -railStart);
+        }
       }
     }
   }
 
-  if (!hold) {
-    flushRegular();
+  if (hold) {
+    const auto emitRect = [&](const HoldRect &r, float sa0, float sa1,
+                              float sb0, float sb1) {
+      const float invA = 1.f / (r.a1 - r.a0);
+      const float invB = 1.f / (r.b1 - r.b0);
+      const float u0 = std::lerp(r.u0, r.u1, (sa0 - r.a0) * invA);
+      const float u1 = std::lerp(r.u0, r.u1, (sa1 - r.a0) * invA);
+      const float v0 = std::lerp(r.v0, r.v1, (sb0 - r.b0) * invB);
+      const float v1 = std::lerp(r.v0, r.v1, (sb1 - r.b0) * invB);
+      auto &out = batches_[r.slot].vertices;
+      const std::size_t base = out.size();
+      if (center) {
+        out.push_back({{sa0, sb0}, r.color, {u0, v0}});
+        out.push_back({{sa1, sb0}, r.color, {u1, v0}});
+        out.push_back({{sa1, sb1}, r.color, {u1, v1}});
+        out.push_back({{sa0, sb1}, r.color, {u0, v1}});
+      } else {
+        out.push_back({{sb0, sa0}, r.color, {u0, v0}});
+        out.push_back({{sb1, sa0}, r.color, {u0, v1}});
+        out.push_back({{sb1, sa1}, r.color, {u1, v1}});
+        out.push_back({{sb0, sa1}, r.color, {u1, v0}});
+      }
+      return base;
+    };
+
+    const auto emitCapped = [&](const std::vector<HoldRect> &rects,
+                                std::size_t maxOverlap) {
+      if (rects.size() <= maxOverlap) {
+        for (const auto &r : rects) {
+          emitRect(r, r.a0, r.a1, r.b0, r.b1);
+        }
+        return;
+      }
+      constexpr float eps = 1e-3f;
+      auto &aCoords = holdScratch_.aCoords;
+      auto &bCoords = holdScratch_.bCoords;
+      auto &stripIndices = holdScratch_.stripIndices;
+      auto &cellIndices = holdScratch_.cellIndices;
+      aCoords.clear();
+      aCoords.reserve(rects.size() * 2);
+      for (const auto &r : rects) {
+        aCoords.push_back(r.a0);
+        aCoords.push_back(r.a1);
+      }
+      std::ranges::sort(aCoords);
+      aCoords.erase(
+          std::unique(aCoords.begin(), aCoords.end(),
+                      [](float x, float y) { return std::abs(x - y) <= eps; }),
+          aCoords.end());
+
+      struct ActiveRun {
+        std::size_t rectIdx = 0;
+        std::size_t vertBase = 0;
+        float endB = 0;
+      };
+
+      for (std::size_t ai = 0; ai + 1 < aCoords.size(); ++ai) {
+        const float sa0 = aCoords[ai];
+        const float sa1 = aCoords[ai + 1];
+        if (sa1 - sa0 <= eps) {
+          continue;
+        }
+        const float midA = (sa0 + sa1) * .5f;
+        stripIndices.clear();
+        for (std::size_t i = 0; i < rects.size(); ++i) {
+          if (rects[i].a0 <= midA && midA <= rects[i].a1) {
+            stripIndices.push_back(i);
+          }
+        }
+        if (stripIndices.empty()) {
+          continue;
+        }
+        if (stripIndices.size() <= maxOverlap) {
+          for (const std::size_t i : stripIndices) {
+            emitRect(rects[i], sa0, sa1, rects[i].b0, rects[i].b1);
+          }
+          continue;
+        }
+
+        bCoords.clear();
+        bCoords.reserve(stripIndices.size() * 2);
+        for (const std::size_t i : stripIndices) {
+          bCoords.push_back(rects[i].b0);
+          bCoords.push_back(rects[i].b1);
+        }
+        std::ranges::sort(bCoords);
+        bCoords.erase(std::unique(bCoords.begin(), bCoords.end(),
+                                  [](float x, float y) {
+                                    return std::abs(x - y) <= eps;
+                                  }),
+                      bCoords.end());
+
+        std::array<ActiveRun, 2> prevRuns{};
+        std::size_t prevCount = 0;
+
+        for (std::size_t bi = 0; bi + 1 < bCoords.size(); ++bi) {
+          const float sb0 = bCoords[bi];
+          const float sb1 = bCoords[bi + 1];
+          if (sb1 - sb0 <= eps) {
+            continue;
+          }
+          const float midB = (sb0 + sb1) * .5f;
+          cellIndices.clear();
+          for (const std::size_t i : stripIndices) {
+            if (rects[i].b0 <= midB && midB <= rects[i].b1) {
+              cellIndices.push_back(i);
+            }
+          }
+          if (cellIndices.empty()) {
+            prevCount = 0;
+            continue;
+          }
+          if (cellIndices.size() > maxOverlap) {
+            std::partial_sort(
+                cellIndices.begin(),
+                cellIndices.begin() + static_cast<std::ptrdiff_t>(maxOverlap),
+                cellIndices.end(), [&](std::size_t lhs, std::size_t rhs) {
+                  const auto &a = rects[lhs];
+                  const auto &b = rects[rhs];
+                  if (a.priority != b.priority) {
+                    return a.priority > b.priority;
+                  }
+                  if (a.color.a != b.color.a) {
+                    return a.color.a > b.color.a;
+                  }
+                  return lhs > rhs;
+                });
+            cellIndices.resize(maxOverlap);
+            std::ranges::sort(cellIndices);
+          }
+
+          std::array<ActiveRun, 2> nextRuns{};
+          std::size_t nextCount = 0;
+          for (const std::size_t idx : cellIndices) {
+            const auto &r = rects[idx];
+            bool extended = false;
+            for (std::size_t p = 0; p < prevCount; ++p) {
+              if (prevRuns[p].rectIdx == idx &&
+                  std::abs(prevRuns[p].endB - sb0) <= eps) {
+                auto &out = batches_[r.slot].vertices;
+                const std::size_t base = prevRuns[p].vertBase;
+                const float v1 =
+                    std::lerp(r.v0, r.v1, (sb1 - r.b0) / (r.b1 - r.b0));
+                if (center) {
+                  out[base + 2].position.y = sb1;
+                  out[base + 2].uv.y = v1;
+                  out[base + 3].position.y = sb1;
+                  out[base + 3].uv.y = v1;
+                } else {
+                  out[base + 1].position.x = sb1;
+                  out[base + 1].uv.y = v1;
+                  out[base + 2].position.x = sb1;
+                  out[base + 2].uv.y = v1;
+                }
+                nextRuns[nextCount++] = {idx, base, sb1};
+                extended = true;
+                break;
+              }
+            }
+            if (!extended) {
+              const std::size_t base = emitRect(r, sa0, sa1, sb0, sb1);
+              nextRuns[nextCount++] = {idx, base, sb1};
+            }
+          }
+          prevRuns = nextRuns;
+          prevCount = nextCount;
+        }
+      }
+    };
+
+    emitCapped(holdScratch_.patterns, 2);
+    emitCapped(holdScratch_.chordFills, 1);
+    emitCapped(holdScratch_.leftRails, 2);
+    emitCapped(holdScratch_.rightRails, 2);
+  }
+}
+
+void NoteRenderer::flushLayer(render::Canvas &renderer,
+                              const NoteVisuals &visuals,
+                              NoteLayer layer) const {
+  const auto flushSlot =
+      [&](std::size_t slot, const render::TextureView &texture,
+          render::AddressMode address = render::AddressMode::Clamp) {
+        auto &verts = batches_[slot].vertices;
+        if (!verts.empty()) {
+          renderer.quads(texture, verts, render::BlendMode::Alpha, address);
+          verts.clear();
+        }
+      };
+
+  if (layer == NoteLayer::Regular) {
+    flushSlot(TapLeft, visuals.tap.left);
+    flushSlot(TapBody, visuals.tap.body);
+    flushSlot(TapRight, visuals.tap.right);
+    flushSlot(ChainLeft, visuals.chain.left);
+    flushSlot(ChainBody, visuals.chain.body);
+    flushSlot(ChainRight, visuals.chain.right);
+    flushSlot(ChainEmblem, visuals.chainEmblem);
+    flushSlot(TapChordLeft, visuals.tapChord.left);
+    flushSlot(TapChordBody, visuals.tapChord.body);
+    flushSlot(TapChordRight, visuals.tapChord.right);
   } else {
     flushSlot(HoldPattern, visuals.holdPattern, render::AddressMode::Repeat);
     flushSlot(HoldingPattern, visuals.holdingPattern,
@@ -414,5 +680,19 @@ void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
     flushSlot(HoldChordHeadBody, visuals.holdChordHead.body);
     flushSlot(HoldChordHeadRight, visuals.holdChordHead.right);
   }
+}
+
+void NoteRenderer::draw(render::Canvas &renderer, const NoteVisuals &visuals,
+                        std::span<const Note> notes, NoteSide side, double now,
+                        float perfectWindow, ScrollTiming timing,
+                        float barPerMin,
+                        std::span<const NoteJudgment> judgments,
+                        NoteLayer layer, double playbackRate,
+                        bool chainCenterPattern,
+                        std::span<const std::uint8_t> highlights) const {
+  beginLayer();
+  append(visuals, notes, side, now, perfectWindow, timing, barPerMin, judgments,
+         layer, playbackRate, chainCenterPattern, highlights);
+  flushLayer(renderer, visuals, layer);
 }
 } // namespace dnx::game

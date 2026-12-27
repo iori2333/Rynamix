@@ -54,6 +54,15 @@ public:
   void drawMeasureGuides(render::Canvas &renderer, LineEdges edges,
                          const Chart &chart, double now, ScrollTiming timing,
                          double lastNote) const;
+  void beginLayer() const;
+  void append(const NoteVisuals &visuals, std::span<const Note> notes,
+              NoteSide side, double now, float perfectWindow,
+              ScrollTiming timing, float barPerMin,
+              std::span<const NoteJudgment> judgments, NoteLayer layer,
+              double playbackRate, bool chainCenterPattern,
+              std::span<const std::uint8_t> highlights) const;
+  void flushLayer(render::Canvas &renderer, const NoteVisuals &visuals,
+                  NoteLayer layer) const;
   void draw(render::Canvas &renderer, const NoteVisuals &visuals,
             std::span<const Note> notes, NoteSide side, double now,
             float perfectWindow, ScrollTiming timing, float barPerMin,
@@ -80,9 +89,29 @@ private:
     std::vector<render::Vertex> vertices;
   };
 
+  struct HoldRect {
+    float a0, a1, b0, b1;
+    float u0, u1, v0, v1;
+    render::Color color;
+    std::uint8_t slot = 0;
+    std::uint8_t priority = 0;
+  };
+
+  struct HoldScratch {
+    std::vector<HoldRect> patterns;
+    std::vector<HoldRect> chordFills;
+    std::vector<HoldRect> leftRails;
+    std::vector<HoldRect> rightRails;
+    std::vector<float> aCoords;
+    std::vector<float> bCoords;
+    std::vector<std::size_t> stripIndices;
+    std::vector<std::size_t> cellIndices;
+  };
+
   std::array<std::array<Layer, 2>, 3> lanes_;
   std::vector<double> measureGuideTimes_;
   mutable std::array<BatchSlot, 16> batches_;
+  mutable HoldScratch holdScratch_;
 };
 
 enum class HitEffectLayer { Flash, Particles };
@@ -92,6 +121,10 @@ public:
   void prepareChart(const Chart &chart);
   void prepare(render::Canvas &, const Chart &, const HitVisuals &,
                ParticleDetail);
+  [[nodiscard]] render::CompositionRenderer::BatchScope
+  batch(render::Canvas &canvas) const {
+    return renderer_.batch(canvas);
+  }
   void draw(render::Canvas &renderer, const HitVisuals &visuals,
             std::span<const Note> notes, NoteSide side,
             std::optional<float> mixerY, double now, double barTime,
@@ -109,11 +142,17 @@ private:
     std::size_t head, tail;
   };
 
+  struct HoldBlock {
+    std::size_t first, count;
+    float minStart, maxEnd;
+  };
+
   struct Lane {
     const Note *noteData = nullptr;
     std::size_t noteCount = 0;
     std::vector<Block> blocks;
     std::vector<HoldPair> holds;
+    std::vector<HoldBlock> holdBlocks;
   };
 
   std::array<Lane, 3> lanes_;

@@ -55,13 +55,15 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   };
 
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
+    notes_.beginLayer();
     eachLane([&](NoteSide side, RegionType) {
-      notes_.draw(canvas, visuals.notes, notesFor(chart, side), side,
-                  visualBars, session.windows().perfect, timing,
-                  chart.barPerMin, judgments.track(side), layer, session.rate(),
-                  options.chainCenterPattern,
-                  highlights_[static_cast<std::size_t>(side)]);
+      notes_.append(visuals.notes, notesFor(chart, side), side, visualBars,
+                    session.windows().perfect, timing, chart.barPerMin,
+                    judgments.track(side), layer, session.rate(),
+                    options.chainCenterPattern,
+                    highlights_[static_cast<std::size_t>(side)]);
     });
+    notes_.flushLayer(canvas, visuals.notes, layer);
   }
 
   const auto &positions = session.mixer().positions;
@@ -69,6 +71,7 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
     if (session.preparing()) {
       return;
     }
+    const auto batchScope = effects_.batch(canvas);
     eachLane([&](NoteSide side, RegionType region) {
       std::optional<float> mixerY;
       if (region == RegionType::Mixer) {

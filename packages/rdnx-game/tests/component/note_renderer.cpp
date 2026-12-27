@@ -233,5 +233,47 @@ int testMain() {
            "chord Hold renders above later overlapping plain Hold");
   }
 
+  // Stacked overlapping Hold bodies cap alpha-blend overdraw to at most 2
+  // pattern layers (and 1 chord-fill layer) while prioritizing held Holds.
+  {
+    artwork(1);
+    visuals.style = {.75f, 120, .25f, 65};
+    side = NoteSide::Center;
+
+    std::vector<Note> stacked;
+    std::vector<NoteJudgment> stackedJudgments;
+    std::vector<std::uint8_t> stackedHighlights;
+    constexpr int count = 16;
+    for (int i = 0; i < count; ++i) {
+      const auto headId = NoteId{i * 2 + 1};
+      const auto tailId = NoteId{i * 2 + 2};
+      stacked.push_back({headId, NoteType::Hold, 0, 2.f, 1.f, tailId});
+      stacked.push_back({tailId, NoteType::Sub, .25f, 2.f, 1.f});
+      stackedJudgments.push_back({});
+      stackedJudgments.push_back({});
+      stackedHighlights.push_back(0);
+      stackedHighlights.push_back(0);
+    }
+    scene.clear();
+    renderer.prepareLane(side, stacked, stackedHighlights);
+    renderer.draw(device.canvas(), visuals, stacked, side, 0, .04f, {2}, 30,
+                  stackedJudgments, game::NoteLayer::Hold, 1, false,
+                  stackedHighlights);
+    // Two layers at alpha 0.25 composite to 1 - 0.75^2 = 0.4375 (~112/255),
+    // whereas 16 unclipped layers would saturate near 252/255.
+    const int green = (sample(0, 80) >> 8) & 255;
+    near(green, 112, 4,
+         "stacked Hold patterns cap pixel overdraw to two layers");
+
+    // Marking one stacked Hold as held prioritizes HoldingPattern (blue).
+    stackedJudgments[0] = {Judgment::Perfect, 0};
+    scene.clear();
+    renderer.draw(device.canvas(), visuals, stacked, side, 0, .04f, {2}, 30,
+                  stackedJudgments, game::NoteLayer::Hold, 1, false,
+                  stackedHighlights);
+    expect((sample(0, 80) & 255) >= 60,
+           "held Hold pattern is prioritized within the overlap cap");
+  }
+
   return 0;
 }

@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include <dnx/game/playfield_renderer.h>
+#include "active_pool.h"
 
 namespace dnx::game {
 void HitEffects::prepareChart(const Chart &chart) {
@@ -14,6 +15,7 @@ void HitEffects::prepareChart(const Chart &chart) {
     lane.noteCount = notes.size();
     lane.blocks.clear();
     lane.holds.clear();
+    lane.holdBlocks.clear();
     if (notes.empty()) {
       continue;
     }
@@ -47,6 +49,21 @@ void HitEffects::prepareChart(const Chart &chart) {
         maxTime = std::max(maxTime, notes[first + k].time);
       }
       lane.blocks.push_back({first, count, minTime, maxTime});
+    }
+
+    for (std::size_t first = 0; first < lane.holds.size(); first += blockSize) {
+      const auto count = std::min(blockSize, lane.holds.size() - first);
+      const auto &firstHold = lane.holds[first];
+      float minStart = notes[firstHold.head].time;
+      float maxEnd =
+          std::max(notes[firstHold.head].time, notes[firstHold.tail].time);
+      for (std::size_t k = 1; k < count; ++k) {
+        const auto &hold = lane.holds[first + k];
+        minStart = std::min(minStart, notes[hold.head].time);
+        maxEnd =
+            std::max({maxEnd, notes[hold.head].time, notes[hold.tail].time});
+      }
+      lane.holdBlocks.push_back({first, count, minStart, maxEnd});
     }
   }
 }
@@ -125,9 +142,8 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     return !mixer && comp.referenceWidth > 0 ? width / comp.referenceWidth
                                              : 1.f;
   };
-  const std::size_t capacity = center ? 10 : 6;
-  std::array<std::size_t, 10> active;
-  std::size_t activeCount = 0;
+  const auto batchScope = renderer_.batch(renderer);
+  ActiveSlotPool<std::size_t, 10> active(center ? 10 : 6);
 
   const auto consider = [&](std::size_t index) {
     const auto &state = judgments[index];
@@ -156,21 +172,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     } else if (flashFor(*state.result).isFinished(age)) {
       return;
     }
-    auto end = active.begin() + activeCount;
-    auto position = std::upper_bound(
-        active.begin(), end, state.time,
-        [&](double time, std::size_t i) { return time < judgments[i].time; });
-    if (activeCount == capacity) {
-      if (position == active.begin()) {
-        return;
-      }
-      std::move(active.begin() + 1, position, active.begin());
-      --position;
-    } else {
-      std::move_backward(position, end, end + 1);
-      ++activeCount;
-    }
-    *position = index;
+    active.insert(state.time, index);
   };
 
   const auto &lane = lanes_[static_cast<std::size_t>(side)];
@@ -210,8 +212,8 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     }
   }
 
-  for (std::size_t event = 0; event < activeCount; ++event) {
-    const auto index = active[event];
+  for (const auto &entry : active.entries()) {
+    const auto index = entry.value;
     const auto &note = notes[index];
     const auto result = *judgments[index].result;
     const double age = (now - judgments[index].time) * barTime / rate;
@@ -251,8 +253,11 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   }
 
   const auto &holdComp = visuals.hold[laneIndex];
-  const auto drawHold = [&](std::size_t index, std::size_t tailIndex) {
-    const auto &note = notes[index];
+  const double maxHoldRelease = holdComp.maxReleaseDuration();
+  const double maxHoldLife = holdComp.maxParticleLife();
+  ActiveSlotPool<HoldPair, 8> activeHolds(center ? 8 : 4);
+
+  const auto considerHold = [&](std::size_t index, std::size_t tailIndex) {
     const auto &state = judgments[index];
     if (!state.result || *state.result == Judgment::Miss) {
       return;
@@ -265,11 +270,56 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     if (tailState.result && *tailState.result != Judgment::Miss) {
       return;
     }
-    const double duration =
-        (notes[tailIndex].time - state.time) * barTime / rate;
     const bool interrupted = tailState.result.has_value();
     const double emitEnd =
-        interrupted ? (tailState.time - state.time) * barTime / rate : duration;
+        ((interrupted ? tailState.time : notes[tailIndex].time) - state.time) *
+        barTime / rate;
+    const double cutoff = std::max(0.0, emitEnd + maxHoldRelease);
+    if (interrupted ? (age > cutoff) : (age > cutoff + maxHoldLife)) {
+      return;
+    }
+    activeHolds.insert(state.time, {index, tailIndex});
+  };
+
+  if (prepared && barTime > 0 && rate > 0) {
+    const double padBars = 1.0 * rate / barTime;
+    const double earliestEndBar =
+        now - (maxHoldRelease + maxHoldLife) * rate / barTime - padBars;
+    const double latestStartBar = now + padBars;
+    for (const auto &block : lane.holdBlocks) {
+      if (block.maxEnd < earliestEndBar || block.minStart > latestStartBar) {
+        continue;
+      }
+      for (std::size_t i = block.first; i < block.first + block.count; ++i) {
+        considerHold(lane.holds[i].head, lane.holds[i].tail);
+      }
+    }
+  } else if (prepared) {
+    for (const auto &pair : lane.holds) {
+      considerHold(pair.head, pair.tail);
+    }
+  } else {
+    for (std::size_t index = 0; index < notes.size(); ++index) {
+      if (notes[index].type != NoteType::Hold) {
+        continue;
+      }
+      const auto tail = findNoteById(notes, notes[index].subId);
+      if (tail != notes.end()) {
+        considerHold(index, static_cast<std::size_t>(tail - notes.begin()));
+      }
+    }
+  }
+
+  for (const auto &entry : activeHolds.entries()) {
+    const auto [index, tailIndex] = entry.value;
+    const auto &note = notes[index];
+    const auto &state = judgments[index];
+    const auto &tailState = judgments[tailIndex];
+    const double age = (now - state.time) * barTime / rate;
+    const bool interrupted = tailState.result.has_value();
+    const double emitEnd =
+        ((interrupted ? tailState.time : notes[tailIndex].time) - state.time) *
+        barTime / rate;
 
     renderer_.draw(
         renderer, holdComp,
@@ -282,22 +332,6 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
             .withWidth(note.width)
             .withParticles(particleStep,
                            static_cast<unsigned>(note.id) * 104729u));
-  };
-
-  if (prepared) {
-    for (const auto &pair : lane.holds) {
-      drawHold(pair.head, pair.tail);
-    }
-  } else {
-    for (std::size_t index = 0; index < notes.size(); ++index) {
-      if (notes[index].type != NoteType::Hold) {
-        continue;
-      }
-      const auto tail = findNoteById(notes, notes[index].subId);
-      if (tail != notes.end()) {
-        drawHold(index, static_cast<std::size_t>(tail - notes.begin()));
-      }
-    }
   }
 }
 } // namespace dnx::game

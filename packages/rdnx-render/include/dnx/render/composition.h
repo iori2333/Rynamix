@@ -152,15 +152,6 @@ struct AnimationComposition {
 
   private:
     float scaledAmount(float amount, float widthFactor) const;
-
-    struct RandomSample {
-      unsigned seed = 0;
-      bool valid = false;
-      std::array<float, 14> values;
-    };
-
-    const std::array<float, 14> &randomValues(unsigned seed) const;
-    mutable std::vector<RandomSample> randomSamples_;
   };
 
   struct Layer {
@@ -216,12 +207,31 @@ struct AnimationComposition {
 
   double localTime(double elapsed) const;
   float maxParticleLife() const;
+  float maxReleaseDuration() const;
   bool hasBurst(float widthFactor = 1) const;
   bool isFinished(double elapsed) const;
 };
 
 class CompositionRenderer {
 public:
+  class BatchScope {
+  public:
+    BatchScope(CompositionRenderer &renderer, Canvas &canvas)
+        : renderer_(renderer), canvas_(canvas) {
+      renderer_.beginBatch();
+    }
+    ~BatchScope() { renderer_.endBatch(canvas_); }
+    BatchScope(const BatchScope &) = delete;
+    BatchScope &operator=(const BatchScope &) = delete;
+
+  private:
+    CompositionRenderer &renderer_;
+    Canvas &canvas_;
+  };
+
+  [[nodiscard]] BatchScope batch(Canvas &canvas) {
+    return BatchScope(*this, canvas);
+  }
   void draw(Canvas &canvas, const AnimationComposition &composition,
             const AnimationContext &context = {});
   void draw(Canvas &canvas, const AnimationComposition &composition,
@@ -237,6 +247,11 @@ private:
     Color color{1, 1, 1, 1};
   };
 
+  void beginBatch();
+  void endBatch(Canvas &canvas);
+  void flushBatch(Canvas &canvas);
+  void prepareBatch(Canvas &canvas, const TextureView &texture,
+                    BlendMode blend);
   void drawLayers(Canvas &canvas, const AnimationComposition &comp,
                   std::span<const AnimationComposition::Layer> layers,
                   const TransformState &parent, double time, double clipTime,
@@ -251,5 +266,8 @@ private:
 
   std::vector<Vertex> vertices_;
   std::vector<Sprite> sprites_;
+  int batchDepth_ = 0;
+  TextureView batchTexture_{};
+  BlendMode batchBlend_ = BlendMode::Alpha;
 };
 } // namespace dnx::render
