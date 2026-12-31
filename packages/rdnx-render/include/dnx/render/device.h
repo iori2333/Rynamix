@@ -60,6 +60,9 @@ public:
   };
 
   void composite(const TextureView &target, float opacity);
+  // Opaque native backend handles for desktop tool overlays (e.g. Dear ImGui).
+  void *nativeRenderer() const;
+  void *nativeTexture(const TextureView &view) const;
 
 private:
   friend struct detail::Backend;

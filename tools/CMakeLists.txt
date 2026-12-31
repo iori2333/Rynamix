@@ -4,6 +4,7 @@ if(RDNX_ASSET_TOOLS OR BUILD_TESTING)
 endif()
 
 add_subdirectory(assets)
+add_subdirectory(editor)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/extract/CMakeLists.txt")
   add_subdirectory(extract)
 endif()

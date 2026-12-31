@@ -14,3 +14,4 @@ English | [简体中文](zh-CN/README.md)
 | [Music Packages & Songs](music-packages.md) | External package installation, in-game ZIP import/delete, `package.json`, `song.json`, `rank.json`, and chart JSON |
 | [Home Decorations](decorations.md) | Characters, backgrounds, foregrounds, titles, state-machine animations, and character health modifiers |
 | [BGA Video](bga.md) | Video playback rules, shared package videos, and loop intervals |
+| [Desktop Chart Editor](editor.md) | Desktop GUI chart authoring, live 1:1 preview, headless CLI, local IPC, and MCP server |

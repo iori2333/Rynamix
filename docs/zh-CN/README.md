@@ -14,3 +14,4 @@
 | [音乐包与单曲](music-packages.md) | 外部曲包安装、游戏内 ZIP 导入/删除、`package.json`、`song.json`、`rank.json` 与谱面格式 |
 | [主页装扮](decorations.md) | 人物、背景、前景与称号，状态机动画和角色血量效果 |
 | [BGA 视频](bga.md) | 视频播放规则、包共享视频和循环区间元数据 |
+| [桌面端制谱器](editor.md) | 桌面交互式制谱 GUI、1:1 实时预览、无头 CLI、本机 IPC 与 MCP Server |

@@ -131,8 +131,11 @@ private:
 
 class ThemeLoader {
 public:
+  ThemeLoader(render::Device &device, const Theme &theme, ThemeBatch batch = {})
+      : device_(device), theme_(theme), batch_(std::move(batch)) {}
+
   ThemeLoader(Renderer &renderer, const Theme &theme, ThemeBatch batch = {})
-      : device_(renderer.device()), theme_(theme), batch_(std::move(batch)) {}
+      : ThemeLoader(renderer.device(), theme, std::move(batch)) {}
 
   render::Device &device() const { return device_; }
   const Theme &theme() const { return theme_; }

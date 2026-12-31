@@ -83,6 +83,12 @@ bool TextureView::valid() const {
   return w > 0 && h > 0 && Backend::native(*this);
 }
 
+void *Device::nativeRenderer() const { return backend_->renderer; }
+
+void *Device::nativeTexture(const TextureView &view) const {
+  return Backend::native(view, backend_.get());
+}
+
 std::unique_ptr<Device> Device::offscreen(Size output, Size logical) {
   auto *surface =
       SDL_CreateSurface(output.width, output.height, SDL_PIXELFORMAT_RGBA32);
