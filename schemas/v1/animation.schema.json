@@ -124,7 +124,8 @@
               ]
             },
             "scaleWithWidth": { "type": "boolean" },
-            "referenceWidth": { "type": "number", "minimum": 1, "maximum": 65536 }
+            "referenceWidth": { "type": "number", "minimum": 1, "maximum": 65536 },
+            "randomDirection": { "type": "number", "minimum": 0, "maximum": 1 }
           }
         },
         {
@@ -256,6 +257,7 @@
         "velocity": { "$ref": "#/$defs/velocitySpec" },
         "worldVelocity": { "type": "boolean" },
         "drag": { "type": "number", "minimum": 0, "maximum": 1 },
+        "gravity": { "type": "number", "minimum": -65536, "maximum": 65536 },
         "speedLimit": { "$ref": "#/$defs/speedLimitSpec" },
         "tint": { "$ref": "common.schema.json#/$defs/colorTrack" },
         "alpha": { "$ref": "common.schema.json#/$defs/animationTrack" }

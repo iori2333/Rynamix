@@ -177,12 +177,29 @@ void AnimationComposition::ParticleEmitter::append(
     }
   } else {
     if (use3D) {
-      const float theta = random[3] * 2 * std::numbers::pi_v<float>;
-      const float z = random[2] * 2 - 1;
-      const float radius = std::sqrt(std::max(0.f, 1 - z * z));
-      v = applyRotation({radius * std::cos(theta) * startSpeed,
-                         radius * std::sin(theta) * startSpeed,
-                         z * startSpeed});
+      std::array<float, 3> dir{0.f, 0.f, 1.f};
+      if (shape != Shape::Box || randomDirection > 0.f) {
+        const float theta = random[3] * 2 * std::numbers::pi_v<float>;
+        const float z = random[2] * 2 - 1;
+        const float radius = std::sqrt(std::max(0.f, 1 - z * z));
+        const std::array<float, 3> sphere{radius * std::cos(theta),
+                                          radius * std::sin(theta), z};
+        if (shape != Shape::Box || randomDirection >= 1.f) {
+          dir = sphere;
+        } else {
+          const float w = std::clamp(randomDirection, 0.f, 1.f);
+          dir = {sphere[0] * w, sphere[1] * w, std::lerp(1.f, sphere[2], w)};
+          const float len =
+              std::sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+          if (len > 1e-6f) {
+            dir = {dir[0] / len, dir[1] / len, dir[2] / len};
+          } else {
+            dir = {0.f, 0.f, 1.f};
+          }
+        }
+      }
+      v = applyRotation(
+          {dir[0] * startSpeed, dir[1] * startSpeed, dir[2] * startSpeed});
     } else {
       const float dirDeg = std::lerp(direction[0], direction[1], random[3]);
       const float dirRad = dirDeg * degToRad;
@@ -247,9 +264,9 @@ void AnimationComposition::ParticleEmitter::append(
 
   if (!applyDrag && (!hasVelocity || invariantVel)) {
     p[0] += (v[0] + fixedAdded[0]) * age;
-    p[1] += (v[1] + fixedAdded[1]) * age;
+    p[1] += (v[1] + fixedAdded[1]) * age + .5f * gravity * age * age;
     p[2] += (v[2] + fixedAdded[2]) * age;
-  } else if (startSpeed != 0 || hasVelocity || applyDrag) {
+  } else if (startSpeed != 0 || hasVelocity || applyDrag || gravity != 0) {
     const bool invariantSpeedBound =
         applyDrag && !separateLimit && speedLimit.isTimeInvariant();
     const float fixedSpeedBound =
@@ -291,6 +308,10 @@ void AnimationComposition::ParticleEmitter::append(
             }
           }
         }
+      }
+
+      if (gravity != 0) {
+        v[1] += gravity * dt;
       }
 
       if (applyDrag) {

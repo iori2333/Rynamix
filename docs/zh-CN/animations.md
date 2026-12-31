@@ -67,7 +67,7 @@
 | `sequence` | `frames`（贴图键列表） | `fps`（匀速帧率）或 `frame` 轨道、`size`、`pivot`、`scaleWithWidth` |
 | `fill` | — | 纯色矩形或遮罩（省略 `size` 时填充整个逻辑视口）、`pivot`、`scaleWithWidth` |
 | `mesh` | `texture`、`mesh` | 每层独立的 `frame` 顶点帧插值轨道 |
-| `particles` | `texture`、`emit` | `shape`、`offset`、`life`、`speed`、`direction`、`rotate3d`、`size`、`sizeOverLife`、`angle`、`spin`、`velocity`、`worldVelocity`、`drag`、`speedLimit`、`tint`、`color`、`alpha` |
+| `particles` | `texture`、`emit` | `shape`、`offset`、`life`、`speed`、`direction`、`rotate3d`、`size`、`sizeOverLife`、`angle`、`spin`、`velocity`、`worldVelocity`、`drag`、`gravity`、`speedLimit`、`tint`、`color`、`alpha` |
 
 ## 粒子图层
 
@@ -76,10 +76,10 @@
 - **`emit`**：`burst`（单次粒子数，`0`–`4096`）、`rate`（每秒粒子数，`0`–`4096`，可选配合 `per` 表示 `rate / per`）、`onBeat` / `beatOffset`（按拍周期触发爆发）、`release`（Hold 松手后延续秒数，`0`–`30`）、`prewarm`（在 `t = 0` 时预填充一个最长寿命的粒子，不偏移节拍/脉冲时钟）、`scaleWithWidth`（按音符宽度倍增数量）、`seed`。
 - **`shape`**：
   - `{"type": "point"}`（默认）
-  - `{"type": "box", "size": [w, h]}`（或 `[w, h, d]`，可选 `scaleWithWidth`、`referenceWidth`）
+  - `{"type": "box", "size": [w, h]}`（或 `[w, h, d]`，可选 `scaleWithWidth`、`referenceWidth`、三维盒发射随机方向权重 `randomDirection` `0`–`1`）
   - `{"type": "ring", "radius": [min, max], "outward": true}`（二维环形径向发射）
   - `{"type": "rect", "size": [w, h], "exclude": [[x, y, w, h], ...]}`（支持避让区域的二维发射场）
-- **运动与外观**：`life`（默认 `1`）、`speed`（默认 `0`）、`direction`（默认 `[0, 360]`）、`size`（默认 `32`）、`sizeOverLife`（默认 `1`）、`angle`（默认 `0`）、`spin`（默认 `0`）、`velocity`（`[vx, vy]` 或 `[vx, vy, vz]`）、`worldVelocity`、`drag`（`0`–`1`）、`speedLimit`（标量限速或 `[lx, ly]` 分轴限速）、`tint`（起始色或 `{"between": [c1, c2]}`）、`color`（生命周期颜色渐变）、`alpha`（生命周期透明度）。
+- **运动与外观**：`life`（默认 `1`）、`speed`（默认 `0`）、`direction`（默认 `[0, 360]`）、`size`（默认 `32`）、`sizeOverLife`（默认 `1`）、`angle`（默认 `0`）、`spin`（默认 `0`）、`velocity`（`[vx, vy]` 或 `[vx, vy, vz]`）、`worldVelocity`、`drag`（`0`–`1`）、`gravity`（向下重力加速度，单位 px/s²）、`speedLimit`（标量限速或 `[lx, ly]` 分轴限速）、`tint`（起始色或 `{"between": [c1, c2]}`）、`color`（生命周期颜色渐变）、`alpha`（生命周期透明度）。
 
 ## 轨道、颜色与程序化语义
 

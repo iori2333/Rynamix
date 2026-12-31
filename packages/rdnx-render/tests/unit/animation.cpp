@@ -166,5 +166,22 @@ int testMain() {
          "static range velocity moves within expected bounds");
   near(batch[1].origin.x, batch[0].origin.x * 2.f, 1e-4,
        "static range velocity integrates linearly without drag");
+
+  AnimationComposition::ParticleEmitter boxZ;
+  boxZ.shape = AnimationComposition::ParticleEmitter::Shape::Box;
+  boxZ.shapeSize = {0, 0, 0};
+  boxZ.use3D = true;
+  boxZ.randomDirection = 0;
+  boxZ.life = AnimationTrack::constant(2);
+  boxZ.speed = AnimationTrack::constant(500);
+  boxZ.gravity = 200;
+  boxZ.size = AnimationTrack::constant(8);
+  batch.clear();
+  boxZ.append(batch, 1.f, 1., 7, {}, {1, 1}, {1, 1}, 0, {1, 1, 1, 1});
+  expect(batch.size() == 1, "directional 3D box emits particle");
+  near(batch[0].origin.x, 0.f, 1e-4,
+       "randomDirection=0 keeps box startSpeed along +Z with zero XY drift");
+  near(batch[0].origin.y, 100.f, 1e-3,
+       "gravity accelerates particle downward by 0.5*g*t^2");
   return 0;
 }

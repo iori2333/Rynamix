@@ -100,6 +100,7 @@ struct AnimationComposition {
     std::array<float, 3> shapeSize{};
     std::array<float, 2> ringRadius{};
     bool outward = true;
+    float randomDirection = 1;
     std::vector<Rect> exclude;
 
     AnimationTrack life = AnimationTrack::constant(1);
@@ -129,6 +130,7 @@ struct AnimationComposition {
                                             AnimationTrack::constant(0),
                                             AnimationTrack::constant(0)};
     float drag = 0;
+    float gravity = 0;
 
     float maxLife = 1;
     float burst = 0;

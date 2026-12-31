@@ -150,6 +150,10 @@ struct ReadState {
         if (shape.contains("referenceWidth")) {
           em.referenceWidth = animation::number(shape.at("referenceWidth"), 1);
         }
+        if (shape.contains("randomDirection")) {
+          em.randomDirection =
+              animation::number(shape.at("randomDirection"), 0, 1);
+        }
       } else if (type == "ring") {
         em.shape = Emitter::Shape::Ring;
         const auto r = animation::point(shape.at("radius"), 0);
@@ -240,6 +244,9 @@ struct ReadState {
       if (em.drag > 0) {
         em.hasLimit = true;
       }
+    }
+    if (data.contains("gravity")) {
+      em.gravity = animation::number(data.at("gravity"), -65536, 65536);
     }
     if (data.contains("speedLimit")) {
       const auto &lim = data.at("speedLimit");

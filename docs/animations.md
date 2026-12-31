@@ -67,7 +67,7 @@ Any failure in an animation slot falls back to the built-in default theme for th
 | `sequence` | `frames` (texture key list) | `fps` (uniform frame rate) or `frame` track, `size`, `pivot`, `scaleWithWidth` |
 | `fill` | — | `size` (omitted fills the entire logical viewport), `pivot`, `scaleWithWidth` |
 | `mesh` | `texture`, `mesh` | Per-layer `frame` track interpolating vertex frames |
-| `particles` | `texture`, `emit` | `shape`, `offset`, `life`, `speed`, `direction`, `rotate3d`, `size`, `sizeOverLife`, `angle`, `spin`, `velocity`, `worldVelocity`, `drag`, `speedLimit`, `tint`, `color`, `alpha` |
+| `particles` | `texture`, `emit` | `shape`, `offset`, `life`, `speed`, `direction`, `rotate3d`, `size`, `sizeOverLife`, `angle`, `spin`, `velocity`, `worldVelocity`, `drag`, `gravity`, `speedLimit`, `tint`, `color`, `alpha` |
 
 ## Particles
 
@@ -76,10 +76,10 @@ All particle properties are optional with sensible defaults; omitted physics mod
 - **`emit`**: `burst` (one-shot count, `0`–`4096`), `rate` (particles/sec, `0`–`4096`, optionally divided by `per`), `onBeat` / `beatOffset` (periodic beat-triggered bursts), `release` (Hold post-release duration, `0`–`30` s), `prewarm` (pre-populate particles across one max life at `t = 0` without shifting beat/pulse clocks), `scaleWithWidth` (multiply count/rate by note width), `seed`.
 - **`shape`**:
   - `{"type": "point"}` (default)
-  - `{"type": "box", "size": [w, h]}` (or `[w, h, d]`, optional `scaleWithWidth`, `referenceWidth`)
+  - `{"type": "box", "size": [w, h]}` (or `[w, h, d]`, optional `scaleWithWidth`, `referenceWidth`, `randomDirection` in `0`–`1` for 3D box emission)
   - `{"type": "ring", "radius": [min, max], "outward": true}` (2D radial annulus)
   - `{"type": "rect", "size": [w, h], "exclude": [[x, y, w, h], ...]}` (2D field with optional clear zones)
-- **Motion & Appearance**: `life` (default `1`), `speed` (default `0`), `direction` (default `[0, 360]`), `size` (default `32`), `sizeOverLife` (default `1`), `angle` (default `0`), `spin` (default `0`), `velocity` (`[vx, vy]` or `[vx, vy, vz]`), `worldVelocity`, `drag` (`0`–`1`), `speedLimit` (scalar magnitude or `[lx, ly]` axis caps), `tint` (start color or `{"between": [c1, c2]}`), `color` (over-life gradient), `alpha` (over-life opacity).
+- **Motion & Appearance**: `life` (default `1`), `speed` (default `0`), `direction` (default `[0, 360]`), `size` (default `32`), `sizeOverLife` (default `1`), `angle` (default `0`), `spin` (default `0`), `velocity` (`[vx, vy]` or `[vx, vy, vz]`), `worldVelocity`, `drag` (`0`–`1`), `gravity` (downward acceleration in logical px/s²), `speedLimit` (scalar magnitude or `[lx, ly]` axis caps), `tint` (start color or `{"between": [c1, c2]}`), `color` (over-life gradient), `alpha` (over-life opacity).
 
 ## Tracks, Colors & Procedural Expressions
 
