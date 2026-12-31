@@ -25,8 +25,7 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
     const auto notes = notesFor(chart, side);
     tracks_[static_cast<std::size_t>(side)].resize(notes.size());
 
-    if ((side == NoteSide::Left && chart.leftRegion == RegionType::None) ||
-        (side == NoteSide::Right && chart.rightRegion == RegionType::None)) {
+    if (!chart.laneEverActive(side)) {
       continue;
     }
 
@@ -36,6 +35,10 @@ void JudgmentRun::reset(const Chart &chart, const JudgeWindows &windows,
       const auto &note = notes[index];
       if (note.type != NoteType::Tap && note.type != NoteType::Chain &&
           note.type != NoteType::Hold && note.type != NoteType::Sub) {
+        continue;
+      }
+      if (side != NoteSide::Center &&
+          chart.regionAt(side, note.time) == RegionType::None) {
         continue;
       }
       const double time = note.time;

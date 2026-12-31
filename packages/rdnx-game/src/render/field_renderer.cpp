@@ -34,7 +34,8 @@ JudgmentLine JudgmentLine::compose(render::Device &device,
 
 namespace {
 void drawLine(render::Canvas &renderer, const render::TextureView &image,
-              NoteSide side, float length, float brightness = 1) {
+              NoteSide side, float length, float brightness = 1,
+              float alpha = 1) {
   const bool center = side == NoteSide::Center;
   const float half = length / 2;
   const float radius = image.h * .5f;
@@ -44,7 +45,42 @@ void drawLine(render::Canvas &renderer, const render::TextureView &image,
                                             : field::sideX,
                      half};
   drawStripPart(renderer, image, side, origin, {-half, -radius}, {half, radius},
-                {brightness, brightness, brightness, 1});
+                {brightness, brightness, brightness, alpha});
+}
+
+double transitionAnticipateBars(const Chart &chart, float scrollSpeed) {
+  const double travel = scrollTiming(scrollSpeed, chart.barPerMin).travelBars();
+  const double barSec = chart.barDurationSeconds();
+  if (barSec > 0.0) {
+    return std::min(travel, 0.5 / barSec);
+  }
+  return travel;
+}
+
+double transitionExitBars(const Chart &chart) {
+  const double barSec = chart.barDurationSeconds();
+  return barSec > 0.0 ? 0.25 / barSec : 0.15;
+}
+
+double transitionSettleBars(const Chart &chart) {
+  const double barSec = chart.barDurationSeconds();
+  return barSec > 0.0 ? 0.05 / barSec : 0.03;
+}
+
+bool approachingSideSwitchPulse(const Chart &chart, NoteSide side, double now,
+                                float scrollSpeed) {
+  const auto next = chart.nextSideSwitch(side, now);
+  if (!next || next->fromRegion == next->toRegion) {
+    return false;
+  }
+  const double anticipate = transitionAnticipateBars(chart, scrollSpeed);
+  const double remaining = static_cast<double>(next->nextNoteTime) - now;
+  if (remaining <= 0.0 || remaining > anticipate) {
+    return false;
+  }
+  const double barSec = chart.barDurationSeconds();
+  const double remSec = barSec > 0.0 ? remaining * barSec : remaining;
+  return static_cast<int>(remSec / (7.0 / 60.0)) % 2 == 1;
 }
 } // namespace
 
@@ -92,10 +128,10 @@ bool FieldRenderer::SideCue::dark() const {
 void FieldRenderer::update(const Chart &chart, double now, double dt,
                            float scrollSpeed) {
   const double lead = scrollTiming(scrollSpeed, chart.barPerMin).travelBars();
-  if (chart.leftRegion != RegionType::None) {
+  if (chart.laneEverActive(NoteSide::Left)) {
     cues_[0].update(chart.notesLeft, now, dt, lead);
   }
-  if (chart.rightRegion != RegionType::None) {
+  if (chart.laneEverActive(NoteSide::Right)) {
     cues_[1].update(chart.notesRight, now, dt, lead);
   }
 }
@@ -115,7 +151,7 @@ void FieldRenderer::seek(const Chart &chart, double now, float scrollSpeed) {
 
 void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
                          const Chart &chart, double now, Judgment judgment,
-                         bool apFcIndicator) const {
+                         bool apFcIndicator, float scrollSpeed) const {
   auto glow = visuals.apGlow;
 
   if (apFcIndicator) {
@@ -146,19 +182,18 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
   const float sideLength = visuals.edges.pianoTop;
 
   for (bool left : {true, false}) {
-    const auto region = left ? chart.leftRegion : chart.rightRegion;
-    if (region == RegionType::None) {
+    const NoteSide side = left ? NoteSide::Left : NoteSide::Right;
+    if (chart.initialRegion(side) == RegionType::None) {
       continue;
     }
-    const bool dark = cues_[left ? 0 : 1].dark();
+    const bool dark = cues_[left ? 0 : 1].dark() ||
+                      approachingSideSwitchPulse(chart, side, now, scrollSpeed);
     if (dark) {
       constexpr float width = canvas::width - field::sideX;
       renderer.fillRect({left ? 0.f : field::sideX, 0, width, sideLength},
                         shade);
     }
-    drawLine(renderer, visuals.sideLine,
-             left ? NoteSide::Left : NoteSide::Right, sideLength,
-             dark ? 0.f : 1.f);
+    drawLine(renderer, visuals.sideLine, side, sideLength, dark ? 0.f : 1.f);
   }
 
   drawLine(renderer, visuals.pianoLine, NoteSide::Center, canvas::width);
@@ -167,21 +202,114 @@ void FieldRenderer::draw(render::Canvas &renderer, const FieldVisuals &visuals,
 void FieldRenderer::drawSliders(render::Canvas &renderer,
                                 const FieldVisuals &visuals, const Chart &chart,
                                 SliderLayer layer,
-                                std::array<float, 2> positions) const {
+                                std::array<float, 2> positions, double now,
+                                float scrollSpeed) const {
+  const double travel = scrollTiming(scrollSpeed, chart.barPerMin).travelBars();
+  const double anticipate = transitionAnticipateBars(chart, scrollSpeed);
+  const double exitDur = transitionExitBars(chart);
+  const double settle = transitionSettleBars(chart);
+
   for (const bool left : {true, false}) {
-    const auto region = left ? chart.leftRegion : chart.rightRegion;
-    if (region == RegionType::Mixer) {
-      constexpr float x = field::sideX;
-      const Point origin{left ? canvas::mirrorX(x) : x,
-                         positions[left ? 0 : 1]};
-      constexpr Point sliderSize{87, 242};
-      const Point size{left ? -sliderSize.x : sliderSize.x, sliderSize.y};
-      const auto &image =
-          layer == SliderLayer::Body ? visuals.sliderBody : visuals.sliderFrame;
-      renderer.sprite(image, {.origin = {origin.x, origin.y},
-                              .size = {size.x, size.y},
-                              .tint = {}});
+    const NoteSide side = left ? NoteSide::Left : NoteSide::Right;
+    const RegionType initial = chart.initialRegion(side);
+    if (initial == RegionType::None) {
+      continue;
     }
+
+    const auto switches = chart.sideSwitches(side);
+    float alpha = 0.f;
+    float outwardOffset = 0.f;
+
+    if (switches.empty()) {
+      alpha = initial == RegionType::Mixer ? 1.f : 0.f;
+    } else {
+      // Walk derived note-driven switches to find the exact
+      // visibility/animation state at `now`:
+      // - Mixer -> Pad finishes sliding out BEFORE the arriving Pad note
+      //   reaches the judgment line (starting right after the last Mixer Chain
+      //   once the incoming Pad note enters the playfield).
+      // - Pad -> Mixer slides in semi-transparently AFTER the preceding Pad
+      //   note settles, locking solid before the first Mixer Chain hits.
+      RegionType state = initial;
+      bool handled = false;
+      for (const auto &sw : switches) {
+        const double tNext = static_cast<double>(sw.nextNoteTime);
+        if (sw.fromRegion == RegionType::Mixer &&
+            sw.toRegion == RegionType::Pad) {
+          const double minStart =
+              sw.hasPrevNote ? static_cast<double>(sw.prevNoteTime) + settle
+                             : tNext - exitDur;
+          const double desiredStart = std::min(tNext - exitDur, tNext - travel);
+          const double exitStart =
+              std::min(tNext, std::max(minStart, desiredStart));
+          const double exitEnd = std::min(tNext, exitStart + exitDur);
+          if (now < exitStart) {
+            alpha = 1.f;
+            handled = true;
+            break;
+          }
+          if (now < exitEnd && exitEnd > exitStart) {
+            const float p = std::clamp(
+                static_cast<float>((now - exitStart) / (exitEnd - exitStart)),
+                0.f, 1.f);
+            alpha = 1.f - p;
+            outwardOffset = p * 70.f;
+            handled = true;
+            break;
+          }
+          state = RegionType::Pad;
+        } else if (sw.fromRegion == RegionType::Pad &&
+                   sw.toRegion == RegionType::Mixer) {
+          const double minStart =
+              sw.hasPrevNote ? static_cast<double>(sw.prevNoteTime) + settle
+                             : tNext - anticipate;
+          const double antStart =
+              std::min(tNext, std::max(minStart, tNext - anticipate));
+          const double antEnd =
+              std::min(tNext, std::max(antStart, tNext - settle));
+          if (now < antStart) {
+            alpha = 0.f;
+            handled = true;
+            break;
+          }
+          if (now < antEnd && antEnd > antStart) {
+            const float p = std::clamp(
+                static_cast<float>((now - antStart) / (antEnd - antStart)), 0.f,
+                1.f);
+            const float eased = 1.f - (1.f - p) * (1.f - p);
+            alpha = 0.15f + 0.50f * eased;
+            outwardOffset = (1.f - eased) * 70.f;
+            handled = true;
+            break;
+          }
+          state = RegionType::Mixer;
+        } else {
+          if (now < sw.switchBar) {
+            alpha = state == RegionType::Mixer ? 1.f : 0.f;
+            handled = true;
+            break;
+          }
+          state = sw.toRegion;
+        }
+      }
+      if (!handled) {
+        alpha = state == RegionType::Mixer ? 1.f : 0.f;
+      }
+    }
+
+    if (alpha <= 0.001f) {
+      continue;
+    }
+
+    const float x = field::sideX + outwardOffset;
+    const Point origin{left ? canvas::mirrorX(x) : x, positions[left ? 0 : 1]};
+    constexpr Point sliderSize{87, 242};
+    const Point size{left ? -sliderSize.x : sliderSize.x, sliderSize.y};
+    const auto &image =
+        layer == SliderLayer::Body ? visuals.sliderBody : visuals.sliderFrame;
+    renderer.sprite(image, {.origin = {origin.x, origin.y},
+                            .size = {size.x, size.y},
+                            .tint = {1.f, 1.f, 1.f, alpha}});
   }
 }
 

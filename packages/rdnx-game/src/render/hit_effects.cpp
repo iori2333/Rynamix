@@ -89,11 +89,12 @@ void HitEffects::prepare(render::Canvas &canvas, const Chart &chart,
     if (notes.empty()) {
       continue;
     }
-    const auto region =
-        side == NoteSide::Left ? chart.leftRegion : chart.rightRegion;
-    if (side != NoteSide::Center && region == RegionType::Mixer) {
+    if (side != NoteSide::Center &&
+        chart.laneEverRegion(side, RegionType::Mixer)) {
       warm(visuals.mixer, notes.front());
-    } else {
+    }
+    if (side == NoteSide::Center ||
+        chart.laneEverRegion(side, RegionType::Pad)) {
       const auto index = side == NoteSide::Center ? 0 : 1;
       warm(visuals.perfect[index], notes.front());
       warm(visuals.good[index], notes.front());
@@ -105,7 +106,8 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
                       std::span<const Note> notes, NoteSide side,
                       std::optional<float> mixerY, double now, double barTime,
                       double rate, std::span<const NoteJudgment> judgments,
-                      HitEffectLayer layer, ParticleDetail detail) const {
+                      HitEffectLayer layer, ParticleDetail detail,
+                      const Chart *chart) const {
   if (layer == HitEffectLayer::Particles && detail == ParticleDetail::Off) {
     return;
   }
@@ -113,19 +115,31 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   const int particleStep = static_cast<int>(detail);
   const bool center = side == NoteSide::Center;
   const bool left = side == NoteSide::Left;
-  const bool mixer = mixerY.has_value();
+  const bool hasDynamicRegions = chart && chart->laneHasMixedModes(side);
+  const auto noteIsMixer = [&](const Note &note) -> bool {
+    if (center || !mixerY.has_value()) {
+      return false;
+    }
+    if (hasDynamicRegions) {
+      return note.type == NoteType::Chain;
+    }
+    return true;
+  };
+  const bool laneStaticMixer = !hasDynamicRegions && mixerY.has_value();
   const std::size_t laneIndex = center ? 0 : 1;
 
   const auto flashFor =
-      [&](Judgment result) -> const render::AnimationComposition & {
-    return mixer ? visuals.mixerFlash
-                 : visuals.flash[laneIndex][static_cast<std::size_t>(result)];
+      [&](Judgment result,
+          bool isMixer) -> const render::AnimationComposition & {
+    return isMixer ? visuals.mixerFlash
+                   : visuals.flash[laneIndex][static_cast<std::size_t>(result)];
   };
   const auto burstFor =
-      [&](Judgment result) -> const render::AnimationComposition & {
-    return mixer ? visuals.mixer
-                 : (result == Judgment::Good ? visuals.good
-                                             : visuals.perfect)[laneIndex];
+      [&](Judgment result,
+          bool isMixer) -> const render::AnimationComposition & {
+    return isMixer ? visuals.mixer
+                   : (result == Judgment::Good ? visuals.good
+                                               : visuals.perfect)[laneIndex];
   };
 
   using field::pianoY;
@@ -138,9 +152,9 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
                   : render::Point{sideWall, start - width / 2};
   };
   const auto scaledWidth = [&](const render::AnimationComposition &comp,
-                               float width) {
-    return !mixer && comp.referenceWidth > 0 ? width / comp.referenceWidth
-                                             : 1.f;
+                               float width, bool isMixer) {
+    return !isMixer && comp.referenceWidth > 0 ? width / comp.referenceWidth
+                                               : 1.f;
   };
   const auto batchScope = renderer_.batch(renderer);
   ActiveSlotPool<std::size_t, 10> active(center ? 10 : 6);
@@ -151,10 +165,11 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       return;
     }
     const auto &note = notes[index];
+    const bool isMixer = noteIsMixer(note);
     // An expired Hold tail still counts in the score. Only an early tail
     // Miss represents a break that needs to flash at the judgment line.
     if (state.result == Judgment::Miss &&
-        (mixer || (note.type == NoteType::Sub && state.time >= note.time))) {
+        (isMixer || (note.type == NoteType::Sub && state.time >= note.time))) {
       return;
     }
     const double age = (now - state.time) * barTime / rate;
@@ -165,11 +180,11 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
       if (state.result == Judgment::Miss) {
         return;
       }
-      const auto &hit = burstFor(*state.result);
+      const auto &hit = burstFor(*state.result, isMixer);
       if (age >= hit.maxParticleLife() || !hit.hasBurst(note.width)) {
         return;
       }
-    } else if (flashFor(*state.result).isFinished(age)) {
+    } else if (flashFor(*state.result, isMixer).isFinished(age)) {
       return;
     }
     active.insert(state.time, index);
@@ -180,18 +195,29 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
                         lane.noteCount == notes.size() && !lane.blocks.empty();
   if (prepared && barTime > 0 && rate > 0) {
     double maxEffectSec = 0;
+    const bool mayBeMixer =
+        laneStaticMixer || (hasDynamicRegions && mixerY.has_value());
+    const bool mayBePad = !laneStaticMixer || hasDynamicRegions;
     if (layer == HitEffectLayer::Particles) {
-      if (mixer) {
-        maxEffectSec = visuals.mixer.maxParticleLife();
-      } else {
-        maxEffectSec = std::max(visuals.perfect[laneIndex].maxParticleLife(),
-                                visuals.good[laneIndex].maxParticleLife());
+      if (mayBeMixer) {
+        maxEffectSec =
+            std::max<double>(maxEffectSec, visuals.mixer.maxParticleLife());
       }
-    } else if (mixer) {
-      maxEffectSec = visuals.mixerFlash.duration;
+      if (mayBePad) {
+        maxEffectSec = std::max<double>(
+            {maxEffectSec,
+             static_cast<double>(visuals.perfect[laneIndex].maxParticleLife()),
+             static_cast<double>(visuals.good[laneIndex].maxParticleLife())});
+      }
     } else {
-      for (const auto &comp : visuals.flash[laneIndex]) {
-        maxEffectSec = std::max(maxEffectSec, comp.duration);
+      if (mayBeMixer) {
+        maxEffectSec =
+            std::max<double>(maxEffectSec, visuals.mixerFlash.duration);
+      }
+      if (mayBePad) {
+        for (const auto &comp : visuals.flash[laneIndex]) {
+          maxEffectSec = std::max<double>(maxEffectSec, comp.duration);
+        }
       }
     }
     // Pad by 1 second in bars to cover judgment windows before/after note time.
@@ -215,6 +241,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
   for (const auto &entry : active.entries()) {
     const auto index = entry.value;
     const auto &note = notes[index];
+    const bool isMixer = noteIsMixer(note);
     const auto result = *judgments[index].result;
     const double age = (now - judgments[index].time) * barTime / rate;
     const float start = noteStart(note, side);
@@ -222,25 +249,27 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
     const unsigned seed = static_cast<unsigned>(note.id) * 7919u;
 
     if (layer == HitEffectLayer::Flash) {
-      const auto &comp = flashFor(result);
-      renderer_.draw(renderer, comp,
-                     render::AnimationContext::at(age)
-                         .atOrigin(mixer ? render::Point{sideWall, *mixerY}
-                                         : centeredOrigin(note))
-                         .withScale(laneScale)
-                         .withRotation(center ? 0.f : (left ? 90.f : -90.f))
-                         .withWidth(note.width, scaledWidth(comp, width))
-                         .withParticles(particleStep, seed));
+      const auto &comp = flashFor(result, isMixer);
+      renderer_.draw(
+          renderer, comp,
+          render::AnimationContext::at(age)
+              .atOrigin(isMixer ? render::Point{sideWall, *mixerY}
+                                : centeredOrigin(note))
+              .withScale(laneScale)
+              .withRotation(center ? 0.f : (left ? 90.f : -90.f))
+              .withWidth(note.width, scaledWidth(comp, width, isMixer))
+              .withParticles(particleStep, seed));
       continue;
     }
 
-    const auto &comp = burstFor(result);
-    const float widthScale = scaledWidth(comp, width);
+    const auto &comp = burstFor(result, isMixer);
+    const float widthScale = scaledWidth(comp, width, isMixer);
     renderer_.draw(
         renderer, comp,
         render::AnimationContext::at(age)
-            .atOrigin(center ? render::Point{start + width / 2, pianoY}
-                             : render::Point{sideWall, mixerY.value_or(start)})
+            .atOrigin(center
+                          ? render::Point{start + width / 2, pianoY}
+                          : render::Point{sideWall, isMixer ? *mixerY : start})
             .withScale(laneScale)
             .withShapeScale(center ? render::Point{widthScale, 1.f}
                                    : render::Point{1.f, widthScale})
@@ -248,7 +277,7 @@ void HitEffects::draw(render::Canvas &renderer, const HitVisuals &visuals,
             .withParticles(particleStep, seed));
   }
 
-  if (layer != HitEffectLayer::Particles || mixer) {
+  if (layer != HitEffectLayer::Particles || laneStaticMixer) {
     return;
   }
 

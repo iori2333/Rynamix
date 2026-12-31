@@ -341,5 +341,109 @@ int testMain() {
              !stackedHeads[4].result,
          "one press hits a same-time Chain, Tap and Hold head only");
 
+  // 1) Explicit Pad lane allows Chain notes judged with Piano-style press &
+  // slide rules (no Mixer slider).
+  Chart padChain;
+  padChain.barPerMin = 30.f;
+  padChain.leftRegion = RegionType::Pad;
+  padChain.rightRegion = RegionType::None;
+  padChain.notesLeft = {
+      {NoteId{0}, NoteType::Chain, 1.0f, 2.0f, 1.0f}, // hit by fresh press
+      {NoteId{1}, NoteType::Chain, 1.25f, 3.0f,
+       1.0f}, // hit by continuous slide
+  };
+  chart = padChain;
+  mode = AutoMode::Off;
+  windows = JudgeWindows{};
+  start(1.0);
+  const float padChainY0 = mixerNoteCenter(chart.notesLeft[0]);
+  const float padChainY1 = mixerNoteCenter(chart.notesLeft[1]);
+  pointer(58, Phase::Down, 110, padChainY0, now);
+  step(1.0);
+  expect(run.track(NoteSide::Left)[0].result == Judgment::Perfect &&
+             !session.mixer().captured[0].has_value(),
+         "explicit Pad lane scores Chain on fresh press without Mixer slider");
+  pointer(58, Phase::Move, 110, padChainY1, now);
+  step(1.25);
+  expect(run.track(NoteSide::Left)[1].result == Judgment::Perfect &&
+             !session.mixer().captured[0].has_value(),
+         "explicit Pad lane scores Chain on continuous slide like Piano");
+  pointer(58, Phase::Up, 110, padChainY1, now);
+
+  // 2) Auto mode infers initial region from first note (empty -> None) and
+  // dynamically switches Pad <-> Mixer mid-chart.
+  Chart dyn;
+  dyn.barPerMin = 30.f; // 2.0s per bar
+  dyn.leftRegion = RegionType::Auto;
+  dyn.rightRegion = RegionType::Auto;
+  dyn.notesLeft = {
+      {NoteId{0}, NoteType::Tap, 1.0f, 2.0f, 1.0f},   // Pad (inferred)
+      {NoteId{1}, NoteType::Chain, 2.0f, 2.0f, 1.0f}, // Mixer (auto-switched)
+      {NoteId{2}, NoteType::Tap, 3.0f, 2.0f, 1.0f},   // Pad (auto-switched)
+  };
+  expect(
+      dyn.initialRegion(NoteSide::Left) == RegionType::Pad &&
+          dyn.initialRegion(NoteSide::Right) == RegionType::None,
+      "side initial region is inferred from the first note or None if empty");
+  // Verify Mirror automatically mirrors derived side switches.
+  const auto mirroredDyn = prepareChart(dyn, {.mirror = true});
+  expect(
+      mirroredDyn.chart.initialRegion(NoteSide::Right) == RegionType::Pad &&
+          mirroredDyn.chart.initialRegion(NoteSide::Left) == RegionType::None &&
+          mirroredDyn.chart.regionAt(NoteSide::Right, 1.0) == RegionType::Pad &&
+          mirroredDyn.chart.regionAt(NoteSide::Right, 2.0) ==
+              RegionType::Mixer &&
+          mirroredDyn.chart.regionAt(NoteSide::Right, 3.0) == RegionType::Pad,
+      "Mirror swaps note-driven side mode transitions cleanly");
+
+  chart = dyn;
+  mode = AutoMode::Off;
+  windows = JudgeWindows{};
+  start(1.0);
+  expect(run.score().total == 3,
+         "all mixed Pad/Mixer notes on enabled side lane count toward total");
+
+  // 1) Bar 1.0 (Pad): tap on Left Pad hits note 0.
+  const float leftY = mixerNoteCenter(chart.notesLeft[0]);
+  pointer(60, Phase::Down, 110, leftY, now);
+  pointer(60, Phase::Up, 110, leftY, now);
+  step(1.0);
+  expect(run.track(NoteSide::Left)[0].result == Judgment::Perfect,
+         "Left Pad tap scores before Pad->Mixer switch");
+
+  // 2) Bar 2.0 (Mixer): holding finger in Left Mixer region captures slider and
+  // scores note 1, preserving slider position across segments.
+  const float highY = 300.f;
+  pointer(61, Phase::Down, 110, leftY, now);
+  step(2.0);
+  expect(session.mixer().captured[0].has_value() &&
+             run.track(NoteSide::Left)[1].result == Judgment::Perfect,
+         "Left Mixer slider captures and scores Chain after Pad->Mixer switch");
+  pointer(61, Phase::Move, 110, highY, now);
+  step(2.1);
+  const float savedSliderY = session.mixer().positions[0];
+
+  // 3) Bar 3.0 (Pad again): Mixer capture is released, slider position is
+  // preserved, and fresh Pad press hits note 2.
+  pointer(61, Phase::Up, 110, highY, now);
+  pointer(62, Phase::Down, 110, leftY, now);
+  pointer(62, Phase::Up, 110, leftY, now);
+  step(3.0);
+  expect(!session.mixer().captured[0].has_value() &&
+             session.mixer().positions[0] == savedSliderY &&
+             run.track(NoteSide::Left)[2].result == Judgment::Perfect,
+         "Mixer->Pad switch releases capture, preserves slider Y, and restores "
+         "Pad taps");
+
+  // 4) AutoPlay Mixer pre-positions ahead of an upcoming Pad->Mixer switch.
+  game::MixerState autoMixer;
+  Chart autoSwitch = dyn;
+  autoSwitch.notesLeft[1].position = 4.0f; // near top of left rail
+  const float targetY = mixerNoteCenter(autoSwitch.notesLeft[1]);
+  autoMixer.advance(autoSwitch, 1.85, 0.1, {.mode = AutoMode::FullAuto});
+  expect(std::abs(autoMixer.positions[0] - targetY) <
+             std::abs(canvas::centerY - targetY),
+         "AutoPlay pre-positions Mixer slider before Pad->Mixer transition");
+
   return 0;
 }

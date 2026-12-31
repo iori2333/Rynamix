@@ -8,9 +8,6 @@
 #include <dnx/game/model.h>
 
 namespace dnx {
-enum class NoteSide { Center, Left, Right };
-inline constexpr std::array noteSides{NoteSide::Center, NoteSide::Left,
-                                      NoteSide::Right};
 inline std::span<const Note> notesFor(const Chart &chart, NoteSide side) {
   switch (side) {
   case NoteSide::Center:

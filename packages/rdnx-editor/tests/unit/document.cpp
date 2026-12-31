@@ -108,7 +108,9 @@ void validationAndInspect() {
       {NoteId{3}, NoteType::Tap, 2.0f, 1.2f, 1.0f, noNote}, // overlap
   };
   bad.notesLeft = {{NoteId{0}, NoteType::Tap, 1.0f, 1.0f, 1.0f, noNote}};
-  bad.notesRight = {{NoteId{0}, NoteType::Tap, 1.5f, 2.0f, 1.0f, noNote}};
+  bad.notesRight = {
+      {NoteId{0}, NoteType::Tap, 1.5f, 2.0f, 1.0f, noNote}, // invalid on Mixer
+  };
 
   const auto report = inspectChart(bad);
   expect(hasValidationErrors(report.diagnostics),
@@ -123,15 +125,71 @@ void validationAndInspect() {
              hasCode("non_chain_on_mixer_lane"),
          "validator reports all expected diagnostic codes");
 
-  // Round-trip serialization preserves every field cleanly.
+  // Explicit Pad allows Chain for community-chart compatibility, but warns and
+  // recommends Auto mode instead.
+  ChartDocument padDoc;
+  SetMetadataOp padMeta;
+  padMeta.leftRegion = RegionType::Pad;
+  padDoc.apply(padMeta, "Explicit Pad");
+  padDoc.apply(AddNoteOp{NoteSide::Left, NoteType::Tap, 1.0f, 1.0f, 1.0f});
+  padDoc.apply(AddNoteOp{NoteSide::Left, NoteType::Chain, 1.05f, 3.0f, 1.0f});
+  const auto padReport = inspectChart(padDoc.chart());
+  expect(!hasValidationErrors(padReport.diagnostics) &&
+             std::ranges::any_of(padReport.diagnostics,
+                                 [](const auto &d) {
+                                   return d.code == "chain_on_pad_lane" &&
+                                          d.severity ==
+                                              DiagnosticSeverity::Warning;
+                                 }),
+         "explicit Pad lane warns on Chain notes and suggests Auto mode");
+
+  // Round-trip serialization preserves every field cleanly (Auto omitted,
+  // explicit Pad/Mixer/None preserved).
   ChartDocument validDoc;
   validDoc.apply(AddNoteOp{NoteSide::Center, NoteType::Tap, 1.0f, 2.0f, 1.0f});
   const auto text = serializeChart(validDoc.chart());
   const auto reparsed = parseChartBytes(
       {reinterpret_cast<const std::uint8_t *>(text.data()), text.size()});
   expect(reparsed.songName == validDoc.chart().songName &&
+             reparsed.leftRegion == RegionType::Auto &&
+             reparsed.rightRegion == RegionType::Auto &&
              reparsed.notes.size() == 1 && reparsed.notes[0].position == 2.0f,
          "serializeChart -> parseChartBytes round-trips cleanly");
+
+  // Auto mode: note-driven side switching & tight switch gap warning.
+  ChartDocument
+      dynDoc; // default 30 barPerMin (2.0s/bar), Left=Auto, Right=Auto
+  dynDoc.apply(AddNoteOp{NoteSide::Left, NoteType::Tap, 1.0f, 1.0f, 1.0f});
+  dynDoc.apply(AddNoteOp{NoteSide::Left, NoteType::Chain, 2.0f, 1.0f, 1.0f});
+  dynDoc.apply(
+      AddNoteOp{NoteSide::Left, NoteType::Tap, 2.1f, 1.0f, 1.0f}); // 0.2s gap!
+  expect(dynDoc.chart().regionAt(NoteSide::Left, 1.0) == RegionType::Pad &&
+             dynDoc.chart().regionAt(NoteSide::Left, 2.0) ==
+                 RegionType::Mixer &&
+             dynDoc.chart().regionAt(NoteSide::Left, 2.1) == RegionType::Pad &&
+             dynDoc.chart().sideSwitches(NoteSide::Left).size() == 2,
+         "Auto side lane derives Pad <-> Mixer transitions from notes");
+
+  const auto dynReport = inspectChart(dynDoc.chart());
+  const auto hasDynCode = [&](std::string_view code) {
+    return std::ranges::any_of(dynReport.diagnostics,
+                               [&](const auto &d) { return d.code == code; });
+  };
+  expect(!hasValidationErrors(dynReport.diagnostics) &&
+             hasDynCode("tight_side_mode_switch"),
+         "validator warns when Auto Chain <-> Tap gap is shorter than switch "
+         "transition");
+
+  // Chain placed inside an active side Hold in Auto mode is an error.
+  dynDoc.apply(AddHoldOp{NoteSide::Right, 4.0f, 5.0f, 1.0f, 1.0f});
+  dynDoc.apply(AddNoteOp{NoteSide::Right, NoteType::Chain, 4.5f, 1.0f, 1.0f});
+  const auto conflictReport = inspectChart(dynDoc.chart());
+  expect(std::ranges::any_of(conflictReport.diagnostics,
+                             [](const auto &d) {
+                               return d.code == "conflicting_side_note_types" &&
+                                      d.severity == DiagnosticSeverity::Error;
+                             }),
+         "validator rejects Chain falling inside an active side Hold in Auto");
 }
 
 void encodersAndWaveform() {

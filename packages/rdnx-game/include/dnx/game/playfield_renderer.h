@@ -19,10 +19,11 @@ public:
   void seek(const Chart &chart, double now, float scrollSpeed);
   void draw(render::Canvas &renderer, const FieldVisuals &field,
             const Chart &chart, double now, Judgment judgment,
-            bool apFcIndicator = true) const;
+            bool apFcIndicator = true, float scrollSpeed = 1.f) const;
   void drawSliders(render::Canvas &renderer, const FieldVisuals &field,
                    const Chart &chart, SliderLayer layer,
-                   std::array<float, 2> positions) const;
+                   std::array<float, 2> positions, double now = 0.0,
+                   float scrollSpeed = 1.f) const;
 
 private:
   class SideCue {
@@ -129,8 +130,8 @@ public:
             std::span<const Note> notes, NoteSide side,
             std::optional<float> mixerY, double now, double barTime,
             double rate, std::span<const NoteJudgment> judgments,
-            HitEffectLayer layer,
-            ParticleDetail detail = ParticleDetail::More) const;
+            HitEffectLayer layer, ParticleDetail detail = ParticleDetail::More,
+            const Chart *chart = nullptr) const;
 
 private:
   struct Block {

@@ -62,15 +62,17 @@ ChordHighlights chordHighlights(const Chart &chart) {
     return note.position + note.width;
   };
   const std::array<const std::vector<Note> *, 2> sides{
-      chart.leftRegion == RegionType::None ? nullptr : &chart.notesLeft,
-      chart.rightRegion == RegionType::None ? nullptr : &chart.notesRight};
+      chart.laneEverActive(NoteSide::Left) ? &chart.notesLeft : nullptr,
+      chart.laneEverActive(NoteSide::Right) ? &chart.notesRight : nullptr};
   std::unordered_map<float, Chord> chords;
 
   for (std::size_t side = 0; side < sides.size(); ++side) {
     if (const auto *notes = sides[side]) {
+      const NoteSide noteSide = side == 0 ? NoteSide::Left : NoteSide::Right;
       for (std::size_t i = 0; i < notes->size(); ++i) {
         const auto &note = (*notes)[i];
-        if (eligible(note)) {
+        if (eligible(note) &&
+            chart.regionAt(noteSide, note.time) != RegionType::None) {
           auto &topmost = chords[note.time].sides[side];
           if (!topmost || upperBound(note) > upperBound((*notes)[*topmost])) {
             topmost = i;

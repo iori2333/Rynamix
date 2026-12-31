@@ -30,7 +30,7 @@ GUI options:
 - **Horizontal Waveform & Song Overview Dock (Bottom)**: zoomed audio waveform aligned to bars with Left/Center/Right note markers, A–B loop shading, click/drag scrubbing, and a full-song overview bar for instant jumping.
 - **Collapsible Sidebar (Right)**:
   - **Inspector**: placement defaults, volume/theme controls, draft-buffered note editor (commits once on edit finish, including Hold start/end/duration), and selection batch actions.
-  - **Chart**: song metadata, `BPM`, `timeOffset` micro-nudge controls, Left/Right region switching (`Off` / `Mixer` / `Pad`), and chart/audio/ZIP actions.
+  - **Chart**: song metadata, `BPM`, `timeOffset` micro-nudge controls, Left/Right region mode (`Auto` / `Off` / `Mixer` / `Pad`), and chart/audio/ZIP actions.
   - **Issues**: combo/peak NPS statistics and clickable validation diagnostics that jump to the offending bar and note.
   - **IPC**: localhost JSON-RPC toggle and recent call log.
 - **Shortcuts**: `Space` Play/Pause, `V` Select, `1` Tap, `2` Chain, `3` Hold, `4` Bar guide, `Q`/`W`/`E`/`A` Left/Center/Right/Auto active side, `[` / `]` grid subdivision, `Up`/`Down` step playhead, `Alt` free snap, `Ctrl+Z` / `Ctrl+Y` Undo/Redo, `Ctrl+C` / `Ctrl+V` / `Ctrl+D` Copy/Paste/Duplicate, `Ctrl+S` Save, `Delete`/`Backspace` delete selection.

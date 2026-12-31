@@ -71,23 +71,17 @@ struct JudgmentRun::InputFrame {
     }
   }
 
-  std::optional<float> touchRect(NoteSide side, const TouchSample &touch) {
-    if (!run.manual(side)) {
+  std::optional<float> padTouchRect(NoteSide side, Point point) const {
+    if (!run.manual(side) ||
+        input.chart.regionAt(side, sampleBars) != RegionType::Pad) {
       return std::nullopt;
     }
-    if (side == NoteSide::Center) {
-      if (pianoHitRegion(touch.point.x, touch.point.y)) {
-        return pianoTouchRectX(touch.point.x);
-      }
-    } else if (touch.began && sideHitRegion(RegionType::Pad, side,
-                                            touch.point.x, touch.point.y)) {
-      return sideTouchRectX(touch.point.y);
-    }
-    return std::nullopt;
+    return padTouchRectX(side, point);
   }
 
-  void visitTouchNotes(NoteSide side, float rectX, auto visit,
-                       bool includeJudged = false, float width = touchWidth) {
+  void visitTouchNotes(NoteSide side, float rectX, RegionType requiredRegion,
+                       auto visit, bool includeJudged = false,
+                       float width = touchWidth) {
     const auto notes = notesFor(input.chart, side);
     const auto track = run.track(side);
     const auto first = std::ranges::lower_bound(
@@ -100,6 +94,7 @@ struct JudgmentRun::InputFrame {
         break;
       }
       if (d < -run.windows_.miss || (!includeJudged && track[index].result) ||
+          input.chart.regionAt(side, note.time) != requiredRegion ||
           !touchRectOverlapsNote(note, rectX, width)) {
         continue;
       }
@@ -107,12 +102,11 @@ struct JudgmentRun::InputFrame {
     }
   }
 
-  std::optional<Judgment> pressGrade(NoteSide side, NoteType type,
-                                     double delta) const {
+  std::optional<Judgment> pressGrade(NoteType type, double delta) const {
     if (type == NoteType::Tap || type == NoteType::Hold) {
       return run.windows_.grade(delta);
     }
-    if (type == NoteType::Chain && side == NoteSide::Center) {
+    if (type == NoteType::Chain) {
       return chainGrade(delta, run.windows_, ChainContact::Press);
     }
     return std::nullopt;
@@ -142,7 +136,7 @@ struct JudgmentRun::InputFrame {
     const Note *reference = nullptr;
     const auto track = run.track(side);
     visitTouchNotes(
-        side, rectX,
+        side, rectX, RegionType::Pad,
         [&](std::size_t index, const Note &note, double delta) {
           if (note.type != NoteType::Tap) {
             return;
@@ -174,7 +168,7 @@ struct JudgmentRun::InputFrame {
     std::pair<HoldContact, std::pair<double, float>> best;
     const auto track = run.track(side);
     visitTouchNotes(
-        side, rectX,
+        side, rectX, RegionType::Pad,
         [&](std::size_t index, const Note &note, double delta) {
           if (note.type != NoteType::Hold) {
             return;
@@ -223,58 +217,55 @@ struct JudgmentRun::InputFrame {
       consider(*hold);
     }
 
-    if (side == NoteSide::Center) {
-      const auto track = run.track(side);
+    const auto track = run.track(side);
 
-      // Tap needs a fresh press, while Chain can also use a sliding contact.
-      if (tap && selected == tap && touchCenterInside(*tap, rectX) &&
-          std::abs(tap->time - sampleBars) <= run.windows_.perfect &&
-          !track[tap - notesFor(input.chart, side).data()].result) {
-        return tap;
-      }
+    // Tap needs a fresh press, while Chain can also use a sliding contact.
+    if (tap && selected == tap && touchCenterInside(*tap, rectX) &&
+        std::abs(tap->time - sampleBars) <= run.windows_.perfect &&
+        !track[tap - notesFor(input.chart, side).data()].result) {
+      return tap;
+    }
 
-      const Note *recentChain = nullptr;
-      visitTouchNotes(
-          side, rectX,
-          [&](std::size_t index, const Note &note, double delta) {
-            if (note.type != NoteType::Chain ||
-                !chainGrade(delta, run.windows_, ChainContact::Press)) {
-              return;
-            }
-            const auto &judgment = track[index];
-            if (!judgment.result) {
-              consider(note);
-            } else if (std::abs(delta) <= run.windows_.good &&
-                       describesRange(note, judgment)) {
-              recentChain = &note;
-            }
-          },
-          /*includeJudged=*/true);
-      if (recentChain && selected &&
-          selected->time - sampleBars > run.windows_.good) {
-        return recentChain;
-      }
+    const Note *recentChain = nullptr;
+    visitTouchNotes(
+        side, rectX, RegionType::Pad,
+        [&](std::size_t index, const Note &note, double delta) {
+          if (note.type != NoteType::Chain ||
+              !chainGrade(delta, run.windows_, ChainContact::Press)) {
+            return;
+          }
+          const auto &judgment = track[index];
+          if (!judgment.result) {
+            consider(note);
+          } else if (std::abs(delta) <= run.windows_.good &&
+                     describesRange(note, judgment)) {
+            recentChain = &note;
+          }
+        },
+        /*includeJudged=*/true);
+    if (recentChain && selected &&
+        selected->time - sampleBars > run.windows_.good) {
+      return recentChain;
     }
 
     return selected;
   }
 
   void scorePressRange(NoteSide side, float rectX, float time) {
-    visitTouchNotes(
-        side, rectX, [&](std::size_t index, const Note &note, double delta) {
-          if (note.time == time) {
-            if (const auto grade = pressGrade(side, note.type, delta)) {
-              scoreNote(side, index, note, *grade);
-            }
-          }
-        });
+    visitTouchNotes(side, rectX, RegionType::Pad,
+                    [&](std::size_t index, const Note &note, double delta) {
+                      if (note.time == time) {
+                        if (const auto grade = pressGrade(note.type, delta)) {
+                          scoreNote(side, index, note, *grade);
+                        }
+                      }
+                    });
   }
 
-  void scoreChainContact(NoteSide side, float rectX) {
-    const bool piano = side == NoteSide::Center;
-    const auto contact = piano ? ChainContact::Slide : ChainContact::Mixer;
+  void scoreChainContact(NoteSide side, float rectX, ChainContact contact) {
+    const bool slide = contact == ChainContact::Slide;
     visitTouchNotes(
-        side, rectX,
+        side, rectX, slide ? RegionType::Pad : RegionType::Mixer,
         [&](std::size_t index, const Note &note, double delta) {
           if (note.type != NoteType::Chain) {
             return;
@@ -283,7 +274,7 @@ struct JudgmentRun::InputFrame {
             scoreNote(side, index, note, *grade, *grade == Judgment::Good);
           }
         },
-        /*includeJudged=*/false, piano ? touchWidth : mixerTouchWidth);
+        /*includeJudged=*/false, slide ? touchWidth : mixerTouchWidth);
   }
 
   void updateMixerSlider(NoteSide side, std::span<const TouchSample> samples) {
@@ -298,6 +289,17 @@ struct JudgmentRun::InputFrame {
         captured = sample.id;
       }
     }
+    // If the side just transitioned into Mixer while a finger is already
+    // resting in the Mixer hit region, snap and capture seamlessly.
+    if (!captured) {
+      for (const auto &pointer : input.pointers.active()) {
+        if (sideHitRegion(RegionType::Mixer, side, pointer.x, pointer.y)) {
+          input.mixer.positions[slot] = clampMixerSliderY(pointer.y);
+          captured = pointer.id;
+          break;
+        }
+      }
+    }
   }
 
   void processMixer(NoteSide side, std::span<const TouchSample> samples) {
@@ -307,23 +309,17 @@ struct JudgmentRun::InputFrame {
     updateMixerSlider(side, samples);
     const float rectX =
         mixerTouchRectX(input.mixer.positions[side == NoteSide::Left ? 0 : 1]);
-    scoreChainContact(side, rectX);
+    scoreChainContact(side, rectX, ChainContact::Mixer);
   }
 
   static NoteSide padSide(const TouchSample &touch) {
     return touch.point.x < canvas::centerX ? NoteSide::Left : NoteSide::Right;
   }
 
-  std::optional<float> padRect(NoteSide side, const TouchSample &touch) {
-    const auto region = side == NoteSide::Left ? input.chart.leftRegion
-                                               : input.chart.rightRegion;
-    return region == RegionType::Pad ? touchRect(side, touch) : std::nullopt;
-  }
-
   bool processPress(const TouchSample &touch, bool deferContested) {
     const auto side = padSide(touch);
-    const auto centerRect = touchRect(NoteSide::Center, touch);
-    const auto sideRect = padRect(side, touch);
+    const auto centerRect = padTouchRect(NoteSide::Center, touch.point);
+    const auto sideRect = padTouchRect(side, touch.point);
     const auto *center =
         centerRect ? resolveLanePress(NoteSide::Center, *centerRect) : nullptr;
     const auto *pad = sideRect ? resolveLanePress(side, *sideRect) : nullptr;
@@ -377,17 +373,24 @@ struct JudgmentRun::InputFrame {
           })) {
         continue;
       }
-      if (const auto rect = touchRect(NoteSide::Center, touch)) {
-        scoreChainContact(NoteSide::Center, *rect);
+      for (const auto side : noteSides) {
+        if (const auto rect = padTouchRect(side, touch.point)) {
+          scoreChainContact(side, *rect, ChainContact::Slide);
+        }
       }
     }
 
-    if (input.chart.leftRegion == RegionType::Mixer) {
+    if (input.chart.regionAt(NoteSide::Left, sampleBars) == RegionType::Mixer) {
       processMixer(NoteSide::Left, samples);
+    } else {
+      input.mixer.captured[0].reset();
     }
 
-    if (input.chart.rightRegion == RegionType::Mixer) {
+    if (input.chart.regionAt(NoteSide::Right, sampleBars) ==
+        RegionType::Mixer) {
       processMixer(NoteSide::Right, samples);
+    } else {
+      input.mixer.captured[1].reset();
     }
   }
 

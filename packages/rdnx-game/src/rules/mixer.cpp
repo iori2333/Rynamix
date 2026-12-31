@@ -6,11 +6,12 @@
 
 namespace dnx::game {
 namespace {
-float mixerSliderStep(float current, std::span<const Note> notes, double now,
-                      double dt) {
+float mixerSliderStep(float current, const Chart &chart, NoteSide side,
+                      std::span<const Note> notes, double now, double dt) {
   const auto first = std::ranges::lower_bound(notes, now, {}, &Note::time);
-  const auto next = std::find_if(first, notes.end(), [](const Note &n) {
-    return n.type == NoteType::Chain;
+  const auto next = std::find_if(first, notes.end(), [&](const Note &n) {
+    return n.type == NoteType::Chain &&
+           chart.regionAt(side, n.time) == RegionType::Mixer;
   });
   if (next == notes.end() || next->time - now >= .25) {
     return current;
@@ -19,19 +20,30 @@ float mixerSliderStep(float current, std::span<const Note> notes, double now,
   return std::lerp(current, target,
                    std::clamp(static_cast<float>(dt * 20), 0.f, 1.f));
 }
+
+bool mixerAutoActive(const Chart &chart, NoteSide side, double now) {
+  if (chart.regionAt(side, now) == RegionType::Mixer) {
+    return true;
+  }
+  if (const auto next = chart.nextSideSwitch(side, now)) {
+    return next->toRegion == RegionType::Mixer &&
+           (next->nextNoteTime - now) <= 0.25;
+  }
+  return false;
+}
 } // namespace
 
 void MixerState::advance(const Chart &chart, double now, double dt,
                          AutoPlayOptions autoplay) {
   if (autoplay.automatic(NoteSide::Left) &&
-      chart.leftRegion == RegionType::Mixer) {
-    positions[0] = clampMixerSliderY(
-        mixerSliderStep(positions[0], chart.notesLeft, now, dt));
+      mixerAutoActive(chart, NoteSide::Left, now)) {
+    positions[0] = clampMixerSliderY(mixerSliderStep(
+        positions[0], chart, NoteSide::Left, chart.notesLeft, now, dt));
   }
   if (autoplay.automatic(NoteSide::Right) &&
-      chart.rightRegion == RegionType::Mixer) {
-    positions[1] = clampMixerSliderY(
-        mixerSliderStep(positions[1], chart.notesRight, now, dt));
+      mixerAutoActive(chart, NoteSide::Right, now)) {
+    positions[1] = clampMixerSliderY(mixerSliderStep(
+        positions[1], chart, NoteSide::Right, chart.notesRight, now, dt));
   }
 }
 

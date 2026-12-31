@@ -37,7 +37,8 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
       scrollTiming(options.scrollSpeed, chart.barPerMin, options.accel);
   const double visualBars = session.visualBars(timing);
   field_.draw(canvas, visuals.field, chart, visualBars,
-              judgments.score().worstJudgment(), options.apFcIndicator);
+              judgments.score().worstJudgment(), options.apFcIndicator,
+              options.scrollSpeed);
 
   if (!session.preparing() && options.showMeasureGuides) {
     notes_.drawMeasureGuides(canvas, visuals.field.edges, chart,
@@ -45,18 +46,18 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
   }
 
   const auto eachLane = [&](auto draw) {
-    draw(NoteSide::Center, RegionType::None);
-    if (chart.leftRegion != RegionType::None) {
-      draw(NoteSide::Left, chart.leftRegion);
+    draw(NoteSide::Center);
+    if (chart.laneEverActive(NoteSide::Left)) {
+      draw(NoteSide::Left);
     }
-    if (chart.rightRegion != RegionType::None) {
-      draw(NoteSide::Right, chart.rightRegion);
+    if (chart.laneEverActive(NoteSide::Right)) {
+      draw(NoteSide::Right);
     }
   };
 
   for (const auto layer : {NoteLayer::Hold, NoteLayer::Regular}) {
     notes_.beginLayer();
-    eachLane([&](NoteSide side, RegionType) {
+    eachLane([&](NoteSide side) {
       notes_.append(visuals.notes, notesFor(chart, side), side, visualBars,
                     session.windows().perfect, timing, chart.barPerMin,
                     judgments.track(side), layer, session.rate(),
@@ -72,23 +73,24 @@ void PlayfieldRenderer::draw(render::Canvas &canvas, const Session &session,
       return;
     }
     const auto batchScope = effects_.batch(canvas);
-    eachLane([&](NoteSide side, RegionType region) {
+    eachLane([&](NoteSide side) {
       std::optional<float> mixerY;
-      if (region == RegionType::Mixer) {
+      if (side != NoteSide::Center &&
+          chart.laneEverRegion(side, RegionType::Mixer)) {
         mixerY = positions[side == NoteSide::Left ? 0 : 1];
       }
       effects_.draw(canvas, visuals.hits, notesFor(chart, side), side, mixerY,
                     session.nowBars(), chart.barDurationSeconds(),
                     session.rate(), judgments.track(side), layer,
-                    options.particleDetail);
+                    options.particleDetail, &chart);
     });
   };
   effects(HitEffectLayer::Flash);
   field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Frame,
-                     positions);
+                     positions, visualBars, options.scrollSpeed);
   effects(HitEffectLayer::Particles);
-  field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Body,
-                     positions);
+  field_.drawSliders(canvas, visuals.field, chart, SliderLayer::Body, positions,
+                     visualBars, options.scrollSpeed);
 
   if (session.ending().active()) {
     ending_.draw(canvas, endings, session.ending());

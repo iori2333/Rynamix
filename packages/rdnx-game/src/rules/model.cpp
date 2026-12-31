@@ -17,6 +17,154 @@ float Chart::lastNoteTime() const {
   return m;
 }
 
+RegionType Chart::inferredInitialRegion(NoteSide side) const {
+  if (side == NoteSide::Center) {
+    return RegionType::Pad;
+  }
+  const auto &lane = side == NoteSide::Left ? notesLeft : notesRight;
+  std::optional<RegionType> firstMode;
+  float earliestTime = std::numeric_limits<float>::infinity();
+  for (const auto &note : lane) {
+    if (const auto req = noteRequiredRegion(note.type)) {
+      if (!firstMode || note.time < earliestTime) {
+        earliestTime = note.time;
+        firstMode = *req;
+      }
+    }
+  }
+  return firstMode.value_or(RegionType::None);
+}
+
+RegionType Chart::initialRegion(NoteSide side) const {
+  if (side == NoteSide::Center) {
+    return RegionType::Pad;
+  }
+  const RegionType declared = declaredRegion(side);
+  if (declared == RegionType::Auto) {
+    return inferredInitialRegion(side);
+  }
+  return declared;
+}
+
+std::vector<SideModeSwitch> Chart::sideSwitches(NoteSide side) const {
+  std::vector<SideModeSwitch> out;
+  if (side == NoteSide::Center || declaredRegion(side) != RegionType::Auto) {
+    return out;
+  }
+  const RegionType initial = inferredInitialRegion(side);
+  if (initial == RegionType::None) {
+    return out;
+  }
+  const auto &lane = side == NoteSide::Left ? notesLeft : notesRight;
+  if (lane.empty()) {
+    return out;
+  }
+
+  struct TimedMode {
+    float time;
+    RegionType mode;
+  };
+  std::vector<TimedMode> events;
+  events.reserve(lane.size());
+  for (const auto &note : lane) {
+    if (const auto req = noteRequiredRegion(note.type)) {
+      events.push_back({note.time, *req});
+    }
+  }
+  if (events.empty()) {
+    return out;
+  }
+  std::ranges::stable_sort(events, {}, &TimedMode::time);
+
+  const double barSec = barDurationSeconds();
+  const double prepBars = barSec > 0.0 ? 0.20 / barSec : 0.12;
+
+  RegionType cur = initial;
+  std::optional<float> prevTime;
+  for (const auto &ev : events) {
+    if (ev.mode != cur) {
+      double switchBar = 0.0;
+      if (!prevTime) {
+        switchBar = static_cast<double>(ev.time) - prepBars;
+      } else {
+        const double tPrev = static_cast<double>(*prevTime);
+        const double tNext = static_cast<double>(ev.time);
+        switchBar = std::max((tPrev + tNext) * 0.5, tNext - prepBars);
+      }
+      out.push_back({side, prevTime.has_value(), prevTime.value_or(0.f),
+                     ev.time, cur, ev.mode, switchBar});
+      cur = ev.mode;
+    }
+    prevTime = ev.time;
+  }
+  return out;
+}
+
+RegionType Chart::regionAt(NoteSide side, double bar) const {
+  if (side == NoteSide::Center) {
+    return RegionType::Pad;
+  }
+  const RegionType declared = declaredRegion(side);
+  if (declared != RegionType::Auto) {
+    return declared;
+  }
+  RegionType active = inferredInitialRegion(side);
+  if (active == RegionType::None) {
+    return RegionType::None;
+  }
+  for (const auto &sw : sideSwitches(side)) {
+    if (bar >= sw.switchBar - 1e-6) {
+      active = sw.toRegion;
+    } else {
+      break;
+    }
+  }
+  return active;
+}
+
+bool Chart::laneEverActive(NoteSide side) const {
+  return side == NoteSide::Center || initialRegion(side) != RegionType::None;
+}
+
+bool Chart::laneEverRegion(NoteSide side, RegionType type) const {
+  if (side == NoteSide::Center) {
+    return type == RegionType::Pad;
+  }
+  const RegionType declared = declaredRegion(side);
+  if (declared != RegionType::Auto) {
+    return declared == type;
+  }
+  const RegionType initial = inferredInitialRegion(side);
+  if (initial == RegionType::None) {
+    return type == RegionType::None;
+  }
+  if (initial == type) {
+    return true;
+  }
+  const auto &lane = side == NoteSide::Left ? notesLeft : notesRight;
+  return std::ranges::any_of(lane, [type](const Note &n) {
+    return noteRequiredRegion(n.type) == type;
+  });
+}
+
+bool Chart::laneHasMixedModes(NoteSide side) const {
+  if (side == NoteSide::Center || declaredRegion(side) != RegionType::Auto) {
+    return false;
+  }
+  return laneEverRegion(side, RegionType::Mixer) &&
+         laneEverRegion(side, RegionType::Pad);
+}
+
+std::optional<SideModeSwitch> Chart::nextSideSwitch(NoteSide side,
+                                                    double bar) const {
+  for (const auto &sw : sideSwitches(side)) {
+    if (sw.switchBar > bar + 1e-6) {
+      return sw;
+    }
+  }
+  return std::nullopt;
+}
+
 JudgeWindows JudgeWindows::forLevel(LevelName lv) {
   switch (lv) {
   case LevelName::Basic:

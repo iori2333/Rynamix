@@ -66,25 +66,25 @@ std::vector<ValidationDiagnostic> validateChart(const Chart &chart) {
         "Chart timeOffset must be finite");
   }
 
+  const double barSec = chart.barDurationSeconds();
+
   for (const auto side : noteSides) {
     const auto notes = notesFor(chart, side);
-    if ((side == NoteSide::Left && chart.leftRegion == RegionType::None &&
-         !notes.empty()) ||
-        (side == NoteSide::Right && chart.rightRegion == RegionType::None &&
-         !notes.empty())) {
+    const RegionType declared = chart.declaredRegion(side);
+    if (side != NoteSide::Center && declared == RegionType::None &&
+        !notes.empty()) {
       add(DiagnosticSeverity::Warning, "notes_on_disabled_side",
           std::format("Lane {} has {} notes while its region is None",
                       laneName(side), notes.size()),
           std::nullopt, side);
     }
 
-    const RegionType sideRegion = side == NoteSide::Left    ? chart.leftRegion
-                                  : side == NoteSide::Right ? chart.rightRegion
-                                                            : RegionType::Pad;
-
     std::unordered_map<int, std::size_t> idToIndex;
     idToIndex.reserve(notes.size());
     std::unordered_map<int, int> subReferenceCount;
+    int padChainCount = 0;
+    std::optional<double> firstPadChainBar;
+    NoteId firstPadChainId = noNote;
 
     for (std::size_t i = 0; i < notes.size(); ++i) {
       const auto &note = notes[i];
@@ -114,13 +114,76 @@ std::vector<ValidationDiagnostic> validateChart(const Chart &chart) {
                         note.position, note.position + note.width),
             note.time, side, {note.id});
       }
-      if (side != NoteSide::Center && sideRegion == RegionType::Mixer &&
+      if (side != NoteSide::Center && declared == RegionType::Mixer &&
           isJudged(note.type) && note.type != NoteType::Chain) {
         add(DiagnosticSeverity::Error, "non_chain_on_mixer_lane",
             std::format("{} note {} is invalid on Mixer lane {} (Mixer lanes "
                         "only accept Chain notes)",
                         noteTypeName(note.type), rawId, laneName(side)),
             note.time, side, {note.id});
+      }
+      if (side != NoteSide::Center && declared == RegionType::Pad &&
+          note.type == NoteType::Chain) {
+        ++padChainCount;
+        if (!firstPadChainBar) {
+          firstPadChainBar = note.time;
+          firstPadChainId = note.id;
+        }
+      }
+    }
+    if (padChainCount > 0) {
+      add(DiagnosticSeverity::Warning, "chain_on_pad_lane",
+          std::format("Pad lane {} contains {} Chain note(s); prefer Auto mode "
+                      "for automatic Mixer/Pad switching",
+                      laneName(side), padChainCount),
+          firstPadChainBar, side, {firstPadChainId});
+    }
+
+    // In Auto mode, validate automatic Mixer <-> Pad transitions:
+    // - Error if a Chain coincides with a Tap/Hold/Sub or falls inside a Hold.
+    // - Warning if adjacent Chain and Tap/Hold/Sub are closer than the minimum
+    //   transition duration (Chart::minSideSwitchSeconds).
+    if (side != NoteSide::Center && declared == RegionType::Auto) {
+      struct SideEvent {
+        NoteId id;
+        float time;
+        RegionType mode;
+      };
+      std::vector<SideEvent> events;
+      events.reserve(notes.size());
+      for (const auto &note : notes) {
+        if (!std::isfinite(note.time)) {
+          continue;
+        }
+        if (const auto req = Chart::noteRequiredRegion(note.type)) {
+          events.push_back({note.id, note.time, *req});
+        }
+      }
+      std::ranges::stable_sort(events, {}, &SideEvent::time);
+      for (std::size_t i = 1; i < events.size(); ++i) {
+        const auto &prev = events[i - 1];
+        const auto &cur = events[i];
+        if (prev.mode == cur.mode) {
+          continue;
+        }
+        const double gapBars =
+            static_cast<double>(cur.time) - static_cast<double>(prev.time);
+        const double gapSec = barSec > 0.0 ? gapBars * barSec : gapBars;
+        if (gapBars <= 1e-4) {
+          add(DiagnosticSeverity::Error, "conflicting_side_note_types",
+              std::format("Side lane {} has both Chain and Pad note at bar "
+                          "{:.3f}",
+                          laneName(side), cur.time),
+              cur.time, side, {prev.id, cur.id});
+        } else if (barSec > 0.0 && gapSec < Chart::minSideSwitchSeconds) {
+          add(DiagnosticSeverity::Warning, "tight_side_mode_switch",
+              std::format("Side lane {} switches {} -> {} in {:.2f}s (bar "
+                          "{:.3f} -> {:.3f}), shorter than {:.2f}s transition",
+                          laneName(side), regionTypeName(prev.mode),
+                          regionTypeName(cur.mode), gapSec, prev.time, cur.time,
+                          Chart::minSideSwitchSeconds),
+              cur.time, side, {prev.id, cur.id});
+        }
       }
     }
 
@@ -157,6 +220,18 @@ std::vector<ValidationDiagnostic> validateChart(const Chart &chart) {
                             "(bar {:.3f})",
                             rawId, note.time, subRaw, sub.time),
                 note.time, side, {note.id, sub.id});
+          } else if (side != NoteSide::Center && declared == RegionType::Auto) {
+            for (const auto &other : notes) {
+              if (other.type == NoteType::Chain && other.time > note.time &&
+                  other.time < sub.time) {
+                add(DiagnosticSeverity::Error, "conflicting_side_note_types",
+                    std::format("Chain {} on lane {} falls inside Hold {} "
+                                "({:.3f} -> {:.3f})",
+                                std::to_underlying(other.id), laneName(side),
+                                rawId, note.time, sub.time),
+                    other.time, side, {note.id, other.id});
+              }
+            }
           }
         }
       } else if (note.subId != noNote) {
@@ -235,6 +310,11 @@ InspectReport inspectChart(const Chart &chart) {
   report.timeOffset = chart.timeOffset;
   report.leftRegion = chart.leftRegion;
   report.rightRegion = chart.rightRegion;
+  for (const auto side : {NoteSide::Left, NoteSide::Right}) {
+    auto sw = chart.sideSwitches(side);
+    report.sideSwitches.insert(report.sideSwitches.end(), sw.begin(), sw.end());
+  }
+  std::ranges::stable_sort(report.sideSwitches, {}, &SideModeSwitch::switchBar);
   report.diagnostics = validateChart(chart);
 
   int maxBar = -1;
@@ -249,17 +329,16 @@ InspectReport inspectChart(const Chart &chart) {
         static_cast<int>(notes.size());
     report.totalNotes += static_cast<int>(notes.size());
 
-    const bool activeSide =
-        !((side == NoteSide::Left && chart.leftRegion == RegionType::None) ||
-          (side == NoteSide::Right && chart.rightRegion == RegionType::None));
-
     for (const auto &note : notes) {
       const int typeIdx = static_cast<int>(note.type);
       if (typeIdx >= 0 &&
           typeIdx < static_cast<int>(report.typeCounts.size())) {
         ++report.typeCounts[static_cast<std::size_t>(typeIdx)];
       }
-      if (activeSide && isJudged(note.type)) {
+      const bool activeNote =
+          side == NoteSide::Center ||
+          chart.regionAt(side, note.time) != RegionType::None;
+      if (activeNote && isJudged(note.type)) {
         ++report.combo;
         const int barIdx = static_cast<int>(std::floor(note.time));
         ++perBar[barIdx];

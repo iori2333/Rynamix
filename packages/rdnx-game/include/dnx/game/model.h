@@ -5,6 +5,7 @@
 // from so the code stays traceable to the original.
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <optional>
 #include <string>
@@ -25,11 +26,28 @@ enum class NoteType : int {
   Bar = 4,
 };
 
-// EMapPlayRegionType
+enum class NoteSide { Center, Left, Right };
+inline constexpr std::array noteSides{NoteSide::Center, NoteSide::Left,
+                                      NoteSide::Right};
+
+// EMapPlayRegionType (extended with Auto = 3 for note-driven switching)
 enum class RegionType : int {
   None = 0,
   Mixer = 1,
   Pad = 2,
+  Auto = 3,
+};
+
+// Derived side panel mode transition inferred from side-lane note types
+// (Chain -> Mixer, Tap/Hold/Sub -> Pad).
+struct SideModeSwitch {
+  NoteSide side = NoteSide::Left;
+  bool hasPrevNote = false;
+  float prevNoteTime = 0.f;
+  float nextNoteTime = 0.f;
+  RegionType fromRegion = RegionType::None;
+  RegionType toRegion = RegionType::None;
+  double switchBar = 0.0;
 };
 
 // EMapLevelName
@@ -67,6 +85,8 @@ struct Chart {
   std::string mapId;
   float barPerMin = 0;  // m_barPerMin == BPM / 4
   float timeOffset = 0; // m_timeOffset (bars)
+  static constexpr double minSideSwitchSeconds = 0.35;
+
   RegionType leftRegion = RegionType::None;
   RegionType rightRegion = RegionType::None;
 
@@ -86,6 +106,42 @@ struct Chart {
   }
 
   float lastNoteTime() const;
+
+  RegionType declaredRegion(NoteSide side) const {
+    switch (side) {
+    case NoteSide::Left:
+      return leftRegion;
+    case NoteSide::Right:
+      return rightRegion;
+    case NoteSide::Center:
+      return RegionType::Pad;
+    }
+    return RegionType::None;
+  }
+
+  RegionType inferredInitialRegion(NoteSide side) const;
+  RegionType initialRegion(NoteSide side) const;
+
+  static std::optional<RegionType> noteRequiredRegion(NoteType type) {
+    switch (type) {
+    case NoteType::Chain:
+      return RegionType::Mixer;
+    case NoteType::Tap:
+    case NoteType::Hold:
+    case NoteType::Sub:
+      return RegionType::Pad;
+    case NoteType::Bar:
+      return std::nullopt;
+    }
+    return std::nullopt;
+  }
+
+  std::vector<SideModeSwitch> sideSwitches(NoteSide side) const;
+  RegionType regionAt(NoteSide side, double bar) const;
+  bool laneEverActive(NoteSide side) const;
+  bool laneEverRegion(NoteSide side, RegionType type) const;
+  bool laneHasMixedModes(NoteSide side) const;
+  std::optional<SideModeSwitch> nextSideSwitch(NoteSide side, double bar) const;
 };
 
 // ---------------------------------------------------------------------------

@@ -79,8 +79,19 @@ Chart readChart(const nlohmann::json &data, std::string name) {
   data.at("level").get_to(chart.level);
   data.at("barPerMin").get_to(chart.barPerMin);
   data.at("timeOffset").get_to(chart.timeOffset);
-  data.at("leftRegion").get_to(chart.leftRegion);
-  data.at("rightRegion").get_to(chart.rightRegion);
+  const auto readRegion = [&](const char *key) -> RegionType {
+    const auto it = data.find(key);
+    if (it == data.end() || it->is_null()) {
+      return RegionType::Auto;
+    }
+    const int raw = it->get<int>();
+    if (raw < 0 || raw > 3) {
+      throw std::invalid_argument(std::string("Invalid ") + key);
+    }
+    return static_cast<RegionType>(raw);
+  };
+  chart.leftRegion = readRegion("leftRegion");
+  chart.rightRegion = readRegion("rightRegion");
   chart.bpm = chart.barPerMin * 4.f;
   chart.notes = readNotes(data.at("notes"));
   chart.notesLeft = readNotes(data.at("notesLeft"));

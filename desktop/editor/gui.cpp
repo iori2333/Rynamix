@@ -505,6 +505,8 @@ private:
       return "Mixer";
     case RegionType::Pad:
       return "Pad";
+    case RegionType::Auto:
+      return tr("自动", "Auto");
     }
     return "";
   }
@@ -1849,24 +1851,25 @@ private:
   void ensureSideEnabled(NoteSide side) {
     if (side == NoteSide::Left && doc_.chart().leftRegion == RegionType::None) {
       SetMetadataOp meta;
-      meta.leftRegion = RegionType::Pad;
+      meta.leftRegion = RegionType::Auto;
       doc_.apply(meta, "Enable left lane");
-      setStatus(tr("已自动启用左轨 (Pad)", "Enabled Left lane (Pad)"));
+      setStatus(tr("已自动启用左轨 (自动)", "Enabled Left lane (Auto)"));
     } else if (side == NoteSide::Right &&
                doc_.chart().rightRegion == RegionType::None) {
       SetMetadataOp meta;
-      meta.rightRegion = RegionType::Pad;
+      meta.rightRegion = RegionType::Auto;
       doc_.apply(meta, "Enable right lane");
-      setStatus(tr("已自动启用右轨 (Pad)", "Enabled Right lane (Pad)"));
+      setStatus(tr("已自动启用右轨 (自动)", "Enabled Right lane (Auto)"));
     }
   }
 
   void cycleSideRegion(bool isLeft) {
     const RegionType cur =
         isLeft ? doc_.chart().leftRegion : doc_.chart().rightRegion;
-    const RegionType next = cur == RegionType::Pad     ? RegionType::Mixer
+    const RegionType next = cur == RegionType::Auto    ? RegionType::Pad
+                            : cur == RegionType::Pad   ? RegionType::Mixer
                             : cur == RegionType::Mixer ? RegionType::None
-                                                       : RegionType::Pad;
+                                                       : RegionType::Auto;
     SetMetadataOp meta;
     if (isLeft) {
       meta.leftRegion = next;
@@ -2518,16 +2521,25 @@ private:
 
     ImGui::TextDisabled("|");
     ImGui::SameLine();
+    const auto formatSideReg = [&](const char *title, NoteSide side,
+                                   const char *id) {
+      const RegionType declared = chart.declaredRegion(side);
+      const RegionType active = chart.regionAt(side, playheadBar_);
+      if (declared == RegionType::Auto) {
+        return std::format("{}: {}({})###{}", title,
+                           regionLabel(RegionType::Auto), regionLabel(active),
+                           id);
+      }
+      return std::format("{}: {}###{}", title, regionLabel(declared), id);
+    };
     const auto leftRegLbl =
-        std::format("{}: {}###LeftRegBtn", tr("左轨", "Left"),
-                    regionLabel(chart.leftRegion));
+        formatSideReg(tr("左轨", "Left"), NoteSide::Left, "LeftRegBtn");
     if (ImGui::SmallButton(leftRegLbl.c_str())) {
       cycleSideRegion(true);
     }
     ImGui::SameLine();
     const auto rightRegLbl =
-        std::format("{}: {}###RightRegBtn", tr("右轨", "Right"),
-                    regionLabel(chart.rightRegion));
+        formatSideReg(tr("右轨", "Right"), NoteSide::Right, "RightRegBtn");
     if (ImGui::SmallButton(rightRegLbl.c_str())) {
       cycleSideRegion(false);
     }
@@ -2743,13 +2755,7 @@ private:
     std::optional<HitCandidate> bestHit;
     const float edgeGrabPx = px(9.f);
     const auto laneEnabled = [&](NoteSide s) {
-      if (s == NoteSide::Left) {
-        return chart.leftRegion != RegionType::None;
-      }
-      if (s == NoteSide::Right) {
-        return chart.rightRegion != RegionType::None;
-      }
-      return true;
+      return s == NoteSide::Center || chart.laneEverActive(s);
     };
 
     // Draw live dragged Hold shafts first when dragging.
@@ -3034,11 +3040,10 @@ private:
           const float pos =
               std::clamp(snapPos(raw.pos - defaultWidth_ * 0.5f, freeSnap), 0.f,
                          std::max(0.f, 5.f - defaultWidth_));
-          const bool activeIsMixer = (activeSide == NoteSide::Left &&
-                                      chart.leftRegion == RegionType::Mixer) ||
-                                     (activeSide == NoteSide::Right &&
-                                      chart.rightRegion == RegionType::Mixer);
-          if (tool_ == Tool::Hold && !activeIsMixer) {
+          const bool strictMixer =
+              activeSide != NoteSide::Center &&
+              chart.declaredRegion(activeSide) == RegionType::Mixer;
+          if (tool_ == Tool::Hold && !strictMixer) {
             dragKind_ = DragKind::PlaceHold;
             placeHoldLane_ = activeSide;
             placeHoldStartBar_ = bar;
@@ -3049,7 +3054,7 @@ private:
                           : tool_ == Tool::Chain ? NoteType::Chain
                           : tool_ == Tool::Hold  ? NoteType::Chain
                                                  : NoteType::Bar;
-            if (activeIsMixer && nt != NoteType::Bar && nt != NoteType::Chain) {
+            if (strictMixer && nt != NoteType::Bar && nt != NoteType::Chain) {
               nt = NoteType::Chain;
               setStatus(tr("Mixer 轨道仅支持 Chain，已自动放置 Chain",
                            "Mixer lanes only accept Chain notes"));
@@ -3163,14 +3168,7 @@ private:
                                 NoteSide activeSide, ScrollTiming timing,
                                 double visibleEndBar) const {
     const auto &chart = doc_.chart();
-    const bool sideActive = activeSide == NoteSide::Center ||
-                            (activeSide == NoteSide::Left &&
-                             chart.leftRegion != RegionType::None) ||
-                            (activeSide == NoteSide::Right &&
-                             chart.rightRegion != RegionType::None);
-    if (!sideActive) {
-      return;
-    }
+    (void)chart;
 
     // 1. Position guide lines (0..5) along activeSide's travel corridor.
     const ImU32 posLineCol =
@@ -3608,6 +3606,26 @@ private:
       }
     }
 
+    // Automatic note-driven side mode switch markers on waveform strip.
+    for (const auto side : {NoteSide::Left, NoteSide::Right}) {
+      for (const auto &sw : chart.sideSwitches(side)) {
+        if (sw.switchBar < winStart || sw.switchBar > winEnd) {
+          continue;
+        }
+        const float x = xForWinBar(sw.switchBar);
+        const ImU32 col = sw.toRegion == RegionType::Mixer
+                              ? colU32(92, 236, 178)
+                              : colU32(184, 146, 252);
+        dl->AddLine({x, waveRect.y0}, {x, waveRect.y1}, col, px(1.8f));
+        const char sideCh = side == NoteSide::Left ? 'L' : 'R';
+        const char regCh = sw.toRegion == RegionType::Mixer ? 'M' : 'P';
+        const auto badge = std::format("{}:{}", sideCh, regCh);
+        const float by = side == NoteSide::Left ? waveRect.y0 + px(14.f)
+                                                : waveRect.y1 - px(16.f);
+        dl->AddText({x + px(3.f), by}, col, badge.c_str());
+      }
+    }
+
     // Shade regions outside [0, totalBars] when audio duration bounds the
     // timeline.
     if (hasSongBounds()) {
@@ -4028,17 +4046,18 @@ private:
     }
     ImGui::NewLine();
 
-    const char *regions[] = {regionLabel(RegionType::None), "Mixer", "Pad"};
+    const char *regions[] = {regionLabel(RegionType::None), "Mixer", "Pad",
+                             regionLabel(RegionType::Auto)};
     int leftR = static_cast<int>(chart.leftRegion);
     if (ImGui::Combo(tr("左轨模式###LeftRegC", "Left Side###LeftRegC"), &leftR,
-                     regions, 3)) {
+                     regions, 4)) {
       SetMetadataOp meta;
       meta.leftRegion = static_cast<RegionType>(leftR);
       doc_.apply(meta, "Edit left region");
     }
     int rightR = static_cast<int>(chart.rightRegion);
     if (ImGui::Combo(tr("右轨模式###RightRegC", "Right Side###RightRegC"),
-                     &rightR, regions, 3)) {
+                     &rightR, regions, 4)) {
       SetMetadataOp meta;
       meta.rightRegion = static_cast<RegionType>(rightR);
       doc_.apply(meta, "Edit right region");

@@ -29,8 +29,6 @@
         "level",
         "barPerMin",
         "timeOffset",
-        "leftRegion",
-        "rightRegion",
         "notes",
         "notesLeft",
         "notesRight"
@@ -79,8 +77,8 @@
     },
     "regionType": {
       "type": "integer",
-      "enum": [0, 1, 2],
-      "description": "Side lane type: 0 = None, 1 = Mixer, 2 = Pad."
+      "enum": [0, 1, 2, 3],
+      "description": "Side lane type: 0 = None, 1 = Mixer, 2 = Pad (allows Tap/Hold/Chain with piano judgment), 3 = Auto (omitted defaults to Auto)."
     },
     "note": {
       "type": "object",

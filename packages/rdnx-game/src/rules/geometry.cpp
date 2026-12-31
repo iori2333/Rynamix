@@ -72,6 +72,17 @@ float pianoTouchRectX(float x) {
 
 float sideTouchRectX(float y) { return (930.f - y) / 144.f - touchWidth / 2; }
 
+std::optional<float> padTouchRectX(NoteSide side, Point point) {
+  if (side == NoteSide::Center) {
+    return pianoHitRegion(point.x, point.y)
+               ? std::optional{pianoTouchRectX(point.x)}
+               : std::nullopt;
+  }
+  return sideHitRegion(RegionType::Pad, side, point.x, point.y)
+             ? std::optional{sideTouchRectX(point.y)}
+             : std::nullopt;
+}
+
 float mixerTouchRectX(float sliderY) {
   return (930.f - sliderY) / 144.f - mixerTouchWidth / 2;
 }

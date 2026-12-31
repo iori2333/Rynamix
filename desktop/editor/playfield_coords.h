@@ -193,14 +193,12 @@ inline RectF holdShaftCanvasRect(NoteSide side, float headTime, float tailTime,
           std::max(xHead, xTail), yBottom};
 }
 
-inline NoteSide inferAutoSide(Point canvasPt, const Chart &chart) {
-  const bool hasLeft = chart.leftRegion != RegionType::None;
-  const bool hasRight = chart.rightRegion != RegionType::None;
+inline NoteSide inferAutoSide(Point canvasPt, const Chart &, double = 0.0) {
   if (canvasPt.y <= sideBottomY + 24.f && canvasPt.y >= sideTopY - 40.f) {
-    if (hasLeft && canvasPt.x <= 460.f) {
+    if (canvasPt.x <= 460.f) {
       return NoteSide::Left;
     }
-    if (hasRight && canvasPt.x >= canvas::width - 460.f) {
+    if (canvasPt.x >= canvas::width - 460.f) {
       return NoteSide::Right;
     }
   }

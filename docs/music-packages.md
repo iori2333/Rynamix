@@ -124,13 +124,13 @@ Rank references resolve after all built-in and external packages load. Ranks wit
 
 Schema: [`schemas/v1/chart.schema.json`](../schemas/v1/chart.schema.json).
 
-Charts contain `song`, `songId`, `mapId`, `difficulty` (uppercase; `BASIC` and `CASUAL` share the Casual difficulty), `level`, `barPerMin`, `timeOffset`, `leftRegion`, `rightRegion`, and three note arrays `notes`, `notesLeft`, `notesRight` (plus optional `combo`, `internalName`, `appendedVia`).
+Charts contain `song`, `songId`, `mapId`, `difficulty` (uppercase; `BASIC` and `CASUAL` share the Casual difficulty), `level`, `barPerMin`, `timeOffset`, and three note arrays `notes`, `notesLeft`, `notesRight` (plus optional legacy `leftRegion`, `rightRegion`, `combo`, `internalName`, `appendedVia`).
 
 | Field | Semantics |
 | --- | --- |
 | `barPerMin` | Bars per minute (typically `BPM / 4`) |
 | `timeOffset` | Calibrated bar offset: `chartBar = audioSec × barPerMin / 60 + timeOffset` |
-| `leftRegion` / `rightRegion` | `0` None, `1` Mixer, `2` Pad |
+| `leftRegion` / `rightRegion` | Optional (`0` None, `1` Mixer, `2` Pad, `3` Auto; omitted defaults to `Auto`). Explicit `Mixer` only accepts `Chain`; explicit `Pad` accepts `Tap`/`Hold`/`Chain` (`Chain` judged with Piano press/slide rules); `Auto` infers the initial mode from the first note (`None` if empty) and smoothly switches between `Mixer` (`Chain`) and `Pad` (`Tap`/`Hold`) mid-chart while preserving slider position. |
 | `m_id` / `m_subId` | Note ID and linked tail note ID in the same lane (`-1` if none) |
 | `m_type` | `0` Tap, `1` Chain, `2` Hold, `3` Sub, `4` Bar |
 | `m_time` / `m_position` / `m_width` | Timestamp in bars, continuous lateral position, and width |

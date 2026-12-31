@@ -124,13 +124,13 @@ Schema：[`schemas/v1/rank.schema.json`](../../schemas/v1/rank.schema.json)。
 
 Schema：[`schemas/v1/chart.schema.json`](../../schemas/v1/chart.schema.json)。
 
-谱面含 `song`、`songId`、`mapId`、`difficulty`（大写；`BASIC` 与 `CASUAL` 归为 Casual）、`level`、`barPerMin`、`timeOffset`、`leftRegion`、`rightRegion` 及三组音符数组 `notes`、`notesLeft`、`notesRight`（以及可选元数据 `combo`、`internalName`、`appendedVia`）。
+谱面含 `song`、`songId`、`mapId`、`difficulty`（大写；`BASIC` 与 `CASUAL` 归为 Casual）、`level`、`barPerMin`、`timeOffset` 及三组音符数组 `notes`、`notesLeft`、`notesRight`（以及可选的兼容字段 `leftRegion`、`rightRegion` 与元数据 `combo`、`internalName`、`appendedVia`）。
 
 | 字段 | 语义 |
 | --- | --- |
 | `barPerMin` | 每分钟小节数（四拍谱面通常为 `BPM / 4`） |
 | `timeOffset` | 校准小节偏移：`chartBar = audioSec × barPerMin / 60 + timeOffset` |
-| `leftRegion` / `rightRegion` | `0` 隐藏、`1` Mixer、`2` Pad |
+| `leftRegion` / `rightRegion` | 可选（`0` 隐藏、`1` Mixer、`2` Pad、`3` Auto；省略时默认为 `Auto`）。显式 `Mixer` 仅允许 `Chain`；显式 `Pad` 允许 `Tap`/`Hold`/`Chain`（其中 `Chain` 按中轨 Piano 点按/滑动规则判定）；`Auto` 根据首键自动推断初始形态（无音符则为 `None`），并在谱面中随 `Chain`/`Tap`/`Hold` 平滑切换且跨段保留滑块位置。 |
 | `m_id` / `m_subId` | 音符 ID 及同轨尾节点引用（无尾为 `-1`） |
 | `m_type` | `0` Tap、`1` Chain、`2` Hold、`3` Sub、`4` Bar |
 | `m_time` / `m_position` / `m_width` | 小节时间、连续横向位置与宽度 |

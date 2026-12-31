@@ -34,14 +34,8 @@ void JudgmentRun::sustainHolds(const JudgmentInput &input, double bars) {
             if (!canvas::contains(pointer.x, pointer.y)) {
               return false;
             }
-            if (side == NoteSide::Center) {
-              return pianoHitRegion(pointer.x, pointer.y) &&
-                     touchRectOverlapsNote(head, pianoTouchRectX(pointer.x),
-                                           touchWidth);
-            }
-            return sideHitRegion(RegionType::Pad, side, pointer.x, pointer.y) &&
-                   touchRectOverlapsNote(head, sideTouchRectX(pointer.y),
-                                         touchWidth);
+            const auto rectX = padTouchRectX(side, {pointer.x, pointer.y});
+            return rectX && touchRectOverlapsNote(head, *rectX, touchWidth);
           });
 
       if (overlap) {

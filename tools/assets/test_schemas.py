@@ -473,7 +473,12 @@ class SchemaValidationTest(unittest.TestCase):
             "notesLeft": [], "notesRight": [],
         }
         self.assertValid(chart, "chart.schema.json")
-        self.assertInvalid({**chart, "leftRegion": 3}, "chart.schema.json")
+        self.assertValid({**chart, "leftRegion": 3, "rightRegion": 3}, "chart.schema.json")
+        self.assertValid(
+            {k: v for k, v in chart.items() if k not in ("leftRegion", "rightRegion")},
+            "chart.schema.json",
+        )
+        self.assertInvalid({**chart, "leftRegion": 4}, "chart.schema.json")
         self.assertInvalid({**chart, "songId": "bad/id"}, "chart.schema.json")
         self.assertInvalid({**chart, "notes": [{**chart["notes"][0], "m_type": 9}]}, "chart.schema.json")
         self.assertInvalid({**chart, "extra": 1}, "chart.schema.json")

@@ -91,8 +91,12 @@ nlohmann::json chartToJson(const Chart &chart) {
   data["combo"] = doc.comboCount();
   data["barPerMin"] = chart.barPerMin;
   data["timeOffset"] = chart.timeOffset;
-  data["leftRegion"] = static_cast<int>(chart.leftRegion);
-  data["rightRegion"] = static_cast<int>(chart.rightRegion);
+  if (chart.leftRegion != RegionType::Auto) {
+    data["leftRegion"] = static_cast<int>(chart.leftRegion);
+  }
+  if (chart.rightRegion != RegionType::Auto) {
+    data["rightRegion"] = static_cast<int>(chart.rightRegion);
+  }
   data["notes"] = notesToJson(chart.notes);
   data["notesLeft"] = notesToJson(chart.notesLeft);
   data["notesRight"] = notesToJson(chart.notesRight);
@@ -113,9 +117,19 @@ Chart chartFromJson(const nlohmann::json &data) {
   data.at("level").get_to(chart.level);
   data.at("barPerMin").get_to(chart.barPerMin);
   data.at("timeOffset").get_to(chart.timeOffset);
-  chart.leftRegion = static_cast<RegionType>(data.at("leftRegion").get<int>());
-  chart.rightRegion =
-      static_cast<RegionType>(data.at("rightRegion").get<int>());
+  const auto readRegion = [&](const char *key) -> RegionType {
+    const auto it = data.find(key);
+    if (it == data.end() || it->is_null()) {
+      return RegionType::Auto;
+    }
+    const int raw = it->get<int>();
+    if (raw < 0 || raw > 3) {
+      throw std::invalid_argument(std::string("Invalid ") + key);
+    }
+    return static_cast<RegionType>(raw);
+  };
+  chart.leftRegion = readRegion("leftRegion");
+  chart.rightRegion = readRegion("rightRegion");
   chart.bpm = chart.barPerMin * 4.f;
   chart.notes = notesFromJson(data.at("notes"));
   chart.notesLeft = notesFromJson(data.at("notesLeft"));

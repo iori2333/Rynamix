@@ -28,10 +28,10 @@ NoteType requireNoteType(const nlohmann::json &data, const char *key = "type") {
 RegionType requireRegion(const nlohmann::json &val) {
   if (val.is_number_integer()) {
     const int n = val.get<int>();
-    if (n >= 0 && n <= 2) {
+    if (n >= 0 && n <= 3) {
       return static_cast<RegionType>(n);
     }
-    throw std::invalid_argument("Region type must be 0, 1, or 2");
+    throw std::invalid_argument("Region type must be 0, 1, 2, or 3");
   }
   const auto str = val.get<std::string>();
   const auto parsed = parseRegionTypeName(str);
@@ -109,6 +109,14 @@ nlohmann::json toJson(const InspectReport &report) {
   for (const auto &d : report.diagnostics) {
     diags.push_back(toJson(d));
   }
+  nlohmann::json switches = nlohmann::json::array();
+  for (const auto &sw : report.sideSwitches) {
+    switches.push_back({{"side", laneName(sw.side)},
+                        {"switchBar", sw.switchBar},
+                        {"nextNoteBar", sw.nextNoteTime},
+                        {"from", regionTypeName(sw.fromRegion)},
+                        {"to", regionTypeName(sw.toRegion)}});
+  }
   return {{"song", report.song},
           {"songId", report.songId},
           {"mapId", report.mapId},
@@ -119,6 +127,7 @@ nlohmann::json toJson(const InspectReport &report) {
           {"timeOffset", report.timeOffset},
           {"leftRegion", regionTypeName(report.leftRegion)},
           {"rightRegion", regionTypeName(report.rightRegion)},
+          {"sideSwitches", std::move(switches)},
           {"totalNotes", report.totalNotes},
           {"combo", report.combo},
           {"lastNoteBar", report.lastNoteBar},

@@ -37,6 +37,7 @@ struct InspectReport {
   float timeOffset = 0;
   RegionType leftRegion = RegionType::None;
   RegionType rightRegion = RegionType::None;
+  std::vector<SideModeSwitch> sideSwitches;
   int totalNotes = 0;
   int combo = 0;
   double lastNoteBar = 0;

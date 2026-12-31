@@ -491,8 +491,8 @@ ChartDocument::ChartDocument() {
   chart_.barPerMin = 30.f;
   chart_.bpm = 120.f;
   chart_.timeOffset = 0.f;
-  chart_.leftRegion = RegionType::Pad;
-  chart_.rightRegion = RegionType::Pad;
+  chart_.leftRegion = RegionType::Auto;
+  chart_.rightRegion = RegionType::Auto;
 }
 
 ChartDocument::ChartDocument(Chart chart) : chart_(std::move(chart)) {
@@ -649,12 +649,13 @@ std::optional<NoteKey> ChartDocument::resolveUniqueId(NoteId id) const {
 int ChartDocument::comboCount() const {
   int count = 0;
   for (const auto side : noteSides) {
-    if ((side == NoteSide::Left && chart_.leftRegion == RegionType::None) ||
-        (side == NoteSide::Right && chart_.rightRegion == RegionType::None)) {
+    if (!chart_.laneEverActive(side)) {
       continue;
     }
     for (const auto &note : notesFor(chart_, side)) {
-      if (isJudgedType(note.type)) {
+      if (isJudgedType(note.type) &&
+          (side == NoteSide::Center ||
+           chart_.regionAt(side, note.time) != RegionType::None)) {
         ++count;
       }
     }
@@ -742,6 +743,8 @@ std::string_view regionTypeName(RegionType region) {
     return "mixer";
   case RegionType::Pad:
     return "pad";
+  case RegionType::Auto:
+    return "auto";
   }
   std::unreachable();
 }
@@ -755,6 +758,9 @@ std::optional<RegionType> parseRegionTypeName(std::string_view name) {
   }
   if (name == "pad") {
     return RegionType::Pad;
+  }
+  if (name == "auto") {
+    return RegionType::Auto;
   }
   return std::nullopt;
 }

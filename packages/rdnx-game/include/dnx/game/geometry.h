@@ -35,6 +35,7 @@ inline constexpr float touchWidth = .6f;
 inline constexpr float mixerTouchWidth = 1.5277778f;
 float pianoTouchRectX(float x);
 float sideTouchRectX(float y);
+std::optional<float> padTouchRectX(NoteSide side, Point point);
 float mixerTouchRectX(float sliderY);
 float clampMixerSliderY(float y);
 bool touchRectOverlapsNote(const Note &note, float rectX, float rectWidth);

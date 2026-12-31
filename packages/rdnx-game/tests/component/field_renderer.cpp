@@ -128,5 +128,43 @@ int testMain() {
              scene.pixel((x + 960) / 2, edges.pianoTop - 8) &&
              !scene.pixel((x + 960) / 2, edges.pianoTop + 8),
          "measure guides stop at both themed line edges");
+
+  // Automatic note-driven slider transitions in Auto mode: Pad -> Mixer -> Pad.
+  Chart dynChart;
+  dynChart.barPerMin = 30.f; // 2.0s per bar
+  dynChart.leftRegion = RegionType::Auto;
+  dynChart.rightRegion = RegionType::Auto;
+  dynChart.notesRight = {
+      {NoteId{0}, NoteType::Tap, 1.0f, 2.f, 1.f},
+      {NoteId{1}, NoteType::Chain, 2.0f, 2.f, 1.f},
+      {NoteId{2}, NoteType::Chain, 3.5f, 2.f, 1.f},
+      {NoteId{3}, NoteType::Tap, 4.0f, 2.f, 1.f},
+  };
+  scene.clear();
+  field.drawSliders(canvasOut, fieldVisuals, dynChart, game::SliderLayer::Body,
+                    {canvas::centerY, canvas::centerY}, 1.0, 1.f);
+  expect(scene.pixel(x, 540) == 0,
+         "no slider drawn while hitting preceding Pad Tap");
+  scene.clear();
+  field.drawSliders(canvasOut, fieldVisuals, dynChart, game::SliderLayer::Body,
+                    {canvas::centerY, canvas::centerY}, 1.85, 1.f);
+  const int previewGreen = (scene.pixel(x + 20, 540) >> 8) & 0xff;
+  expect(previewGreen > 0 && previewGreen < 255,
+         "semi-transparent anticipation slider appears before Pad->Mixer");
+  scene.clear();
+  field.drawSliders(canvasOut, fieldVisuals, dynChart, game::SliderLayer::Body,
+                    {canvas::centerY, canvas::centerY}, 2.0, 1.f);
+  expect(((scene.pixel(x, 540) >> 8) & 0xff) == 255,
+         "slider becomes fully opaque by the first Mixer Chain");
+  scene.clear();
+  field.drawSliders(canvasOut, fieldVisuals, dynChart, game::SliderLayer::Body,
+                    {canvas::centerY, canvas::centerY}, 3.5, 1.f);
+  expect(((scene.pixel(x, 540) >> 8) & 0xff) == 255,
+         "slider stays opaque while hitting the last Mixer Chain");
+  scene.clear();
+  field.drawSliders(canvasOut, fieldVisuals, dynChart, game::SliderLayer::Body,
+                    {canvas::centerY, canvas::centerY}, 4.0, 1.f);
+  expect(scene.pixel(x, 540) == 0,
+         "slider has already exited before the arriving Pad Tap");
   return 0;
 }

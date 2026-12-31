@@ -378,12 +378,17 @@ RenderedImage renderTimelinePreview(const Chart &chart, const Theme *theme,
 
   // Draw lane backgrounds and 5-column vertical guide lines.
   const std::array<std::string, 3> laneTitles{
-      "CENTER", std::format("LEFT ({})", regionTypeName(chart.leftRegion)),
-      std::format("RIGHT ({})", regionTypeName(chart.rightRegion))};
+      "CENTER",
+      std::format("LEFT ({}{})", regionTypeName(chart.leftRegion),
+                  chart.laneHasMixedModes(NoteSide::Left) ? "*" : ""),
+      std::format("RIGHT ({}{})", regionTypeName(chart.rightRegion),
+                  chart.laneHasMixedModes(NoteSide::Right) ? "*" : "")};
   for (std::size_t s = 0; s < 3; ++s) {
     const auto &lr = laneRects[s];
-    const bool disabled = (s == 1 && chart.leftRegion == RegionType::None) ||
-                          (s == 2 && chart.rightRegion == RegionType::None);
+    const NoteSide side = s == 0   ? NoteSide::Center
+                          : s == 1 ? NoteSide::Left
+                                   : NoteSide::Right;
+    const bool disabled = !chart.laneEverActive(side);
     canvas.fillRect(lr, disabled ? render::Color{0.03f, 0.04f, 0.06f, 0.85f}
                                  : render::Color{0.06f, 0.09f, 0.13f, 1.f});
     for (int col = 1; col < 5; ++col) {
@@ -396,6 +401,27 @@ RenderedImage renderTimelinePreview(const Chart &chart, const Theme *theme,
                   {laneTitles[s], smallFont->view(),
                    disabled ? render::Color{0.45f, 0.52f, 0.58f, 1.f}
                             : render::Color{0.62f, 0.84f, 0.90f, 1.f}});
+    }
+  }
+
+  // Draw derived Mixer <-> Pad transition markers on Left / Right lanes.
+  for (const auto side : {NoteSide::Left, NoteSide::Right}) {
+    const auto &lr = laneRects[side == NoteSide::Left ? 1 : 2];
+    for (const auto &sw : chart.sideSwitches(side)) {
+      if (sw.switchBar < options.fromBar - 1e-6 ||
+          sw.switchBar > options.toBar + 1e-6) {
+        continue;
+      }
+      const float y = yForBar(sw.switchBar);
+      const render::Color col = sw.toRegion == RegionType::Mixer
+                                    ? render::Color{0.36f, 0.92f, 0.70f, 0.95f}
+                                    : render::Color{0.72f, 0.56f, 0.98f, 0.95f};
+      canvas.fillRect({lr.x, y - 1.5f, lr.w, 3.f}, col);
+      if (smallFont && smallFont->view().valid()) {
+        const auto tag = std::format("-> {}", regionTypeName(sw.toRegion));
+        canvas.text({lr.x + 6.f, std::max(lr.y + 20.f, y - 16.f)},
+                    {tag, smallFont->view(), col});
+      }
     }
   }
 
@@ -585,12 +611,15 @@ RenderedAudio renderAudioPreview(const Chart &chart, const Theme *theme,
   int hitCount = 0;
   if (options.sfxVolume > 0.f) {
     for (const auto side : noteSides) {
-      if ((side == NoteSide::Left && chart.leftRegion == RegionType::None) ||
-          (side == NoteSide::Right && chart.rightRegion == RegionType::None)) {
+      if (!chart.laneEverActive(side)) {
         continue;
       }
       for (const auto &note : notesFor(chart, side)) {
         if (note.type == NoteType::Bar) {
+          continue;
+        }
+        if (side != NoteSide::Center &&
+            chart.regionAt(side, note.time) == RegionType::None) {
           continue;
         }
         if (note.time < startBar - 1e-6 || note.time > endBar + 1e-6) {

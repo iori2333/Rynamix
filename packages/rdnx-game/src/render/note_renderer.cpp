@@ -139,8 +139,8 @@ void NoteRenderer::drawMeasureGuides(render::Canvas &renderer, LineEdges edges,
   const auto piano = field::movement(NoteSide::Center, timing);
   const auto side = field::movement(NoteSide::Right, timing);
   const double visibleEnd = now + timing.travelBars();
-  const bool showLeft = chart.leftRegion != RegionType::None;
-  const bool showRight = chart.rightRegion != RegionType::None;
+  const bool showLeft = chart.laneEverActive(NoteSide::Left);
+  const bool showRight = chart.laneEverActive(NoteSide::Right);
   const float pianoLeft =
       showLeft ? std::max(0.f, std::ceil(canvas::mirrorX(edges.sideInnerX)))
                : 0.f;
