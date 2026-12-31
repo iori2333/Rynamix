@@ -11,9 +11,7 @@ void Session::judgeFrame(const PointerFrame &pointers, bool interactive,
                             dt,      timestampNs, options_.rate};
   for (const auto &event :
        judgments_.advance(bars, interactive && playing ? &input : nullptr)) {
-    // Only manually held tails have a release sound.
-    if (event.result != Judgment::Miss &&
-        (event.type != NoteType::Sub || judgments_.manual(event.side))) {
+    if (event.result != Judgment::Miss) {
       out.hits.push_back(event.type);
     }
   }

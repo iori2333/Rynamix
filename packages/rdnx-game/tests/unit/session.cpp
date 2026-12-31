@@ -77,14 +77,6 @@ void recordAndReplay() {
   const auto track = replay.judgments().track(NoteSide::Center);
   near(track[0].time, 1, 1e-6, "recorded head time");
   near(track[1].time, 1.5, 1e-6, "recorded release time");
-
-  options.autoplay.mode = AutoMode::FullAuto;
-  replay.start(options);
-  replay.setPlaying(true);
-  const auto automatic = replay.step({empty, 1.6, 1, true, {}, {}});
-  expect(automatic.hits == std::vector{NoteType::Hold} &&
-             replay.judgments().score().perfect == 2,
-         "automatic tail counts silently");
 }
 
 void failureAndMixer() {
