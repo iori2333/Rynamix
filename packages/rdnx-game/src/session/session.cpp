@@ -96,7 +96,7 @@ std::optional<double> Session::backgroundTime() const {
   if (ending_.active()) {
     return std::nullopt;
   }
-  return audioSeconds(nowBars_, chart());
+  return std::max(0., audioSeconds(nowBars_, chart()));
 }
 
 double Session::visualBars(ScrollTiming timing) const {
@@ -104,10 +104,12 @@ double Session::visualBars(ScrollTiming timing) const {
     return nowBars_;
   }
   const double rate = chart().barPerMin / 60. * options_.rate;
+  const double target =
+      chartBars(-options_.audioOffsetSeconds * options_.rate, chart());
   const double extra =
       std::max(0., timing.travelBars() - rate * leadInDuration);
   const double fraction = leadIn_ / leadInDuration;
-  return chart().timeOffset - rate * leadIn_ - extra * fraction * fraction;
+  return target - rate * leadIn_ - extra * fraction * fraction;
 }
 
 void Session::beginEnding(EndingKind kind, StepOutput &out, bool musicPlaying) {
@@ -151,10 +153,11 @@ StepOutput Session::step(const FrameInput &input) {
     }
   };
   const double delta = input.dt * chart().barPerMin / 60. * options_.rate;
+  const double audioShift = options_.audioOffsetSeconds * options_.rate;
 
   if (ending_.active()) {
     if (ending_.failed() && musicPlaying) {
-      nowBars_ = chartBars(audio->position, chart());
+      nowBars_ = chartBars(audio->position - audioShift, chart());
     } else {
       nowBars_ += delta;
     }
@@ -177,7 +180,8 @@ StepOutput Session::step(const FrameInput &input) {
 
   if (audio) {
     playing_ = musicPlaying;
-    nowBars_ = chartBars(playing_ ? audio->position : audio->duration, chart());
+    nowBars_ = chartBars(
+        (playing_ ? audio->position : audio->duration) - audioShift, chart());
     fadeAtEnd();
   } else {
     nowBars_ += delta;

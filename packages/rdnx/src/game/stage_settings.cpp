@@ -76,6 +76,8 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   labels.exit = tr(TextId::ExitGame);
   labels.contentLabel = tr(TextId::ContentManagement);
   labels.manageContent = tr(TextId::ManageContent);
+  labels.calibrationLabel = tr(TextId::AudioCalibration);
+  labels.calibrateAudio = tr(TextId::StartCalibration);
   labels.version = tr.format(TextId::Version, RDNX_VERSION);
   auto &c = labels.choices;
   auto &language = c[Setting::Language];
@@ -121,6 +123,7 @@ dnx::ui::SettingsLabels labelsFor(const dnx::AppState &state) {
   labels.levels[Level::Music] = tr(TextId::BgmVolume);
   labels.levels[Level::Sound] = tr(TextId::EffectsVolume);
   labels.levels[Level::Speed] = tr(TextId::ScrollSpeed);
+  labels.levels[Level::Offset] = tr(TextId::AudioOffset);
   return labels;
 }
 
@@ -148,6 +151,7 @@ dnx::ui::SettingsView viewOf(const dnx::ViewerSettings &s,
   view.levels[Level::Music] = s.bgmVolume;
   view.levels[Level::Sound] = s.hitSoundVolume;
   view.levels[Level::Speed] = s.scrollSpeed;
+  view.levels[Level::Offset] = static_cast<float>(s.audioOffsetMs);
   view.fps = fps;
   return view;
 }
@@ -255,6 +259,12 @@ void editLevel(dnx::App &app, dnx::AppState &state, dnx::ui::EditLevel action) {
       s.scrollSpeed = value;
     }
     break;
+  case Level::Offset:
+    if (commit) {
+      s.audioOffsetMs = std::clamp(static_cast<int>(std::lround(value)),
+                                   minAudioOffsetMs, maxAudioOffsetMs);
+    }
+    break;
   case Level::Count:
     return;
   }
@@ -280,6 +290,9 @@ void SettingsStage::apply(App &app, AppState &state) {
         return;
       case ui::SettingsCommand::ManageContent:
         app.openPackages();
+        return;
+      case ui::SettingsCommand::CalibrateAudio:
+        app.openCalibration();
         return;
       case ui::SettingsCommand::Tutorial:
         app.startTutorial(TutorialKind::Basic);

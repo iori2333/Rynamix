@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <stdexcept>
 #include <utility>
 
@@ -34,6 +35,7 @@ void to_json(nlohmann::json &data, const ViewerSettings &settings) {
           {"rendererBackend", settings.rendererBackend},
           {"volume", settings.volume},
           {"bgmVolume", settings.bgmVolume},
+          {"audioOffsetMs", settings.audioOffsetMs},
           {"scrollSpeed", settings.scrollSpeed},
           {"apFcIndicator", settings.apFcIndicator},
           {"particleDetail", settings.particleDetail},
@@ -74,6 +76,8 @@ void from_json(const nlohmann::json &input, ViewerSettings &settings) {
   data.at("rendererBackend").get_to(settings.rendererBackend);
   data.at("volume").get_to(settings.volume);
   data.at("bgmVolume").get_to(settings.bgmVolume);
+  settings.audioOffsetMs = std::clamp(data.at("audioOffsetMs").get<int>(),
+                                      minAudioOffsetMs, maxAudioOffsetMs);
   data.at("scrollSpeed").get_to(settings.scrollSpeed);
   data.at("apFcIndicator").get_to(settings.apFcIndicator);
   data.at("particleDetail").get_to(settings.particleDetail);

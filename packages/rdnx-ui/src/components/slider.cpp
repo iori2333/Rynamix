@@ -20,11 +20,17 @@ void Slider::setValue(float value) {
   }
 }
 
+void Slider::setFormat(std::function<std::string(float)> format) {
+  format_ = std::move(format);
+  update(value_);
+}
+
 void Slider::update(float value) {
   value_ = std::clamp(value, low_, high_);
   metrics_.reset();
-  text_ = low_ == 0 && high_ == 1 ? std::format("{:.0f}%", value_ * 100)
-                                  : std::format("{:.2f}", value_);
+  text_ = format_                   ? format_(value_)
+          : low_ == 0 && high_ == 1 ? std::format("{:.0f}%", value_ * 100)
+                                    : std::format("{:.2f}", value_);
   invalidatePaint();
 }
 

@@ -14,6 +14,7 @@
 #include <dnx/print.h>
 #include <dnx/resources.h>
 #include <dnx/selection_screen.h>
+#include <dnx/stage_calibration.h>
 #include <dnx/stage_decorations.h>
 #include <dnx/stage_gameplay.h>
 #include <dnx/stage_packages.h>
@@ -145,6 +146,7 @@ bool App::init(StartupMode startup, const ResourceId &libraryIndex,
   state_.refreshTheme();
   syncTheme();
   settings_ = std::make_unique<SettingsStage>(screens_.context());
+  calibration_ = std::make_unique<CalibrationStage>(screens_.context());
   packages_ = std::make_unique<PackagesStage>(screens_.context());
   decorations_ = std::make_unique<DecorationStage>();
   results_ = std::make_unique<ResultsStage>();
@@ -687,6 +689,18 @@ void App::closeSettings() {
   }
 }
 
+void App::openCalibration() {
+  if (stage_ == Stage::Settings) {
+    requestStage(Stage::Calibration);
+  }
+}
+
+void App::closeCalibration() {
+  if (stage_ == Stage::Calibration) {
+    requestStage(Stage::Settings);
+  }
+}
+
 void App::openPackages() {
   if (stage_ == Stage::Settings || selection_) {
     requestStage(Stage::Packages);
@@ -1013,6 +1027,10 @@ void App::applyStage(Stage target) {
     decorations_->leave();
   }
 
+  if (stage_ == Stage::Calibration && target != Stage::Calibration) {
+    calibration_->leave(state_);
+  }
+
   input_.reset();
   state_.session.cancelLeadIn();
   const bool leavingTutorial = state_.tutorial && target != Stage::Gameplay;
@@ -1064,11 +1082,24 @@ void App::applyStage(Stage target) {
   }
 
   if (target == Stage::Settings) {
+    if (previous == Stage::Calibration) {
+      if (libraryStage_ == Stage::RankSelect) {
+        rankPreview_ = {};
+        playRankPreview();
+      } else {
+        select_->restoreSelection(state_);
+      }
+    }
     settings_->enter(*this, uiAssets_);
     if (pendingNotice_) {
       auto notice = std::exchange(pendingNotice_, std::nullopt);
       showNotice(std::move(notice->title), std::move(notice->message));
     }
+    return;
+  }
+
+  if (target == Stage::Calibration) {
+    calibration_->enter(*this, state_, uiAssets_);
     return;
   }
 
@@ -1169,7 +1200,7 @@ void App::step(double dt) {
     }
   }
 
-  if (stage_ != Stage::Gameplay &&
+  if (stage_ != Stage::Gameplay && stage_ != Stage::Calibration &&
       (keepPreview_ || !screens_.transition().fadingOut())) {
     state_.audio.updatePreview();
   }
@@ -1248,6 +1279,8 @@ void App::step(double dt) {
     results_->update(dt);
   } else if (stage_ == Stage::Decorations) {
     decorations_->update(dt);
+  } else if (stage_ == Stage::Calibration) {
+    calibration_->update(dt);
   }
 }
 
@@ -1369,7 +1402,8 @@ void App::syncTheme() {
     screens_.context().setStyle(uiAssets_.selectionStyle());
     selection_->page.invalidateHeading();
     refreshSelection();
-  } else if (stage_ == Stage::Settings || stage_ == Stage::Packages) {
+  } else if (stage_ == Stage::Settings || stage_ == Stage::Calibration ||
+             stage_ == Stage::Packages) {
     screens_.context().setStyle(uiAssets_.menuStyle());
   }
 }
@@ -1384,7 +1418,9 @@ void App::drawFrame(float seconds) {
     return;
   }
 
-  const auto source = isLibraryMenu(stage_) ? libraryStage_ : stage_;
+  const auto source = isLibraryMenu(stage_) || stage_ == Stage::Calibration
+                          ? libraryStage_
+                          : stage_;
   const bool songSelection = source == Stage::SongSelect;
   const int songIndex =
       songSelection ? select_->selectedLibraryIndex() : state_.currentSong;
@@ -1449,6 +1485,8 @@ void App::drawFrame(float seconds) {
   if (stage_ != Stage::Gameplay) {
     if (stage_ == Stage::Settings) {
       settings_->prepare(*this, uiAssets_);
+    } else if (stage_ == Stage::Calibration) {
+      calibration_->prepare(*this, uiAssets_);
     } else if (stage_ == Stage::Packages) {
       packages_->prepare(*this, uiAssets_);
     } else if (selection_) {
@@ -1507,10 +1545,13 @@ void App::processEvents() {
             screens_.context().popupOpen() || selection_->page.dialog().open());
       } else if (stage_ == Stage::Decorations) {
         decorationHandled = decorations_->processInput(point);
+      } else if (stage_ == Stage::Calibration) {
+        decorationHandled = calibration_->handlePointer(*this, state_, point);
       }
     }
 
-    if (selection_ || stage_ == Stage::Settings || stage_ == Stage::Packages ||
+    if (selection_ || stage_ == Stage::Settings ||
+        stage_ == Stage::Calibration || stage_ == Stage::Packages ||
         stage_ == Stage::Results || stage_ == Stage::Decorations ||
         (stage_ == Stage::Startup && startup_->dialogOpen())) {
       if (!blocked && !decorationHandled) {
@@ -1601,6 +1642,8 @@ void App::stepFrame(double dt) {
   processEvents();
   if (stage_ == Stage::Settings) {
     settings_->apply(*this, state_);
+  } else if (stage_ == Stage::Calibration) {
+    calibration_->apply(*this, state_);
   } else if (stage_ == Stage::Packages) {
     packages_->apply(*this, state_);
   } else if (!screens_.active() && !suspended_) {
@@ -1638,6 +1681,8 @@ void App::runLoop(std::optional<double> seconds) {
 
     if (stage_ == Stage::Settings) {
       settings_->apply(*this, state_);
+    } else if (stage_ == Stage::Calibration) {
+      calibration_->apply(*this, state_);
     } else if (stage_ == Stage::Packages) {
       packages_->apply(*this, state_);
     } else if (!screens_.active() && !suspended_) {
@@ -1719,6 +1764,7 @@ void App::shutdown() {
   results_.reset();
   decorations_.reset();
   packages_.reset();
+  calibration_.reset();
   settings_.reset();
   gameplay_.reset();
   select_.reset();

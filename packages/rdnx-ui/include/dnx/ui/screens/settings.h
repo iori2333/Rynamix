@@ -12,7 +12,7 @@ enum class Setting { Language, FrameRate, Effects, Renderer, Count };
 
 enum class ToggleSetting { Indicator, Chord, Chain, Guides, DebugHud, Count };
 
-enum class Level { Background, Master, Music, Sound, Speed, Count };
+enum class Level { Background, Master, Music, Sound, Speed, Offset, Count };
 
 template <typename Key, typename Value> struct Fields {
   Value &operator[](Key k) { return values[static_cast<std::size_t>(k)]; }
@@ -31,7 +31,8 @@ struct ChoiceText {
 
 struct SettingsLabels {
   std::string title, display, audio, debug, tutorial, advancedTutorial, reset,
-      exit, backendHint, automatic, version, contentLabel, manageContent;
+      exit, backendHint, automatic, version, contentLabel, manageContent,
+      calibrationLabel, calibrateAudio;
   Fields<Setting, ChoiceText> choices;
   Fields<ToggleSetting, std::string> toggles;
   Fields<Level, std::string> levels;
@@ -65,6 +66,7 @@ struct EditLevel {
 enum class SettingsCommand {
   Close,
   ManageContent,
+  CalibrateAudio,
   Tutorial,
   AdvancedTutorial,
   Reset,
@@ -108,15 +110,16 @@ private:
   Row tutorials_, footerActions_;
   IconButton close_{IconId::Close};
   Button tutorial_, advancedTutorial_, reset_, exit_;
-  SettingRow contentRow_;
-  Button manageContent_{Align::Start};
+  SettingRow contentRow_, calibrationRow_;
+  Button manageContent_{Align::Start}, calibrateAudio_{Align::Start};
   Label display_, audio_, debug_, fps_{TextSize::Caption, Align::End},
       hint_{TextSize::Caption, Align::End};
   Fields<Setting, SettingRow> choiceRows_;
   Fields<ToggleSetting, Toggle> toggles_;
   Fields<Level, SettingRow> levelRows_;
   std::array<ChoiceGroup, static_cast<std::size_t>(Setting::Renderer)> groups_;
-  Slider background_, master_, music_, sound_, speed_{.2f, 3.f};
+  Slider background_, master_, music_, sound_, speed_{.2f, 3.f},
+      offset_{-300.f, 300.f, 1.f};
   Fields<Level, Slider *> sliders_;
   Select renderer_{Align::Start};
   Dialog dialog_;

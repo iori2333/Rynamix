@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
+from .calibration import prepare_calibration
 from .create_hitsound import flatten_effects, prepare_effects
 from .endings import prepare_endings
 from .flashes import prepare_flashes
@@ -76,6 +77,9 @@ def prepare_resources(output, manifest, prefix=""):
             startup_anim = outputs({"startup": startup_clip})
             if startup_anim:
                 prepare_startup_animation(startup_anim["startup"])
+    if "audio/calibration.ogg" in roots and "audio/calibration.ogg".startswith(prefix):
+        prepare_calibration(output / "audio/calibration.ogg")
+        generated.add("audio/calibration.ogg")
     for path in roots:
         if not path.startswith(prefix):
             continue
@@ -117,6 +121,8 @@ def main():
     subset.add_argument("--effects-only", action="store_true", help="Synthesize the built-in theme sound effects")
     subset.add_argument("--music-only", action="store_true",
                         help="Copy built-in theme music tracks (or fill missing placeholders)")
+    subset.add_argument("--calibration-only", action="store_true",
+                        help="Synthesize the built-in audio calibration loop")
     subset.add_argument("--tutorial-only", action="store_true",
                         help="Copy built-in tutorial charts and audio")
     args = parser.parse_args()
@@ -141,6 +147,8 @@ def main():
     elif args.music_only:
         root = args.output / "themes/default"
         prepare_music({key: root / path for key, path in read_json(root / "theme.json")["audio"]["music"].items()})
+    elif args.calibration_only:
+        prepare_calibration(args.output / "audio/calibration.ogg")
     elif args.tutorial_only:
         prepare_tutorials(args.output)
     elif args.fonts_only:
@@ -150,7 +158,7 @@ def main():
         prepare_resources(args.output, args.manifest,
                           ("themes/default/theme.json", "themes/default/animations/"))
     else:
-        prepare_resources(args.output, args.manifest, ("themes/default/", "tutorial/"))
+        prepare_resources(args.output, args.manifest, ("themes/default/", "tutorial/", "audio/"))
         write_package_index(args.output)
 
 

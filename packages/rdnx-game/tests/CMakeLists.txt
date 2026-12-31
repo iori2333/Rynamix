@@ -7,6 +7,7 @@ rdnx_test(rdnx-test-chart-rules unit/chart_rules.cpp rdnx-game rdnx_chart_rules 
 rdnx_test(rdnx-test-playfield component/playfield.cpp rdnx-game rdnx_playfield render smoke)
 rdnx_test(rdnx-test-ending component/ending.cpp rdnx-game rdnx_game_ending render smoke)
 rdnx_test(rdnx-test-timing unit/timing.cpp rdnx-game rdnx_timing timing smoke)
+rdnx_test(rdnx-test-calibration unit/calibration.cpp rdnx-game rdnx_calibration timing smoke)
 rdnx_test(rdnx-test-session unit/session.cpp rdnx-game rdnx_game_session judgment smoke)
 
 rdnx_check_headers(rdnx-test-judgments)

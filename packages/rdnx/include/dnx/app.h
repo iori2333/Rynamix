@@ -29,6 +29,7 @@ struct SelectionEvent;
 } // namespace ui
 class GameplayStage;
 class SettingsStage;
+class CalibrationStage;
 class PackagesStage;
 class DecorationStage;
 class ResultsStage;
@@ -41,6 +42,7 @@ enum class Stage {
   SongSelect,
   Gameplay,
   Settings,
+  Calibration,
   Packages,
   Results,
   Startup,
@@ -85,6 +87,8 @@ public:
   const PointerFrame &input() const { return input_; }
   void openSettings();
   void closeSettings();
+  void openCalibration();
+  void closeCalibration();
   void openPackages();
   void closePackages();
   void openDecorations();
@@ -188,6 +192,7 @@ private:
   std::optional<PointerFrame::Id> menuPointer_;
   std::unique_ptr<GameplayStage> gameplay_;
   std::unique_ptr<SettingsStage> settings_;
+  std::unique_ptr<CalibrationStage> calibration_;
   std::unique_ptr<PackagesStage> packages_;
   std::unique_ptr<DecorationStage> decorations_;
   std::unique_ptr<ResultsStage> results_;

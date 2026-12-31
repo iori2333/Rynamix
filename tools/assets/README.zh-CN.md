@@ -24,6 +24,7 @@ python -m tools.assets.generate
 | SVG 界面图标 | `python -m tools.assets.generate --icons-only` |
 | 打击与失败音效 | `python -m tools.assets.generate --effects-only` |
 | 内置背景音乐（缺失时生成占位） | `python -m tools.assets.generate --music-only` |
+| 内置延迟校准循环音频 | `python -m tools.assets.generate --calibration-only` |
 | 内置教程谱面与音频 | `python -m tools.assets.generate --tutorial-only` |
 | Mixer 滑块 | `python -m tools.assets.generate --slider-only` |
 | Tap、Chain、Hold 及多押变体 | `python -m tools.assets.generate --notes-only` |
@@ -40,6 +41,7 @@ python -m tools.assets.generate
 - [generate/fonts.py](generate/fonts.py)：从 `work/fonts/` 缓存的 Orbitron 与 Noto Sans SC 提取子集并写入 OFL 许可证；字体源由 [generate/font_sources.py](generate/font_sources.py) 按固定 SHA-256 校验下载。
 - [generate/startup.py](generate/startup.py)：用 Orbitron SemiBold 绘制 `Rynamix` 启动 Logo，并生成默认循环启动动画场景（`animations/startup/scene.json`）。
 - [generate/create_hitsound.py](generate/create_hitsound.py)：合成默认主题的 Tap/Hold、Chain 与失败提示音，直接写入主题目录（独立运行时还会输出试听 WAV 到 `work/audio-preview/`）。
+- [generate/calibration.py](generate/calibration.py)：合成内置 120 BPM 极简延迟校准循环音频（`assets/v1/audio/calibration.ogg`，独立运行时还会输出试听 WAV 到 `work/audio-preview/`）。
 - [generate/music.py](generate/music.py)：将 [audio/](audio/) 下的内置背景音乐复制到主题目录，缺失源曲目与目标文件时回退写入 30 秒静音 Ogg 占位。
 - [generate/tutorial.py](generate/tutorial.py)：将 [generate/tutorial/](generate/tutorial/) 下的内置教程谱面与 [audio/](audio/) 下的教程音频安装至 `assets/v1/tutorial/`。
 - [generate/icons.py](generate/icons.py)：程序化生成全部 20 个纯白主题 SVG 图标。

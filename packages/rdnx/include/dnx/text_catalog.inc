@@ -72,6 +72,31 @@ LOCALIZED(EffectsVolume, "Sound effect volume", "音效音量", "音效音量",
           "効果音の音量")
 LOCALIZED(ScrollSpeed, "Note scroll speed", "音符流速", "音符流速",
           "ノーツ速度")
+LOCALIZED(AudioOffset, "Audio offset", "音频延迟偏移", "音訊延遲偏移",
+          "音声オフセット")
+LOCALIZED(AudioCalibration, "Latency calibration", "延迟校准", "延遲校準",
+          "タイミング調整")
+LOCALIZED(StartCalibration, "Calibrate audio offset", "开始延迟校准",
+          "開始延遲校準", "タイミングを調整")
+LOCALIZED(CalibrationInstruction,
+          "Listen to the loop and tap on Beat 1 (the strong beat).",
+          "跟随旋律循环，在每小节第 1 拍（重心处）按下。",
+          "跟隨旋律循環，在每小節第 1 拍（重心處）按下。",
+          "ループに合わせて 1 拍目（強拍）でタップしてください。")
+LOCALIZED(CalibrationTapPrompt, "Tap here on Beat 1", "在重心处点击此处",
+          "在重心處點擊此處", "1 拍目でここをタップ")
+LOCALIZED(CalibrationStrongBeat, "STRONG BEAT", "重心拍", "重心拍", "強拍")
+LOCALIZED(CalibrationComplete, "Calibration complete — tap Apply to save",
+          "校准完成，点击应用以保存", "校準完成，點擊套用以儲存",
+          "調整完了 — 適用を押して保存")
+LOCALIZED(CalibrationOffBeat, "Off beat — tap on Beat 1",
+          "偏差较大，请在重心拍按下", "偏差較大，請在重心拍按下",
+          "タイミングが外れました — 1 拍目でタップ")
+LOCALIZED(CalibrationTapDelta, "Last tap: {:+} ms", "本次误差：{:+} ms",
+          "本次誤差：{:+} ms", "直前の誤差: {:+} ms")
+LOCALIZED(CalibrationResetZero, "Reset 0 ms", "归零 (0 ms)", "歸零 (0 ms)",
+          "0 ms に戻す")
+LOCALIZED(CalibrationApply, "Apply", "应用", "套用", "適用")
 LOCALIZED(Debug, "Debug", "调试", "除錯", "デバッグ")
 LOCALIZED(DebugHud, "Performance HUD", "性能 HUD", "效能 HUD",
           "パフォーマンス HUD")

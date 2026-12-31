@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <format>
 #include <utility>
 
@@ -61,6 +62,7 @@ void GameplayStage::enter(AppState &st, UiAssets &assets) {
                     .health = character ? character->health : HealthModifiers{},
                     .initialHealth = st.rankHealth,
                     .rate = st.gameRate(),
+                    .audioOffsetSeconds = st.settings.audioOffsetMs * 1e-3,
                     .tutorial = st.tutorial.has_value(),
                     .record = !st.replay && !st.replayChart.songKey.empty(),
                     .durations = ending_.durations()});
@@ -108,7 +110,9 @@ void GameplayStage::seek(AppState &st, double bars) {
   st.session.seek(bars);
   const auto &chart = st.session.chart();
   if (st.audio.isLoaded()) {
-    st.audio.seek(audioSeconds(bars, chart));
+    st.audio.seek(
+        std::max(0.0, audioSeconds(bars, chart) +
+                          st.settings.audioOffsetMs * 1e-3 * st.gameRate()));
   }
   playfield_.seek(st.session, st.settings.scrollSpeed);
 }

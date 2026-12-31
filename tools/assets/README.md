@@ -24,6 +24,7 @@ All generators live under [generate/](generate/). Partial regeneration flags:
 | SVG UI icons | `python -m tools.assets.generate --icons-only` |
 | Hit and failure sound effects | `python -m tools.assets.generate --effects-only` |
 | Built-in BGM tracks (or missing placeholders) | `python -m tools.assets.generate --music-only` |
+| Built-in audio latency calibration loop | `python -m tools.assets.generate --calibration-only` |
 | Built-in tutorial charts and audio | `python -m tools.assets.generate --tutorial-only` |
 | Mixer slider body and frame | `python -m tools.assets.generate --slider-only` |
 | Tap, Chain, Hold, and chord note textures | `python -m tools.assets.generate --notes-only` |
@@ -40,6 +41,7 @@ Generator modules:
 - [generate/fonts.py](generate/fonts.py): subsets Orbitron and Noto Sans SC cached in `work/fonts/` and writes OFL license files; downloads are handled by [generate/font_sources.py](generate/font_sources.py).
 - [generate/startup.py](generate/startup.py): renders the `Rynamix` startup logo using Orbitron SemiBold and generates the default looping startup scene (`animations/startup/scene.json`).
 - [generate/create_hitsound.py](generate/create_hitsound.py): synthesizes Tap/Hold, Chain, and Failure audio effects directly into the theme directory (and also exports preview WAVs to `work/audio-preview/` when run standalone).
+- [generate/calibration.py](generate/calibration.py): synthesizes the built-in 120 BPM minimalist calibration loop (`assets/v1/audio/calibration.ogg`, and exports a preview WAV to `work/audio-preview/` when run standalone).
 - [generate/music.py](generate/music.py): copies authored BGM tracks from [audio/](audio/) into the theme directory, falling back to 30-second silent Ogg placeholders for missing slots.
 - [generate/tutorial.py](generate/tutorial.py): installs the built-in tutorial charts from [generate/tutorial/](generate/tutorial/) and tutorial audio from [audio/](audio/) into `assets/v1/tutorial/`.
 - [generate/icons.py](generate/icons.py): procedurally generates all 20 monochrome white SVG UI icons.

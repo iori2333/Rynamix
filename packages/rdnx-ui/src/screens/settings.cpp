@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <format>
 
 #include <dnx/ui/screens/settings.h>
 #include <dnx/ui/typography.h>
@@ -67,6 +68,12 @@ SettingsPage::SettingsPage() {
   setNavigation(close_);
   manageContent_.setIcon(IconId::Forward);
   contentRow_.setControl(manageContent_);
+  calibrateAudio_.setIcon(IconId::Forward);
+  calibrationRow_.setControl(calibrateAudio_);
+  offset_.setFormat([](float value) {
+    const int ms = static_cast<int>(std::lround(value));
+    return ms > 0 ? std::format("+{} ms", ms) : std::format("{} ms", ms);
+  });
   renderer_.setIcon(IconId::ChevronDown);
   setBody(form_);
   setFooter(footer_);
@@ -80,6 +87,9 @@ SettingsPage::SettingsPage() {
   close_.onClick = [this] { actions_.push(SettingsCommand::Close); };
   manageContent_.onClick = [this] {
     actions_.push(SettingsCommand::ManageContent);
+  };
+  calibrateAudio_.onClick = [this] {
+    actions_.push(SettingsCommand::CalibrateAudio);
   };
   tutorial_.onClick = [this] { actions_.push(SettingsCommand::Tutorial); };
   advancedTutorial_.onClick = [this] {
@@ -112,6 +122,8 @@ SettingsPage::SettingsPage() {
   addLevel(Level::Music, music_);
   addLevel(Level::Sound, sound_);
   addLevel(Level::Speed, speed_);
+  addLevel(Level::Offset, offset_);
+  form.add(calibrationRow_);
   form.add(debug_);
   addToggle(ToggleSetting::DebugHud);
 }
@@ -164,6 +176,8 @@ void SettingsPage::setLabels(const SettingsLabels &labels) {
   exit_.setText(labels.exit);
   contentRow_.setLabel(labels.contentLabel);
   manageContent_.setText(labels.manageContent);
+  calibrationRow_.setLabel(labels.calibrationLabel);
+  calibrateAudio_.setText(labels.calibrateAudio);
   hint_.setText(labels.backendHint);
   automatic_ = labels.automatic;
   if (version_ != labels.version) {

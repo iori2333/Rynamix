@@ -1,5 +1,6 @@
 #include <dnx/app.h>
 #include <dnx/selection_screen.h>
+#include <dnx/stage_calibration.h>
 #include <dnx/stage_packages.h>
 #include <dnx/stage_settings.h>
 #include <dnx/window.h>
@@ -35,6 +36,8 @@ void App::cancelMenuInput() {
   menuPointer_.reset();
   if (stage_ == Stage::Settings) {
     settings_->cancel(*this, state_);
+  } else if (stage_ == Stage::Calibration) {
+    calibration_->cancel(*this, state_);
   } else if (stage_ == Stage::Packages) {
     packages_->cancel(*this, state_);
   } else {

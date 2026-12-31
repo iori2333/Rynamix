@@ -3,6 +3,7 @@
 #include <format>
 
 #include <dnx/platform.h>
+#include <dnx/window.h>
 #include "app.h"
 
 namespace {
@@ -83,6 +84,46 @@ int testMain() {
          "closing packages management page returns to settings");
   expect(!previewPlayingBefore || app.state().audio.isPlaying(),
          "returning from packages management keeps preview BGM playing");
+
+  // Open audio latency calibration, verify adjustment + apply in runLoop, and
+  // confirm preview BGM restores on return.
+  app.openCalibration();
+  test::waitTransition(app);
+  expect(app.stage() == Stage::Calibration && app.state().audio.isPlaying() &&
+             app.state().audio.isLooping(),
+         "calibration stage loops its built-in audio track");
+  const auto pushClick = [&](float x, float y) {
+    const auto pixel = app.state().render.viewport().toPixels({x, y});
+    const auto size = dnx::platform::windowMetrics(app.state().render.window());
+    const float wx = pixel.x * float(size->width) / size->pixelWidth;
+    const float wy = pixel.y * float(size->height) / size->pixelHeight;
+    const auto winId = SDL_GetWindowID(app.state().render.window());
+    for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP}) {
+      SDL_Event e{};
+      e.type = type;
+      e.button.windowID = winId;
+      e.button.button = SDL_BUTTON_LEFT;
+      e.button.x = wx;
+      e.button.y = wy;
+      SDL_PushEvent(&e);
+      app.runFor(0);
+    }
+  };
+  pushClick(1660, 883);
+  pushClick(1770, 978);
+  test::waitTransition(app);
+  expect(app.stage() == Stage::Settings &&
+             app.state().settings.audioOffsetMs == 10 &&
+             ViewerSettings::load(settingsFile).audioOffsetMs == 10,
+         "calibration buttons apply and persist offset through runLoop");
+  test::waitFor(
+      app,
+      [&] { return !previewPlayingBefore || app.state().audio.isPlaying(); },
+      std::chrono::seconds(2),
+      "returning from calibration restores preview BGM");
+  test::fixtureState(app).settings.audioOffsetMs = 0;
+  app.saveSettings();
+
   const auto activeDriver = app.state().render.driverName();
   click(app, 1000, 366);
   click(app, 1000, 522);

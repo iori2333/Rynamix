@@ -139,6 +139,27 @@ void failureAndMixer() {
       {lateTap, .01, 0, true, AudioSnapshot{1.07, 4, true}, {}});
   expect(goodHit.hits == std::vector<HitEvent>{{NoteType::Tap, Judgment::Good}},
          "Good hit carries Judgment::Good for hit sound selection");
+
+  // Positive audioOffsetSeconds delays chart/judgment time relative to audio.
+  Chart offsetChart;
+  offsetChart.barPerMin = 60;
+  offsetChart.notes = {{NoteId{0}, NoteType::Tap, 1, 2, 1}};
+  Session offsetSession({std::move(offsetChart), {.04f, .1f, .16f}});
+  StartInfo offsetOpts{};
+  offsetOpts.audioOffsetSeconds = 0.08;
+  offsetSession.start(offsetOpts);
+  offsetSession.setPlaying(true);
+  PointerFrame empty;
+  offsetSession.step({empty, .01, 0, true, AudioSnapshot{0.02, 4, true}, {}});
+  near(offsetSession.backgroundTime().value(), 0, 1e-6,
+       "BGA time clamps to zero when offset shifts before song start");
+  PointerFrame delayedTap;
+  delayedTap.push({{}, PointerFrame::Phase::Down, 960, 940, 0});
+  const auto offsetHit = offsetSession.step(
+      {delayedTap, .01, 0, true, AudioSnapshot{1.08, 4, true}, {}});
+  expect(offsetHit.hits ==
+             std::vector<HitEvent>{{NoteType::Tap, Judgment::Perfect}},
+         "audio offset shifts judgment clock so delayed audio hits Perfect");
 }
 } // namespace
 

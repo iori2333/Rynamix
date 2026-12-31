@@ -16,6 +16,7 @@ int testMain() {
   settings.gameOptions.autoplay.mode = AutoMode::FullAuto;
   settings.gameOptions.judgeMode = JudgeMode::Strict;
   settings.volume = 0;
+  settings.audioOffsetMs = 45;
   settings.apFcIndicator = false;
   settings.debugHud = true;
   settings.librarySelection.filter = MusicFilter::Bga;
@@ -49,6 +50,7 @@ int testMain() {
   }
 
   expect(load({{"volume", 0},
+               {"audioOffsetMs", 45},
                {"apFcIndicator", false},
                {"debugHud", true},
                {"gameOptions", {{"autoMode", "full"}, {"judgeMode", "strict"}}},
@@ -68,6 +70,12 @@ int testMain() {
              .get<ViewerSettings>()
              .enabledThemes.empty(),
          "legacy default gameplayTheme migrates to empty external stack");
+  expect(
+      Json{{"audioOffsetMs", 999}}.get<ViewerSettings>().audioOffsetMs ==
+              maxAudioOffsetMs &&
+          Json{{"audioOffsetMs", -999}}.get<ViewerSettings>().audioOffsetMs ==
+              minAudioOffsetMs,
+      "audioOffsetMs clamps out-of-range values");
 
   const auto rejected = [](const Json &data) {
     try {

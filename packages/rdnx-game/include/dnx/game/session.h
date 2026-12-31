@@ -27,6 +27,7 @@ struct StartInfo {
   HealthModifiers health;
   std::optional<int> initialHealth;
   double rate = 1;
+  double audioOffsetSeconds = 0;
   bool tutorial = false;
   bool record = false;
   EndingDurations durations;

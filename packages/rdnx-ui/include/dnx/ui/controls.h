@@ -252,6 +252,7 @@ class Slider final : public Component {
 public:
   explicit Slider(float low = 0, float high = 1, float step = .01f);
   void setValue(float value);
+  void setFormat(std::function<std::string(float)> format);
   float value() const { return value_; }
   std::function<void(Edit)> onEdit;
 
@@ -265,6 +266,7 @@ private:
   float low_, high_, step_, value_, original_ = 0;
   bool editing_ = false;
   mutable std::optional<render::TextMetrics> metrics_;
+  std::function<std::string(float)> format_;
   std::string text_;
 };
 

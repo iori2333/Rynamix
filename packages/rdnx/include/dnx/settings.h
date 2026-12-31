@@ -11,6 +11,9 @@
 #include <dnx/theme.h>
 
 namespace dnx {
+inline constexpr int minAudioOffsetMs = -300;
+inline constexpr int maxAudioOffsetMs = 300;
+
 struct ViewerSettings {
   FrameMode frameMode = FrameMode::VSync;
   std::string rendererBackend = "auto";
@@ -34,6 +37,7 @@ struct ViewerSettings {
   std::vector<std::string> themeOrder;
   std::vector<std::string> enabledThemes;
   float bgmVolume = 1.f;
+  int audioOffsetMs = 0;
   Texts texts() const { return Texts(language); }
   static ViewerSettings load(const std::filesystem::path &file);
   void save(const std::filesystem::path &file) const;

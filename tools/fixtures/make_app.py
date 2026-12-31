@@ -52,6 +52,7 @@ def library(archive):
 
 
 def test_audio(archive):
+    write(archive, "audio/calibration.ogg", tone(8, 220, 8000))
     write(archive, "test/cue.wav", tone(3, rate=16000))
     for key, hz in (("hit", 440), ("hit_chain", 880)):
         write(archive, f"test/{key}.wav", tone(.05, hz))
