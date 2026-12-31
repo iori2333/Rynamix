@@ -275,5 +275,38 @@ int testMain() {
            "held Hold pattern is prioritized within the overlap cap");
   }
 
+  // Hold heads/tails with translucent inner margins extend the Hold pattern
+  // seamlessly behind those margins (especially visible when held) without
+  // leaking past the opaque bar.
+  {
+    artwork(1);
+    visuals.style = {.75f, 120, .75f, 65};
+    visuals.holdHeadFillInset = 12;
+    visuals.holdTailFillInset = 6;
+    const auto transparent = scene.solid(1, 36, 0x00000000);
+    visuals.holdHead = {transparent, transparent, transparent};
+    visuals.holdTail = {transparent, transparent, transparent};
+    side = NoteSide::Center;
+
+    draw(NoteType::Hold, 1, false, true, true);
+    // railStart = 18; with headFillInset = 12, HoldingPattern (blue) extends
+    // down to localY = -6 (along = 6) and stops before localY = 0 (along = 0).
+    expect((sample(0, 10) & 255) > 150,
+           "held pattern fills the translucent inner glow above the Hold head");
+    expect((sample(0, 2) & 255) == 0,
+           "held pattern stops at the opaque Hold head edge");
+
+    // When a held Hold shrinks so tail and head overlap, clipping both strips
+    // at a shared seam prevents double-blended outer side glows.
+    const auto glowCap = scene.solid(18, 36, 0xff000080);
+    visuals.holdHead = {glowCap, transparent, glowCap};
+    visuals.holdTail = {glowCap, transparent, glowCap};
+    // end = .008 => distance ~ 15px < railStart(18) + tailInset(9) = 27px
+    draw(NoteType::Hold, 1, false, true, true, .008f);
+    const int sideGlow = (sample(-141, 10) >> 16) & 255;
+    near(sideGlow, 128, 3,
+         "overlapping short held Hold clips tail/head glow without doubling");
+  }
+
   return 0;
 }

@@ -28,6 +28,8 @@ struct NoteVisuals {
   NoteStrip tap, tapChord, chain, holdHead, holdTail, holdChordHead;
   std::array<render::TextureView, 2> holdRails, holdChordRails;
   render::TextureView chainEmblem, holdPattern, holdingPattern, holdChordFill;
+  float holdHeadFillInset = 0;
+  float holdTailFillInset = 0;
   NoteStyle style;
 };
 

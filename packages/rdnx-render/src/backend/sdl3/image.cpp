@@ -36,6 +36,43 @@ Image &Image::operator=(Image &&) noexcept = default;
 int Image::width() const { return surface_ ? surface_->value->w : 0; }
 int Image::height() const { return surface_ ? surface_->value->h : 0; }
 
+Image::VerticalMargins Image::translucentVerticalMargins() const {
+  if (!surface_) {
+    return {};
+  }
+  auto *surface = surface_->value.get();
+  if (surface->w <= 0 || surface->h <= 0) {
+    return {};
+  }
+  const auto rowOpaque = [&](int y) {
+    for (int x = 0; x < surface->w; ++x) {
+      Uint8 r = 0, g = 0, b = 0, a = 0;
+      if (!SDL_ReadSurfacePixel(surface, x, y, &r, &g, &b, &a) || a < 255) {
+        return false;
+      }
+    }
+    return true;
+  };
+  int top = -1;
+  for (int y = 0; y < surface->h; ++y) {
+    if (rowOpaque(y)) {
+      top = y;
+      break;
+    }
+  }
+  if (top < 0) {
+    return {};
+  }
+  int bottom = top;
+  for (int y = surface->h - 1; y >= top; --y) {
+    if (rowOpaque(y)) {
+      bottom = y;
+      break;
+    }
+  }
+  return {top, surface->h - 1 - bottom};
+}
+
 Image Image::decode(std::span<const std::uint8_t> bytes) {
   auto stream = open(bytes);
   return Image(std::make_unique<Surface>(IMG_Load_IO(stream.get(), false)));

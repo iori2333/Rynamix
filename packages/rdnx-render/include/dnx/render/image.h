@@ -22,6 +22,11 @@ public:
   int width() const;
   int height() const;
   Image scaled(Size size) const;
+  // Top and bottom non-opaque margin rows outside the opaque band.
+  struct VerticalMargins {
+    int top = 0, bottom = 0;
+  };
+  VerticalMargins translucentVerticalMargins() const;
   // Copy a horizontal slice, scaling its width to fit the destination.
   void blit(const Image &source, int x, int y, int width, int sourceX = 0,
             int sourceWidth = 0);

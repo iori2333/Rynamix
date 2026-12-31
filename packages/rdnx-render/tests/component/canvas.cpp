@@ -81,6 +81,17 @@ int testMain() {
   const auto blended = device->readPixel(32, 32);
   near(blended.r, .5, .015, "straight-alpha foreground");
   near(blended.g, .25, .015, "half the translucent background remains");
+  const auto opaqueBand = layer(
+      R"(<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#ffffff" opacity=".2"/><rect y="2" width="8" height="3" fill="#ffffff"/></svg>)");
+  const auto bandMargins = opaqueBand.translucentVerticalMargins();
+  expect(bandMargins.top == 2 && bandMargins.bottom == 3,
+         "translucentVerticalMargins reports top and bottom non-opaque rows");
+  const auto allTranslucent = background.translucentVerticalMargins();
+  expect(allTranslucent.top == 0 && allTranslucent.bottom == 0,
+         "fully translucent images report zero opaque insets");
+  const auto allOpaque = icon.translucentVerticalMargins();
+  expect(allOpaque.top == 0 && allOpaque.bottom == 0,
+         "fully opaque images report zero translucent margins");
   device->beginFrame(black);
   {
     auto left = canvas.clip({0, 0, 32, 64});

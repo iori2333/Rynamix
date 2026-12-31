@@ -56,10 +56,18 @@ void PlayfieldAssets::loadField(ThemeLoader &loader) {
 void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
   auto &notes = visuals_.notes;
   notes.style = loader.theme().notes;
-  const auto strip = [&](std::string_view key) {
-    auto [left, body, right] = loader.group<3>(key, {"left", "body", "right"});
-    return game::NoteStrip{keep(std::move(left)), keep(std::move(body)),
-                           keep(std::move(right))};
+  const auto strip = [&](std::string_view key,
+                         render::Image::VerticalMargins *bodyMargins =
+                             nullptr) {
+    return loader.buildGroup<3>(
+        key, {"left", "body", "right"}, [&](const auto &images) {
+          if (bodyMargins) {
+            *bodyMargins = images[1].translucentVerticalMargins();
+          }
+          return game::NoteStrip{keep(loader.device().upload(images[0])),
+                                 keep(loader.device().upload(images[1])),
+                                 keep(loader.device().upload(images[2]))};
+        });
   };
   const auto rails = [&](std::string_view key) {
     auto [left, right] = loader.group<2>(key, {"left", "right"});
@@ -74,8 +82,12 @@ void PlayfieldAssets::loadNotes(ThemeLoader &loader, bool chordCue) {
     notes.tap = strip("notes.tap.normal");
     notes.chain = strip("notes.chain.normal");
     notes.chainEmblem = keep(loader.image("notes.chain.emblem"));
-    notes.holdHead = strip("notes.hold.head");
-    notes.holdTail = strip("notes.hold.tail");
+    render::Image::VerticalMargins headMargins{};
+    render::Image::VerticalMargins tailMargins{};
+    notes.holdHead = strip("notes.hold.head", &headMargins);
+    notes.holdTail = strip("notes.hold.tail", &tailMargins);
+    notes.holdHeadFillInset = static_cast<float>(headMargins.top);
+    notes.holdTailFillInset = static_cast<float>(tailMargins.bottom);
     notes.holdRails = rails("notes.hold.rails");
   }
 

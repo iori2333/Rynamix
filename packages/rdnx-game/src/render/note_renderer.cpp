@@ -46,8 +46,8 @@ struct NoteCanvas {
   float span;
 
   void append(std::vector<render::Vertex> &out, float left, float right,
-              float top, float bottom, render::Color tint,
-              std::optional<float> repeats = {}) const {
+              float top, float bottom, render::Color tint, float v0 = 0.f,
+              float v1 = 1.f) const {
     // Keep the signed endpoints, including a reversed middle on narrow notes.
     const float start = std::clamp(left, 0.f, span);
     const float end = std::clamp(right, 0.f, span);
@@ -57,7 +57,7 @@ struct NoteCanvas {
     const float u0 = (start - left) / (right - left);
     const float u1 = (end - left) / (right - left);
     appendStripPart(out, side, origin, {start, top}, {end, bottom}, tint,
-                    {u0, 0, u1 - u0, repeats.value_or(1)});
+                    {u0, v0, u1 - u0, v1 - v0});
   }
 };
 } // namespace
@@ -340,32 +340,42 @@ void NoteRenderer::append(const NoteVisuals &visuals,
       const NoteCanvas canvas{origin, side, width};
       const bool highlighted =
           !highlights.empty() && highlights[index] && !result;
-      const auto appendStrip = [&](const NoteStrip &strip, std::size_t leftSlot,
-                                   std::size_t bodySlot, std::size_t rightSlot,
-                                   float top,
-                                   const render::TextureView *emblem = nullptr,
-                                   std::size_t emblemSlot = 0) {
-        const float left = strip.left.w;
-        const float right = width - strip.right.w;
-        const float bottom = top + strip.body.h;
-        canvas.append(batches_[leftSlot].vertices, 0, left, top, bottom, color);
-        const float gap = emblem ? (width - emblem->w) / 2 : 0;
-        if (emblem) {
-          canvas.append(batches_[bodySlot].vertices, left, gap, top, bottom,
-                        color);
-          canvas.append(batches_[bodySlot].vertices, gap + emblem->w, right,
-                        top, bottom, color);
-        } else {
-          canvas.append(batches_[bodySlot].vertices, left, right, top, bottom,
-                        color);
-        }
-        canvas.append(batches_[rightSlot].vertices, right, width, top, bottom,
-                      color);
-        if (emblem) {
-          canvas.append(batches_[emblemSlot].vertices, gap, gap + emblem->w,
-                        -emblem->h * .5f, emblem->h * .5f, color);
-        }
-      };
+      const auto appendStrip =
+          [&](const NoteStrip &strip, std::size_t leftSlot,
+              std::size_t bodySlot, std::size_t rightSlot, float top,
+              const render::TextureView *emblem = nullptr,
+              std::size_t emblemSlot = 0, float clipTop = -1e9f,
+              float clipBottom = 1e9f) {
+            const float left = strip.left.w;
+            const float right = width - strip.right.w;
+            const float bottom = top + strip.body.h;
+            const float cTop = std::max(top, clipTop);
+            const float cBot = std::min(bottom, clipBottom);
+            if (cBot <= cTop || !(strip.body.h > 0)) {
+              return;
+            }
+            const float invH = 1.f / strip.body.h;
+            const float v0 = (cTop - top) * invH;
+            const float v1 = (cBot - top) * invH;
+            canvas.append(batches_[leftSlot].vertices, 0, left, cTop, cBot,
+                          color, v0, v1);
+            const float gap = emblem ? (width - emblem->w) / 2 : 0;
+            if (emblem) {
+              canvas.append(batches_[bodySlot].vertices, left, gap, cTop, cBot,
+                            color, v0, v1);
+              canvas.append(batches_[bodySlot].vertices, gap + emblem->w, right,
+                            cTop, cBot, color, v0, v1);
+            } else {
+              canvas.append(batches_[bodySlot].vertices, left, right, cTop,
+                            cBot, color, v0, v1);
+            }
+            canvas.append(batches_[rightSlot].vertices, right, width, cTop,
+                          cBot, color, v0, v1);
+            if (emblem) {
+              canvas.append(batches_[emblemSlot].vertices, gap, gap + emblem->w,
+                            -emblem->h * .5f, emblem->h * .5f, color);
+            }
+          };
       if (!hold) {
         const bool chain = note.type == NoteType::Chain;
         if (chain) {
@@ -399,14 +409,20 @@ void NoteRenderer::append(const NoteVisuals &visuals,
       const float leftInset = visuals.holdRails[0].w / 2.f;
       const float rightInset = visuals.holdRails[1].w / 2.f;
       const float railEnd = std::max(railStart, -tailBottom);
-      const float bodyHeight = railEnd - railStart;
-      if (bodyHeight > 0) {
+      const float headFillInset =
+          std::clamp(visuals.holdHeadFillInset, 0.f, railStart);
+      const float tailFillInset =
+          std::clamp(visuals.holdTailFillInset, 0.f, tailInset);
+      const float patternTop = tailBottom - tailFillInset;
+      const float patternBottom = -railStart + headFillInset;
+      const float patternHeight = patternBottom - patternTop;
+      if (patternHeight > 0) {
         auto fill = color;
         fill.a *= visuals.style.patternOpacity;
         pushHoldRect(holdScratch_.patterns, origin, width, leftInset,
-                     width - rightInset, -railEnd, -railStart, fill,
+                     width - rightInset, patternTop, patternBottom, fill,
                      holding ? HoldingPattern : HoldPattern, holding ? 1 : 0,
-                     bodyHeight / visuals.style.patternLength);
+                     patternHeight / visuals.style.patternLength);
       }
       const float fillHeight =
           highlighted ? std::min(distance, visuals.style.chordLength) : 0;
@@ -444,17 +460,28 @@ void NoteRenderer::append(const NoteVisuals &visuals,
               ? canvas::height - origin.y
               : (side == NoteSide::Right ? canvas::width - origin.x : origin.x);
       const float tailTop = -distance - tailAnchor;
-      if (tailTop + visuals.holdTail.body.h > visTop && tailTop < visBottom) {
-        appendStrip(visuals.holdTail, HoldTailLeft, HoldTailBody, HoldTailRight,
-                    tailTop);
+      float tailClipBottom = visBottom;
+      float headClipTop = visTop;
+      if (tailBottom > -railStart) {
+        const float seam = std::clamp((patternTop + patternBottom) * .5f,
+                                      -railStart, patternBottom);
+        tailClipBottom = std::min(tailClipBottom, seam);
+        headClipTop = std::max(headClipTop, seam);
       }
-      if (-railStart + head.body.h > visTop && -railStart < visBottom) {
+      if (tailTop + visuals.holdTail.body.h > visTop &&
+          tailTop < tailClipBottom) {
+        appendStrip(visuals.holdTail, HoldTailLeft, HoldTailBody, HoldTailRight,
+                    tailTop, nullptr, 0, visTop, tailClipBottom);
+      }
+      if (-railStart + head.body.h > headClipTop && -railStart < visBottom) {
         if (highlighted) {
           appendStrip(visuals.holdChordHead, HoldChordHeadLeft,
-                      HoldChordHeadBody, HoldChordHeadRight, -railStart);
+                      HoldChordHeadBody, HoldChordHeadRight, -railStart,
+                      nullptr, 0, headClipTop, visBottom);
         } else {
           appendStrip(visuals.holdHead, HoldHeadLeft, HoldHeadBody,
-                      HoldHeadRight, -railStart);
+                      HoldHeadRight, -railStart, nullptr, 0, headClipTop,
+                      visBottom);
         }
       }
     }
