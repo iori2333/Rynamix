@@ -7,6 +7,7 @@
 
 namespace dnx {
 
+enum class Judgment;
 enum class NoteType : int;
 struct Theme;
 
@@ -25,7 +26,7 @@ public:
   void setVolume(float volume);
   void setBgmVolume(float volume);
   void setEffectsVolume(float volume);
-  void playHitSound(NoteType type);
+  void playHitSound(NoteType type, Judgment result);
   void playFailureSound();
   bool isFailureSoundPlaying() const;
 

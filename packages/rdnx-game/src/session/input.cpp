@@ -12,7 +12,7 @@ void Session::judgeFrame(const PointerFrame &pointers, bool interactive,
   for (const auto &event :
        judgments_.advance(bars, interactive && playing ? &input : nullptr)) {
     if (event.result != Judgment::Miss) {
-      out.hits.push_back(event.type);
+      out.hits.push_back({event.type, event.result});
     }
   }
   if (!playing) {

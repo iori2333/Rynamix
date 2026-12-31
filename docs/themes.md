@@ -56,7 +56,7 @@ Exports the built-in default theme as an editable `themes/example.classic.zip` w
 
 | Object Path | Keys |
 | --- | --- |
-| `audio.effects` | `hit`, `chain`, `failed` |
+| `audio.effects` | `hit`, `chain` (single path or `{perfect, good}`), `failed` |
 | `audio.music` | `startup`, `empty`, `result`, `rankPass`, `rankFail` |
 | `icons` | `settings`, `close`, `back`, `forward`, `retry`, `replay`, `play`, `pause`, `sort`, `narrow`, `mirror`, `character`, `bleed`, `accel`, `auto`, `background`, `chevronUp`, `chevronDown`, `rank`, `songs` |
 | `startup` | `logo` (startup screen PNG), optional `background` (`#RRGGBBAA`, defaults to `#FFFFFFFF`) |
@@ -82,7 +82,13 @@ Each animation slot replaces as a whole; composite strips and slider layers fall
 ```json
 {
   "audio": {
-    "effects": { "hit": "samples/tap.ogg" },
+    "effects": {
+      "hit": {
+        "perfect": "samples/tap-perfect.ogg",
+        "good": "samples/tap-good.ogg"
+      },
+      "chain": "samples/chain.ogg"
+    },
     "music": { "result": "music/score.ogg" }
   },
   "icons": { "rank": "symbols/cup.svg" },
@@ -90,7 +96,7 @@ Each animation slot replaces as a whole; composite strips and slider layers fall
 }
 ```
 
-- Effects preload on theme selection; music loads on demand. Use single-stream Ogg Vorbis (trim leading silence on hit sounds). `rankPass` plays for rank grades S/X/Y/O, `rankFail` for A–F, and `effects.failed` on gameplay failure.
+- Effects preload on theme selection; music loads on demand. Use single-stream Ogg Vorbis (trim leading silence on hit sounds). `hit` (Tap/Hold) and `chain` each accept either a single path or `{perfect, good}` variants; if a theme specifies only one of `perfect` or `good`, that sample is shared by both judgments. `rankPass` plays for rank grades S/X/Y/O, `rankFail` for A–F, and `effects.failed` on gameplay failure.
 - Icons are monochrome white SVGs with transparent backgrounds and proper `viewBox`; controls tint them per state.
 - Startup fills the screen with `startup.background` (`#FFFFFFFF` pure white by default; `#0A121CFF` in the built-in default theme), optionally renders `animations.startup` (omit or set `null` for a static background), and draws `startup.logo` centered and scaled proportionally to width 840 logical units. Version and prompt text adapt automatically to light or dark backgrounds.
 

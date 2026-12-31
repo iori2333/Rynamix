@@ -1,4 +1,5 @@
 #include <array>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -86,8 +87,24 @@ Audio::~Audio() = default;
 void Audio::init() { impl_ = std::make_unique<Impl>(); }
 
 void Audio::loadEffects(const Theme &theme) {
-  HitSound hits(impl_->device, impl_->themeClip(theme, "audio.effects.hit"),
-                impl_->themeClip(theme, "audio.effects.chain"));
+  std::map<ResourceId, render::AudioClip> clips;
+  const auto effectClip = [&](std::string_view key) {
+    return theme.load(key, [&](const ResourceId &file) {
+      if (const auto it = clips.find(file); it != clips.end()) {
+        return it->second;
+      }
+      auto clip = decode(impl_->device, file, render::AudioDecode::Preload);
+      if (clip.duration() <= 0) {
+        throw std::invalid_argument("empty theme audio");
+      }
+      return clips.emplace(file, std::move(clip)).first->second;
+    });
+  };
+  HitSound hits(impl_->device,
+                {effectClip("audio.effects.hit.perfect"),
+                 effectClip("audio.effects.hit.good")},
+                {effectClip("audio.effects.chain.perfect"),
+                 effectClip("audio.effects.chain.good")});
   hits.setVolume(impl_->effectsVolume);
   impl_->failure.attach(impl_->themeClip(theme, "audio.effects.failed"));
   impl_->hits = std::move(hits);
@@ -223,9 +240,9 @@ void Audio::pause() {
   impl_->music.pause();
 }
 
-void Audio::playHitSound(NoteType type) {
+void Audio::playHitSound(NoteType type, Judgment result) {
   if (impl_->effectsVolume > 0 && impl_->hits) {
-    impl_->hits->play(type);
+    impl_->hits->play(type, result);
   }
 }
 

@@ -35,7 +35,8 @@ void recordAndReplay() {
   touches.push({{}, PointerFrame::Phase::Down, 960, 940, 900'000'000});
   const auto head = live.step(
       {touches, .01, 1'000'000'000, true, AudioSnapshot{1.1, 4, true}, {}});
-  expect(head.hits == std::vector{NoteType::Hold} &&
+  expect(head.hits ==
+                 std::vector<HitEvent>{{NoteType::Hold, Judgment::Perfect}} &&
              live.judgments().score().perfect == 1,
          "an event delivered 100 ms late uses its original time");
   touches.beginFrame();
@@ -46,7 +47,8 @@ void recordAndReplay() {
   live.setPlaying(true);
   const auto tail = live.step(
       {touches, .01, 3'000'000'000, true, AudioSnapshot{1.5, 4, true}, {}});
-  expect(tail.hits == std::vector{NoteType::Sub} &&
+  expect(tail.hits ==
+                 std::vector<HitEvent>{{NoteType::Sub, Judgment::Perfect}} &&
              live.ending().kind == EndingKind::AllPerfect,
          "manual tail emits a hit");
   expect(!live.backgroundTime(), "ending freezes the BGA");
@@ -69,7 +71,9 @@ void recordAndReplay() {
   const PointerFrame empty;
   const auto caughtUp =
       replay.step({empty, 1.6, 1, false, {}, result->recording});
-  expect(caughtUp.hits == std::vector{NoteType::Hold, NoteType::Sub} &&
+  expect(caughtUp.hits ==
+                 std::vector<HitEvent>{{NoteType::Hold, Judgment::Perfect},
+                                       {NoteType::Sub, Judgment::Perfect}} &&
              replay.judgments().health().current == result->health &&
              replay.judgments().score().perfect == 2,
          "one update replays both frames in order, independent of the local "
@@ -121,6 +125,20 @@ void failureAndMixer() {
   expect(!EndingState{EndingKind::Cleared}.advance(0, false, {}) &&
              EndingState{EndingKind::Cleared}.advance(0, true, {}),
          "ordinary clear waits for music");
+
+  // Good hits report Judgment::Good in StepOutput::hits.
+  Chart goodChart;
+  goodChart.barPerMin = 60;
+  goodChart.notes = {{NoteId{0}, NoteType::Tap, 1, 2, 1}};
+  Session goodSession({std::move(goodChart), {.04f, .1f, .16f}});
+  goodSession.start(options);
+  goodSession.setPlaying(true);
+  PointerFrame lateTap;
+  lateTap.push({{}, PointerFrame::Phase::Down, 960, 940, 0});
+  const auto goodHit = goodSession.step(
+      {lateTap, .01, 0, true, AudioSnapshot{1.07, 4, true}, {}});
+  expect(goodHit.hits == std::vector<HitEvent>{{NoteType::Tap, Judgment::Good}},
+         "Good hit carries Judgment::Good for hit sound selection");
 }
 } // namespace
 

@@ -1,21 +1,30 @@
 #include <dnx/hit_sound.h>
 
 namespace dnx {
-HitSound::HitSound(render::AudioDevice &device, const render::AudioClip &tap,
-                   const render::AudioClip &chain)
-    : tap_(device, tap, 2), chain_(device, chain, 2) {}
+HitSound::HitSound(render::AudioDevice &device, const HitSamples &tap,
+                   const HitSamples &chain)
+    : tapPerfect_(device, tap.perfect, 2), tapGood_(device, tap.good, 2),
+      chainPerfect_(device, chain.perfect, 2),
+      chainGood_(device, chain.good, 2) {}
 
-void HitSound::play(NoteType type) {
-  (type == NoteType::Chain ? chain_ : tap_).play();
+void HitSound::play(NoteType type, Judgment result) {
+  const bool good = result == Judgment::Good;
+  auto &pool = type == NoteType::Chain ? (good ? chainGood_ : chainPerfect_)
+                                       : (good ? tapGood_ : tapPerfect_);
+  pool.play();
 }
 
 void HitSound::stop() {
-  tap_.stop();
-  chain_.stop();
+  tapPerfect_.stop();
+  tapGood_.stop();
+  chainPerfect_.stop();
+  chainGood_.stop();
 }
 
 void HitSound::setVolume(float volume) {
-  tap_.setVolume(volume);
-  chain_.setVolume(volume);
+  tapPerfect_.setVolume(volume);
+  tapGood_.setVolume(volume);
+  chainPerfect_.setVolume(volume);
+  chainGood_.setVolume(volume);
 }
 } // namespace dnx

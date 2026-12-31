@@ -188,8 +188,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "hit": { "$ref": "common.schema.json#/$defs/relativePath" },
-            "chain": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "hit": { "$ref": "#/$defs/hitSound" },
+            "chain": { "$ref": "#/$defs/hitSound" },
             "failed": { "$ref": "common.schema.json#/$defs/relativePath" }
           }
         },
@@ -285,6 +285,20 @@
         "left": { "$ref": "common.schema.json#/$defs/relativePath" },
         "right": { "$ref": "common.schema.json#/$defs/relativePath" }
       }
+    },
+    "hitSound": {
+      "oneOf": [
+        { "$ref": "common.schema.json#/$defs/relativePath" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "perfect": { "$ref": "common.schema.json#/$defs/relativePath" },
+            "good": { "$ref": "common.schema.json#/$defs/relativePath" }
+          }
+        }
+      ]
     }
   }
 }

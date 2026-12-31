@@ -109,13 +109,15 @@ int testMain() {
   audio.prepareSong(test::cue);
   audio.shutdown();
 
-  // HitSound routing (Tap == Hold != Chain, volume & stop forwarding).
+  // HitSound routing (Tap/Hold vs Chain, Perfect vs Good, volume & stop).
   {
     using namespace dnx;
     auto device = render::AudioDevice::offline(48000, 1);
-    HitSound sound(
-        device, device.decode(resources().read(ResourceId("test/hit.wav"))),
-        device.decode(resources().read(ResourceId("test/hit_chain.wav"))));
+    const auto hitClip =
+        device.decode(resources().read(ResourceId("test/hit.wav")));
+    const auto chainClip =
+        device.decode(resources().read(ResourceId("test/hit_chain.wav")));
+    HitSound sound(device, {hitClip, chainClip}, {chainClip, hitClip});
     auto render = [&] {
       std::vector<float> pcm(4800);
       device.mix(pcm);
@@ -125,21 +127,29 @@ int testMain() {
       return std::inner_product(pcm.begin(), pcm.end(), pcm.begin(), 0.0);
     };
     sound.setVolume(.25f);
-    sound.play(NoteType::Tap);
-    const auto single = render();
-    sound.play(NoteType::Chain);
-    const auto chain = render();
-    sound.play(NoteType::Hold);
-    const auto hold = render();
-    expect(energy(single) > 0 && energy(chain) > 0 && chain != single &&
-               hold == single,
-           "Tap and Hold share one sample while Chain uses its own");
+    sound.play(NoteType::Tap, Judgment::Perfect);
+    const auto tapPerfect = render();
+    sound.play(NoteType::Tap, Judgment::Good);
+    const auto tapGood = render();
+    sound.play(NoteType::Hold, Judgment::Perfect);
+    const auto holdPerfect = render();
+    sound.play(NoteType::Chain, Judgment::Perfect);
+    const auto chainPerfect = render();
+    sound.play(NoteType::Chain, Judgment::Good);
+    const auto chainGood = render();
+    expect(energy(tapPerfect) > 0 && energy(tapGood) > 0 &&
+               tapPerfect != tapGood && holdPerfect == tapPerfect &&
+               chainPerfect == tapGood && chainGood == tapPerfect,
+           "Tap/Hold and Chain route Perfect and Good to their respective "
+           "samples");
     sound.setVolume(0);
-    sound.play(NoteType::Tap);
-    sound.play(NoteType::Chain);
-    expect(energy(render()) == 0, "effects volume applies to both hit samples");
+    sound.play(NoteType::Tap, Judgment::Perfect);
+    sound.play(NoteType::Tap, Judgment::Good);
+    sound.play(NoteType::Chain, Judgment::Perfect);
+    sound.play(NoteType::Chain, Judgment::Good);
+    expect(energy(render()) == 0, "effects volume applies to all hit samples");
     sound.setVolume(.25f);
-    sound.play(NoteType::Tap);
+    sound.play(NoteType::Tap, Judgment::Good);
     sound.stop();
     expect(energy(render()) == 0, "stopping clears active hit voices");
   }

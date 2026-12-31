@@ -133,8 +133,14 @@
   },
   "audio": {
     "effects": {
-      "hit": "audio/effects/hit.ogg",
-      "chain": "audio/effects/chain.ogg",
+      "hit": {
+        "perfect": "audio/effects/hit-perfect.ogg",
+        "good": "audio/effects/hit-good.ogg"
+      },
+      "chain": {
+        "perfect": "audio/effects/chain-perfect.ogg",
+        "good": "audio/effects/chain-good.ogg"
+      },
       "failed": "audio/effects/failed.ogg"
     },
     "music": {

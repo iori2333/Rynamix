@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 
-from .create_hitsound import prepare_effects
+from .create_hitsound import flatten_effects, prepare_effects
 from .endings import prepare_endings
 from .flashes import prepare_flashes
 from .fonts import prepare_fonts
@@ -45,7 +45,7 @@ def prepare_resources(output, manifest, prefix=""):
 
         if icons := outputs(definition.get("icons", {})):
             prepare_icons(icons)
-        if effects := outputs(definition.get("audio", {}).get("effects", {})):
+        if effects := outputs(flatten_effects(definition.get("audio", {}).get("effects", {}))):
             prepare_effects(effects)
         if music := outputs(definition.get("audio", {}).get("music", {})):
             prepare_music(music)
@@ -137,7 +137,7 @@ def main():
         prepare_icons({key: root / path for key, path in read_json(root / "theme.json")["icons"].items()})
     elif args.effects_only:
         root = args.output / "themes/default"
-        prepare_effects({key: root / path for key, path in read_json(root / "theme.json")["audio"]["effects"].items()})
+        prepare_effects({key: root / path for key, path in flatten_effects(read_json(root / "theme.json")["audio"]["effects"]).items()})
     elif args.music_only:
         root = args.output / "themes/default"
         prepare_music({key: root / path for key, path in read_json(root / "theme.json")["audio"]["music"].items()})

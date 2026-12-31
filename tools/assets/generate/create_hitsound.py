@@ -34,12 +34,12 @@ def _add(buffer, start, signal):
     buffer[begin:end] += signal[: end - begin]
 
 
-def _finish(signal, duration, peak, drive=1.5):
+def _finish(signal, duration, peak, drive=1.5, highpass=200, lowpass=9000):
     n = round(RATE * duration)
     signal = signal[:n]
     t = np.arange(len(signal)) / RATE
-    signal = sosfilt(butter(2, 200, btype="highpass", fs=RATE, output="sos"), signal)
-    signal = sosfilt(butter(2, 9000, fs=RATE, output="sos"), signal)
+    signal = sosfilt(butter(2, highpass, btype="highpass", fs=RATE, output="sos"), signal)
+    signal = sosfilt(butter(2, lowpass, fs=RATE, output="sos"), signal)
     tail = np.clip((duration - t) / 0.004, 0, 1)
     signal *= tail * tail * (3 - 2 * tail)
     signal /= max(float(np.max(np.abs(signal))), 1e-9)
@@ -49,38 +49,62 @@ def _finish(signal, duration, peak, drive=1.5):
     return signal.astype(np.float32)
 
 
-def make_tap() -> np.ndarray:
+def make_tap(pitch: float = 1.0, peak: float = -1) -> np.ndarray:
     """Crisp short "pa": bright slap transient with minimal low body."""
     duration = 0.058
     rng = np.random.default_rng(412)
-    crack = _noise_band(rng, duration, 5200, 0.9, 0.0008, 0.00005) * 0.30
-    slap = _noise_band(rng, duration, 2800, 1.2, 0.0030, 0.00007) * 1.0
-    presence = _noise_band(rng, duration, 1700, 1.1, 0.0042, 0.00009) * 0.46
-    consonant = _noise_band(rng, duration, 1100, 1.0, 0.0028, 0.00014) * 0.30
-    body = _noise_band(rng, duration, 550, 1.0, 0.009, 0.0003) * 0.20
-    return _finish(crack + slap + presence + consonant + body, duration, -1, 1.5)
+    crack = _noise_band(rng, duration, 5200 * pitch, 0.9, 0.0008, 0.00005) * 0.30
+    slap = _noise_band(rng, duration, 2800 * pitch, 1.2, 0.0030, 0.00007) * 1.0
+    presence = _noise_band(rng, duration, 1700 * pitch, 1.1, 0.0042, 0.00009) * 0.46
+    consonant = _noise_band(rng, duration, 1100 * pitch, 1.0, 0.0028, 0.00014) * 0.30
+    body = _noise_band(rng, duration, 550 * pitch, 1.0, 0.009, 0.0003) * 0.20
+    return _finish(
+        crack + slap + presence + consonant + body,
+        duration,
+        peak,
+        1.5,
+        highpass=200 * pitch,
+        lowpass=9000 * pitch,
+    )
 
 
-def make_chain() -> np.ndarray:
+def make_tap_good() -> np.ndarray:
+    """Lower-pitched Tap/Hold variant for Good judgments."""
+    return make_tap(pitch=0.70, peak=-2.0)
+
+
+def make_chain(pitch: float = 1.0, peak: float = -1) -> np.ndarray:
     """Short "ka-da": two compact, slightly different clicks."""
     duration = 0.058
     buffer = np.zeros(round(RATE * duration), dtype=np.float64)
     rng = np.random.default_rng(413)
     first = (
-        _noise_band(rng, 0.018, 5000, 0.9, 0.0007, 0.00005) * 0.22
-        + _noise_band(rng, 0.018, 2600, 1.1, 0.0018, 0.00007) * 1.0
-        + _noise_band(rng, 0.018, 1700, 1.0, 0.0024, 0.0001) * 0.40
-        + _noise_band(rng, 0.018, 1200, 1.0, 0.0028, 0.00015) * 0.28
+        _noise_band(rng, 0.018, 5000 * pitch, 0.9, 0.0007, 0.00005) * 0.22
+        + _noise_band(rng, 0.018, 2600 * pitch, 1.1, 0.0018, 0.00007) * 1.0
+        + _noise_band(rng, 0.018, 1700 * pitch, 1.0, 0.0024, 0.0001) * 0.40
+        + _noise_band(rng, 0.018, 1200 * pitch, 1.0, 0.0028, 0.00015) * 0.28
     )
     _add(buffer, 0.0, first)
     second = (
-        _noise_band(rng, 0.022, 4200, 1.0, 0.0009, 0.00007) * 0.18
-        + _noise_band(rng, 0.022, 1900, 1.2, 0.0022, 0.0001) * 1.0
-        + _noise_band(rng, 0.022, 1200, 1.0, 0.003, 0.00016) * 0.42
-        + _noise_band(rng, 0.022, 800, 1.0, 0.0035, 0.0002) * 0.28
+        _noise_band(rng, 0.022, 4200 * pitch, 1.0, 0.0009, 0.00007) * 0.18
+        + _noise_band(rng, 0.022, 1900 * pitch, 1.2, 0.0022, 0.0001) * 1.0
+        + _noise_band(rng, 0.022, 1200 * pitch, 1.0, 0.003, 0.00016) * 0.42
+        + _noise_band(rng, 0.022, 800 * pitch, 1.0, 0.0035, 0.0002) * 0.28
     )
     _add(buffer, 0.019, second * 0.92)
-    return _finish(buffer, duration, -1, 1.7)
+    return _finish(
+        buffer,
+        duration,
+        peak,
+        1.7,
+        highpass=200 * pitch,
+        lowpass=9000 * pitch,
+    )
+
+
+def make_chain_good() -> np.ndarray:
+    """Lower-pitched Chain variant for Good judgments."""
+    return make_chain(pitch=0.70, peak=-2.0)
 
 
 def make_failed() -> np.ndarray:
@@ -154,11 +178,26 @@ def write(path: Path, signal: np.ndarray) -> None:
     wavfile.write(path, RATE, np.rint(signal * 32767).astype(np.int16))
 
 
+def flatten_effects(effects: dict) -> dict[str, str]:
+    flat: dict[str, str] = {}
+    for key, value in effects.items():
+        if isinstance(value, dict):
+            for variant, path in value.items():
+                flat[f"{key}.{variant}"] = path
+        else:
+            flat[key] = value
+    return flat
+
+
 def prepare_effects(outputs: dict[str, Path]) -> list[Path]:
     """Synthesize built-in theme sound effects directly to their target paths."""
     generators = {
         "hit": make_tap,
+        "hit.perfect": make_tap,
+        "hit.good": make_tap_good,
         "chain": make_chain,
+        "chain.perfect": make_chain,
+        "chain.good": make_chain_good,
         "failed": make_failed,
     }
     written = []
@@ -176,18 +215,25 @@ def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
     PREVIEW_OUTPUT.mkdir(parents=True, exist_ok=True)
     tap = make_tap()
+    tap_good = make_tap_good()
     chain = make_chain()
-    for name, hit in (("hit", tap), ("chain", chain)):
+    chain_good = make_chain_good()
+    for name, hit in (
+        ("hit-perfect", tap),
+        ("hit-good", tap_good),
+        ("chain-perfect", chain),
+        ("chain-good", chain_good),
+    ):
         sf.write(OUTPUT / (name + ".ogg"), hit, RATE, format="OGG", subtype="VORBIS")
-        print(f"{name}: {len(hit) / RATE * 1000:.0f} ms, {RATE} Hz, mono, peak -1 dBFS before encoding")
+        print(f"{name}: {len(hit) / RATE * 1000:.0f} ms, {RATE} Hz, mono")
     failed = make_failed()
     sf.write(OUTPUT / "failed.ogg", failed, RATE, format="OGG", subtype="VORBIS")
     print(
         f"failed: {len(failed) / RATE:.2f} s, {RATE} Hz, stereo, peak -1 dBFS before encoding"
     )
     preview = np.zeros(round(RATE * 3.6))
-    strikes = [(0.15, tap), (0.50, tap), (0.85, tap),
-               (1.35, chain), (1.70, chain), (2.05, chain)]
+    strikes = [(0.15, tap), (0.50, tap_good), (0.85, tap),
+               (1.35, chain), (1.70, chain_good), (2.05, chain)]
     strikes += [(2.55 + i * 0.125, tap if i % 2 == 0 else chain) for i in range(8)]
     for onset, hit in strikes:
         start = round(onset * RATE)

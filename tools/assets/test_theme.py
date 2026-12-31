@@ -507,7 +507,9 @@ class ThemeTests(unittest.TestCase):
                                "startup": "animations/startup/scene.json"},
                 "icons": {"play": "icons/play.svg"},
                 "startup": {"logo": "title.png", "background": "#0A121CFF"},
-                "audio": {"music": {"result": "after.ogg"}, "effects": {"hit": "tap.ogg"}}})
+                "audio": {"music": {"result": "after.ogg"},
+                          "effects": {"hit": {"perfect": "tap-perfect.ogg", "good": "tap-good.ogg"},
+                                      "chain": {"perfect": "chain-perfect.ogg", "good": "chain-good.ogg"}}}})
             output = root / "v1"
             prepare_resources(output, manifest)
             theme = output / "themes/default"
@@ -557,10 +559,11 @@ class ThemeTests(unittest.TestCase):
             self.assertEqual(rate, 48000)
             self.assertEqual(silence.shape, (30 * 48000, 2))
             self.assertTrue(np.all(silence == 0))
-            hit_samples, hit_rate = sf.read(theme / "tap.ogg")
-            self.assertEqual(hit_rate, 48000)
-            self.assertGreater(len(hit_samples), 0)
-            self.assertGreater(float(np.max(np.abs(hit_samples))), 0.1)
+            for fx in ("tap-perfect.ogg", "tap-good.ogg", "chain-perfect.ogg", "chain-good.ogg"):
+                samples, rate = sf.read(theme / fx)
+                self.assertEqual(rate, 48000)
+                self.assertGreater(len(samples), 0)
+                self.assertGreater(float(np.max(np.abs(samples))), 0.1)
             track.write_bytes(b"manual music")
             prepare_resources(output, manifest)
             self.assertEqual(track.read_bytes(), b"manual music")

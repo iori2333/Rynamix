@@ -100,6 +100,10 @@ def theme_files(manifest, root=None):
             if name == "notes.hold.pattern" and (not isinstance(value, dict) or set(value) != {"normal", "holding"}
                                                   or not all(isinstance(path, str) for path in value.values())):
                 raise ValueError("Hold patterns require normal and holding textures")
+            if name in ("audio.effects.hit", "audio.effects.chain") and isinstance(value, dict):
+                if not value or not set(value).issubset({"perfect", "good"}) or not all(
+                        isinstance(path, str) for path in value.values()):
+                    raise ValueError(f"Hit sound variants require perfect and/or good paths: {name}")
             if name == "animations.startup" and value is None:
                 continue
             if name == "startup.background":

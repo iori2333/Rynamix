@@ -48,8 +48,14 @@ struct FrameInput {
   std::optional<std::span<const ReplayFrame>> playback;
 };
 
+struct HitEvent {
+  NoteType type;
+  Judgment result;
+  bool operator==(const HitEvent &) const = default;
+};
+
 struct StepOutput {
-  std::vector<NoteType> hits;
+  std::vector<HitEvent> hits;
   std::optional<double> fadeOut;
   bool playFailure = false;
   bool finished = false;

@@ -56,7 +56,7 @@ python tools/assets/export_theme.py
 
 | 对象路径 | 字段 |
 | --- | --- |
-| `audio.effects` | `hit`、`chain`、`failed` |
+| `audio.effects` | `hit`、`chain`（单路径或 `{perfect, good}`）、`failed` |
 | `audio.music` | `startup`、`empty`、`result`、`rankPass`、`rankFail` |
 | `icons` | `settings`、`close`、`back`、`forward`、`retry`、`replay`、`play`、`pause`、`sort`、`narrow`、`mirror`、`character`、`bleed`、`accel`、`auto`、`background`、`chevronUp`、`chevronDown`、`rank`、`songs` |
 | `startup` | `logo`（启动页 PNG）、可选 `background`（`#RRGGBBAA`，默认纯白 `#FFFFFFFF`） |
@@ -82,7 +82,13 @@ python tools/assets/export_theme.py
 ```json
 {
   "audio": {
-    "effects": { "hit": "samples/tap.ogg" },
+    "effects": {
+      "hit": {
+        "perfect": "samples/tap-perfect.ogg",
+        "good": "samples/tap-good.ogg"
+      },
+      "chain": "samples/chain.ogg"
+    },
     "music": { "result": "music/score.ogg" }
   },
   "icons": { "rank": "symbols/cup.svg" },
@@ -90,7 +96,7 @@ python tools/assets/export_theme.py
 }
 ```
 
-- 音效在选中主题时预加载，背景音乐按需加载，建议使用单逻辑流 Ogg Vorbis（打击音裁剪开头静音）。段位 S/X/Y/O 播 `rankPass`，A–F 播 `rankFail`，游玩失败播 `effects.failed`。
+- 音效在选中主题时预加载，背景音乐按需加载，建议使用单逻辑流 Ogg Vorbis（打击音裁剪开头静音）。`hit`（Tap/Hold）与 `chain` 均支持单路径或 `{perfect, good}` 变种；若主题仅定义 `perfect` 或 `good` 其中之一，则该音效会同时作为两种判定的共同音效。段位 S/X/Y/O 播 `rankPass`，A–F 播 `rankFail`，游玩失败播 `effects.failed`。
 - 图标采用透明背景纯白 SVG 并配置合理 `viewBox`，由控件按状态着色。
 - 启动页先以 `startup.background` 填充底色（未声明时默认纯白 `#FFFFFFFF`，内置默认主题为 `#0A121CFF`），再叠加可选的主题动画 `animations.startup`（省略或设为 `null` 时不播放动画），最后居中绘制按宽度 840 逻辑单位等比缩放的 `startup.logo`。版本号与提示文字会根据背景明暗自动切换深浅色。
 

@@ -154,8 +154,8 @@ bool GameplayStage::update(AppState &st, const PointerFrame &input,
     playfield_.update(session, dt, st.settings.scrollSpeed);
   }
 
-  for (auto hit : output.hits) {
-    st.audio.playHitSound(hit);
+  for (const auto &hit : output.hits) {
+    st.audio.playHitSound(hit.type, hit.result);
   }
 
   if (output.fadeOut) {

@@ -498,6 +498,10 @@ class SchemaValidationTest(unittest.TestCase):
         }
         self.assertValid(theme, "theme.schema.json")
         self.assertValid({**theme, "animations": {"startup": None}}, "theme.schema.json")
+        self.assertValid({**theme, "audio": {"effects": {"hit": "a.ogg", "chain": {"perfect": "b.ogg"}}}}, "theme.schema.json")
+        self.assertValid({**theme, "audio": {"effects": {"hit": {"good": "a.ogg"}, "chain": {"perfect": "b.ogg", "good": "c.ogg"}}}}, "theme.schema.json")
+        self.assertInvalid({**theme, "audio": {"effects": {"hit": {}}}}, "theme.schema.json")
+        self.assertInvalid({**theme, "audio": {"effects": {"chain": {"miss": "a.ogg"}}}}, "theme.schema.json")
         self.assertInvalid({**theme, "startup": {"background": "#FFF"}}, "theme.schema.json")
         self.assertValid(
             {"duration": 8, "loop": True, "bpm": 120, "textures": {"solid": "textures/solid.png"},

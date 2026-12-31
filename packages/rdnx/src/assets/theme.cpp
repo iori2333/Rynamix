@@ -265,6 +265,53 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
           continue;
         }
 
+        if (key == "audio.effects.hit" || key == "audio.effects.chain") {
+          if (value.is_string()) {
+            const auto path = relativeFile(root, value.get<std::string>());
+            slots.emplace(key + ".perfect", path);
+            slots.emplace(key + ".good", path);
+            continue;
+          }
+          if (!value.is_object() || value.empty()) {
+            throw std::invalid_argument("invalid hit sound definition");
+          }
+          std::optional<ResourceId> perfect, good;
+          const bool hasPerfect = value.contains("perfect");
+          const bool hasGood = value.contains("good");
+          for (const auto &[variant, pathVal] : value.items()) {
+            const auto subKey = key + "." + variant;
+            try {
+              if (variant != "perfect" && variant != "good") {
+                throw std::invalid_argument("unknown theme resource");
+              }
+              auto resolved = relativeFile(root, pathVal.get<std::string>());
+              if (variant == "perfect") {
+                perfect = std::move(resolved);
+              } else {
+                good = std::move(resolved);
+              }
+            } catch (const std::exception &error) {
+              if (!base) {
+                throw;
+              }
+              dnx::println(stderr, "theme {} / {}: {}", id, subKey,
+                           error.what());
+            }
+          }
+          if (perfect && !hasGood) {
+            good = *perfect;
+          } else if (good && !hasPerfect) {
+            perfect = *good;
+          }
+          if (perfect) {
+            slots.emplace(key + ".perfect", std::move(*perfect));
+          }
+          if (good) {
+            slots.emplace(key + ".good", std::move(*good));
+          }
+          continue;
+        }
+
         if (value.is_object()) {
           self(self, value, key, depth + 1);
           continue;
