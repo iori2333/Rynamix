@@ -82,8 +82,8 @@ std::string packageSubtitle(const MusicPackage &pkg, std::size_t songCount,
     text += part;
   };
   append(pkg.author);
-  if (!pkg.version.empty()) {
-    append("v" + pkg.version);
+  if (pkg.version > 0) {
+    append("v" + std::to_string(pkg.version));
   }
   if (songCount > 0 || rankCount == 0) {
     append(tr.format(TextId::SongCount, songCount));
@@ -106,8 +106,8 @@ std::string themeSubtitle(const Theme &entry) {
     text += part;
   };
   append(entry.author);
-  if (!entry.version.empty()) {
-    append("v" + entry.version);
+  if (entry.version > 0) {
+    append("v" + std::to_string(entry.version));
   }
   return text.empty() ? entry.id : text;
 }

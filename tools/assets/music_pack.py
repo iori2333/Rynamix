@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--id", required=True)
     parser.add_argument("--name", required=True)
     parser.add_argument("--author", default="")
-    parser.add_argument("--version", default="1.0.0")
+    parser.add_argument("--version", type=int, default=1)
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--song", action="append")
     selection.add_argument("--package", action="append")

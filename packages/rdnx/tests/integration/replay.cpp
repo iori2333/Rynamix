@@ -30,10 +30,10 @@ int testMain() {
   const auto pack = directory.path / "music" / "replay.test";
   write(pack / "package.json", R"({
     "formatVersion":1, "id":"replay.test", "name":"Replay test", "author":"Test",
-    "version":"1.0", "songs":["sample"], "ranks":["test-rank"]
+    "version":1, "songs":["sample"], "ranks":["test-rank"]
   })");
   write(pack / "songs/sample/song.json", R"({
-    "formatVersion":1, "id":"sample", "name":"Replay Test", "author":"Test", "genre":"Test",
+    "formatVersion":1, "id":"sample", "name":"Replay Test", "author":"Test", "version":1, "genre":"Test",
     "bpm":240, "duration":1,
     "cover":"", "preview":"", "audio":"",
     "charts":[{"file":"maps/chart.json", "id":"replay-map","difficulty":"NORMAL","level":1}]

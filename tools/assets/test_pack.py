@@ -52,7 +52,7 @@ class AssetPackTests(unittest.TestCase):
             root = Path(temporary)
             source = root / "assets"
             package = source / "packages/waves"
-            meta = {"id": "waves", "name": "Waves", "author": "Author", "version": "1",
+            meta = {"id": "waves", "name": "Waves", "author": "Author", "version": 1,
                     "songs": ["one", "two"]}
             write_json(package / "package.json", meta)
             video = "bga/stage.mov"
@@ -105,7 +105,7 @@ class AssetPackTests(unittest.TestCase):
             for name in ("album", "course"):
                 package = source / "packages" / name
                 write_json(package / "package.json", {
-                    "id": name, "name": name, "author": "", "version": "1",
+                    "id": name, "name": name, "author": "", "version": 1,
                     "songs": ["track"] if name == "album" else [], "ranks": [name]})
                 write_json(package / "ranks" / name / "rank.json", {
                     "id": name, "formatVersion": 1, "name": name, "stages": stages,
@@ -146,7 +146,7 @@ class AssetPackTests(unittest.TestCase):
             for package_id, kind, song_id in (("first", "titles", "one"), ("second", "characters", "two")):
                 package = source / "packages" / package_id
                 decoration = package / "decorations" / kind / "item"
-                metadata = {"id": package_id, "name": package_id, "author": "", "version": "1",
+                metadata = {"id": package_id, "name": package_id, "author": "", "version": 1,
                             "songs": [song_id], "decorations": {kind: ["item"]}}
                 write_json(package / "package.json", metadata)
                 write_json(decoration / "decoration.json", {"id": "item", "name": "Item",
@@ -233,7 +233,7 @@ class AssetPackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             source = root / "source"
-            package = {"id": "test", "name": "Test Pack", "author": "Author", "version": "1",
+            package = {"id": "test", "name": "Test Pack", "author": "Author", "version": 1,
                        "songs": ["_song_Test", "_song_Other"]}
             write_json(source / "packages/index.json", {"formatVersion": 1, "packages": ["res://packages/test/package.json"]})
             write_json(source / "packages/test/package.json", package)

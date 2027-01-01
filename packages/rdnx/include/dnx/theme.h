@@ -75,7 +75,8 @@ struct HudColorOverrides {
 };
 
 struct Theme {
-  std::string id, name, author, version;
+  std::string id, name, author;
+  int version = 0;
 
   using Slots = std::map<std::string, ResourceId, std::less<>>;
   struct Layer {

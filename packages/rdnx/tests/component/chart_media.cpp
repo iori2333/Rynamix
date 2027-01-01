@@ -29,6 +29,7 @@ int testMain() {
                       {"id", "test"},
                       {"name", "Test"},
                       {"author", "Artist"},
+                      {"version", 1},
                       {"genre", "Genre"},
                       {"cover", "common.png"},
                       {"audio", "common.ogg"},

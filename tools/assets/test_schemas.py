@@ -398,18 +398,21 @@ class SchemaValidationTest(unittest.TestCase):
 
     def test_package_and_song_constraints(self):
         pkg = {
-            "formatVersion": 1, "id": "demo.pack", "name": "Demo", "author": "Author", "version": "1.0.0",
+            "formatVersion": 1, "id": "demo.pack", "name": "Demo", "author": "Author", "version": 1,
             "songs": ["song_a"], "ranks": ["rank_a"], "decorations": {"titles": ["title-1"]},
         }
         self.assertValid(pkg, "package.schema.json")
         self.assertInvalid({k: v for k, v in pkg.items() if k != "formatVersion"}, "package.schema.json")
         self.assertInvalid({**pkg, "formatVersion": 2}, "package.schema.json")
+        self.assertInvalid({**pkg, "version": "1.0.0"}, "package.schema.json")
+        self.assertInvalid({**pkg, "version": 0}, "package.schema.json")
         self.assertInvalid({**pkg, "id": "../bad"}, "package.schema.json")
         self.assertInvalid({**pkg, "author": ""}, "package.schema.json")
         self.assertInvalid({**pkg, "unknownField": 1}, "package.schema.json")
 
         song = {
-            "formatVersion": 1, "id": "demo_song", "name": "Demo Song", "author": "Artist", "genre": "Electronic",
+            "formatVersion": 1, "id": "demo_song", "name": "Demo Song", "author": "Artist",
+            "version": 1, "genre": "Electronic",
             "cover": "cover.png", "audio": ["a.ogg", "b.ogg"], "preview": "preview.ogg",
             "bpm": 150, "duration": [120.5, 125.0],
             "bga": [None, {"file": "package:bga/demo.mp4", "loop": {"start": 0, "end": 10.5}}],
@@ -419,6 +422,9 @@ class SchemaValidationTest(unittest.TestCase):
             ],
         }
         self.assertValid(song, "song.schema.json")
+        self.assertInvalid({k: v for k, v in song.items() if k != "version"}, "song.schema.json")
+        self.assertInvalid({**song, "version": "1.0.0"}, "song.schema.json")
+        self.assertInvalid({**song, "version": 0}, "song.schema.json")
         self.assertInvalid({k: v for k, v in song.items() if k != "formatVersion"}, "song.schema.json")
         self.assertInvalid({**song, "charts": []}, "song.schema.json")
         self.assertInvalid({**song, "bga": {"file": "../escape.mp4"}}, "song.schema.json")
@@ -495,13 +501,15 @@ class SchemaValidationTest(unittest.TestCase):
 
     def test_theme_and_animation_constraints(self):
         theme = {
-            "formatVersion": 1, "id": "example.theme", "name": "Example", "author": "Author", "version": "1.0.0",
+            "formatVersion": 1, "id": "example.theme", "name": "Example", "author": "Author", "version": 1,
             "notes": {"hold": {"tailPivot": 0.3, "patternLength": 180, "patternOpacity": 0.5, "chordLength": 180}},
             "hud": {"colors": {"score": "#FFFFFFFF", "apGlow": "#50E5F4FF"}},
             "startup": {"logo": "startup/logo.png", "background": "#0A121CFF"},
             "animations": {"startup": "animations/startup/scene.json"},
         }
         self.assertValid(theme, "theme.schema.json")
+        self.assertInvalid({**theme, "version": "1.0.0"}, "theme.schema.json")
+        self.assertInvalid({**theme, "version": 0}, "theme.schema.json")
         self.assertValid({**theme, "animations": {"startup": None}}, "theme.schema.json")
         self.assertValid({**theme, "audio": {"effects": {"hit": "a.ogg", "chain": {"perfect": "b.ogg"}}}}, "theme.schema.json")
         self.assertValid({**theme, "audio": {"effects": {"hit": {"good": "a.ogg"}, "chain": {"perfect": "b.ogg", "good": "c.ogg"}}}}, "theme.schema.json")

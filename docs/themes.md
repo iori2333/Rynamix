@@ -34,7 +34,7 @@ Exports the built-in default theme as an editable `themes/example.classic.zip` w
   "id": "example.tap",
   "name": "Example Tap",
   "author": "Example",
-  "version": "1.0.0",
+  "version": 1,
   "notes": {
     "tap": {
       "normal": {

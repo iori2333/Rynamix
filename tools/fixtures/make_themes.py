@@ -36,7 +36,7 @@ notes = {"tap": {"normal": strip, "chord": {**strip, "right": "art/clear.png"}},
 
 def manifest(key, version=1, **sections):
     return json.dumps({"id": key, "name": key, "author": "Test",
-                       "version": "1.0", "formatVersion": version, **sections}).encode()
+                       "version": 1, "formatVersion": version, **sections}).encode()
 
 
 def folder(key, files):

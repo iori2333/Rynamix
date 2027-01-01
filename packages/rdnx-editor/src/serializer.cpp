@@ -228,9 +228,10 @@ std::vector<std::uint8_t> buildStoreZip(std::span<const ZipEntry> entries) {
 
 std::vector<std::uint8_t> buildStandaloneSongZip(const SongExportSpec &spec) {
   if (spec.id.empty() || spec.name.empty() || spec.author.empty() ||
-      spec.genre.empty()) {
+      spec.genre.empty() || spec.version < 1) {
     throw std::invalid_argument(
-        "Song export requires non-empty id, name, author, and genre");
+        "Song export requires non-empty id, name, author, genre, and positive "
+        "integer version");
   }
   if (spec.charts.empty()) {
     throw std::invalid_argument("Song export requires at least one chart");
@@ -263,6 +264,7 @@ std::vector<std::uint8_t> buildStandaloneSongZip(const SongExportSpec &spec) {
   songJson["id"] = spec.id;
   songJson["name"] = spec.name;
   songJson["author"] = spec.author;
+  songJson["version"] = spec.version;
   songJson["genre"] = spec.genre;
   songJson["cover"] = (!spec.coverName.empty() && !spec.coverBytes.empty())
                           ? spec.coverName

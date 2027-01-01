@@ -27,6 +27,7 @@ struct SongExportSpec {
   std::string id;
   std::string name;
   std::string author;
+  int version = 1;
   std::string genre = "Electronic";
   float bpm = 120.f;
   double durationSeconds = 0;

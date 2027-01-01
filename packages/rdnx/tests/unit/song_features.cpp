@@ -8,7 +8,7 @@
 int testMain() {
   using namespace dnx;
   Library library;
-  library.packages = {{"pack.a", "Pack A", "", "1", {}, true}};
+  library.packages = {{"pack.a", "Pack A", "", 1, {}, true}};
   auto song = [&](const char *name, const char *author, double duration,
                   std::size_t orderInPackage) {
     SongEntry value;
@@ -50,8 +50,8 @@ int testMain() {
 
   // Package order + in-package order + separate standalone song order.
   Library grouped;
-  grouped.packages = {{"pack.a", "A", "", "1", {}, true},
-                      {"pack.b", "B", "", "1", {}, false}};
+  grouped.packages = {{"pack.a", "A", "", 1, {}, true},
+                      {"pack.b", "B", "", 1, {}, false}};
   auto addPackSong = [&](std::size_t pkg, std::size_t idx, const char *id) {
     SongEntry entry;
     entry.id = entry.name = id;

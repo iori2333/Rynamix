@@ -16,10 +16,56 @@
 #include <dnx/music_package.h>
 #include <dnx/package_import.h>
 #include <dnx/pathutil.h>
+#include <dnx/platform.h>
 #include <dnx/resources.h>
 
 namespace dnx {
 namespace {
+std::optional<std::filesystem::path>
+findMusicSource(const std::filesystem::path &directory, std::string_view id) {
+  try {
+    for (const auto &source : platform::discoverMusicPackages(directory)) {
+      if (platform::packageId(source) == id) {
+        return source;
+      }
+    }
+  } catch (const std::exception &) {
+  }
+  return std::nullopt;
+}
+
+void eraseExternalPackage(Library &library, std::string_view id) {
+  const auto it = std::ranges::find(library.packages, id, &MusicPackage::id);
+  if (it == library.packages.end()) {
+    return;
+  }
+  const auto index =
+      static_cast<std::size_t>(std::distance(library.packages.begin(), it));
+  std::erase_if(library.songs, [&](const SongEntry &song) {
+    return song.packageIndex && *song.packageIndex == index;
+  });
+  for (auto &song : library.songs) {
+    if (song.packageIndex && *song.packageIndex > index) {
+      --(*song.packageIndex);
+    }
+  }
+  std::erase_if(library.ranks, [&](const RankEntry &rank) {
+    return rank.packageIndex == index;
+  });
+  for (auto &rank : library.ranks) {
+    if (rank.packageIndex > index) {
+      --rank.packageIndex;
+    }
+  }
+  library.packages.erase(it);
+}
+
+void eraseStandaloneSong(Library &library, std::string_view id) {
+  std::erase_if(library.songs, [&](const SongEntry &song) {
+    return !song.packageIndex && song.id == id;
+  });
+}
+
 std::string percentDecode(std::string_view text) {
   std::string result;
   result.reserve(text.size());
@@ -219,7 +265,8 @@ void extract(const std::string &source, const std::filesystem::path &content) {
 
 ImportOutcome importMusicArchives(Library &library,
                                   std::span<const std::string> sources,
-                                  const std::filesystem::path &directory) {
+                                  const std::filesystem::path &directory,
+                                  OverwritePolicy overwrite) {
   ImportOutcome outcome;
   for (const auto &source : sources) {
     const auto name = sourceName(source);
@@ -268,12 +315,77 @@ ImportOutcome importMusicArchives(Library &library,
         throw std::invalid_argument("Invalid package ID: " + id);
       }
 
+      const auto &versionField = manifest.at("version");
+      if (!versionField.is_number_integer() || versionField.get<int>() < 1) {
+        throw std::invalid_argument(hasPackage ? "Invalid package version"
+                                               : "Invalid song version");
+      }
+      const int incomingVersion = versionField.get<int>();
+      const std::string displayTitle =
+          manifest.contains("name") && manifest.at("name").is_string() &&
+                  !manifest.at("name").get_ref<const std::string &>().empty()
+              ? manifest.at("name").get<std::string>()
+              : id;
+
+      bool existingInstalled = false;
+      int installedVersion = 0;
+      std::string existingMountId;
+      if (hasPackage) {
+        const auto it =
+            std::ranges::find(library.packages, id, &MusicPackage::id);
+        if (it != library.packages.end()) {
+          if (it->builtIn) {
+            throw std::runtime_error(
+                "Built-in music package cannot be overwritten: " + id);
+          }
+          existingInstalled = true;
+          installedVersion = it->version;
+          existingMountId = it->id;
+        } else if (std::filesystem::exists(directory / pathFromUtf8(id)) ||
+                   std::filesystem::exists(directory /
+                                           pathFromUtf8(id + ".zip"))) {
+          throw std::runtime_error("Music package already installed: " + id);
+        }
+      } else {
+        const auto it =
+            std::ranges::find_if(library.songs, [&](const SongEntry &song) {
+              return !song.packageIndex && song.id == id;
+            });
+        if (it != library.songs.end()) {
+          existingInstalled = true;
+          installedVersion = it->version;
+          existingMountId = it->resourceRoot.path();
+        }
+      }
+
+      if (existingInstalled) {
+        if (incomingVersion < installedVersion) {
+          throw std::runtime_error(
+              std::format("Installed version (v{}) is newer than archive "
+                          "version (v{})",
+                          installedVersion, incomingVersion));
+        }
+        if (overwrite == OverwritePolicy::Reject) {
+          throw std::runtime_error(
+              (hasPackage ? "Music package already installed: "
+                          : "Standalone song already installed: ") +
+              id);
+        }
+        if (overwrite == OverwritePolicy::Prompt &&
+            std::ranges::any_of(
+                outcome.overwrites, [&](const OverwriteCandidate &item) {
+                  return item.isPackage == hasPackage && item.id == id;
+                })) {
+          throw std::runtime_error("Duplicate archive in selection: " + id);
+        }
+      }
+
       std::string folder;
       if (hasPackage) {
         folder = id;
-        if (std::filesystem::exists(directory / pathFromUtf8(folder))) {
-          throw std::runtime_error("Music package already installed: " + id);
-        }
+      } else if (existingInstalled && safeDirectoryName(existingMountId) &&
+                 !isReservedMusicNamespace(existingMountId)) {
+        folder = existingMountId;
       } else {
         folder = uniqueDirectoryName(directory, id);
       }
@@ -282,6 +394,13 @@ ImportOutcome importMusicArchives(Library &library,
       std::filesystem::rename(content, staged);
 
       Library candidate = library;
+      if (existingInstalled) {
+        if (hasPackage) {
+          eraseExternalPackage(candidate, id);
+        } else {
+          eraseStandaloneSong(candidate, id);
+        }
+      }
       const std::array<std::filesystem::path, 1> stagedSources{staged};
       std::vector<PackageError> errors;
       loadMusicPackages(candidate, stagedSources, &errors);
@@ -290,14 +409,54 @@ ImportOutcome importMusicArchives(Library &library,
       }
       resources().unmount(staged);
 
+      if (existingInstalled && overwrite == OverwritePolicy::Prompt) {
+        outcome.overwrites.push_back({source, name, id, displayTitle,
+                                      hasPackage, installedVersion,
+                                      incomingVersion});
+        continue;
+      }
+
       const auto destination = directory / pathFromUtf8(folder);
-      std::filesystem::rename(staged, destination);
-      try {
-        resources().mount(destination, ResourceId(folder));
-      } catch (...) {
-        std::error_code ignored;
-        std::filesystem::remove_all(destination, ignored);
-        throw;
+      if (existingInstalled) {
+        const auto existingSource = findMusicSource(directory, existingMountId);
+        if (!existingSource) {
+          throw std::runtime_error("Installed source files were not found: " +
+                                   existingMountId);
+        }
+        const auto backup = staging.path() / "backup";
+        resources().unmount(*existingSource);
+        try {
+          std::filesystem::rename(*existingSource, backup);
+        } catch (...) {
+          try {
+            resources().mount(*existingSource, ResourceId(existingMountId));
+          } catch (...) {
+          }
+          throw;
+        }
+        try {
+          std::filesystem::rename(staged, destination);
+          resources().mount(destination, ResourceId(folder));
+        } catch (...) {
+          std::error_code ignored;
+          std::filesystem::remove_all(destination, ignored);
+          std::filesystem::rename(backup, *existingSource, ignored);
+          try {
+            resources().mount(*existingSource, ResourceId(existingMountId));
+          } catch (...) {
+          }
+          throw;
+        }
+        outcome.libraryReloadRequired = true;
+      } else {
+        std::filesystem::rename(staged, destination);
+        try {
+          resources().mount(destination, ResourceId(folder));
+        } catch (...) {
+          std::error_code ignored;
+          std::filesystem::remove_all(destination, ignored);
+          throw;
+        }
       }
       library = std::move(candidate);
       outcome.imported.push_back({name, id});

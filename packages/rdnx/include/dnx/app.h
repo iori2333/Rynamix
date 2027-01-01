@@ -124,7 +124,7 @@ public:
 private:
   friend struct AppTestAccess;
   enum class Entry { Current, Selection, Retry, Tutorial, Replay, Rank };
-  enum class PendingConfirm { ResetSettings, ExitGame };
+  enum class PendingConfirm { ResetSettings, ExitGame, OverwriteImport };
   void enterStartup();
   void enterSelection();
   void refreshSelection();

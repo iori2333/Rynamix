@@ -9,13 +9,13 @@ from fixture_media import tone
 root = Path(sys.argv[1])
 
 
-def song(name, id="same-song-id"):
-    return {"formatVersion": 1, "id": id, "name": name, "author": "Test Artist", "genre": "Test", "bpm": 120,
+def song(name, id="same-song-id", version=1):
+    return {"formatVersion": 1, "id": id, "name": name, "author": "Test Artist", "version": version, "genre": "Test", "bpm": 120,
             "duration": 10, "cover": "", "preview": "", "audio": "",
             "charts": [{"file": "maps/chart.json", "id": "same-map-id", "difficulty": "NORMAL", "level": 1}]}
 
 
-def package(id, name, songs, version="1.0"):
+def package(id, name, songs, version=1):
     return {"formatVersion": 1, "id": id, "name": name, "author": "Dynamix", "version": version, "songs": songs}
 
 
@@ -49,7 +49,7 @@ with zipfile.ZipFile(external / "external.one.zip", "w", compression=zipfile.ZIP
     }.items():
         archive.writestr(path, json.dumps(data, ensure_ascii=False, indent=2))
 write_files(external / "external.two", {
-    "package.json": package("external.two", "External Two", ["same-song-id"], "2.0"),
+    "package.json": package("external.two", "External Two", ["same-song-id"], 2),
     **song_files("Package Gamma"),
 })
 (external / "ignored.txt").write_text("not a music package", encoding="utf-8")

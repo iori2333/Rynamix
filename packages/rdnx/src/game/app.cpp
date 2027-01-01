@@ -339,6 +339,9 @@ void App::prepareModal() {
 
 void App::showNotice(std::string title, std::string message) {
   pendingDeletion_.reset();
+  if (pendingConfirm_ == PendingConfirm::OverwriteImport) {
+    (void)content_.cancelOverwrite(state_);
+  }
   pendingConfirm_.reset();
   const auto confirm = state_.settings.texts()(TextId::Confirm);
   if (auto *dialog = activeDialog()) {
@@ -370,6 +373,17 @@ void App::pollDialogs() {
     return;
   }
   if (const auto confirm = std::exchange(pendingConfirm_, std::nullopt)) {
+    if (*confirm == PendingConfirm::OverwriteImport) {
+      if (*choice == ui::Dialog::Choice::Primary) {
+        state_.audio.clearCache();
+        screens_.context().images().clear();
+        presentation_.clear();
+        applyContentUpdate(content_.confirmOverwrite(state_));
+      } else {
+        applyContentUpdate(content_.cancelOverwrite(state_));
+      }
+      return;
+    }
     if (*choice == ui::Dialog::Choice::Primary) {
       if (*confirm == PendingConfirm::ResetSettings) {
         ViewerSettings defaults;
@@ -442,7 +456,19 @@ void App::applyContentUpdate(ContentUpdate update) {
       packages_->invalidate();
     }
   }
-  if (update.notice) {
+  if (update.overwriteConfirm) {
+    if (auto *dialog = activeDialog()) {
+      prepareModal();
+      pendingDeletion_.reset();
+      pendingConfirm_ = PendingConfirm::OverwriteImport;
+      const auto tr = state_.settings.texts();
+      dialog->show(update.overwriteConfirm->title,
+                   update.overwriteConfirm->message, tr(TextId::Overwrite),
+                   tr(TextId::Cancel));
+    } else {
+      applyContentUpdate(content_.cancelOverwrite(state_));
+    }
+  } else if (update.notice) {
     showNotice(std::move(update.notice->title),
                std::move(update.notice->message));
   } else if (update.importFinished) {
@@ -1020,6 +1046,9 @@ void App::applyStage(Stage target) {
 
   cancelMenuInput();
   pendingDeletion_.reset();
+  if (pendingConfirm_ == PendingConfirm::OverwriteImport) {
+    (void)content_.cancelOverwrite(state_);
+  }
   pendingConfirm_.reset();
   selection_.reset();
 

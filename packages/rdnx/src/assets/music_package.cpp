@@ -65,6 +65,12 @@ SongEntry readSongEntry(const nlohmann::json &data,
   data.at("name").get_to(song.name);
   data.at("author").get_to(song.author);
   data.at("genre").get_to(song.genre);
+  const auto &version = data.at("version");
+  if (!version.is_number_integer() || version.get<int>() < 1) {
+    throw std::invalid_argument(song.id +
+                                ": version must be a positive integer");
+  }
+  song.version = version.get<int>();
   song.packageIndex = packageIndex;
   song.hasBga = data.contains("bga");
   const auto &charts = data.at("charts");
@@ -141,10 +147,14 @@ void loadMusicPackage(Library &library, const ResourceId &manifest,
     throw std::invalid_argument("Duplicate music package ID: " + id);
   }
 
+  const auto &version = data.at("version");
+  if (!version.is_number_integer() || version.get<int>() < 1) {
+    throw std::invalid_argument(id + ": version must be a positive integer");
+  }
   const auto packageIndex = library.packages.size();
   const auto songsRoot = manifest.parent() / "songs";
   library.packages.push_back({id, data.at("name"), data.at("author"),
-                              data.at("version"), songsRoot, builtIn});
+                              version.get<int>(), songsRoot, builtIn});
   readDecorationCatalog(library.decorations, manifest.parent(), data);
 
   if (const auto ranks = data.find("ranks"); ranks != data.end()) {

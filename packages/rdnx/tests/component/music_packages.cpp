@@ -19,7 +19,7 @@ int testMain() {
   expect(library.packages.size() == 3 && library.songs.size() == 4,
          "startup merges built-in and external package catalogs");
   expect(library.packages[0].builtIn && !library.packages[1].builtIn &&
-             library.packages[2].version == "2.0",
+             library.packages[2].version == 2,
          "package identity and origin remain explicit");
 
   for (const auto &song : library.songs) {

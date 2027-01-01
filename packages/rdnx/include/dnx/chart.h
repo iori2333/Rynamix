@@ -44,6 +44,7 @@ struct SongEntry {
   std::string name;
   std::string genre;
   std::string author;
+  int version = 0;
   std::size_t orderInPackage = 0;
 
   std::vector<ChartRef> charts;
@@ -57,7 +58,7 @@ struct MusicPackage {
   std::string id;
   std::string name;
   std::string author;
-  std::string version;
+  int version = 0;
   ResourceId songsRoot;
   bool builtIn = true;
 };

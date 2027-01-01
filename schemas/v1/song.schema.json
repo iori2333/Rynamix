@@ -4,7 +4,7 @@
   "title": "Rynamix Song Manifest (v1)",
   "description": "Manifest for a song inside a music package or standalone song pack (song.json).",
   "allOf": [{ "$ref": "common.schema.json#/$defs/versionedDocument" }],
-  "required": ["id", "name", "author", "genre", "cover", "audio", "preview", "bpm", "duration", "charts"],
+  "required": ["id", "name", "author", "version", "genre", "cover", "audio", "preview", "bpm", "duration", "charts"],
   "properties": {
     "id": {
       "$ref": "common.schema.json#/$defs/segmentId",
@@ -17,6 +17,10 @@
     "author": {
       "$ref": "common.schema.json#/$defs/nonEmptyString",
       "description": "Composer or artist."
+    },
+    "version": {
+      "$ref": "common.schema.json#/$defs/contentVersion",
+      "description": "Positive integer song release version."
     },
     "genre": {
       "$ref": "common.schema.json#/$defs/nonEmptyString",

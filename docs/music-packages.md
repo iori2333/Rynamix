@@ -7,7 +7,7 @@ The built-in catalog index `res://packages/index.json` uses `"formatVersion": 1`
 ## Installation, Import, Reordering & Deletion
 
 - **In-game management**: open **Settings → Packs & themes → Manage packs & themes** with dedicated **Music packs**, **Singles**, and **Themes** tabs:
-  - **Import ZIP**: click **Import pack / single…** on the Music packs or Singles tab to select one or more `.zip` archives. Each archive root must contain either a valid `package.json` or standalone `song.json`; reserved namespace IDs (`packages`, `themes`, `tutorial`), invalid paths, schema errors, and duplicate package/song IDs are rejected with an error dialog. Valid archives extract into the external package directory in the background and immediately appear in the library.
+  - **Import ZIP**: click **Import pack / single…** on the Music packs or Singles tab to select one or more `.zip` archives. Each archive root must contain either a valid `package.json` or standalone `song.json`; reserved namespace IDs (`packages`, `themes`, `tutorial`), invalid paths, schema errors, built-in package conflicts, and older-version downgrades are rejected with an error dialog. Re-importing an existing external package or standalone single with the **same or newer version** opens a confirmation dialog warning that overwriting may invalidate existing replays, and replaces the installed files only after confirmation. Valid archives extract into the external package directory in the background and immediately appear in the library.
   - **Drag to reorder**: drag the handle on the left of any row to reorder music packages or standalone singles independently (standalone singles stay in their own tab and sort after packages). Custom order persists in `settings.json` (`packageOrder`, `standaloneSongOrder`) and applies across song selection, rank selection, and filter menus; click **Reset order** to restore default order for the active tab.
   - **Delete**: click the delete button on any external music package or standalone single and confirm in the dialog. Built-in packages cannot be deleted.
 - **Manual installation**: place package directories or `.zip` files directly inside the top level of the external package directory (`bundles/` at repo root on desktop, overridden by `RDNX_MUSIC_PACKAGES_DIR` or `--packages DIR`; app data `music-packages/` on mobile) and restart. Directories take precedence over `.zip` archives with the same name.
@@ -32,7 +32,7 @@ example.music-pack.zip
   "id": "example.music-pack",
   "name": "Example Pack",
   "author": "Example Author",
-  "version": "1.0.0",
+  "version": 1,
   "songs": ["example.song"]
 }
 ```
@@ -49,6 +49,7 @@ Schema: [`schemas/v1/song.schema.json`](../schemas/v1/song.schema.json).
   "id": "example.song",
   "name": "Example Song",
   "author": "Example Artist",
+  "version": 1,
   "genre": "Electronic",
   "cover": "example-cover.png",
   "audio": "audio/example-track.ogg",
@@ -61,7 +62,7 @@ Schema: [`schemas/v1/song.schema.json`](../schemas/v1/song.schema.json).
 }
 ```
 
-`formatVersion` must be `1` and `charts` must be non-empty. Default song order follows the `songs` array order in `package.json` combined with the user's package order (standalone singles follow packages in their own customizable order). Media paths resolve relative to the song directory (covers support PNG, JPEG, and WebP; durations are in seconds).
+`formatVersion` must be `1`, `version` must be a positive integer (`>= 1`), and `charts` must be non-empty. Default song order follows the `songs` array order in `package.json` combined with the user's package order (standalone singles follow packages in their own customizable order). Media paths resolve relative to the song directory (covers support PNG, JPEG, and WebP; durations are in seconds).
 
 `cover`, `audio`, `preview`, `bpm`, `duration`, and optional `bga` each accept either a single scalar value (shared across all charts) or an array of length 1 or `charts.length` (indexed per chart). `bga` entries are `{file, loop?}` objects or `null` (retaining BGA category while displaying cover art); `file` may use `package:bga/<filename>` to share a package-level video. Song-level decorations may be declared in optional `decorations`. See [BGA Video](bga.md) and [Home Decorations](decorations.md).
 

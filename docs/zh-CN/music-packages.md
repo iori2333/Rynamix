@@ -7,7 +7,7 @@
 ## 安装、导入、重排与删除
 
 - **游戏内统一管理**：打开 **设置 → 曲包与主题 → 管理曲包与主题**，分别提供「曲包」、「单曲」与「主题包」三个独立页签：
-  - **导入 ZIP**：在「曲包」或「单曲」页签点击底部「导入曲包 / 单曲…」，可一次选择多个 `.zip`。压缩包根目录须为合法 `package.json` 或独立单曲 `song.json`；保留命名空间（`packages`、`themes`、`tutorial`）、非法路径、Schema 错误或重复 ID 会在弹窗中报错。通过校验的包会在后台解压到外部曲包目录并立即加入曲库。
+  - **导入 ZIP**：在「曲包」或「单曲」页签点击底部「导入曲包 / 单曲…」，可一次选择多个 `.zip`。压缩包根目录须为合法 `package.json` 或独立单曲 `song.json`；保留命名空间（`packages`、`themes`、`tutorial`）、非法路径、Schema 错误、内置曲包冲突及低版本降级会在弹窗中报错。导入已安装外部曲包或独立单曲的**同版本或更新版本**时，会弹窗提示覆盖安装可能导致已有回放（Replay）失效，经确认后再执行覆盖。通过校验的包会在后台解压到外部曲包目录并立即加入曲库。
   - **拖拽重排**：按住列表项左侧手柄上下拖拽，即可在各自页签中独立调整曲包顺序或独立单曲顺序（独立单曲排在曲包之后，不与曲包混排）。自定义顺序保存在 `settings.json`（`packageOrder`、`standaloneSongOrder`），实时生效于选曲默认排序、选曲筛选与段位筛选；可随时点击「恢复默认排序」单独重置当前页签顺序。
   - **删除**：点击外部曲包或独立单曲右侧删除按钮并在确认弹窗中确认即可移除。内置曲包不可删除。
 - **手动安装**：将目录或 `.zip` 放入外部曲包目录第一层（桌面默认为仓库根目录 `bundles/`，可用 `RDNX_MUSIC_PACKAGES_DIR` 或 `--packages DIR` 覆盖；移动端位于应用数据目录 `music-packages/`）并重启。同名目录优先于 `.zip`。
@@ -32,7 +32,7 @@ example.music-pack.zip
   "id": "example.music-pack",
   "name": "示例曲包",
   "author": "示例作者",
-  "version": "1.0.0",
+  "version": 1,
   "songs": ["example.song"]
 }
 ```
@@ -49,6 +49,7 @@ Schema：[`schemas/v1/song.schema.json`](../../schemas/v1/song.schema.json)。
   "id": "example.song",
   "name": "示例曲目",
   "author": "示例作者",
+  "version": 1,
   "genre": "Electronic",
   "cover": "example-cover.png",
   "audio": "audio/example-track.ogg",
@@ -61,7 +62,7 @@ Schema：[`schemas/v1/song.schema.json`](../../schemas/v1/song.schema.json)。
 }
 ```
 
-`formatVersion` 须为 `1`，`charts` 必须非空。默认排序完全取决于 `package.json` 中 `songs` 数组的声明顺序与用户指定的曲包顺序（独立单曲在曲包之后按各自自定义顺序排列）。媒体路径相对于歌曲目录（封面支持 PNG/JPEG/WebP，时长单位为秒）。
+`formatVersion` 须为 `1`，`version` 须为正整数（`>= 1`），`charts` 必须非空。默认排序完全取决于 `package.json` 中 `songs` 数组的声明顺序与用户指定的曲包顺序（独立单曲在曲包之后按各自自定义顺序排列）。媒体路径相对于歌曲目录（封面支持 PNG/JPEG/WebP，时长单位为秒）。
 
 `cover`、`audio`、`preview`、`bpm`、`duration` 与可选 `bga` 各自支持单值（全难度共享）或长度为 1 或 `charts.length` 的数组（按谱面下标取值）。`bga` 条目为 `{file, loop?}` 或 `null`（保留 BGA 分类并显示封面）；`file` 可用 `package:bga/<文件名>` 共享包级视频。单曲装扮可声明于可选 `decorations`。详见 [BGA 视频](bga.md)与[主页装扮](decorations.md)。
 

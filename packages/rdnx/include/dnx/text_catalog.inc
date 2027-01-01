@@ -133,6 +133,19 @@ LOCALIZED(ImportFailed, "Import failed", "导入失败", "匯入失敗",
           "インポート失敗")
 LOCALIZED(ImportedItems, "Imported", "已导入", "已匯入", "インポート済み")
 LOCALIZED(FailedItems, "Failed", "失败", "失敗", "失敗")
+LOCALIZED(Overwrite, "Overwrite", "覆盖安装", "覆蓋安裝", "上書き")
+LOCALIZED(ConfirmOverwrite, "Confirm overwrite", "确认覆盖安装", "確認覆蓋安裝",
+          "上書きインストールの確認")
+LOCALIZED(
+    OverwriteMusicPrompt,
+    "The following music packs or singles are already installed:\n{}\n"
+    "Overwriting may invalidate existing replays. Continue?",
+    "以下曲包或单曲已安装：\n{}\n"
+    "覆盖安装可能会导致已有回放（Replay）失效，是否确认覆盖？",
+    "以下樂曲包或單曲已安裝：\n{}\n"
+    "覆蓋安裝可能會導致已有重播（Replay）失效，是否確認覆蓋？",
+    "以下の楽曲パックまたは単曲はすでにインストールされています：\n{}\n"
+    "上書きインストールすると既存のリプレイが無効になる場合があります。続行しますか？")
 LOCALIZED(Confirm, "OK", "确定", "確定", "OK")
 LOCALIZED(Cancel, "Cancel", "取消", "取消", "キャンセル")
 LOCALIZED(Delete, "Delete", "删除", "刪除", "削除")

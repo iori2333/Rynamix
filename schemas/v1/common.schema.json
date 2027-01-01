@@ -37,8 +37,8 @@
           "description": "Author or publisher."
         },
         "version": {
-          "$ref": "#/$defs/nonEmptyString",
-          "description": "Content release version."
+          "$ref": "#/$defs/contentVersion",
+          "description": "Positive integer content release version."
         }
       }
     },
@@ -46,6 +46,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Non-negative difficulty or course level."
+    },
+    "contentVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Positive integer content release version."
     },
     "nonEmptyString": {
       "type": "string",

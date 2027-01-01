@@ -210,18 +210,22 @@ Theme readTheme(const std::string &id, const Theme *base = nullptr) {
     throw std::invalid_argument("unsupported theme format or mismatched ID");
   }
 
-  for (const auto key : {"name", "author", "version"}) {
+  for (const auto key : {"name", "author"}) {
     const auto &value = data.at(key).get_ref<const std::string &>();
     if (value.empty() || value.find('\0') != std::string::npos) {
       throw std::invalid_argument("invalid theme metadata");
     }
+  }
+  const auto &version = data.at("version");
+  if (!version.is_number_integer() || version.get<int>() < 1) {
+    throw std::invalid_argument("theme version must be a positive integer");
   }
 
   Theme theme;
   theme.id = id;
   theme.name = data.at("name").get<std::string>();
   theme.author = data.at("author").get<std::string>();
-  theme.version = data.at("version").get<std::string>();
+  theme.version = version.get<int>();
   theme.declared.hasStartupSection = data.contains("startup");
 
   if (base) {

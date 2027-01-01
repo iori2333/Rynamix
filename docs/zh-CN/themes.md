@@ -34,7 +34,7 @@ python tools/assets/export_theme.py
   "id": "example.tap",
   "name": "Example Tap",
   "author": "Example",
-  "version": "1.0.0",
+  "version": 1,
   "notes": {
     "tap": {
       "normal": {
